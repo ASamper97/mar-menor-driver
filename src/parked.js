@@ -131,6 +131,8 @@ export class ParkedCars {
         q.setFromAxisAngle(up, h); m.compose(v.set(x, hAt(x, z), z), q, one);
         a.setMatrixAt(i, m); a.setColorAt(i, c.set(PALETTE[Math.floor(rnd() * PALETTE.length)]));
       });
+      // copia de todas las instancias: cada poco se dejan delante solo las cercanas a la cámara (ver cull)
+      a.userData.all = { m: a.instanceMatrix.array.slice(), c: a.instanceColor.array.slice(), xz: arr.map(([x, z]) => [x, z]) };
       a.userData.sharedGeo = true; a.castShadow = true; a.receiveShadow = true; a.computeBoundingSphere(); add(a); meshes.push(a);
     }
     // obstáculos: tres círculos por coche
@@ -141,6 +143,20 @@ export class ParkedCars {
     }
     return { obs, meshes };
   }
+}
+
+// deja al principio del búfer solo los coches a menos de D metros y dibuja solo esos
+export function cullParked(mesh, cx, cz, D) {
+  const A = mesh.userData.all; if (!A) return;
+  const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array, D2 = D * D;
+  let k = 0;
+  for (let i = 0; i < A.xz.length; i++) {
+    const dx = A.xz[i][0] - cx, dz = A.xz[i][1] - cz;
+    if (dx * dx + dz * dz > D2) continue;
+    if (k !== i) { M.set(A.m.subarray(i * 16, i * 16 + 16), k * 16); C.set(A.c.subarray(i * 3, i * 3 + 3), k * 3); }
+    k++;
+  }
+  if (k !== mesh.count || k) { mesh.count = k; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; }
 }
 
 function inPoly(x, z, p) {

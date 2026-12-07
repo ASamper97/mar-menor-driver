@@ -6,7 +6,7 @@ import { makeTreeGeos, treeMaterial } from './trees.js';
 import { makeLampGeos, makeWindmill, makeLighthouse, makeSailboat, makeMotorboat, makeParasolGeo } from './props.js';
 import { G, mulberry } from './sky.js';
 import { StreetProps } from './streetprops.js';
-import { ParkedCars } from './parked.js';
+import { ParkedCars, cullParked } from './parked.js';
 import { buildSeafront } from './seafront.js';
 import { buildMonuments } from './monuments.js';
 import { buildSidewalks, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
@@ -214,11 +214,18 @@ export class World {
     const d = this.d;
     // coches aparcados: solo los trozos cercanos (son muchos)
     const pd = this.q.parkDist || 320;
+    this._pc = (this._pc || 0) + 1;
+    const moved = !this._pcPos || Math.hypot(camPos.x - this._pcPos.x, camPos.z - this._pcPos.z) > 15;
     for (const c of this.chunks.values()) if (c.parkedMeshes) {
       const dx = Math.max(c.x0 - camPos.x, 0, camPos.x - c.x0 - CHUNK), dz = Math.max(c.z0 - camPos.z, 0, camPos.z - c.z0 - CHUNK);
       const vis = Math.hypot(dx, dz) < pd, sh = Math.hypot(dx, dz) < 60;
-      for (const m of c.parkedMeshes) { m.visible = vis; m.castShadow = sh; }
+      for (const m of c.parkedMeshes) {
+        m.visible = vis; m.castShadow = sh;
+        // por coche: solo los que están a menos de la distancia de aparcados
+        if (vis && (moved || m.userData.culled === undefined)) { cullParked(m, camPos.x, camPos.z, pd); m.userData.culled = true; }
+      }
     }
+    if (moved) this._pcPos = { x: camPos.x, z: camPos.z };
     // sombras de árboles y objetos pequeños solo en los trozos que tocan el área de sombras
     const sr = (this.q.shadowR || 110) + 40;
     for (const c of this.chunks.values()) {
@@ -574,7 +581,7 @@ export class World {
           P.push(ax, wallTop, az, bx, wallTop, bz, bx + ix, wallTop, bz + iz, ax + ix, wallTop, az + iz);
           for (let r = 0; r < 4; r++) { N.push(0, 1, 0); C.push(0.8, 0.79, 0.76); B.push(seed, kindIdx, H, 4); }
           UV.push(u, H + par, u + L, H + par, u + L, H + par, u, H + par);
-          I.push(v2, v2 + 2, v2 + 1, v2, v2 + 3, v2 + 2, v2, v2 + 1, v2 + 2, v2, v2 + 2, v2 + 3);
+          I.push(v2, v2 + 1, v2 + 2, v2, v2 + 2, v2 + 3);
         }
         u += L;
       }
