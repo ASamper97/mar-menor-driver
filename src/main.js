@@ -309,6 +309,8 @@ class Game {
       const k = d.key(i, j);
       for (const t of d.treesBy[k]) if (Math.abs(t[0] - p.pos.x) < 60 && Math.abs(t[1] - p.pos.z) < 60) list.push([t[0], t[1], t[2] === 1 ? 0.35 : 0.3]);
       for (const l of d.lampsBy[k]) if (Math.abs(l[0] - p.pos.x) < 60 && Math.abs(l[1] - p.pos.z) < 60) list.push([l[0], l[1], 0.14]);
+      for (const l of d.signsBy[k]) if (Math.abs(l[0] - p.pos.x) < 60 && Math.abs(l[1] - p.pos.z) < 60) list.push([l[0], l[1], 0.08]);
+      for (const l of d.propsBy[k]) if (Math.abs(l[0] - p.pos.x) < 60 && Math.abs(l[1] - p.pos.z) < 60) list.push([l[0], l[1], [0.16, 0.24, 0.5, 0.14][l[2]]]);
     }
     this.obstacles = list; this.obsAt = [p.pos.x, p.pos.z];
   }

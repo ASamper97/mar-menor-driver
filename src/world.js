@@ -4,6 +4,7 @@ import { CHUNK, DRIVABLE } from './data.js';
 import { groundMaterial, buildingMaterial, waterMaterial } from './materials.js';
 import { makeTreeGeos, treeMaterial, makeLampGeos, makeWindmill, makeLighthouse, makeSailboat, makeMotorboat, makeParasolGeo } from './props.js';
 import { G, mulberry } from './sky.js';
+import { StreetProps } from './streetprops.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const URBAN = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified', 'primary_link', 'secondary_link', 'tertiary_link']);
@@ -37,6 +38,7 @@ export class World {
     this.bmat = buildingMaterial();
     this.treeGeos = makeTreeGeos(); this.treeMat = treeMaterial();
     this.lampGeos = makeLampGeos();
+    this.street = new StreetProps();
     this.lampMetal = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.6 });
     this.lampHead = new THREE.MeshStandardMaterial({ color: 0xdedede, emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.4 });
     this.markMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide });
@@ -309,6 +311,7 @@ export class World {
       if (mg) add(new THREE.Mesh(mg, this.markMat)).receiveShadow = true;
       this.vegetation(k, add);
       this.lamps(k, add);
+      this.street.build(this.d.signsBy[k], this.d.propsBy[k], this.T, add);
       this.beachProps(x0, z0, k, add);
     }
     return c;

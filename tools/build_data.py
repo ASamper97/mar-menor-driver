@@ -774,6 +774,53 @@ def main():
             lamps.append((p.x - dz / ll * off * side, p.y + dx / ll * off * side))
             side = -side if r['kind'] in ('residential', 'living_street', 'pedestrian') else side
             d += 28 if r['kind'] in ('residential', 'living_street', 'pedestrian') else 34
+    # Mapillary: objetos detectados en fotos a pie de calle (farolas, señales, postes, papeleras, bancos)
+    mly_signs, mly_props = [], []
+    if opt.get('mly'):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import mapillary
+        pts = mapillary.load(opt['mly'], proj)
+        real = [(x, z) for x, z, v in pts if v == 'object--street-light']
+        if real:
+            rt = STRtree([Point(x, z) for x, z in real])
+            n_osm = len(h.lamps)
+            gen = lamps[n_osm:]
+            gen = [(x, z) for x, z in gen if not len(rt.query(Point(x, z).buffer(18)))]
+            log('farolas generadas sustituidas por reales de Mapillary', len(lamps) - n_osm - len(gen))
+            lamps = lamps[:n_osm] + real + gen
+        def facing(x, z):
+            pt = Point(x, z); best = None
+            for i in dtree.query(pt.buffer(25)):
+                g = drv[i][0]; dd = g.distance(pt)
+                if best is None or dd < best[0]: best = (dd, g)
+            if best is None: return None
+            g = best[1]; s0 = g.project(pt); a = g.interpolate(max(0, s0 - 1)); b = g.interpolate(min(g.length, s0 + 1)); q0 = g.interpolate(s0)
+            tx, tz = b.x - a.x, b.y - a.y; tl = math.hypot(tx, tz) or 1; tx, tz = tx / tl, tz / tl
+            sx, sz = x - q0.x, z - q0.y
+            # circulación por la derecha: el coche que llega tiene la señal a su derecha (derecha de (dx,dz) = (-dz, dx))
+            dx, dz = (tx, tz) if (-tz * sx + tx * sz) > 0 else (-tx, -tz)
+            return (-dx, -dz, sx, sz)
+        nsk = 0
+        for x, z, v in pts:
+            face = mapillary.sign_face(v)
+            kind = mapillary.prop_kind(v)
+            if face is None and kind is None: continue
+            r = settle_point(x, z, 0.35)
+            if r is None or in_building(r[0], r[1], 0.3) or in_water(r[0], r[1]): nsk += 1; continue
+            f = facing(*r)
+            if face is not None:
+                if f is None: nsk += 1; continue
+                mly_signs.append((r[0], r[1], face, round(math.degrees(math.atan2(f[0], f[1])))))
+            else:
+                ang = round(math.degrees(math.atan2(-f[2], -f[3]))) if f else 0  # bancos mirando a la calle
+                mly_props.append((r[0], r[1], kind, ang))
+        # la misma señal detectada varias veces en el mismo sitio: una sola
+        ded, seen = [], set()
+        for t in mly_signs:
+            kk = (round(t[0] / 0.8), round(t[1] / 0.8), t[2])
+            if kk in seen: continue
+            seen.add(kk); ded.append(t)
+        mly_signs = ded
+        log('Mapillary: señales', len(mly_signs), 'mobiliario', len(mly_props), 'descartados', nsk)
     kept = []
     for x, z in lamps:
         r = settle_point(x, z, 0.4)
@@ -845,7 +892,7 @@ def main():
     bout['p'] = [v for pts in bout.pop('pl') for v in flat_pts(pts)]
     world = dict(
         format=1,
-        about='Mar Menor Driver. Datos © OpenStreetMap contributors (ODbL 1.0). Edificios: © Dirección General del Catastro. Relieve MDT05 y ortofoto PNOA: © Instituto Geográfico Nacional (CC BY 4.0).',
+        about='Mar Menor Driver. Datos © OpenStreetMap contributors (ODbL 1.0). Edificios: © Dirección General del Catastro. Relieve MDT05 y ortofoto PNOA: © Instituto Geográfico Nacional (CC BY 4.0). Señales y mobiliario urbano detectados en fotos de Mapillary (CC BY-SA 4.0).',
         origin=[LAT0, LON0], bbox=[S, W, N, E], bounds=[[round(X0, 1), round(Z0, 1)], [round(X1, 1), round(Z1, 1)]],
         names=list(names.keys()), roadKinds=ROAD_KINDS, areaClasses=AREA_CLASSES, buildingKinds=BK, treeKinds=TK,
         roads=roads_out, buildings=bout, areas=aout, trees=tout, lamps=lout, rails=rails,
@@ -855,6 +902,8 @@ def main():
         peaks=[[round(p[0]), round(p[1]), n, e] for p, n, e in h.peaks],
         pois=[[round(p[0], 1), round(p[1], 1), n, k] for p, n, k in h.pois],
         ortho=ortho_index,
+        mly=dict(signs=[v for x, z, k, a in sorted(mly_signs, key=lambda t: (int(t[1] // 500), t[0])) for v in (q(x), q(z), k, a)],
+                 props=[v for x, z, k, a in sorted(mly_props, key=lambda t: (int(t[1] // 500), t[0])) for v in (q(x), q(z), k, a)]) if mly_signs or mly_props else None,
     )
     s = json.dumps(world, ensure_ascii=False, separators=(',', ':'))
     with open(f'{outdir}/world.json', 'w', encoding='utf-8') as f: f.write(s)

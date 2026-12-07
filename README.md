@@ -6,6 +6,7 @@ Juego de conducción en 3D, de código abierto, por el **Mar Menor, La Manga, Ca
 
 - Unos 1.000 km² de mapa real: de San Pedro del Pinatar a Cartagena y de Torre-Pacheco a Cabo de Palos.
 - Relieve **LiDAR** del IGN (MDT05, a 10 m) y **ortofoto PNOA** del IGN como suelo real y color de cada tejado.
+- **Señales de tráfico, farolas, postes, papeleras y bancos reales**: unos 8.000 de cada, situados con los objetos que [Mapillary](https://www.mapillary.com) detecta en fotos a pie de calle (stop, ceda, prohibido, velocidad, pasos de peatones, rotondas, aparcamiento, paneles de dirección…).
 - **79.000 edificios del Catastro** con su número real de plantas en San Javier, San Pedro del Pinatar, Los Alcázares y Torre-Pacheco; 14.000 de OpenStreetMap en el resto y unos 29.000 generados donde aún no hay datos (Cartagena, La Unión).
 - 43.000 calles de OpenStreetMap con su ancho ajustado a las fachadas.
 - El Mar Menor y el Mediterráneo con su costa real: islas, golas, puertos, playas y salinas.
@@ -87,15 +88,17 @@ python3 tools/unpak.py pnoa-marmenor.bin raw/pnoa
 python3 tools/unpak.py catastro-marmenor.bin raw/catastro && (cd raw/catastro && for z in *.zip; do unzip -o $z -d ${z%.zip}; done)
 ```
 
+   Para las señales y el mobiliario urbano, abre `tools/fetch-mapillary.html` con tu propio token de cliente de Mapillary (gratis en https://www.mapillary.com/dashboard/developers) y guarda `mapillary-marmenor.bin`. No hace falta desempaquetarlo.
+
 4. Genera los datos del juego:
 
 ```bash
-pip install osmium shapely numpy scipy pillow pyproj lxml tifffile imagecodecs
+pip install osmium shapely numpy scipy pillow pyproj lxml tifffile imagecodecs mapbox-vector-tile
 python3 tools/build_data.py murcia-latest.osm.pbf elevacion-marmenor.bin data/ \
-  mdt=raw/mdt pnoa=raw/pnoa catastro=raw/catastro
+  mdt=raw/mdt pnoa=raw/pnoa catastro=raw/catastro mly=mapillary-marmenor.bin
 ```
 
-Las tres últimas opciones son voluntarias: sin ellas se usa el relieve de reserva, suelo pintado y edificios de OpenStreetMap.
+Las cuatro últimas opciones son voluntarias: sin ellas se usa el relieve de reserva, suelo pintado y edificios de OpenStreetMap.
 
 Para comprobar que nada queda mal colocado (árboles o farolas en la calzada, dentro de edificios o en el agua):
 
@@ -115,5 +118,6 @@ Hay ideas para todos los niveles en [CONTRIBUTING.md](CONTRIBUTING.md): misiones
 - Datos del mapa en `data/`: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Si redistribuyes o modificas los datos, deben seguir bajo ODbL.
 - Relieve MDT05 y ortofoto PNOA: © Instituto Geográfico Nacional de España, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Edificios: © Dirección General del Catastro, con reconocimiento de la fuente.
+- Posición y tipo de señales, farolas y mobiliario urbano: derivados de las detecciones de [Mapillary](https://www.mapillary.com) sobre fotos con licencia [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - Relieve de reserva: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) de Mapzen en AWS Open Data. Fuentes y atribuciones en [ATTRIBUTION.md](ATTRIBUTION.md).
 - three.js: MIT, © autores de three.js.

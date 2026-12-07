@@ -185,6 +185,10 @@ function buildWorld(W, T) {
   for (const t of trees) { const [i, j] = chunkOf(t[0], t[1]); if (i >= 0 && j >= 0 && i < nx && j < nz) treesBy[key(i, j)].push(t); }
   const lampsBy = buckets(); { let x = 0, z = 0; const p = W.lamps; for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; const X = x / 10, Z = z / 10; const [ci, cj] = chunkOf(X, Z); if (ci >= 0 && cj >= 0 && ci < nx && cj < nz) lampsBy[key(ci, cj)].push([X, Z]); } }
 
+  // señales y mobiliario urbano de Mapillary: [x, z, tipo, ángulo en grados]
+  const quad = (arr) => { const by = buckets(); if (!arr) return by; for (let i = 0; i < arr.length; i += 4) { const X = arr[i] / 10, Z = arr[i + 1] / 10; const [ci, cj] = chunkOf(X, Z); if (ci >= 0 && cj >= 0 && ci < nx && cj < nz) by[key(ci, cj)].push([X, Z, arr[i + 2], arr[i + 3] * Math.PI / 180]); } return by; };
+  const signsBy = quad(W.mly?.signs), propsBy = quad(W.mly?.props);
+
   const rails = W.rails.map(r => ({ kind: r.k, p: decodeFeatures(r.p, [r.n])[0] }));
 
   function addByBox(target, item, bb, margin) {
@@ -198,7 +202,7 @@ function buildWorld(W, T) {
 
   return {
     raw: W, terrain, X0, Z0, X1, Z1, nx, nz, key, chunkOf,
-    roads, roadsBy, buildings, buildingsBy, colGrid, COL, cnx, areas, areasBy, treesBy, lampsBy, rails,
+    roads, roadsBy, buildings, buildingsBy, colGrid, COL, cnx, areas, areasBy, treesBy, lampsBy, signsBy, propsBy, rails,
     signals: W.signals, windmills: W.windmills, lighthouses: W.lighthouses, places, pois, peaks: W.peaks,
     origin: W.origin, ortho: W.ortho || null,
     buildingsNear(x, z) { return colGrid.get(Math.floor((z - Z0) / COL) * cnx + Math.floor((x - X0) / COL)) || []; },
