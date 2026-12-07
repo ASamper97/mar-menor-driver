@@ -164,7 +164,7 @@ export class SkySystem {
     G.uSunColor.value.copy(sunCol);
     const day = clamp01(elev / 0.12 + 0.15);
     this.sun.color.copy(sunCol);
-    this.sun.intensity = day * lerp(3.0, 0.25, dark);
+    this.sun.intensity = day * lerp(4.4, 0.3, dark);
     const moonUp = night > 0;
     const md = new THREE.Vector3(-sd.x * 0.8 + 0.2, Math.abs(sd.y) * 0.9 + 0.25, -sd.z).normalize();
     this.moon.position.copy(camPos).addScaledVector(md, 12000);
@@ -178,7 +178,7 @@ export class SkySystem {
     const ground = new THREE.Color().setRGB(lerp(0.45, 0.04, night), lerp(0.38, 0.04, night), lerp(0.3, 0.06, night));
     this.hemi.color.copy(sky).lerp(new THREE.Color(0.6, 0.63, 0.68), dark * (1 - night));
     this.hemi.groundColor.copy(ground);
-    this.hemi.intensity = lerp(0.42, 0.45, night) * lerp(1, 1.6, dark);
+    this.hemi.intensity = lerp(0.19, 0.45, night) * lerp(1, 2.8, dark);
 
     const hz = new THREE.Color().setRGB(lerp(0.78, 0.05, night), lerp(0.84, 0.07, night), lerp(0.92, 0.13, night));
     hz.lerp(new THREE.Color(0.98, 0.62, 0.42), warm * (1 - night) * 0.55 * (1 - dark));
@@ -210,7 +210,7 @@ export class SkySystem {
       const old = this.envRT;
       this.envRT = this.pmrem.fromScene(this.envScene, 0.02);
       this.scene.environment = this.envRT.texture;
-      this.scene.environmentIntensity = lerp(0.6, 0.3, night) * lerp(1, 1.4, dark);
+      this.scene.environmentIntensity = lerp(0.25, 0.3, night) * lerp(1, 2.2, dark);
       old?.dispose();
     }
     return { night, dark, elev };

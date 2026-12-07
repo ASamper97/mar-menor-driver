@@ -135,7 +135,13 @@ export function buildingMaterial() {
               if (shopR < 0.35 && uNight < 0.5) { // persiana metálica bajada
                 diffuseColor.rgb = vec3(0.6,0.61,0.6)*(0.8+0.2*step(0.5,fract(v*8.0))*hf); fMetal=0.6;
               } else { fWin = 1.; fGlass = 1.; fEmit = vec3(1.0,0.84,0.62)*0.55*step(0.3,shopR)*(0.35+0.65*uNight); }
-              if (v>2.6 && shopR>0.5) { // toldo
+              if (v>3.05 && v<3.6 && shopR>0.15) { // rótulo del comercio
+                vec3 sc = 0.5 + 0.5*cos(6.2831*(shopR*3.7 + vec3(0.0,0.33,0.67)));
+                float letters = step(0.45, hsh(vec2(floor(u*3.2), floor(v*6.0)) + shopR))*step(0.22, fract(u/5.5))*step(fract(u/5.5), 0.78)*step(3.17, v)*step(v, 3.48);
+                diffuseColor.rgb = mix(sc*0.85, vec3(0.97), letters); fWin = 0.; fGlass = 0.;
+                fEmit += mix(sc, vec3(1.0), letters) * 0.9 * uNight * step(0.4, shopR);
+              }
+              if (v>2.6 && v<3.05 && shopR>0.5) { // toldo
                 vec3 aw = shopR>0.8 ? vec3(0.1,0.35,0.25) : (shopR>0.65 ? vec3(0.55,0.1,0.1) : vec3(0.85,0.8,0.7));
                 diffuseColor.rgb = aw*(0.85+0.15*step(0.5,fract(u*1.5))); fWin = 0.; fGlass=0.;
               }
@@ -155,12 +161,26 @@ export function buildingMaterial() {
               diffuseColor.rgb *= mix(0.78, 0.55 + 0.45*step(0.5, fract(u*7.0)), hf);
               if (fv<0.06) diffuseColor.rgb = vec3(0.85);
             }
-            // recercado de ventana
+            // recercado de ventana y alféizar
             if (fWin<0.5 && abs(bu-0.5)<ww*0.5+0.04 && fv>0.18 && fv<0.84) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93,0.91,0.86), 0.7);
+            if (abs(bu-0.5)<ww*0.5+0.07 && fv>0.17 && fv<0.215) { diffuseColor.rgb = vec3(0.86,0.85,0.82); fWin = 0.; }
+            if (abs(bu-0.5)<ww*0.5+0.07 && fv>0.14 && fv<0.17) diffuseColor.rgb *= 0.62; // sombra del alféizar
+            // aparato de aire acondicionado colgado junto a algunas ventanas
+            float acr = hsh(vec2(bi*1.3, flo*2.1) + seed*5.0);
+            if (kind!=1. && acr > 0.78 && bu > 0.08 && bu < 0.08 + 0.85/bay && fv > 0.05 && fv < 0.05 + 0.6/fh) {
+              vec2 aq = vec2((bu-0.08)*bay/0.85, (fv-0.05)*fh/0.6);
+              diffuseColor.rgb = vec3(0.84,0.85,0.86)*(0.9+0.1*aq.y); fWin = 0.;
+              if (length((aq-vec2(0.35,0.5))*vec2(1.0,0.7)) < 0.22) diffuseColor.rgb *= 0.35 + 0.15*step(0.5, fract(length(aq-vec2(0.35,0.5))*30.));
+              if (aq.y < 0.08) diffuseColor.rgb *= 0.5;
+            }
           }
+        } else if (v < H) {
+          // cornisa: moldura clara con su sombra debajo
+          diffuseColor.rgb = mix(wall, vec3(0.9,0.88,0.84), 0.55);
+          diffuseColor.rgb *= 0.55 + 0.45*smoothstep(H-0.62, H-0.5, v);
         } else {
-          // remate de cornisa
-          diffuseColor.rgb *= 0.85;
+          // peto de la azotea, con churretes bajo la albardilla
+          diffuseColor.rgb = wall*(0.93 - 0.08*smoothstep(0.6,1.0,vnoise(vec2(u*1.7, 3.0)))*smoothstep(H+0.6, H, v));
         }
         if (fWin > 0.5) {
           float rr = hsh(vec2(bi, flo)*1.7 + seed*13.1);
@@ -173,7 +193,9 @@ export function buildingMaterial() {
             fWin = 0.;
           } else {
             vec3 inside = mix(vec3(0.08,0.1,0.12), vec3(0.18,0.16,0.14), rr);
-            diffuseColor.rgb = inside;
+            // cortinas y visillos en algunas
+            if (rr > 0.6) inside = mix(inside, vec3(0.72,0.68,0.6), 0.55*step(0.5, fract(bu*9.0 + rr)));
+            diffuseColor.rgb = inside * (0.65 + 0.35*smoothstep(1.0, 0.75, local));
             fGlass = 1.;
             float lit = step(0.55, hsh(vec2(bi*3.1, flo*7.3)+seed)) * uNight;
             vec3 lc = mix(vec3(1.0,0.78,0.5), vec3(0.75,0.85,1.0), step(0.8, hsh(vec2(bi,flo)+2.0)));
@@ -195,7 +217,7 @@ export function buildingMaterial() {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += fEmit;`);
   };
-  m.customProgramCacheKey = () => 'bld1';
+  m.customProgramCacheKey = () => 'bld2';
   return m;
 }
 

@@ -12,6 +12,33 @@ import { World, pointInPoly, segDist } from './world.js';
 import { CARS, Vehicle } from './car.js';
 import { collideCar } from './collide.js';
 import { Debris } from './debris.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+
+// GTAO con normales reconstruidas de la profundidad (sin segundo pase de geometría), a la resolución indicada
+class AOPass extends GTAOPass {
+  constructor(scene, camera, w, h, scale) {
+    super(scene, camera, w, h);
+    this.scaleF = scale; this.output = GTAOPass.OUTPUT.Off; this.needsSwap = false;
+    this.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.4, thickness: 2.5, distanceFallOff: 1.0, scale: 1.15, samples: 10, screenSpaceRadius: false });
+    this.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, radiusExponent: 1, rings: 2, samples: 10 });
+    this._dt = null;
+  }
+  setSize(w, h) { super.setSize(Math.max(1, Math.round(w * this.scaleF)), Math.max(1, Math.round(h * this.scaleF))); }
+  render(renderer, writeBuffer, readBuffer, dt, mask) {
+    const d = readBuffer.depthTexture;
+    if (d && d !== this._dt) {
+      this._dt = d;
+      if (this.depthTexture !== d) { this.normalTexture = undefined; this.depthTexture = d; }
+      this.gtaoMaterial.defines.NORMAL_VECTOR_TYPE = 0; this.pdMaterial.defines.NORMAL_VECTOR_TYPE = 0;
+      this.gtaoMaterial.defines.DEPTH_SWIZZLING = 'x'; this.pdMaterial.defines.DEPTH_SWIZZLING = 'x';
+      this.gtaoMaterial.uniforms.tDepth.value = d; this.pdMaterial.uniforms.tDepth.value = d;
+      this.gtaoMaterial.uniforms.tNormal.value = null; this.pdMaterial.uniforms.tNormal.value = null;
+      this.gtaoMaterial.needsUpdate = true; this.pdMaterial.needsUpdate = true;
+    }
+    this._renderGBuffer = false;
+    super.render(renderer, writeBuffer, readBuffer, dt, mask);
+  }
+}
 import { RoadGraph, Signals, Traffic } from './traffic.js';
 import { People } from './people.js';
 import { Audio } from './audio.js';
@@ -20,10 +47,10 @@ import { missionCatalog, MissionRunner } from './missions.js';
 
 const $ = (id) => document.getElementById(id);
 const QUALITY = {
-  baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, farBuildings: false },
-  media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, parkDist: 280, farBuildings: true },
-  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 75, people: 130, parkDist: 200, farBuildings: true },
-  alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, parkDist: 450, farBuildings: true },
+  baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, ao: 0, reflect: 0, farBuildings: false },
+  media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, parkDist: 280, ao: 0.5, reflect: 128, farBuildings: true },
+  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 75, people: 130, parkDist: 200, ao: 0.5, reflect: 64, farBuildings: true },
+  alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, parkDist: 450, ao: 0.75, reflect: 256, farBuildings: true },
 };
 
 class Game {
@@ -57,6 +84,7 @@ class Game {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.3, 26000);
     this.sky = new SkySystem(r, this.scene);
+    for (const o of [this.sky.sky, this.sky.haze, this.sky.clouds]) o.layers.enable(1); // visibles en los reflejos del coche
     this.sky.sun.shadow.mapSize.set(this.q.shadows || 512, this.q.shadows || 512);
     this.sky.sun.castShadow = this.q.shadows > 0;
     this.sky.timeSpeed = this.settings.cycle ? 1 / 60 : 0;
@@ -87,6 +115,7 @@ class Game {
     this.hud = new HUD(this);
     this.missions = new MissionRunner(this);
     this.catalog = missionCatalog(this.d);
+    this.setupReflections();
     this.setCar(CARS.find(c => c.id === this.settings.car) || CARS[0]);
     // posición de partida para el menú: La Manga al atardecer
     const start = this.startPoints()[1];
@@ -105,19 +134,44 @@ class Game {
 
   setupComposer() {
     const r = this.renderer, size = r.getDrawingBufferSize(new THREE.Vector2());
-    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: this.q.msaa });
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: this.q.msaa, depthTexture: this.q.ao ? new THREE.DepthTexture(size.x, size.y) : null });
     this.composer = new EffectComposer(r, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    // protege el bloom de valores infinitos o NaN (reflejos especulares extremos en media precisión)
-    this.composer.addPass(new ShaderPass({
-      uniforms: { tDiffuse: { value: null } },
+    // oclusión ambiental (GTAO) a media resolución a partir de la profundidad de la escena
+    if (this.q.ao) {
+      this.ao = new AOPass(this.scene, this.camera, size.x, size.y, this.q.ao);
+      this.composer.addPass(this.ao);
+    }
+    // aplica la oclusión y protege el bloom de valores infinitos o NaN (reflejos especulares extremos en media precisión)
+    this.aoMix = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, tAO: { value: null }, uAO: { value: this.ao ? 1 : 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); c.rgb = clamp(c.rgb, 0.0, 48.0); if (any(isnan(c.rgb))) c.rgb = vec3(0.0); gl_FragColor = c; }',
-    }));
+      fragmentShader: `uniform sampler2D tDiffuse, tAO; uniform float uAO; varying vec2 vUv;
+        void main(){ vec4 c = texture2D(tDiffuse, vUv); c.rgb = clamp(c.rgb, 0.0, 48.0); if (any(isnan(c.rgb))) c.rgb = vec3(0.0);
+          if (uAO > 0.0) { float ao = texture2D(tAO, vUv).r; c.rgb *= mix(1.0, ao, uAO); }
+          gl_FragColor = c; }`,
+    });
+    if (this.ao) this.aoMix.uniforms.tAO.value = this.ao.pdRenderTarget.texture; // ShaderPass no copia texturas de render targets
+    this.composer.addPass(this.aoMix);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.28, 0.4, 1.4);
     this.bloom.enabled = this.q.bloom;
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    // gradación de color: contraste, saturación, sombras frías y luces cálidas, viñeta y algo de grano contra el bandeado
+    this.grade = new ShaderPass({
+      uniforms: { tDiffuse: { value: null }, uSat: { value: 1.1 }, uCon: { value: 1.07 }, uTone: { value: 1 }, uVig: { value: 0.32 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat, uCon, uTone, uVig; varying vec2 vUv;
+        void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
+          float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          c = mix(vec3(l), c, uSat);
+          c = (c - 0.5) * uCon + 0.5;
+          c += (vec3(0.028, 0.012, -0.022) * smoothstep(0.45, 1.0, l) + vec3(-0.018, 0.0, 0.026) * (1.0 - smoothstep(0.0, 0.4, l))) * uTone;
+          vec2 d = vUv - 0.5; c *= 1.0 - uVig * dot(d, d) * 1.7;
+          c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+          gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }`,
+    });
+    this.composer.addPass(this.grade);
   }
   resize() {
     this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
@@ -133,6 +187,36 @@ class Game {
     this.scene.add(this.player.mesh);
     if (old) { this.player.place(old.pos.x, old.pos.z, old.heading); this.scene.remove(old.mesh); }
     this.settings.car = spec.id; saveSettings(this.settings);
+    this.applyReflections();
+  }
+  // reflejos reales: cubemap de baja resolución alrededor del coche, una cara por fotograma
+  setupReflections() {
+    if (!this.q.reflect || this.cube) return;
+    const rt = new THREE.WebGLCubeRenderTarget(this.q.reflect, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const cc = new THREE.CubeCamera(0.5, 25000, rt);
+    cc.layers.set(1); for (const c of cc.children) c.layers.set(1);
+    this.cube = { cc, rt, face: 0 };
+  }
+  applyReflections() {
+    if (!this.cube || !this.player) return;
+    this.player.mesh.traverse(o => {
+      if (!o.isMesh) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!m.isMeshStandardMaterial || m.userData.own || m.map) continue;
+        m.envMap = this.cube.rt.texture; m.needsUpdate = true;
+      }
+    });
+  }
+  updateReflections() {
+    const C = this.cube; if (!C) return;
+    const r = this.renderer, p = this.player;
+    C.cc.position.set(p.pos.x, p.y + 1.1, p.pos.z); C.cc.updateMatrixWorld();
+    if (C.cc.coordinateSystem !== r.coordinateSystem) { C.cc.coordinateSystem = r.coordinateSystem; C.cc.updateCoordinateSystem(); }
+    const prevRT = r.getRenderTarget(), auto = r.shadowMap.autoUpdate, fog = this.scene.fog.density;
+    r.shadowMap.autoUpdate = false; p.mesh.visible = false;
+    r.setRenderTarget(C.rt, C.face); r.render(this.scene, C.cc.children[C.face]);
+    r.setRenderTarget(prevRT); r.shadowMap.autoUpdate = auto; p.mesh.visible = true;
+    if (++C.face === 6) { C.face = 0; C.rt.texture.needsPMREMUpdate = true; }
   }
   spawnAt(x, z) {
     const nr = this.graph.nearest(x, z, 4, e => e.road.kind !== 'track' && e.road.kind !== 'service');
@@ -312,6 +396,7 @@ class Game {
     const sd = this.d.terrain.sdAt(p.pos.x, p.pos.z);
     if (this.state === 'play') this.audio.update(p, { coast: Math.max(0, 1 - Math.abs(sd) / 120) * (env.night > 0.5 ? 0.8 : 1), rain: G.uRain.value, siren: this.sirenLevel });
     this.renderer.info.reset();
+    this.updateReflections();
     this.composer.render();
     // resolución dinámica
     this.fpsAcc += dt; this.fpsN++;

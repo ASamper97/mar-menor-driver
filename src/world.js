@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { CHUNK, DRIVABLE } from './data.js';
 import { groundMaterial, buildingMaterial, waterMaterial } from './materials.js';
-import { makeTreeGeos, treeMaterial, makeLampGeos, makeWindmill, makeLighthouse, makeSailboat, makeMotorboat, makeParasolGeo } from './props.js';
+import { makeTreeGeos, treeMaterial } from './trees.js';
+import { makeLampGeos, makeWindmill, makeLighthouse, makeSailboat, makeMotorboat, makeParasolGeo } from './props.js';
 import { G, mulberry } from './sky.js';
 import { StreetProps } from './streetprops.js';
 import { ParkedCars } from './parked.js';
@@ -152,7 +153,7 @@ export class World {
     for (const k of ['uTime', 'uNight', 'uRain', 'uSunDir', 'uSunColor', 'uZenith', 'uHorizon', 'uCamPos']) this.waterMat.uniforms[k] = G[k];
     const g = new THREE.PlaneGeometry(60000, 60000, 1, 1).rotateX(-Math.PI / 2);
     this.water = new THREE.Mesh(g, this.waterMat);
-    this.water.renderOrder = 1; this.water.frustumCulled = false;
+    this.water.renderOrder = 1; this.water.frustumCulled = false; this.water.layers.enable(1);
     this.scene.add(this.water);
   }
 
@@ -306,13 +307,14 @@ export class World {
     const mat = groundMaterial(ta, tm);
     const seg = lod === 0 ? 64 : lod === 1 ? 24 : 10;
     const tmesh = add(new THREE.Mesh(this.terrainGeo(x0, z0, seg), mat));
-    tmesh.userData.ownMat = true; tmesh.receiveShadow = true;
+    tmesh.userData.ownMat = true; tmesh.receiveShadow = true; tmesh.layers.enable(1);
     // edificios (se reutilizan entre niveles 0 y 1)
     if (lod <= 1 || this.q.farBuildings) {
       if (old && old.bmesh && (old.lod <= 1) === (lod <= 1)) { c.bmesh = old.bmesh; c.shared.push(old.bmesh); c.objs.push(old.bmesh); }
       else {
         const g = this.buildingsGeo(d.buildingsBy[k], lod >= 2);
-        if (g) { c.bmesh = add(new THREE.Mesh(g, this.bmat)); c.bmesh.castShadow = lod <= 1; c.bmesh.receiveShadow = true; }
+        if (g) { c.bmesh = add(new THREE.Mesh(g, this.bmat)); c.bmesh.castShadow = lod <= 1; c.bmesh.receiveShadow = true; c.bmesh.layers.enable(1); }
+        if (lod === 0) this.roofProps(d.buildingsBy[k], k, add);
       }
     }
     if (lod <= 1) {
@@ -518,6 +520,8 @@ export class World {
       let rr = 1, rg = 1, rb = 1, rflag = 0;
       if (b.rc) { const t = new THREE.Color(((b.rc >> 16) & 255) / 255, ((b.rc >> 8) & 255) / 255, (b.rc & 255) / 255).convertSRGBToLinear(); rr = t.r; rg = t.g; rb = t.b; rflag = 2; }
       let u = 0;
+      // azotea con peto (no en las cubiertas a cuatro aguas ni en casetas bajas)
+      const par = !simple && !roofT && H >= 4.5 && b.kind !== 'industrial' ? (H > 12 ? 1.1 : 0.9) : 0;
       for (let q = 0; q < n; q++) {
         const a = ccw ? q : n - 1 - q, bq = ccw ? (q + 1) % n : (n - 2 - q + n) % n;
         const ax = p[a * 2], az = p[a * 2 + 1], bx = p[bq * 2], bz = p[bq * 2 + 1];
@@ -525,11 +529,25 @@ export class World {
         // normal exterior para polígono antihorario en (x,z) con z al sur
         const nx = (bz - az) / L, nz = -(bx - ax) / L;
         const v0 = P.length / 3;
-        const wallTop = top;
+        const wallTop = top + par;
         P.push(ax, base - 0.6, az, bx, base - 0.6, bz, bx, wallTop, bz, ax, wallTop, az);
         for (let r = 0; r < 4; r++) { N.push(-nx, 0, -nz); C.push(col.r, col.g, col.b); B.push(seed, kindIdx, H, 0); }
-        UV.push(u, -0.6, u + L, -0.6, u + L, H, u, H);
+        UV.push(u, -0.6, u + L, -0.6, u + L, H + par, u, H + par);
         I.push(v0, v0 + 2, v0 + 1, v0, v0 + 3, v0 + 2);
+        if (par) {
+          // cara interior del peto, un poco más oscura (se marca con normal y = 0.001 para no invertirla luego)
+          const ix = -nx * 0.22, iz = -nz * 0.22, v1 = P.length / 3;
+          P.push(ax + ix, top, az + iz, bx + ix, top, bz + iz, bx + ix, wallTop, bz + iz, ax + ix, wallTop, az + iz);
+          for (let r = 0; r < 4; r++) { N.push(-nx, 0.001, -nz); C.push(col.r * 0.82, col.g * 0.82, col.b * 0.82); B.push(seed, kindIdx, H, 0); }
+          UV.push(u, H, u + L, H, u + L, H + par, u, H + par);
+          I.push(v1, v1 + 1, v1 + 2, v1, v1 + 2, v1 + 3);
+          // albardilla: tapa del peto
+          const v2 = P.length / 3;
+          P.push(ax, wallTop, az, bx, wallTop, bz, bx + ix, wallTop, bz + iz, ax + ix, wallTop, az + iz);
+          for (let r = 0; r < 4; r++) { N.push(0, 1, 0); C.push(0.8, 0.79, 0.76); B.push(seed, kindIdx, H, 4); }
+          UV.push(u, H + par, u + L, H + par, u + L, H + par, u, H + par);
+          I.push(v2, v2 + 2, v2 + 1, v2, v2 + 3, v2 + 2, v2, v2 + 1, v2 + 2, v2, v2 + 2, v2 + 3);
+        }
         u += L;
       }
       // cubierta
@@ -550,7 +568,7 @@ export class World {
       }
     }
     // las normales de pared se escribieron hacia dentro: se invierten para todo el lote
-    for (let q = 0; q < N.length; q += 3) if (N[q + 1] === 0) { N[q] = -N[q]; N[q + 2] = -N[q + 2]; }
+    for (let q = 0; q < N.length; q += 3) { if (N[q + 1] === 0) { N[q] = -N[q]; N[q + 2] = -N[q + 2]; } else if (N[q + 1] === 0.001) N[q + 1] = 0; }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
@@ -560,6 +578,48 @@ export class World {
     g.setIndex(I);
     g.computeBoundingSphere();
     return g;
+  }
+
+  // azoteas con vida: casetón de escalera, depósitos, aires acondicionados, antenas y termos solares
+  roofProps(list, k, add) {
+    if (!this.roofGeos) this.roofGeos = makeRoofGeos();
+    const T = this.T, rnd = mulberry(k * 977 + 3), items = [[], [], [], [], []];
+    for (const b of list) {
+      const p = b.p, n = p.length / 2;
+      if (n < 3 || b.h < 4.5 || (b.roof && n === 4) || b.kind === 'church') continue;
+      const bb = b.bbox, w = bb[2] - bb[0], dpt = bb[3] - bb[1];
+      if (w < 5 || dpt < 5) continue;
+      let base = Infinity; for (let q = 0; q < n; q++) base = Math.min(base, T.heightAt(p[q * 2], p[q * 2 + 1]));
+      if (base < -0.3) base = Math.max(base, 0.4);
+      const top = base + b.h, area = w * dpt;
+      const ind = b.kind === 'industrial';
+      const inside = (x, z, r) => pointInPoly(x, z, p) && pointInPoly(x + r, z, p) && pointInPoly(x - r, z, p) && pointInPoly(x, z + r, p) && pointInPoly(x, z - r, p);
+      const tryPut = (type, r, ang) => {
+        for (let t = 0; t < 6; t++) {
+          const x = bb[0] + r + rnd() * (w - 2 * r), z = bb[1] + r + rnd() * (dpt - 2 * r);
+          if (inside(x, z, r)) { items[type].push([x, top, z, ang ?? rnd() * 6.28, b]); return true; }
+        }
+        return false;
+      };
+      if (ind) { for (let i = 0; i < Math.min(6, area / 300); i++) tryPut(1, 1, 0); continue; }
+      if (b.h >= 8 && area > 90) tryPut(0, 2.2, Math.round(rnd() * 4) * Math.PI / 2);
+      const m = Math.min(12, Math.floor(area / 45) + 1);
+      for (let i = 0; i < m; i++) {
+        const r = rnd();
+        tryPut(r < 0.3 ? 2 : r < 0.6 ? 1 : r < 0.8 ? 4 : 3, 1.2);
+      }
+    }
+    const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
+    items.forEach((arr, type) => {
+      if (!arr.length) return;
+      const m = new THREE.InstancedMesh(this.roofGeos[type], this.roofMat || (this.roofMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })), arr.length);
+      if (type === 0) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(arr.length * 3), 3);
+      arr.forEach(([x, y, z, a, b], i) => {
+        q.setFromAxisAngle(up, a); mat.compose(v.set(x, y, z), q, one); m.setMatrixAt(i, mat);
+        if (type === 0) { const pal = WALL_PALETTES[b.kind] || WALL_PALETTES.apartments; m.setColorAt(i, c.set(pal[Math.floor(((b.i * 2654435761) >>> 0) / 4294967296 * pal.length * 7) % pal.length])); }
+      });
+      m.castShadow = true; m.receiveShadow = true; m.userData.sharedGeo = true; m.computeBoundingSphere(); add(m);
+    });
   }
 
   hipRoof(p, top, seed, kindIdx, H, P, N, C, UV, B, I, rcol = [1, 1, 1], rflag = 0) {
@@ -874,6 +934,23 @@ export class World {
     for (const dk of this.deckGrid.get(this.dkey(x, z)) || []) if (deckHeightAt(dk, x, z) !== null) return 'asphalt';
     return 'dirt';
   }
+}
+
+// ---------------------------------------------------------------- objetos de azotea
+function makeRoofGeos() {
+  const vc = (g, hex) => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+  // 0) casetón de escalera (color de la fachada por instancia), con puerta y remate
+  const cas = mergeGeometries([vc(box(2.6, 2.5, 3.0, 0, 1.25, 0), '#ffffff'), vc(box(0.9, 2.0, 0.04, 0.6, 1.0, 1.52), '#3b3e42'), vc(box(2.8, 0.12, 3.2, 0, 2.56, 0), '#cfcfc9')]);
+  // 1) depósito de agua sobre soporte (o extractor en las naves)
+  const tank = mergeGeometries([vc(new THREE.CylinderGeometry(0.55, 0.55, 1.1, 12).translate(0, 0.85, 0), '#dcdcd6'), vc(box(1.1, 0.3, 1.1, 0, 0.15, 0), '#8a8d90'), vc(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 8).translate(0, 1.45, 0), '#b9bab6')]);
+  // 2) aire acondicionado con rejilla
+  const ac = mergeGeometries([vc(box(0.9, 0.62, 0.34, 0, 0.36, 0), '#d6d8d9'), vc(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 12).rotateX(Math.PI / 2).translate(-0.15, 0.36, 0.175), '#4a4d50'), vc(box(0.9, 0.05, 0.4, 0, 0.025, 0), '#6d7073')]);
+  // 3) antena de televisión
+  const ant = mergeGeometries([vc(new THREE.CylinderGeometry(0.025, 0.03, 3.2, 5).translate(0, 1.6, 0), '#8c8f92'), vc(box(1.2, 0.025, 0.025, 0, 2.9, 0), '#8c8f92'), vc(box(0.8, 0.025, 0.025, 0, 2.55, 0), '#8c8f92'), vc(box(0.025, 0.025, 1.0, 0, 2.2, 0), '#8c8f92'), vc(new THREE.CylinderGeometry(0.32, 0.32, 0.05, 14).rotateX(1.2).translate(0, 1.6, 0.1), '#d0d2d0')]);
+  // 4) termo solar: placa inclinada y depósito horizontal
+  const sol = mergeGeometries([vc(box(1.0, 0.05, 2.0, 0, 0.75, 0).rotateX(-0.6), '#1b2a44'), vc(new THREE.CylinderGeometry(0.25, 0.25, 1.1, 10).rotateZ(Math.PI / 2).translate(0, 1.25, -0.7), '#e2e2de'), vc(box(1.0, 0.04, 0.04, 0, 0.3, 0.8), '#9a9da0'), vc(box(0.04, 1.0, 0.04, 0.45, 0.6, -0.6), '#9a9da0'), vc(box(0.04, 1.0, 0.04, -0.45, 0.6, -0.6), '#9a9da0')]);
+  return [cas, tank, ac, ant, sol];
 }
 
 // ---------------------------------------------------------------- gente de playa

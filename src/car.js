@@ -15,7 +15,7 @@ export const CARS = [
 
 const paintCache = new Map();
 function paint(color) {
-  if (!paintCache.has(color)) paintCache.set(color, new THREE.MeshPhysicalMaterial({ color, metalness: 0.0, roughness: 0.55, clearcoat: 0.55, clearcoatRoughness: 0.04, envMapIntensity: 0.7 }));
+  if (!paintCache.has(color)) paintCache.set(color, new THREE.MeshPhysicalMaterial({ color, metalness: 0.0, roughness: 0.4, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 1.0 }));
   return paintCache.get(color);
 }
 const MAT = {
