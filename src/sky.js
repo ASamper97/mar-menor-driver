@@ -178,13 +178,13 @@ export class SkySystem {
     const ground = new THREE.Color().setRGB(lerp(0.45, 0.04, night), lerp(0.38, 0.04, night), lerp(0.3, 0.06, night));
     this.hemi.color.copy(sky).lerp(new THREE.Color(0.6, 0.63, 0.68), dark * (1 - night));
     this.hemi.groundColor.copy(ground);
-    this.hemi.intensity = lerp(0.19, 0.45, night) * lerp(1, 2.8, dark);
+    this.hemi.intensity = lerp(0.27, 0.45, night) * lerp(1, 2.2, dark);
 
     const hz = new THREE.Color().setRGB(lerp(0.78, 0.05, night), lerp(0.84, 0.07, night), lerp(0.92, 0.13, night));
     hz.lerp(new THREE.Color(0.98, 0.62, 0.42), warm * (1 - night) * 0.55 * (1 - dark));
     hz.lerp(new THREE.Color(0.62, 0.66, 0.7).multiplyScalar(1 - night * 0.85), dark);
     this.scene.fog.color.copy(hz);
-    this.scene.fog.density = lerp(0.00024, 0.0009, dark * 0.6 + G.uRain.value * 0.4) * (1 + night * 0.4);
+    this.scene.fog.density = lerp(0.00042, 0.0011, dark * 0.6 + G.uRain.value * 0.4) * (1 - night * 0.3);
     G.uHorizon.value.copy(hz);
     G.uZenith.value.setRGB(lerp(0.18, 0.01, night), lerp(0.38, 0.02, night), lerp(0.78, 0.06, night)).lerp(new THREE.Color(0.45, 0.48, 0.52).multiplyScalar(1 - night * 0.85), dark);
     this.renderer.toneMappingExposure = lerp(0.9, 1.1, night) * lerp(1, 1.15, dark * (1 - night));
@@ -210,7 +210,7 @@ export class SkySystem {
       const old = this.envRT;
       this.envRT = this.pmrem.fromScene(this.envScene, 0.02);
       this.scene.environment = this.envRT.texture;
-      this.scene.environmentIntensity = lerp(0.25, 0.3, night) * lerp(1, 2.2, dark);
+      this.scene.environmentIntensity = lerp(0.34, 0.3, night) * lerp(1, 1.8, dark);
       old?.dispose();
     }
     return { night, dark, elev };

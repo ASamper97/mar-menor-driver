@@ -13,6 +13,8 @@ import { CARS, Vehicle } from './car.js';
 import { collideCar } from './collide.js';
 import { Debris } from './debris.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 
 // GTAO con normales reconstruidas de la profundidad (sin segundo pase de geometría), a la resolución indicada
 class AOPass extends GTAOPass {
@@ -173,12 +175,17 @@ class Game {
           gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }`,
     });
     this.composer.addPass(this.grade);
+    // suavizado de bordes al final: SMAA en calidades altas, FXAA (más barato) en las demás
+    if (this.q.msaa >= 2) { this.aa = new SMAAPass(size.x, size.y); }
+    else { this.aa = new ShaderPass(FXAAShader); this.aa.uniforms.resolution.value.set(1 / size.x, 1 / size.y); this.aa.fxaa = true; }
+    this.composer.addPass(this.aa);
   }
   resize() {
     this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dyn);
     this.renderer.setSize(innerWidth, innerHeight);
     this.composer?.setSize(innerWidth, innerHeight); this.composer?.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dyn);
+    if (this.aa?.fxaa) { const sz = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.aa.uniforms.resolution.value.set(1 / sz.x, 1 / sz.y); }
     if (this.hud?.bigOpen) this.hud.drawBig();
   }
 
@@ -409,8 +416,8 @@ class Game {
     if (this.fpsAcc > 2) {
       const fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0;
       const old = this.dyn;
-      if (fps < 38 && this.dyn > 0.6) this.dyn = Math.max(0.6, this.dyn - 0.1);
-      else if (fps > 57 && this.dyn < 1) this.dyn = Math.min(1, this.dyn + 0.05);
+      if (fps < 30 && this.dyn > 0.7) this.dyn = Math.max(0.7, this.dyn - 0.1);
+      else if (fps > 50 && this.dyn < 1) this.dyn = Math.min(1, this.dyn + 0.05);
       if (old !== this.dyn) this.resize();
       $('fps').textContent = `${Math.round(fps)} fps`;
     }

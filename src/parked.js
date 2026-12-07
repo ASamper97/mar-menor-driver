@@ -2,7 +2,8 @@
 // (y en las de doble sentido muy anchas). Son estáticos, se dibujan por trozo con mallas instanciadas
 // y chocan como obstáculos.
 import * as THREE from 'three';
-import { buildModel } from './fleet.js';
+import { buildModel, KINDS as FK } from './fleet.js';
+import { carTexture, WHITE_UV, paintMask } from './carbody.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DRIVABLE } from './data.js';
 import { mulberry } from './sky.js';
@@ -15,8 +16,10 @@ export class ParkedCars {
   constructor() {
     this.models = {};
     // una sola malla por modelo: la pintura toma el color de la instancia, el resto (cristales, ruedas) su propio color
-    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.1 });
-    this.mat.onBeforeCompile = (sh) => {
+    this.mats = {};
+    const mk = (style) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: carTexture(style).map, roughness: 0.42, metalness: 0.1 }); m.onBeforeCompile = onb; m.customProgramCacheKey = () => 'parked3'; return m; };
+    const onb = (sh) => {
+      paintMask(sh);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPaint;')
         .replace('#include <color_vertex>', `#if defined( USE_COLOR_ALPHA )
             vColor = vec4( 1.0 );
@@ -30,7 +33,6 @@ export class ParkedCars {
             vColor.xyz = mix(vColor.xyz, vColor.xyz * instanceColor.xyz, aPaint);
           #endif`);
     };
-    this.mat.customProgramCacheKey = () => 'parked1';
     for (const k of new Set(KINDS)) {
       const m = buildModel(k, true);
       const paint = m.paint.index ? m.paint.toNonIndexed() : m.paint.clone();
@@ -39,7 +41,9 @@ export class ParkedCars {
       paint.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(n0).fill(1), 1));
       const rest = m.rest.clone(); rest.deleteAttribute('aEmit');
       rest.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(n1), 1));
+      { const a = new Float32Array(n1 * 2); for (let i = 0; i < n1; i++) { a[i * 2] = WHITE_UV[0]; a[i * 2 + 1] = WHITE_UV[1]; } rest.setAttribute('uv', new THREE.BufferAttribute(a, 2)); }
       this.models[k] = mergeGeometries([paint, rest]);
+      this.mats[k] = mk(FK[k].style);
     }
   }
 
@@ -125,7 +129,7 @@ export class ParkedCars {
     const rnd = mulberry(k * 31 + 5);
     for (const kind in by) {
       const arr = by[kind];
-      const a = new THREE.InstancedMesh(this.models[kind], this.mat, arr.length);
+      const a = new THREE.InstancedMesh(this.models[kind], this.mats[kind], arr.length);
       a.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(arr.length * 3), 3);
       arr.forEach(([x, z, h], i) => {
         q.setFromAxisAngle(up, h); m.compose(v.set(x, hAt(x, z), z), q, one);
