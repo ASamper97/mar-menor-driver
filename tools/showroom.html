@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Showroom</title>
+<style>body{margin:0;background:#888}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/examples/jsm/"}}</script></head><body>
+<script type="module">
+import * as THREE from 'three';
+import { CARS, buildCarMesh, buildLiteCar } from '../src/car.js';
+import { Fleet } from '../src/fleet.js';
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x9fb4c8);
+{ const es = new THREE.Scene(); const sg = new THREE.SphereGeometry(10, 32, 16); const c = []; const p = sg.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 10; const col = y > 0 ? new THREE.Color(0x9cc4ee).lerp(new THREE.Color(0xdde8f2), 1 - y) : new THREE.Color(0x4a4238); c.push(col.r, col.g, col.b); }
+  sg.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); es.add(new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  sc.environment = new THREE.PMREMGenerator(r).fromScene(es).texture; }
+const sun = new THREE.DirectionalLight(0xffffff, 2.5); sun.position.set(10, 15, 8); sun.castShadow = true; sc.add(sun, new THREE.HemisphereLight(0xcfe0ff, 0x554433, 0.6));
+sun.shadow.camera.left = -20; sun.shadow.camera.right = 20; sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
+const gr = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: 0x6d6a66 })); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; sc.add(gr);
+const mode = new URLSearchParams(location.search).get('m') || 'full';
+const ms = []; CARS.forEach((s, i) => { const m = mode === 'lite' ? buildLiteCar(s, s.color) : buildCarMesh(s); m.position.set((i - 2.5) * 3, 0, 0); sc.add(m); ms.push(m); });
+window.solo = i => ms.forEach((m, k) => { m.visible = i < 0 || k === i; m.position.x = i < 0 ? (k - 2.5) * 3 : 0; });
+if (mode === 'fleet') {
+  ms.forEach(m => m.visible = false);
+  const f = new Fleet(sc, 20); f.begin(); const kinds = ['hatch', 'sedan', 'suv', 'van', 'bus', 'moto', 'bike'], cols = ['#c0392b', '#ecf0f1', '#2c3e50', '#7f8c8d', '#f1c40f', '#2980b9', '#27ae60'];
+  kinds.forEach((k, i) => f.add(k, new THREE.Matrix4().makeTranslation((i - 3) * 3.4, 0, 0), new THREE.Color(cols[i]))); f.end();
+}
+const cam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 200);
+window.view = (az, el, d, tx = 0) => { cam.position.set(tx + d * Math.sin(az) * Math.cos(el), d * Math.sin(el) + 0.8, d * Math.cos(az) * Math.cos(el)); cam.lookAt(tx, 0.8, 0); r.render(sc, cam); };
+view(0.6, 0.2, 22); window.ready = true; window.sc = sc;
+</script></body></html>

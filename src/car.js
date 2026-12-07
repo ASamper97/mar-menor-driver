@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G } from './sky.js';
+import { carBody, splitGroups } from './carbody.js';
 
 export const CARS = [
   { id: 'calima', name: 'Calima', desc: 'Compacto ágil, ideal para el casco de Cartagena', color: '#a8140f', style: 'hatch', L: 4.05, W: 1.78, belt: 0.98, roof: 1.48, wb: 2.55, power: 0.9, top: 52, drive: 'fwd', mass: 1150 },
@@ -18,7 +19,7 @@ function paint(color) {
   return paintCache.get(color);
 }
 const MAT = {
-  glass: new THREE.MeshPhysicalMaterial({ color: 0x0d1418, metalness: 0.1, roughness: 0.12, transparent: true, opacity: 0.85 }),
+  glass: new THREE.MeshPhysicalMaterial({ color: 0x0a0f13, metalness: 0.25, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03 }),
   trim: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.55 }),
   chrome: new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 1, roughness: 0.15 }),
   tire: new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.9 }),
@@ -146,16 +147,16 @@ function tint(geo, color) {
   return geo;
 }
 export function buildLiteCar(spec, color) {
-  const M = liteMats(), g = new THREE.Group(), cb = cabin(spec);
+  const M = liteMats(), g = new THREE.Group(), cb = carBody(spec), [pb, gb, tb] = splitGroups(cb.geo);
   const xf = (geo, x, y, z, ry = 0) => { geo = geo.index ? geo.toNonIndexed() : geo; if (geo.attributes.uv) geo.deleteAttribute('uv'); if (ry) geo.rotateY(ry); geo.translate(x, y, z); return geo; };
-  const parts = [tint(loftBody(spec), color), tint(cb.glass.clone(), '#0e1519'),
-    tint(xf(new THREE.BoxGeometry(spec.W * 0.86, 0.16, 0.12), 0, 0.36, spec.L / 2 - 0.02), '#16181b'),
-    tint(xf(new THREE.BoxGeometry(spec.W * 0.86, 0.16, 0.12), 0, 0.38, -spec.L / 2 + 0.02), '#16181b')];
-  if (spec.style !== 'cabrio') { parts.push(tint(cb.roof.clone(), color), tint(cb.pillars.clone(), '#16181b')); }
-  else parts[1].scale(1, 0.4, 1);
+  const parts = [tint(pb, color),
+    tint(xf(new THREE.BoxGeometry(spec.W * 0.84, 0.13, 0.1), 0, 0.33, spec.L / 2 - 0.03), '#16181b'),
+    tint(xf(new THREE.BoxGeometry(spec.W * 0.84, 0.13, 0.1), 0, 0.35, -spec.L / 2 + 0.03), '#16181b')];
+  if (gb) parts.push(tint(gb, '#0c1216'));
+  if (tb) parts.push(tint(tb, '#16181b'));
   g.add(new THREE.Mesh(mergeGeometries(parts), M.body));
   g.children[0].castShadow = true;
-  const R = spec.style === 'suv' || spec.style === 'van' ? 0.37 : 0.33, wg = wheelGeo(R, 0.24), wp = [];
+  const R = cb.R, wg = wheelGeo(R, 0.24), wp = [];
   for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
     wp.push(tint(xf(wg.tire.clone(), sx * (spec.W / 2 - 0.14), R, sz * spec.wb / 2), '#1b1b1b'));
     const d = wg.disc.clone(); if (sx < 0) d.scale(-1, 1, 1); wp.push(tint(xf(d, sx * (spec.W / 2 - 0.14), R, sz * spec.wb / 2), '#9a9da1'));
@@ -163,8 +164,8 @@ export function buildLiteCar(spec, color) {
   g.add(new THREE.Mesh(mergeGeometries(wp), M.wheel));
   const hp = [], tp = [];
   for (const s of [-1, 1]) {
-    hp.push(xf(new THREE.BoxGeometry(0.42, 0.11, 0.08), s * spec.W * 0.33, spec.belt * 0.8, spec.L / 2 - 0.03, s * 0.15));
-    tp.push(xf(new THREE.BoxGeometry(0.36, 0.1, 0.06), s * spec.W * 0.36, spec.belt * 0.86, -spec.L / 2 + 0.03));
+    hp.push(xf(new THREE.BoxGeometry(0.4, 0.1, 0.08), s * spec.W * 0.31, cb.frontH * 0.84, spec.L / 2 - 0.02, s * 0.12));
+    tp.push(xf(new THREE.BoxGeometry(0.34, 0.1, 0.06), s * spec.W * 0.34, cb.rearH * 0.86, -spec.L / 2 + 0.015));
   }
   g.add(new THREE.Mesh(mergeGeometries(hp), M.head), new THREE.Mesh(mergeGeometries(tp), M.tail));
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(spec.W * 1.25, spec.L * 1.15), M.shadow);
@@ -176,45 +177,38 @@ export function buildLiteCar(spec, color) {
 export function buildCarMesh(spec, opts = {}) {
   const color = opts.color || spec.color, lite = !!opts.lite;
   const g = new THREE.Group();
-  const cb = cabin(spec);
   const xform = (geo, x, y, z, ry = 0) => { geo = geo.index ? geo.toNonIndexed() : geo; if (geo.attributes.uv) geo.deleteAttribute('uv'); if (ry) geo.rotateY(ry); geo.translate(x, y, z); return geo; };
-  // carrocería (un solo mesh con el color de pintura)
-  const paintParts = [loftBody(spec).toNonIndexed()];
-  if (spec.style !== 'cabrio') paintParts.push(cb.roof);
-  for (const s of [-1, 1]) paintParts.push(xform(new THREE.BoxGeometry(0.2, 0.12, 0.08), s * (spec.W / 2 + 0.06), spec.belt + 0.08, cb.zA - 0.15));
-  const body = new THREE.Mesh(mergeGeometries(paintParts.map(x => { if (x.attributes.uv) x.deleteAttribute('uv'); return x.index ? x.toNonIndexed() : x; })), paint(color));
+  // carrocería de una pieza con lunas opacas integradas
+  const cb = carBody(spec);
+  const body = new THREE.Mesh(cb.geo, [paint(color), MAT.glass, MAT.trim]);
   body.castShadow = true; body.receiveShadow = true; g.add(body);
-  const glass = new THREE.Mesh(cb.glass, MAT.glass); g.add(glass);
-  if (spec.style === 'cabrio') { glass.scale.set(1, 0.4, 1); glass.position.y = spec.belt * 0.6; }
-  // embellecedores negros: parachoques, rejilla, pilares, asientos
-  const trim = [xform(new THREE.BoxGeometry(spec.W * 0.86, 0.16, 0.12), 0, 0.36, spec.L / 2 - 0.02), xform(new THREE.BoxGeometry(spec.W * 0.86, 0.16, 0.12), 0, 0.38, -spec.L / 2 + 0.02),
-    xform(new THREE.BoxGeometry(spec.W * 0.42, 0.14, 0.05), 0, spec.belt * 0.68, spec.L / 2 + 0.005), xform(new THREE.BoxGeometry(spec.W * 0.8, 0.5, 1.2), 0, spec.belt - 0.15, -0.2)];
-  if (spec.style !== 'cabrio') trim.push(cb.pillars.index ? cb.pillars.toNonIndexed() : cb.pillars);
-  const Rw = spec.style === 'suv' || spec.style === 'van' ? 0.37 : 0.33;
-  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-    const arch = new THREE.TorusGeometry(Rw + 0.07, 0.05, 5, 14, Math.PI).rotateY(Math.PI / 2);
-    trim.push(xform(arch, sx * (spec.W / 2 - 0.02), Rw, sz * spec.wb / 2));
-  }
+  const zA = -spec.L / 2 + cb.cabinT[1] * spec.L;
+  // retrovisores, paragolpes, rejilla
+  const mir = [];
+  for (const s of [-1, 1]) mir.push(xform(new THREE.BoxGeometry(0.2, 0.12, 0.09), s * (spec.W / 2 + 0.05), spec.belt + 0.06, zA - 0.12));
+  const mm = new THREE.Mesh(mergeGeometries(mir), paint(color)); mm.castShadow = true; g.add(mm);
+  const trim = [xform(new THREE.BoxGeometry(spec.W * 0.84, 0.13, 0.1), 0, 0.33, spec.L / 2 - 0.03), xform(new THREE.BoxGeometry(spec.W * 0.84, 0.13, 0.1), 0, 0.35, -spec.L / 2 + 0.03),
+    xform(new THREE.BoxGeometry(spec.W * 0.4, 0.12, 0.05), 0, cb.frontH * 0.6, spec.L / 2 - 0.005)];
   g.add(new THREE.Mesh(mergeGeometries(trim), MAT.trim));
   if (!lite) {
     const plateTex = plateTexture(opts.plate || randomPlate());
     const plM = new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.4 });
-    for (const s of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.11), plM); p.position.set(0, 0.48, s * (spec.L / 2 + 0.07)); if (s < 0) p.rotation.y = Math.PI; g.add(p); }
+    for (const s of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.11), plM); p.position.set(0, s > 0 ? 0.47 : 0.52, s * (spec.L / 2 + 0.035)); if (s < 0) p.rotation.y = Math.PI; g.add(p); }
   }
   // faros y pilotos
   const hm = headMat(), tm = tailMat();
   const hp = [], tp = [];
   for (const s of [-1, 1]) {
-    hp.push(xform(new THREE.BoxGeometry(0.42, 0.11, 0.08), s * spec.W * 0.33, spec.belt * 0.8, spec.L / 2 - 0.03, s * 0.15));
-    tp.push(xform(new THREE.BoxGeometry(0.36, 0.1, 0.06), s * spec.W * 0.36, spec.belt * 0.86, -spec.L / 2 + 0.03));
+    hp.push(xform(new THREE.BoxGeometry(0.4, 0.1, 0.08), s * spec.W * 0.31, cb.frontH * 0.84, spec.L / 2 - 0.02, s * 0.12));
+    tp.push(xform(new THREE.BoxGeometry(0.34, 0.1, 0.06), s * spec.W * 0.34, cb.rearH * 0.86, -spec.L / 2 + 0.015));
   }
   g.add(new THREE.Mesh(mergeGeometries(hp), hm), new THREE.Mesh(mergeGeometries(tp), tm));
   if (spec.style === 'van' && !lite) {
     const t = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.5), new THREE.MeshStandardMaterial({ map: textTexture('CALDEROS DEL MAR MENOR', '#1a3b6b'), transparent: true }));
-    for (const s of [-1, 1]) { const m = t.clone(); m.position.set(s * (spec.W / 2 + 0.01), 1.0, -0.5); m.rotation.y = s * Math.PI / 2; g.add(m); }
+    for (const s of [-1, 1]) { const m = t.clone(); m.position.set(s * (spec.W / 2 + 0.01), 0.8, -0.1); m.rotation.y = s * Math.PI / 2; g.add(m); }
   }
   // ruedas
-  const R = spec.style === 'suv' || spec.style === 'van' ? 0.37 : 0.33;
+  const R = cb.R;
   const wg = wheelGeo(R, 0.24);
   const wheels = [];
   for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
@@ -256,7 +250,7 @@ function plateTexture(txt) {
 }
 function textTexture(txt, color) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 112; const x = c.getContext('2d');
-  x.fillStyle = color; x.font = 'bold 46px Arial, sans-serif'; x.textAlign = 'center'; x.fillText(txt, 256, 70);
+  x.fillStyle = color; let fs = 46; do { x.font = `bold ${fs}px Arial, sans-serif`; fs -= 2; } while (x.measureText(txt).width > 490 && fs > 12); x.textAlign = 'center'; x.fillText(txt, 256, 70);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 

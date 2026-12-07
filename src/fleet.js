@@ -3,7 +3,8 @@
 // gomas, faros y pilotos, con brillo nocturno).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loftBody, cabin, wheelGeo } from './car.js';
+import { wheelGeo } from './car.js';
+import { carBody, splitGroups } from './carbody.js';
 import { G } from './sky.js';
 
 export const KINDS = {
@@ -37,7 +38,7 @@ function rider(z, lean = 0.25) {
   return { torso, head, legs };
 }
 
-function buildModel(kind) {
+export function buildModel(kind) {
   const s = KINDS[kind];
   const paint = [], rest = [];
   if (kind === 'moto') {
@@ -62,20 +63,21 @@ function buildModel(kind) {
     for (const x of [-1, 1]) { rest.push(colored(box(0.35, 0.18, 0.05, x * 0.9, 0.9, L / 2 + 0.03), '#ffffff', 1)); rest.push(colored(box(0.3, 0.3, 0.05, x * 1.0, 1.0, -L / 2 - 0.03), '#c01010', 2)); }
     rest.push(colored(box(1.6, 0.3, 0.06, 0, 2.95, L / 2 + 0.02), '#ffb000', 1));
   } else {
-    const cb = cabin(s);
-    paint.push(loftBody(s).toNonIndexed());
-    if (s.style !== 'cabrio') paint.push(cb.roof.clone());
-    rest.push(colored(cb.glass.clone(), '#0e1519'));
-    if (cb.pillars) rest.push(colored(cb.pillars.clone(), '#16181b'));
-    rest.push(colored(box(s.W * 0.86, 0.16, 0.12, 0, 0.36, s.L / 2 - 0.02), '#16181b'), colored(box(s.W * 0.86, 0.16, 0.12, 0, 0.38, -s.L / 2 + 0.02), '#16181b'));
-    const R = s.style === 'suv' || s.style === 'van' ? 0.37 : 0.33, wg = wheelGeo(R, 0.24);
+    const cb = carBody(s), [pb, gb, tb] = splitGroups(cb.geo);
+    paint.push(pb);
+    if (gb) rest.push(colored(gb, '#0c1216'));
+    if (tb) rest.push(colored(tb, '#16181b'));
+    const zA = -s.L / 2 + cb.cabinT[1] * s.L;
+    for (const x of [-1, 1]) paint.push(box(0.2, 0.12, 0.09, x * (s.W / 2 + 0.05), s.belt + 0.06, zA - 0.12));
+    rest.push(colored(box(s.W * 0.84, 0.13, 0.1, 0, 0.33, s.L / 2 - 0.03), '#16181b'), colored(box(s.W * 0.84, 0.13, 0.1, 0, 0.35, -s.L / 2 + 0.03), '#16181b'));
+    const R = cb.R, wg = wheelGeo(R, 0.24);
     for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
       rest.push(colored(wg.tire.clone().translate(sx * (s.W / 2 - 0.14), R, sz * s.wb / 2), '#1b1b1b'));
       const d = wg.disc.clone(); if (sx < 0) d.scale(-1, 1, 1); rest.push(colored(d.translate(sx * (s.W / 2 - 0.14), R, sz * s.wb / 2), '#9a9da1'));
     }
     for (const x of [-1, 1]) {
-      rest.push(colored(box(0.42, 0.11, 0.08, x * s.W * 0.33, s.belt * 0.8, s.L / 2 - 0.03), '#ffffff', 1));
-      rest.push(colored(box(0.36, 0.1, 0.06, x * s.W * 0.36, s.belt * 0.86, -s.L / 2 + 0.03), '#c01010', 2));
+      rest.push(colored(box(0.4, 0.1, 0.08, x * s.W * 0.31, cb.frontH * 0.84, s.L / 2 - 0.02), '#ffffff', 1));
+      rest.push(colored(box(0.34, 0.1, 0.06, x * s.W * 0.34, cb.rearH * 0.86, -s.L / 2 + 0.015), '#c01010', 2));
     }
   }
   const pg = mergeGeometries(paint.map(g => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); if (!g.attributes.normal) g.computeVertexNormals(); return g; }));
