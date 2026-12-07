@@ -38,15 +38,16 @@ export function groundMaterial(map, maskMap) {
       diffuseColor.rgb *= 1.0 - side*joint*0.16*(1.0-smoothstep(0.3,0.9,tfw));
       diffuseColor.rgb *= 1.0 - side*(hsh(floor(tq))-0.5)*0.08*(1.0-smoothstep(0.5,1.2,tfw));
       // detalle de suelo sin asfaltar: matas de monte bajo y piedras sobre la ortofoto (que a ras de suelo es borrosa)
-      {
-        float soil = (1.0 - gAsph) * (1.0 - side) * smoothstep(0.02, 0.1, diffuseColor.r - diffuseColor.b) * step(0.4, vWPos.y);
+      float soil = (1.0 - gAsph) * (1.0 - side) * smoothstep(0.02, 0.1, diffuseColor.r - diffuseColor.b) * step(0.4, vWPos.y);
+      if (soil > 0.01) {
         vec2 sq = vWPos.xz; float sfw = length(fwidth(sq));
         float near = 1.0 - smoothstep(0.08, 0.5, sfw);
-        float scrub = smoothstep(0.58, 0.72, fbm3(sq*0.55)) * smoothstep(0.35, 0.6, vnoise(sq*2.1));
-        float stones = step(0.86, hsh(floor(sq*3.0))) * smoothstep(0.35, 0.1, length(fract(sq*3.0) - 0.5));
+        float scrub = smoothstep(0.55, 0.72, vnoise(sq*0.55)*0.7 + dn*0.3) * smoothstep(0.35, 0.6, dn2);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.55,0.62,0.45), scrub*soil*0.75);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*1.25 + 0.04, stones*soil*near*0.6);
-        diffuseColor.rgb *= 1.0 - soil*(vnoise(sq*0.9)-0.5)*0.16;
+        if (near > 0.01) {
+          float stones = step(0.86, hsh(floor(sq*3.0))) * smoothstep(0.35, 0.1, length(fract(sq*3.0) - 0.5));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*1.25 + 0.04, stones*soil*near*0.6);
+        }
       }
       // tipo de orilla (muelle / roca) y pendiente del terreno
       vec4 cst = texture2D(uCoast, (vWPos.xz - uCoastO)/uCoastS);
@@ -309,14 +310,15 @@ export function waterMaterial(sdTex, terrain) {
         // cada componente se apaga con la distancia según su frecuencia (evita el muaré en el horizonte)
         float fa = 1.0 - smoothstep(400., 1500., dist), fb = 1.0 - smoothstep(250., 900., dist), fc = 1.0 - smoothstep(150., 600., dist), fd = 1.0 - smoothstep(70., 280., dist);
         // fase deformada y amplitud por zonas: rompe el patrón de bandas regulares que se veía desde lejos
-        vec2 pw = p + vec2(vnoise(p*0.017), vnoise(p*0.017+17.3))*55.0 + vec2(vnoise(p*0.004+3.1), vnoise(p*0.004+8.7))*120.0;
-        float amp = 0.35 + 1.0*vnoise(p*0.006 + t*0.01)*vnoise(p*0.013+4.0);
+        float wn = vnoise(p*0.006 + 3.1);
+        vec2 pw = p + vec2(wn, vnoise(p*0.017+17.3))*90.0;
+        float amp = 0.3 + 1.1*wn*wn;
         vec2 g = (wv(pw, normalize(vec2(0.8,0.6)), 0.21, 1.3, t)*0.3*fa + wv(pw, normalize(vec2(-0.3,1.0)), 0.37, 1.9, t)*0.2*fb)*amp
                + wv(pw, normalize(vec2(0.9,-0.4)), 0.73, 2.6, t)*0.12*fc + wv(p, normalize(vec2(-0.7,-0.7)), 1.6, 3.9, t)*0.05*fd;
         vec2 nn = vec2(vnoise(p*0.6+t*0.35)-0.5, vnoise(p*0.6+31.-t*0.3)-0.5)*0.35*fc + vec2(vnoise(p*2.7-t*0.8)-0.5, vnoise(p*2.7+11.+t*0.7)-0.5)*0.18*fd;
         g = (g*calm + nn*(0.6+uRain*0.8));
         // a lo lejos, rugosidad media en lugar de detalle
-        g += (vec2(vnoise(p*0.02+t*0.02)-0.5, vnoise(p*0.02+5.)-0.5)*0.07 + vec2(vnoise(p*0.07-t*0.05)-0.5, vnoise(p*0.07+9.)-0.5)*0.05)*(1.0-fb);
+        if (fb < 0.99) g += (vec2(vnoise(p*0.02+t*0.02)-0.5, vnoise(p*0.02+5.)-0.5)*0.07 + vec2(vnoise(p*0.07-t*0.05)-0.5, vnoise(p*0.07+9.)-0.5)*0.05)*(1.0-fb);
         vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
         vec3 V = normalize(uCamPos - vW);
         vec3 R = reflect(-V, N);
@@ -346,12 +348,14 @@ export function waterMaterial(sdTex, terrain) {
         vec3 md = normalize(vec3(-uSunDir.x*0.8+0.2, abs(uSunDir.y)*0.9+0.25, -uSunDir.z));
         col += vec3(0.7,0.8,1.0) * (pow(max(dot(R, md),0.), 1500.0) * 1.2 + pow(max(dot(R, md),0.), 60.0)*0.06) * uNight;
         // espuma en la orilla
-        float fo = smoothstep(-5.0, -0.5, sd) * (0.5 + 0.5*sin(t*1.6 - sd*1.3 + vnoise(p*0.3)*4.0));
-        fo *= smoothstep(0.35, 0.75, vnoise(p*1.8 + vec2(t*0.4, 0.)));
-        // en la roca la ola rompe: espuma más ancha e irregular; junto al muelle solo un chapoteo fino
-        float foRock = smoothstep(-7.0, -0.8, sd) * smoothstep(0.3, 0.7, vnoise(p*0.9 + vec2(t*0.6, -t*0.3))) * (0.6 + 0.4*sin(t*1.1 - sd*0.8 + vnoise(p*0.2)*5.0));
-        float foQuay = smoothstep(-1.6, -0.4, sd) * smoothstep(0.45, 0.8, vnoise(p*3.0 + vec2(t*0.5, 0.)));
-        fo = mix(mix(fo, foRock, rocky), foQuay*0.35, quay);
+        float fo = 0.0;
+        if (sd > -7.0) {
+          fo = smoothstep(-5.0, -0.5, sd) * (0.5 + 0.5*sin(t*1.6 - sd*1.3 + vnoise(p*0.3)*4.0));
+          fo *= smoothstep(0.35, 0.75, vnoise(p*1.8 + vec2(t*0.4, 0.)));
+          // en la roca la ola rompe: espuma más ancha e irregular; junto al muelle solo un chapoteo fino
+          if (rocky > 0.01) fo = mix(fo, smoothstep(-7.0, -0.8, sd) * smoothstep(0.3, 0.7, vnoise(p*0.9 + vec2(t*0.6, -t*0.3))) * (0.6 + 0.4*sin(t*1.1 - sd*0.8)), rocky);
+          if (quay > 0.01) fo = mix(fo, smoothstep(-1.6, -0.4, sd) * smoothstep(0.45, 0.8, vnoise(p*3.0 + vec2(t*0.5, 0.))) * 0.35, quay);
+        }
         col = mix(col, vec3(0.92,0.95,0.95)*(lightAmt*0.85+0.15), fo*0.75*(1.0-lagoon*0.6));
         float alpha = mix(mix(0.55, 0.97, smoothstep(0.0, 1.6, depth)), 0.97, quay);
         gl_FragColor = vec4(col, alpha);
