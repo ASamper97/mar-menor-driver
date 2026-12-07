@@ -208,6 +208,13 @@ export class World {
   update(camPos, dt, budgetMs = 7) {
     this.center.copy(camPos);
     const d = this.d;
+    // coches aparcados: solo los trozos cercanos (son muchos)
+    const pd = this.q.parkDist || 320;
+    for (const c of this.chunks.values()) if (c.parkedMeshes) {
+      const dx = Math.max(c.x0 - camPos.x, 0, camPos.x - c.x0 - CHUNK), dz = Math.max(c.z0 - camPos.z, 0, camPos.z - c.z0 - CHUNK);
+      const vis = Math.hypot(dx, dz) < pd, sh = Math.hypot(dx, dz) < 60;
+      for (const m of c.parkedMeshes) { m.visible = vis; m.castShadow = sh; }
+    }
     const ci = Math.floor((camPos.x - d.X0) / CHUNK), cj = Math.floor((camPos.z - d.Z0) / CHUNK);
     const R = this.q.radius;
     const want = new Map();
@@ -327,7 +334,7 @@ export class World {
       this.vegetation(k, add);
       this.lamps(k, add);
       c.knock = this.street.build(this.d.signsBy[k], this.d.propsBy[k], { heightAt: hAt }, add);
-      c.parkedObs = this.parked.build(d, k, x0, z0, CHUNK, hAt, add);
+      const pk = this.parked.build(d, k, x0, z0, CHUNK, hAt, add); c.parkedObs = pk.obs; c.parkedMeshes = pk.meshes;
       this.beachProps(x0, z0, k, add);
     }
     return c;

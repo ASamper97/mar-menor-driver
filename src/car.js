@@ -113,14 +113,14 @@ function pillarFrom(a, b) {
   g.applyMatrix4(m); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); g.deleteAttribute('uv'); return g;
 }
 
-export function wheelGeo(R, w) {
+export function wheelGeo(R, w, seg = 24) {
   const pts = [];
   const r0 = R * 0.62;
   pts.push(new THREE.Vector2(r0, -w / 2));
   for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + i / 6 * Math.PI; pts.push(new THREE.Vector2(R - 0.05 + Math.cos(a) * 0.05, Math.sin(a) * (w / 2 - 0.02) * 1.0 + 0)); }
   pts.push(new THREE.Vector2(r0, w / 2));
-  const tire = new THREE.LatheGeometry(pts, 24).rotateZ(Math.PI / 2);
-  const disc = new THREE.CylinderGeometry(r0, r0, 0.04, 20).rotateZ(Math.PI / 2).translate(w / 2 - 0.05, 0, 0);
+  const tire = new THREE.LatheGeometry(pts, seg).rotateZ(Math.PI / 2);
+  const disc = new THREE.CylinderGeometry(r0, r0, 0.04, Math.max(10, seg - 4)).rotateZ(Math.PI / 2).translate(w / 2 - 0.05, 0, 0);
   const spokes = [];
   for (let i = 0; i < 5; i++) { const s = new THREE.BoxGeometry(0.05, r0 * 1.9, 0.07).translate(w / 2 - 0.02, 0, 0); s.rotateX(i / 5 * Math.PI); spokes.push(s); }
   const hub = new THREE.CylinderGeometry(0.06, 0.06, 0.06, 10).rotateZ(Math.PI / 2).translate(w / 2, 0, 0);

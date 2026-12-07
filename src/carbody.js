@@ -20,13 +20,13 @@ function smoothInterp(pts, t) {
   return pts[pts.length - 1][1];
 }
 
-export function carBody(spec) {
+export function carBody(spec, S = 64) {
   const { L, W, belt, wb } = spec;
   const roof = spec.style === 'cabrio' ? belt + 0.32 : spec.roof;
   const prof = (PROFILES[spec.style] || PROFILES.hatch).map(([t, k, f]) => [t, (k === 'b' ? belt : roof) * f]);
   const R = spec.style === 'suv' || spec.style === 'van' ? 0.37 : 0.33;
   const axles = [wb / 2, -wb / 2];
-  const S = 64, K = 10; // secciones y puntos por media sección
+  const K = 10; // puntos por media sección (S: secciones a lo largo)
   const top = t => smoothInterp(prof, t);
   const beltAt = t => Math.min(top(t), belt * (0.97 + 0.03 * Math.sin(t * Math.PI)));
   const pos = [], tsec = [];

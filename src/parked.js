@@ -15,7 +15,7 @@ export class ParkedCars {
     this.models = {};
     this.paintMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.1 });
     this.restMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1 });
-    for (const k of new Set(KINDS)) this.models[k] = buildModel(k);
+    for (const k of new Set(KINDS)) this.models[k] = buildModel(k, true);
   }
 
   // huecos de un trozo: [x, z, rumbo, tipo]
@@ -92,7 +92,8 @@ export class ParkedCars {
 
   build(d, k, x0, z0, size, hAt, add) {
     const list = this.slots(d, k, x0, z0, size, hAt);
-    if (!list.length) return [];
+    if (!list.length) return { obs: [], meshes: [] };
+    const meshes = [];
     const by = {};
     for (const s of list) (by[s[3]] ||= []).push(s);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
@@ -105,7 +106,7 @@ export class ParkedCars {
         q.setFromAxisAngle(up, h); m.compose(v.set(x, hAt(x, z), z), q, one);
         a.setMatrixAt(i, m); b.setMatrixAt(i, m); a.setColorAt(i, c.set(PALETTE[Math.floor(rnd() * PALETTE.length)]));
       });
-      for (const o of [a, b]) { o.userData.sharedGeo = true; o.castShadow = true; o.receiveShadow = true; o.computeBoundingSphere(); add(o); }
+      for (const o of [a, b]) { o.userData.sharedGeo = true; o.castShadow = true; o.receiveShadow = true; o.computeBoundingSphere(); add(o); meshes.push(o); }
     }
     // obstáculos: tres círculos por coche
     const obs = [];
@@ -113,7 +114,7 @@ export class ParkedCars {
       const fx = Math.sin(h), fz = Math.cos(h), o = LEN[kind] / 2 - 0.9;
       obs.push([x + fx * o, z + fz * o, 0.9], [x, z, 0.9], [x - fx * o, z - fz * o, 0.9]);
     }
-    return obs;
+    return { obs, meshes };
   }
 }
 

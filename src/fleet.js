@@ -38,7 +38,8 @@ function rider(z, lean = 0.25) {
   return { torso, head, legs };
 }
 
-export function buildModel(kind) {
+// lo: versión ligera (unos 700 triángulos) para los coches aparcados
+export function buildModel(kind, lo = false) {
   const s = KINDS[kind];
   const paint = [], rest = [];
   if (kind === 'moto') {
@@ -63,17 +64,22 @@ export function buildModel(kind) {
     for (const x of [-1, 1]) { rest.push(colored(box(0.35, 0.18, 0.05, x * 0.9, 0.9, L / 2 + 0.03), '#ffffff', 1)); rest.push(colored(box(0.3, 0.3, 0.05, x * 1.0, 1.0, -L / 2 - 0.03), '#c01010', 2)); }
     rest.push(colored(box(1.6, 0.3, 0.06, 0, 2.95, L / 2 + 0.02), '#ffb000', 1));
   } else {
-    const cb = carBody(s), [pb, gb, tb] = splitGroups(cb.geo);
+    const cb = carBody(s, lo ? 14 : 30), [pb, gb, tb] = splitGroups(cb.geo);
     paint.push(pb);
     if (gb) rest.push(colored(gb, '#0c1216'));
     if (tb) rest.push(colored(tb, '#16181b'));
     const zA = -s.L / 2 + cb.cabinT[1] * s.L;
-    for (const x of [-1, 1]) paint.push(box(0.2, 0.12, 0.09, x * (s.W / 2 + 0.05), s.belt + 0.06, zA - 0.12));
+    if (!lo) for (const x of [-1, 1]) paint.push(box(0.2, 0.12, 0.09, x * (s.W / 2 + 0.05), s.belt + 0.06, zA - 0.12));
     rest.push(colored(box(s.W * 0.84, 0.13, 0.1, 0, 0.33, s.L / 2 - 0.03), '#16181b'), colored(box(s.W * 0.84, 0.13, 0.1, 0, 0.35, -s.L / 2 + 0.03), '#16181b'));
-    const R = cb.R, wg = wheelGeo(R, 0.24);
-    for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-      rest.push(colored(wg.tire.clone().translate(sx * (s.W / 2 - 0.14), R, sz * s.wb / 2), '#1b1b1b'));
-      const d = wg.disc.clone(); if (sx < 0) d.scale(-1, 1, 1); rest.push(colored(d.translate(sx * (s.W / 2 - 0.14), R, sz * s.wb / 2), '#9a9da1'));
+    const R = cb.R;
+    if (lo) {
+      for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) rest.push(colored(cyl(R, 0.22, sx * (s.W / 2 - 0.13), R, sz * s.wb / 2, 8), '#1b1b1b'));
+    } else {
+      const wg = wheelGeo(R, 0.24, 14);
+      for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+        rest.push(colored(wg.tire.clone().translate(sx * (s.W / 2 - 0.14), R, sz * s.wb / 2), '#1b1b1b'));
+        const d = wg.disc.clone(); if (sx < 0) d.scale(-1, 1, 1); rest.push(colored(d.translate(sx * (s.W / 2 - 0.14), R, sz * s.wb / 2), '#9a9da1'));
+      }
     }
     for (const x of [-1, 1]) {
       rest.push(colored(box(0.4, 0.1, 0.08, x * s.W * 0.31, cb.frontH * 0.84, s.L / 2 - 0.02), '#ffffff', 1));

@@ -20,16 +20,35 @@ import { missionCatalog, MissionRunner } from './missions.js';
 
 const $ = (id) => document.getElementById(id);
 const QUALITY = {
-  baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, farBuildings: false },
-  media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, farBuildings: true },
-  alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, farBuildings: true },
+  baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, farBuildings: false },
+  media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, parkDist: 280, farBuildings: true },
+  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 75, people: 130, parkDist: 200, farBuildings: true },
+  alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, parkDist: 450, farBuildings: true },
 };
 
 class Game {
   constructor() {
     this.settings = loadSettings();
-    this.q = QUALITY[this.settings.quality] || QUALITY.media;
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
+    // calidad automática: en gráficas integradas, sin bloom ni MSAA y algo menos de gente y coches aparcados
+    let qn = this.settings.quality;
+    if (!QUALITY[qn]) {
+      let gpu = '';
+      try { const gl = r.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ''; } catch { }
+      qn = /Intel|UHD|Iris|Mali|Adreno|PowerVR|Apple GPU|SwiftShader/i.test(gpu) || matchMedia('(pointer: coarse)').matches ? 'equilibrada' : 'media';
+    }
+    this.q = QUALITY[qn];
+    // si la gráfica se reinicia (memoria agotada, controlador colgado), se baja un nivel la calidad para la próxima vez
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      const order = ['alta', 'media', 'equilibrada', 'baja'], k = Math.max(0, order.indexOf(this.q === QUALITY.equilibrada ? 'equilibrada' : this.settings.quality));
+      this.settings.quality = order[Math.min(3, k + 1)]; saveSettings(this.settings);
+      this.state = 'paused';
+      const n = document.createElement('div'); n.className = 'glnote';
+      n.textContent = 'La tarjeta gráfica se ha reiniciado. He bajado la calidad a «' + this.settings.quality + '»: recarga la página para seguir.';
+      n.style.cssText = 'position:fixed;inset:auto 0 40% 0;margin:auto;max-width:520px;padding:16px 20px;background:#0d1b26ee;color:#fff;font:600 16px system-ui;border-radius:10px;text-align:center;z-index:99';
+      document.body.appendChild(n);
+    });
     r.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dynScale());
     r.setSize(innerWidth, innerHeight);
     r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
@@ -387,8 +406,12 @@ class Game {
 function lerpAngle(a, b, t) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
 function frame() { return new Promise(r => requestAnimationFrame(() => r())); }
 function loadSettings() {
-  const def = { quality: 'media', car: 'calima', volume: 0.6, cycle: false };
-  try { return { ...def, ...JSON.parse(localStorage.getItem('mmd-settings') || '{}') }; } catch { return def; }
+  const def = { v: 2, quality: 'auto', car: 'calima', volume: 0.6, cycle: false };
+  try {
+    const s = { ...def, ...JSON.parse(localStorage.getItem('mmd-settings') || '{}') };
+    if (!s.v) { if (s.quality === 'media') s.quality = 'auto'; s.v = 2; } // antes «media» era el valor por defecto
+    return s;
+  } catch { return def; }
 }
 function saveSettings(s) { try { localStorage.setItem('mmd-settings', JSON.stringify(s)); } catch { } }
 
