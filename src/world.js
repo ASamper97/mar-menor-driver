@@ -264,6 +264,17 @@ export class World {
       built++;
     }
     this.pending = jobs.length - built;
+    // tareas diferidas de los trozos cercanos, de la más cercana a la más lejana
+    const withTasks = [...this.chunks.values()].filter(c => c.tasks && c.tasks.length && !c.disposed);
+    if (withTasks.length) {
+      withTasks.sort((a, b) => Math.hypot(a.x0 + CHUNK / 2 - camPos.x, a.z0 + CHUNK / 2 - camPos.z) - Math.hypot(b.x0 + CHUNK / 2 - camPos.x, b.z0 + CHUNK / 2 - camPos.z));
+      let ran = 0;
+      for (const c of withTasks) {
+        while (c.tasks.length && (ran === 0 || performance.now() - t0 < budgetMs)) { c.tasks.shift()(); ran++; }
+        if (performance.now() - t0 >= budgetMs) break;
+      }
+      this.pending += withTasks.reduce((a, c) => a + c.tasks.length, 0);
+    }
     // el agua y el terreno lejano siguen a la cámara
     this.water.position.set(Math.round(camPos.x / 100) * 100, 0, Math.round(camPos.z / 100) * 100);
     // animaciones de elementos singulares
@@ -301,6 +312,7 @@ export class World {
   }
 
   disposeChunk(c, keep) {
+    c.disposed = true; c.tasks = null;
     for (const o of c.objs) {
       if (keep && keep.shared?.includes(o)) continue;
       this.scene.remove(o);
@@ -331,7 +343,6 @@ export class World {
       else {
         const g = this.buildingsGeo(d.buildingsBy[k], lod >= 2);
         if (g) { c.bmesh = add(new THREE.Mesh(g, this.bmat)); c.bmesh.castShadow = lod <= 1; c.bmesh.userData.smallCaster = lod <= 1; c.bmesh.receiveShadow = true; c.bmesh.layers.enable(1); }
-        if (lod === 0) this.roofProps(d.buildingsBy[k], k, add);
       }
     }
     if (lod <= 1) {
@@ -339,22 +350,22 @@ export class World {
       else c.slabs = this.waterAndSlabs(k, add);
     }
     if (lod === 0) {
-      const mg = this.markingsGeo(x0, z0, k);
-      if (mg) add(new THREE.Mesh(mg, this.markMat)).receiveShadow = true;
-      // aceras con bordillo
-      const sw = d.sidewalks ? buildSidewalks(d.sidewalks[`${i},${j}`], this.T, x0, z0, CHUNK) : null;
-      if (sw) {
-        const M = sidewalkMaterials();
-        add(new THREE.Mesh(sw.mesh, M.top)).receiveShadow = true;
-        c.swGrid = sw.grid;
-      }
+      // el detalle de cerca se construye por partes en fotogramas siguientes (evita tirones al conducir)
+      const T = [];
+      T.push(() => { const mg = this.markingsGeo(x0, z0, k); if (mg) add(new THREE.Mesh(mg, this.markMat)).receiveShadow = true; });
+      T.push(() => {
+        const sw = d.sidewalks ? buildSidewalks(d.sidewalks[`${i},${j}`], this.T, x0, z0, CHUNK) : null;
+        if (sw) { add(new THREE.Mesh(sw.mesh, sidewalkMaterials().top)).receiveShadow = true; c.swGrid = sw.grid; }
+      });
       const hAt = (x, z) => this.T.heightAt(x, z) + (c.swGrid && onSidewalk(c.swGrid, x, z) ? CURB : 0);
-      this.vegetation(k, add);
-      this.lamps(k, add);
-      c.knock = this.street.build(this.d.signsBy[k], this.d.propsBy[k], { heightAt: hAt }, add);
-      const pk = this.parked.build(d, k, x0, z0, CHUNK, hAt, add); c.parkedObs = pk.obs; c.parkedMeshes = pk.meshes;
-      this.beachProps(x0, z0, k, add);
-      buildSeafront(this, k, x0, z0, CHUNK, add);
+      T.push(() => this.vegetation(k, add));
+      T.push(() => this.lamps(k, add));
+      T.push(() => { c.knock = this.street.build(this.d.signsBy[k], this.d.propsBy[k], { heightAt: hAt }, add); });
+      T.push(() => { const pk = this.parked.build(d, k, x0, z0, CHUNK, hAt, add); c.parkedObs = pk.obs; c.parkedMeshes = pk.meshes; c._roofVis = undefined; });
+      T.push(() => { this.roofProps(d.buildingsBy[k], k, add); c._roofVis = undefined; c._shadowNear = undefined; });
+      T.push(() => this.beachProps(x0, z0, k, add));
+      T.push(() => buildSeafront(this, k, x0, z0, CHUNK, add));
+      c.tasks = T;
     }
     return c;
   }
