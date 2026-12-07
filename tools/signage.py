@@ -305,6 +305,87 @@ def direction_signs(W):
     return out
 
 
+# ---------------------------------------------------------------- rótulos de comercios y terrazas
+SHOP_KINDS = ['restaurant', 'bar', 'cafe', 'pharmacy', 'supermarket', 'fast_food', 'bakery', 'hotel', 'ice_cream']
+TERRACE = {'restaurant', 'bar', 'cafe', 'ice_cream', 'fast_food'}
+
+
+def shopfronts(W):
+    """Rótulo con el nombre real del local (OSM) sobre la planta baja de la fachada más cercana que da a una
+    calle; toldo y terraza en bares, restaurantes y cafeterías."""
+    R, B = W['roads'], W['buildings']
+    roads = decode(R['p'], R['n']); bl = decode(B['p'], B['n'])
+    kinds = W['roadKinds']
+    G = 16.0
+    egrid, rgrid = defaultdict(list), defaultdict(list)
+    for bi, pts in enumerate(bl):
+        if len(pts) < 3: continue
+        # sentido de giro para saber hacia dónde mira cada arista
+        area = sum(pts[k][0] * pts[(k + 1) % len(pts)][1] - pts[(k + 1) % len(pts)][0] * pts[k][1] for k in range(len(pts))) / 2
+        for k in range(len(pts)):
+            a, b = pts[k], pts[(k + 1) % len(pts)]
+            L = math.hypot(b[0] - a[0], b[1] - a[1])
+            if L < 2.5: continue
+            ex, ez = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+            nx, nz = (ez, -ex) if area > 0 else (-ez, ex)  # normal hacia fuera
+            mx, mz = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+            egrid[(int(mx // G), int(mz // G))].append((a, b, L, ex, ez, nx, nz, bi))
+    for ri, pts in enumerate(roads):
+        if kinds[R['kind'][ri]] in ('motorway', 'trunk', 'motorway_link', 'trunk_link'): continue
+        w = R['w'][ri] / 10
+        for k in range(len(pts) - 1):
+            a, b = pts[k], pts[k + 1]
+            for gx in range(int(min(a[0], b[0]) // G), int(max(a[0], b[0]) // G) + 1):
+                for gz in range(int(min(a[1], b[1]) // G), int(max(a[1], b[1]) // G) + 1):
+                    rgrid[(gx, gz)].append((a, b, w))
+    def road_dist(x, z):
+        best = (1e9, 0)
+        for gx in range(int(x // G) - 1, int(x // G) + 2):
+            for gz in range(int(z // G) - 1, int(z // G) + 2):
+                for a, b, w in rgrid.get((gx, gz), ()):
+                    dx, dz = b[0] - a[0], b[1] - a[1]; L2 = dx * dx + dz * dz or 1
+                    t = max(0, min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2))
+                    d = math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)
+                    if d < best[0]: best = (d, w)
+        return best
+    shops, names, terr, used = [], [], [], defaultdict(float)
+    for x, z, name, kind in W['pois']:
+        if kind not in SHOP_KINDS or not name: continue
+        best = None
+        for gx in range(int(x // G) - 2, int(x // G) + 3):
+            for gz in range(int(z // G) - 2, int(z // G) + 3):
+                for a, b, L, ex, ez, nx, nz, bi in egrid.get((gx, gz), ()):
+                    t = max(0.0, min(L, (x - a[0]) * ex + (z - a[1]) * ez))
+                    qx, qz = a[0] + ex * t, a[1] + ez * t
+                    d = math.hypot(x - qx, z - qz)
+                    if d > 28: continue
+                    # la fachada tiene que dar a una calle a menos de 18 m
+                    rd, rw = road_dist(qx + nx * 4, qz + nz * 4)
+                    if rd > 14: continue
+                    sc = d + rd * 0.4
+                    if best is None or sc < best[0]: best = (sc, a, b, L, ex, ez, nx, nz, t, rd, rw)
+        if not best: continue
+        sc, a, b, L, ex, ez, nx, nz, t, rd, rw = best
+        # ancho del rótulo según el nombre, centrado en el punto de la fachada sin salirse de ella
+        wsign = min(L - 0.6, max(1.6, 0.9 + 0.3 * len(name)), 7.5)
+        if wsign < 1.4: continue
+        t = max(wsign / 2 + 0.3, min(L - wsign / 2 - 0.3, t))
+        key = (round(a[0]), round(a[1]), round(b[0]), round(b[1]))
+        cx, cz = a[0] + ex * t, a[1] + ez * t
+        if any(math.hypot(cx - sx, cz - sz) < wsign * 0.7 for sx, sz, *_ in shops if abs(sx - cx) < 10 and abs(sz - cz) < 10): continue
+        ki = SHOP_KINDS.index(kind)
+        shops.append([round(cx + nx * 0.06, 2), round(cz + nz * 0.06, 2), round(math.atan2(nx, nz), 3), round(wsign, 2), len(names), ki])
+        names.append(name)
+        # terraza: mesas en la acera si hay sitio entre la fachada y la calzada
+        if kind in TERRACE:
+            rd0, rw0 = road_dist(cx + nx * 0.3, cz + nz * 0.3)
+            free = rd0 - rw0 / 2 - 0.9  # metros desde la fachada hasta el bordillo
+            if free >= 2.6:
+                depth = min(free - 0.6, 4.5)
+                terr.append([round(cx, 2), round(cz, 2), round(math.atan2(nx, nz), 3), round(min(wsign + 2, L - 0.5), 2), round(depth, 2), ki])
+    return shops, names, terr
+
+
 def main():
     pbf, wj, out = sys.argv[1:4]
     W = json.load(open(wj, encoding='utf-8'))
@@ -318,8 +399,10 @@ def main():
     print('paneles de autovía', len(panels))
     dirs = direction_signs(W)
     print('flechas de dirección', len(dirs))
+    shops, shopNames, terraces = shopfronts(W)
+    print('rótulos de comercios', len(shops), 'terrazas', len(terraces))
     plates.sort(key=lambda p: (int(p[1] // 500), int(p[0] // 500)))
-    json.dump(dict(plates=plates, plateNames=pnames, panels=panels, dirs=dirs), open(out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    json.dump(dict(plates=plates, plateNames=pnames, panels=panels, dirs=dirs, shops=shops, shopNames=shopNames, shopKinds=SHOP_KINDS, terraces=terraces), open(out, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 
 
 if __name__ == '__main__':

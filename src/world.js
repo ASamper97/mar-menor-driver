@@ -11,6 +11,7 @@ import { buildSeafront } from './seafront.js';
 import { buildMonuments } from './monuments.js';
 import { buildSidewalks, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
 import { Signage } from './signage.js';
+import { Quays } from './harbour.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const URBAN = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified', 'primary_link', 'secondary_link', 'tertiary_link']);
@@ -47,6 +48,7 @@ export class World {
     this.street = new StreetProps();
     this.signage = new Signage(data.signage, data, CHUNK);
     this.street.skipDir = !!data.signage?.dirs;
+    this.quays = new Quays(data.quays, data, CHUNK);
     this.parked = new ParkedCars();
     this.lampMetal = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.6 });
     this.lampHead = new THREE.MeshStandardMaterial({ color: 0xdedede, emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.4 });
@@ -150,10 +152,15 @@ export class World {
   // ---------------------------------------------------------------- agua global
   buildWater() {
     const T = this.T;
-    const data = new Uint8Array(T.snx * T.snz * 2);
-    for (let i = 0; i < T.snx * T.snz; i++) { data[i * 2] = T.sd[i] + 128; data[i * 2 + 1] = T.lagoon[i] * 255; }
-    const tex = new THREE.DataTexture(data, T.snx, T.snz, THREE.RGFormat, THREE.UnsignedByteType);
+    // R distancia a la costa, G Mar Menor, B muelle, A roca/canto (lo usan también el suelo y los muros de muelle)
+    const data = new Uint8Array(T.snx * T.snz * 4);
+    for (let i = 0; i < T.snx * T.snz; i++) {
+      const sh = T.shore[i];
+      data[i * 4] = T.sd[i] + 128; data[i * 4 + 1] = T.lagoon[i] * 255; data[i * 4 + 2] = sh === 1 ? 255 : 0; data[i * 4 + 3] = sh >= 2 ? 255 : 0;
+    }
+    const tex = new THREE.DataTexture(data, T.snx, T.snz, THREE.RGBAFormat, THREE.UnsignedByteType);
     tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+    G.uCoast.value = tex; G.uCoastO.value.set(T.ex0, T.ez0); G.uCoastS.value.set(T.snx * T.ss, T.snz * T.ss);
     this.waterMat = waterMaterial(tex, T);
     for (const k of ['uTime', 'uNight', 'uRain', 'uSunDir', 'uSunColor', 'uZenith', 'uHorizon', 'uCamPos']) this.waterMat.uniforms[k] = G[k];
     const g = new THREE.PlaneGeometry(60000, 60000, 1, 1).rotateX(-Math.PI / 2);
@@ -377,9 +384,11 @@ export class World {
       T.push(() => buildSeafront(this, k, x0, z0, CHUNK, add));
       T.push(() => this.signage.plates(k, { heightAt: hAt }, add));
       T.push(() => this.signage.dirs(k, { heightAt: hAt }, add));
+      T.push(() => this.signage.shops(k, { heightAt: hAt }, add));
       T.push(() => this.signage.panels(k, this.T, add));
+      if (this.quays.has(k)) T.unshift(() => this.quays.build(k, this.T, add, 0));
       c.tasks = T;
-    } else if (lod === 1) c.tasks = [() => this.signage.panels(k, this.T, add)];
+    } else if (lod === 1) c.tasks = [() => this.signage.panels(k, this.T, add), () => this.quays.build(k, this.T, add, 1)];
     return c;
   }
 
@@ -389,7 +398,7 @@ export class World {
     const N = new THREE.Vector3();
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = x0 + i * s, z = z0 + j * s;
-      pos.push(x, T.heightAt(x, z), z); T.normalAt(x, z, N); nor.push(N.x, N.y, N.z); uv.push(i / seg, 1 - j / seg);
+      pos.push(x, T.heightAt(x, z, true), z); T.normalAt(x, z, N); nor.push(N.x, N.y, N.z); uv.push(i / seg, 1 - j / seg);
     }
     for (let j = 0; j < seg; j++) for (let i = 0; i < seg; i++) {
       const a = j * n + i, b = a + 1, c2 = a + n, d2 = c2 + 1;

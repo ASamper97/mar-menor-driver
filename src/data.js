@@ -53,18 +53,20 @@ function bboxOf(p) {
 
 export async function loadWorld(base, progress) {
   let wb = 0, wt = 12.5e6;
-  const [wbytes, meta, elevImg, coastImg, sidewalks, signage] = await Promise.all([
+  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays] = await Promise.all([
     fetchBytes(base + 'data/world.json', (g, t) => { wb = g; if (t) wt = t; progress?.(Math.min(1, wb / wt)); }),
     fetch(base + 'data/terrain.json').then(r => r.json()),
     loadPixels(base + 'data/elevation.png'),
     loadPixels(base + 'data/coast.png'),
     fetch(base + 'data/sidewalks.json').then(r => r.ok ? r.json() : null).catch(() => null),
     fetch(base + 'data/signage.json').then(r => r.ok ? r.json() : null).catch(() => null),
+    loadPixels(base + 'data/shore.png').catch(() => null),
+    fetch(base + 'data/quays.json').then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
   const W = JSON.parse(new TextDecoder().decode(wbytes));
-  const T = decodeTerrain(meta, elevImg, coastImg);
+  const T = decodeTerrain(meta, elevImg, coastImg, shoreImg);
   const world = buildWorld(W, T);
-  world.base = base; world.sidewalks = sidewalks?.chunks || null; world.signage = signage;
+  world.base = base; world.sidewalks = sidewalks?.chunks || null; world.signage = signage; world.quays = quays?.quays || [];
   return world;
 }
 
@@ -78,13 +80,16 @@ async function loadPixels(url) {
   return { w: bm.width, h: bm.height, data: x.getImageData(0, 0, bm.width, bm.height).data };
 }
 
-function decodeTerrain(meta, E, C) {
+function decodeTerrain(meta, E, C, S) {
   const em = meta.elevation, cm = meta.coast;
   const elev = new Int16Array(em.nx * em.nz);
   for (let i = 0; i < elev.length; i++) elev[i] = ((E.data[i * 4] << 8) | E.data[i * 4 + 1]) - 32768;
   const sd = new Int8Array(cm.nx * cm.nz), lagoon = new Uint8Array(cm.nx * cm.nz);
   for (let i = 0; i < sd.length; i++) { sd[i] = C.data[i * 4] - 128; lagoon[i] = C.data[i * 4 + 1] > 127 ? 1 : 0; }
-  return { enx: em.nx, enz: em.nz, ex0: em.x0, ez0: em.z0, es: em.step, snx: cm.nx, snz: cm.nz, ss: cm.step, sq: cm.scale, elev, sd, lagoon };
+  // tipo de orilla (data/shore.png): 0 arena, 1 muelle, 2 roca, 3 canto rodado
+  const shore = new Uint8Array(cm.nx * cm.nz);
+  if (S && S.w === cm.nx && S.h === cm.nz) for (let i = 0; i < shore.length; i++) shore[i] = S.data[i * 4];
+  return { enx: em.nx, enz: em.nz, ex0: em.x0, ez0: em.z0, es: em.step, snx: cm.nx, snz: cm.nz, ss: cm.step, sq: cm.scale, elev, sd, lagoon, shore };
 }
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -112,14 +117,35 @@ export class Terrain {
     if (i < 0 || j < 0 || i >= this.snx || j >= this.snz) return 0;
     return this.lagoon[j * this.snx + i];
   }
-  heightAt(x, z) {
-    const sd = this.sdAt(x, z);
-    if (sd <= 0) return -Math.min(0.25 + -sd * 0.09, 5.5);
+  // peso de muelle (q) y de roca (r) junto a la costa, interpolado entre celdas de 10 m
+  shoreAt(x, z, out = this._sw || (this._sw = { q: 0, r: 0 })) {
+    const fx = (x - this.ex0) / this.ss - 0.5, fz = (z - this.ez0) / this.ss - 0.5;
+    out.q = out.r = 0;
+    if (fx < 0 || fz < 0 || fx >= this.snx - 1 || fz >= this.snz - 1) return out;
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, s = this.shore, n = this.snx;
+    const c0 = s[j * n + i], c1 = s[j * n + i + 1], c2 = s[(j + 1) * n + i], c3 = s[(j + 1) * n + i + 1];
+    if (!(c0 | c1 | c2 | c3)) return out;
+    const add = (c, w) => { if (c === 1) out.q += w; else if (c >= 2) out.r += w; };
+    add(c0, (1 - u) * (1 - v)); add(c1, u * (1 - v)); add(c2, (1 - u) * v); add(c3, u * v);
+    return out;
+  }
+  // render = true: malla visible del terreno. Junto a los muelles se hunde bajo la losa de borde para que la
+  // rampa entre vértices quede detrás de la pared (la física sigue usando la cota del muelle)
+  heightAt(x, z, render = false) {
+    const sd = this.sdAt(x, z), sw = this.shoreAt(x, z);
+    if (sd <= 0) {
+      // arena: fondo suave; roca: cae más rápido; muelle: calado de 3 a 6 m junto a la pared
+      const sand = -Math.min(0.25 + -sd * 0.09, 5.5), rock = -Math.min(0.9 + -sd * 0.22, 7), quay = -Math.min(3.0 + -sd * 0.12, 7);
+      return sand * (1 - sw.q - sw.r) + rock * sw.r + quay * sw.q;
+    }
     const e = Math.max(this.elevAt(x, z), 0.5);
     const beach = 0.12 + sd * 0.06;
     // con el relieve LiDAR (paso de 10 m) la orilla es precisa: la transición es corta
     const a = this.es <= 10 ? 3 : 8, b = this.es <= 10 ? 18 : 50;
-    return beach + (e - beach) * smooth(a, b, sd);
+    const sand = beach + (e - beach) * smooth(a, b, sd);
+    const rock = 0.35 + (e - 0.35) * smooth(0, 7, sd);
+    const quay = render && sd < 5 ? -3.0 : Math.max(e, 1.2);
+    return sand * (1 - sw.q - sw.r) + rock * sw.r + quay * sw.q;
   }
   normalAt(x, z, out) {
     const e = 1.5;

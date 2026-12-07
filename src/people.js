@@ -60,6 +60,15 @@ export class People {
     this.xgrid = new Map();
     (world.d.crossings || []).forEach(([x, z], i) => { const k = Math.floor(x / 20) * 100000 + Math.floor(z / 20); (this.xgrid.get(k) || this.xgrid.set(k, []).get(k)).push([x, z, i]); });
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(); this._v = new THREE.Vector3(); this._s = new THREE.Vector3();
+    // nivel de detalle lejano: tres piezas fijas (piernas, tronco con brazos, cabeza) de ~60 triángulos en total
+    const lo = (geo) => { const m = new THREE.InstancedMesh(geo, mat, max); m.castShadow = true; m.count = 0; m.frustumCulled = false; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); scene.add(m); return m; };
+    const wcol = (g) => { const n = g.attributes.position.count; g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3)); return g; };
+    this.low = {
+      legs: lo(wcol(mergeGeometries([new THREE.BoxGeometry(0.13, 0.86, 0.15).translate(-0.085, 0.45, 0), new THREE.BoxGeometry(0.13, 0.86, 0.15).translate(0.085, 0.45, 0)]))),
+      body: lo(wcol(mergeGeometries([new THREE.CylinderGeometry(0.17, 0.15, 0.56, 6).translate(0, 1.16, 0), new THREE.BoxGeometry(0.1, 0.55, 0.11).translate(-0.235, 1.12, 0), new THREE.BoxGeometry(0.1, 0.55, 0.11).translate(0.235, 1.12, 0)]))),
+      head: lo(wcol(new THREE.SphereGeometry(0.11, 6, 4).translate(0, 1.55, 0))),
+    };
+    this._fr = new THREE.Frustum(); this._pm = new THREE.Matrix4(); this._sp = new THREE.Sphere();
   }
 
   newPerson(kid, old) {
@@ -173,7 +182,11 @@ export class People {
     while (this.list.length > want + 6) this.list.pop();
     for (let t = 0; t < 10 && this.list.length < want; t++) this.spawn(P, want);
     const pf = player.forward, pspd = player.speed;
-    let i = 0;
+    // solo se dibujan los que caen en pantalla; los lejanos, con el modelo simple
+    const cam = window.__game?.camera;
+    if (cam) { cam.updateMatrixWorld(); this._pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this._fr.setFromProjectionMatrix(this._pm); }
+    const cx = cam ? cam.position.x : P.x, cz = cam ? cam.position.z : P.z;
+    let i = 0, li = 0;
     for (const p of this.list) {
       if (i >= this.max) break;
       let moving = 0;
@@ -217,9 +230,21 @@ export class People {
         const ax = p.x - P.x, az = p.z - P.z, l = Math.hypot(ax, az) || 1; p.x += ax / l * 0.5; p.z += az / l * 0.5;
         if (p.mode === 'walk') { p.side = -p.side; p.dodge = 3; }
       }
-      this.pose(p, i++, moving);
+      if (cam && !this._fr.intersectsSphere(this._sp.set(this._v.set(p.x, this.w.groundAt(p.x, p.z) + 0.9, p.z), 1.2))) continue;
+      if (Math.hypot(p.x - cx, p.z - cz) > 55 && p.mode !== 'sit') this.poseLow(p, li++);
+      else this.pose(p, i++, moving);
     }
     for (const k in this.parts) { const m = this.parts[k]; m.count = i; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+    for (const k in this.low) { const m = this.low[k]; m.count = li; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+  }
+
+  poseLow(p, i) {
+    const m = this._m, q = this._q, v = this._v, s = this._s;
+    q.setFromAxisAngle(this._up || (this._up = new THREE.Vector3(0, 1, 0)), p.h);
+    m.compose(v.set(p.x, this.w.groundAt(p.x, p.z), p.z), q, s.set(p.sc * p.wide, p.sc, p.sc * p.wide));
+    this.low.legs.setMatrixAt(i, m); this.low.legs.setColorAt(i, p.skirt ? p.skin : p.pants);
+    this.low.body.setMatrixAt(i, m); this.low.body.setColorAt(i, p.shirt);
+    this.low.head.setMatrixAt(i, m); this.low.head.setColorAt(i, p.skin);
   }
 
   // coloca cada pieza: la marcha con cadera, rodilla, hombro y codo

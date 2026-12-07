@@ -12,6 +12,7 @@ export const G = {            // uniformes compartidos por todos los materiales 
   uZenith: { value: new THREE.Color(0.2, 0.4, 0.8) },
   uHorizon: { value: new THREE.Color(0.7, 0.8, 0.9) },
   uCamPos: { value: new THREE.Vector3() },
+  uCoast: { value: null }, uCoastO: { value: new THREE.Vector2() }, uCoastS: { value: new THREE.Vector2(1, 1) }, // costa (ver World.buildWater)
 };
 
 const lerp = (a, b, t) => a + (b - a) * t;

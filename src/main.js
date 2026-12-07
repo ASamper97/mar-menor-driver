@@ -353,7 +353,7 @@ class Game {
     }
     dist += p.speed * 0.035;
     // evitar que la cámara atraviese edificios
-    const want = new THREE.Vector3(p.pos.x - fx * dist, p.y + height, p.pos.z - fz * dist);
+    const want = (this._camWant || (this._camWant = new THREE.Vector3())).set(p.pos.x - fx * dist, p.y + height, p.pos.z - fz * dist);
     for (let s = 0.25; s <= 1.0001; s += 0.25) {
       const x = p.pos.x - fx * dist * s, z = p.pos.z - fz * dist * s;
       let blocked = false;
@@ -367,11 +367,22 @@ class Game {
     if (this.camMode === 3) { const t = G.uTime.value * 0.2; want.set(p.pos.x + Math.cos(t) * 9, p.y + 1.6, p.pos.z + Math.sin(t) * 9); }
     const k = 1 - Math.exp(-dt * (this.camMode === 3 ? 2 : 10));
     this.camPos.lerp(want, k);
-    this.camLook.lerp(new THREE.Vector3(p.pos.x + p.forward.x * 3, p.y + look, p.pos.z + p.forward.y * 3), 1 - Math.exp(-dt * 14));
+    // anticipación de curvas: el punto de mira se adelanta hacia el lado al que gira el coche
+    const dh = Math.atan2(Math.sin(p.heading - (this._lastH ?? p.heading)), Math.cos(p.heading - (this._lastH ?? p.heading)));
+    this._lastH = p.heading;
+    const yawRate = dt > 0 ? dh / dt : 0;
+    this._lead = (this._lead || 0) + (Math.max(-2.6, Math.min(2.6, yawRate * Math.min(p.speed, 30) * 0.09)) - (this._lead || 0)) * (1 - Math.exp(-dt * 3));
+    const fw = p.forward, ahead = 3 + Math.min(4, p.speed * 0.08), rx = -fw.y, rz = fw.x; // derecha del coche
+    const tgt = this._camTgt || (this._camTgt = new THREE.Vector3());
+    tgt.set(p.pos.x + fw.x * ahead - rx * this._lead, p.y + look, p.pos.z + fw.y * ahead - rz * this._lead);
+    this.camLook.lerp(tgt, 1 - Math.exp(-dt * 14));
     cam.position.copy(this.camPos);
     if (this.shake > 0) { cam.position.x += (Math.random() - 0.5) * this.shake; cam.position.y += (Math.random() - 0.5) * this.shake; this.shake *= Math.exp(-dt * 7); }
     cam.lookAt(this.camLook);
-    cam.fov = 60 + Math.min(18, p.speed * 0.28); cam.updateProjectionMatrix();
+    // el campo de visión se abre con la velocidad, sin saltos al acelerar o frenar de golpe
+    const fovT = 60 + Math.min(16, p.speed * 0.26);
+    this._fov = (this._fov ?? fovT) + (fovT - (this._fov ?? fovT)) * (1 - Math.exp(-dt * 2.5));
+    cam.fov = this._fov; cam.updateProjectionMatrix();
   }
 
   // ---------------------------------------------------------------- bucle
