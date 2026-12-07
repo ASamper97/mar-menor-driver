@@ -18,9 +18,9 @@ import { missionCatalog, MissionRunner } from './missions.js';
 
 const $ = (id) => document.getElementById(id);
 const QUALITY = {
-  baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 12, people: 24, farBuildings: false },
-  media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 18, people: 40, farBuildings: true },
-  alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 34, people: 70, farBuildings: true },
+  baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 30, people: 50, farBuildings: false },
+  media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 60, people: 100, farBuildings: true },
+  alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 100, people: 160, farBuildings: true },
 };
 
 class Game {

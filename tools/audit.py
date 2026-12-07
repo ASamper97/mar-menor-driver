@@ -55,9 +55,10 @@ rep['farolas'] = len(lamps)
 rep['farolas en calzada'] = sum(on_road(x, z, 0.0) for x, z in lamps)
 rep['farolas en edificio'] = sum(in_bld(x, z) for x, z in lamps)
 rep['farolas en el agua'] = sum(water(x, z) for x, z in lamps)
-pb = [g for g, p in zip(bl, proc) if p]
-rep['edificios generados'] = len(pb)
-rep['generados sobre calzada'] = sum(any(roads[i][0].distance(g) < roads[i][1] for i in rt.query(g.buffer(14))) for g in pb)
-ob = [g for g, p in zip(bl, proc) if not p]
+for code, label in ((1, 'generados'), (2, 'del Catastro')):
+    pb = [g for g, p in zip(bl, proc) if p == code]
+    rep['edificios ' + label] = len(pb)
+    rep[label + ' sobre calzada'] = sum(any(roads[i][0].distance(g) < roads[i][1] - 0.05 for i in rt.query(g.buffer(14))) for g in pb)
+ob = [g for g, p in zip(bl, proc) if p == 0]
 rep['edificios OSM sobre calzada (dato de OSM)'] = sum(any(roads[i][0].distance(g) < roads[i][1] * 0.6 for i in rt.query(g.buffer(14))) for g in ob)
 print(json.dumps(rep, ensure_ascii=False, indent=1, default=int))

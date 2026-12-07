@@ -16,7 +16,7 @@ Uso:
 
 Datos © OpenStreetMap contributors (ODbL 1.0). Código MIT.
 """
-import sys, json, gzip, math, struct, random, time
+import sys, os, json, gzip, math, struct, random, time
 from collections import defaultdict
 import numpy as np
 import osmium
@@ -217,6 +217,7 @@ DRIVE_SET = set(DRIVE)
 def rwidth(r):
     """Ancho de calzada en metros. Una vía de sentido único suele ser una de las dos calzadas de una avenida
     con mediana: sin carriles etiquetados se le da un ancho menor, para no invadir la mediana."""
+    if r.get('wfit'): return r['wfit']
     k = r['kind'].replace('_link', '')
     two = {'motorway': 11, 'trunk': 10, 'primary': 9, 'secondary': 8, 'tertiary': 7, 'residential': 6,
            'living_street': 5, 'unclassified': 5.5, 'service': 4, 'road': 5, 'pedestrian': 6, 'footway': 2, 'path': 1.6,
@@ -296,27 +297,56 @@ def load_elev(path):
 
 def main():
     pbf, elvpath, outdir = sys.argv[1], sys.argv[2], sys.argv[3].rstrip('/')
+    opt = dict(a.split('=', 1) for a in sys.argv[4:] if '=' in a)  # catastro=carpeta mdt=carpeta pnoa=carpeta
     random.seed(7)
     log('leyendo elevación')
     ea, elat0, elon0, edlat, edlon = load_elev(elvpath)
 
     # rejilla de salida del relieve en coordenadas del juego, paso 20 m
     from scipy import ndimage
-    ES = 20.0
-    enx, enz = int((X1 - X0) / ES) + 2, int((Z1 - Z0) / ES) + 2
-    gx = X0 + np.arange(enx) * ES
-    gz = Z0 + np.arange(enz) * ES
-    GX, GZ = np.meshgrid(gx, gz)
-    lon = GX / KX + LON0
-    lat = LAT0 - GZ / KZ
-    fi = (lon - elon0) / edlon
-    fj = (elat0 - lat) / edlat
-    elev = ndimage.map_coordinates(ea, [fj, fi], order=1, mode='nearest').astype(np.float32)
-    # suavizado: llanura muy suave (quita ruido del SRTM), monte con detalle
-    smooth = ndimage.gaussian_filter(elev, 2.5)
-    med = ndimage.median_filter(elev, 5)
-    w = np.clip((med - 25) / 40, 0, 1)
-    elev = smooth * (1 - w) + ndimage.gaussian_filter(med, 0.8) * w
+    if opt.get('mdt'):
+        # Modelo Digital del Terreno MDT05 del IGN (obtenido de vuelos LiDAR PNOA), servido por WCS a 10 m en ETRS89 UTM 30N
+        import tifffile, glob
+        from pyproj import Transformer
+        tiles = []
+        for f in glob.glob(os.path.join(opt['mdt'], '*.tif')):
+            pg = tifffile.TiffFile(f).pages[0]
+            sx = pg.tags['ModelPixelScaleTag'].value[0]; tp = pg.tags['ModelTiepointTag'].value
+            tiles.append((tp[3], tp[4], sx, pg.asarray().astype(np.float32)))
+        e0 = min(t[0] for t in tiles); n1 = max(t[1] for t in tiles); st = tiles[0][2]
+        e1 = max(t[0] + t[3].shape[1] * st for t in tiles); n0 = min(t[1] - t[3].shape[0] * st for t in tiles)
+        W_, H_ = int(round((e1 - e0) / st)), int(round((n1 - n0) / st))
+        mos = np.full((H_, W_), np.nan, np.float32)
+        for E_, N_, sx, a in tiles:
+            c0 = int(round((E_ - e0) / st)); r0 = int(round((n1 - N_) / st))
+            mos[r0:r0 + a.shape[0], c0:c0 + a.shape[1]] = a
+        mos[mos < -50] = np.nan
+        mos = np.where(np.isnan(mos), 0, mos)
+        mos = ndimage.gaussian_filter(mos, 1.1)  # quita los escalones de 1 m del servicio
+        ES = 10.0
+        enx, enz = int((X1 - X0) / ES) + 2, int((Z1 - Z0) / ES) + 2
+        GX, GZ = np.meshgrid(X0 + np.arange(enx) * ES, Z0 + np.arange(enz) * ES)
+        lon = GX / KX + LON0; lat = LAT0 - GZ / KZ
+        tr = Transformer.from_crs(4326, 25830, always_xy=True)
+        UE, UN = tr.transform(lon, lat)
+        elev = ndimage.map_coordinates(mos, [(n1 - UN) / st - 0.5, (UE - e0) / st - 0.5], order=1, mode='nearest').astype(np.float32)
+        log('relieve MDT05 del IGN:', enx, 'x', enz, 'a 10 m, máximo', round(float(elev.max()), 1), 'm')
+    else:
+        ES = 20.0
+        enx, enz = int((X1 - X0) / ES) + 2, int((Z1 - Z0) / ES) + 2
+        gx = X0 + np.arange(enx) * ES
+        gz = Z0 + np.arange(enz) * ES
+        GX, GZ = np.meshgrid(gx, gz)
+        lon = GX / KX + LON0
+        lat = LAT0 - GZ / KZ
+        fi = (lon - elon0) / edlon
+        fj = (elat0 - lat) / edlat
+        elev = ndimage.map_coordinates(ea, [fj, fi], order=1, mode='nearest').astype(np.float32)
+        # suavizado: llanura muy suave (quita ruido del SRTM), monte con detalle
+        smooth = ndimage.gaussian_filter(elev, 2.5)
+        med = ndimage.median_filter(elev, 5)
+        w = np.clip((med - 25) / 40, 0, 1)
+        elev = smooth * (1 - w) + ndimage.gaussian_filter(med, 0.8) * w
 
     def elev_fn(x, z):
         i = int(np.clip((x - X0) / ES, 0, enx - 1)); j = int(np.clip((z - Z0) / ES, 0, enz - 1))
@@ -381,6 +411,7 @@ def main():
         return out
 
     roads_out = dict(kind=[], name=[], lanes=[], flags=[], speed=[], n=[], p=[], nodes=[], w=[])
+    exported = []
     node_ids = {}
     for r in h.roads:
         if not any(X0 <= x <= X1 and Z0 <= z <= Z1 for x, z in r['pts']): continue
@@ -390,7 +421,7 @@ def main():
         roads_out['flags'].append(int(r['oneway']) | int(r['bridge']) << 1 | int(r['tunnel']) << 2 |
                                   int(r['ring']) << 3 | int(r['access']) << 4 | (1 << 5 if r['surface'] in ('unpaved', 'dirt', 'gravel', 'ground', 'sand', 'compacted') else 0))
         roads_out['speed'].append(int(r['maxspeed'] or 0))
-        roads_out['w'].append(int(round(rwidth(r) * 10)))
+        roads_out['w'].append(int(round(rwidth(r) * 10))); exported.append(r)
         roads_out['n'].append(len(r['pts']))
         roads_out['p'] += flat_pts(r['pts'])
         for nref in r['nodes']:
@@ -429,12 +460,12 @@ def main():
         return 'generic'
 
     bpolys = []
-    bout = dict(kind=[], h=[], n=[], p=[], roof=[], col=[], name=[], proc=[])
+    bout = dict(kind=[], h=[], n=[], pl=[], roof=[], col=[], name=[], proc=[])
     def color_idx(s):
         return nid(s) if s else 0
     def add_building(pts, height, kind, roof, col, name, proc):
         bout['kind'].append(BK.index(kind)); bout['h'].append(int(round(height * 10)))
-        bout['n'].append(len(pts)); bout['p'] += flat_pts(pts)
+        bout['n'].append(len(pts)); bout['pl'].append(pts)
         bout['roof'].append(roof); bout['col'].append(color_idx(col)); bout['name'].append(nid(name))
         bout['proc'].append(proc)
 
@@ -459,6 +490,63 @@ def main():
         add_building(c, hh, k, roof, b['color'], b['name'], 0)
         bpolys.append(poly)
     log('edificios OSM', len(bout['h']))
+
+    # ------------------------------------------------ edificios del Catastro (plantas reales)
+    covered = None
+    if opt.get('catastro'):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import catastro
+        parts = catastro.load(opt['catastro'], proj)
+        groups = defaultdict(list)
+        for pr in parts:
+            if pr['floors'] <= 0 or len(pr['pts']) < 4: continue
+            try:
+                g = Polygon(pr['pts']).buffer(0)
+            except Exception:
+                continue
+            if g.is_empty or g.area < 8: continue
+            groups[(pr['ref'], pr['floors'])].append((g, pr['use'], pr['year']))
+        cpolys, cinfo = [], []
+        for (ref, fl), lst in groups.items():
+            u = unary_union([g for g, _, _ in lst])
+            for g in (u.geoms if hasattr(u, 'geoms') else [u]):
+                if g.geom_type == 'Polygon' and g.area >= 8:
+                    cpolys.append(g); cinfo.append((fl, lst[0][1], lst[0][2]))
+        # zona cubierta por el Catastro: celdas de 100 m con algún edificio (y sus vecinas)
+        cells = set()
+        for g in cpolys:
+            c = g.centroid; ci, cj = int(c.x // 100), int(c.y // 100)
+            for di in (-1, 0, 1):
+                for dj in (-1, 0, 1): cells.add((ci + di, cj + dj))
+        class _Cov:
+            def contains(self, pt): return (int(pt.x // 100), int(pt.y // 100)) in cells
+        covered = _Cov()
+        ctree = STRtree(cpolys)
+        def overlap(g):
+            a = 0.0
+            for i in ctree.query(g):
+                try: a += g.intersection(cpolys[i]).area
+                except Exception: pass
+            return a
+        keep_idx = [i for i, g in enumerate(bpolys) if not (covered.contains(g.centroid) and overlap(g) > 0.4 * g.area)]
+        removed = len(bpolys) - len(keep_idx)
+        for key in bout: bout[key] = [bout[key][i] for i in keep_idx]
+        bpolys = [bpolys[i] for i in keep_idx]
+        log('edificios OSM sustituidos por el Catastro', removed)
+        for g, (fl, use, year) in zip(cpolys, cinfo):
+            simp = g.simplify(0.2)
+            c = list(simp.exterior.coords)[:-1]
+            if len(c) < 3: continue
+            hh = fl * 3.05 + 0.7
+            if use in ('industrial', 'agriculture'): k = 'industrial' if g.area > 120 else 'small'; hh = max(hh, 4.5 if g.area > 120 else 3.0)
+            elif use in ('retail', 'office'): k = 'commercial'
+            elif use == 'publicServices': k = 'civic'
+            elif fl >= 8: k = 'tower'
+            elif fl <= 2 and g.area < 320: k = 'house'
+            else: k = 'apartments'
+            roof = 1 if (k == 'house' and len(c) == 4 and random.random() < 0.55) else 0
+            add_building(c, hh, k, roof, '', '', 2)
+            bpolys.append(simp)
+        log('edificios del Catastro', len(cpolys))
 
     # ------------------------------------------------ relleno procedural de edificios
     log('relleno procedural')
@@ -498,6 +586,7 @@ def main():
         if not land_p.contains(mid): continue
         in_res = restree is not None and any(res_areas[i].contains(mid) for i in restree.query(mid))
         if r['kind'] in ('tertiary', 'secondary', 'unclassified') and not in_res: continue
+        if covered is not None and covered.contains(mid): continue
         # zonas ya cartografiadas: no rellenar
         if btree is not None and len(btree.query(mid.buffer(70))) >= 8: continue
         if not in_res and r['kind'] == 'residential':
@@ -600,6 +689,28 @@ def main():
             if gp.contains(Point(x, z)):
                 trees.append((x, z, 'pine' if a['cls'] in ('forest', 'scrub') else ('palm' if random.random() < .25 else ''))); k += 1
     log('árboles', len(trees), 'palmeras de paseo', pal)
+    # ---- ancho ajustado a las fachadas: en calles estrechas la calzada no puede invadir los edificios
+    fb = bpolys + taken
+    fbt = STRtree(fb)
+    narrowed = 0
+    for idx, r in enumerate(exported):
+        if r['kind'] not in DRIVE_SET or r['kind'] == 'track': continue
+        w = rwidth(r); L = LineString(r['pts'])
+        if L.length < 2: continue
+        cand = fbt.query(L.buffer(w / 2 + 1.5))
+        if len(cand) == 0: continue
+        ds = []
+        dd = 0.0
+        while dd <= L.length:
+            pt = L.interpolate(dd); m = min(fb[i].distance(pt) for i in cand)
+            if m > 0.6: ds.append(m)
+            dd += 4
+        if not ds: continue
+        ds.sort(); lim = 2 * ds[max(0, int(len(ds) * 0.1) - 1)] - 0.4
+        if lim < w:
+            r['wfit'] = max(3.2, lim); roads_out['w'][idx] = int(round(r['wfit'] * 10)); narrowed += 1
+    log('calles estrechadas para no invadir fachadas', narrowed)
+
     # ---- nada encima de la calzada: se aparta a la acera o se descarta
     drv = [(LineString(r['pts']), rwidth(r) / 2) for r in h.roads if r['kind'] in DRIVE_SET and r['kind'] != 'track' and len(r['pts']) > 1]
     dtree = STRtree([g for g, _ in drv])
@@ -639,7 +750,7 @@ def main():
     log('árboles fuera de la calzada: movidos', moved, 'descartados', dropped)
     # edificios de OSM que pisan el eje de una calzada (marquesinas de gasolineras, pasajes, soportales):
     # se dibujan, pero el coche puede pasar
-    bout['pass'] = [int(any(drv[i][0].intersects(g) for i in dtree.query(g))) for g in bpolys] + [0] * proc
+    bout['pass'] = [int(any(drv[j][0].distance(g) < 1.0 for j in dtree.query(g.buffer(1.0)))) for i, g in enumerate(bpolys)] + [0] * proc
     log('edificios transitables (cruzan una calzada)', sum(bout['pass']))
     TK = ['', 'palm', 'pine']
     tout = dict(p=[], k=[])
@@ -678,9 +789,63 @@ def main():
     def pl(pts): return [[round(x, 1), round(z, 1)] for x, z in pts]
     rails = [dict(k=k, p=flat_pts(pts), n=len(pts)) for pts, k in h.rails]
 
+    # ------------------------------------------------ ortofoto PNOA: suelo real y color de los tejados
+    ortho_index = None
+    if opt.get('pnoa'):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import ortho
+        import shapely
+        unproj = lambda x, z: (LAT0 - z / KZ, x / KX + LON0)
+        O = ortho.Ortho(opt['pnoa'], unproj)
+        allpolys = bpolys + taken
+        assert len(allpolys) == len(bout['h']), (len(allpolys), len(bout['h']))
+        rc = []; tiles_n = 0
+        for i, g in enumerate(allpolys):
+            inner = g.buffer(-0.8)
+            if inner.is_empty: inner = g
+            minx, minz, maxx, maxz = inner.bounds
+            n = 4 if inner.area < 150 else 7
+            xs, zs = np.meshgrid(np.linspace(minx, maxx, n), np.linspace(minz, maxz, n))
+            xs, zs = xs.ravel(), zs.ravel()
+            m = shapely.contains_xy(inner, xs, zs)
+            if not m.any(): c = inner.representative_point(); xs, zs = np.array([c.x]), np.array([c.y])
+            else: xs, zs = xs[m], zs[m]
+            lat, lon = unproj(xs, zs); px, py = ortho.merc_px(lat, lon)
+            cols = []
+            for a, b in zip(px, py):
+                t = O.tile(int(a // 256), int(b // 256))
+                if t is not None: cols.append(t[int(b % 256), int(a % 256)])
+            if not cols: rc.append(0); continue
+            col = np.median(np.array(cols, np.float32), axis=0)
+            r_, g_, b_ = [int(v) for v in col]
+            rc.append((r_ << 16) | (g_ << 8) | b_ | (1 << 24))
+            # teja árabe: tonos rojizos; en casas de cuatro lados, cubierta a cuatro aguas
+            reddish = r_ > g_ * 1.12 and r_ > b_ * 1.25 and r_ > 90
+            if reddish and bout['n'][i] == 4 and BK[bout['kind'][i]] in ('house', 'generic', 'small'): bout['roof'][i] = 1
+            elif not reddish and bout['roof'][i] == 1 and bout['proc'][i] != 0: bout['roof'][i] = 0
+        bout['rc'] = rc
+        log('colores de tejado de la ortofoto', sum(1 for v in rc if v))
+        # atlas del suelo: 8 × 8 trozos de 500 m, 256 píxeles por trozo
+        CH, PER, RES = 500.0, 8, 256
+        nxc, nzc = int(math.ceil((X1 - X0) / CH)), int(math.ceil((Z1 - Z0) / CH))
+        os.makedirs(f'{outdir}/ortho', exist_ok=True)
+        lst = []
+        for aj in range(int(math.ceil(nzc / PER))):
+            for ai in range(int(math.ceil(nxc / PER))):
+                x0a, z0a = X0 + ai * PER * CH, Z0 + aj * PER * CH
+                # solo si hay tierra en el bloque
+                i0, i1 = int((x0a - X0) / 10), int((x0a + PER * CH - X0) / 10); j0, j1 = int((z0a - Z0) / 10), int((z0a + PER * CH - Z0) / 10)
+                blk = sdq[max(0, j0):min(snz, j1), max(0, i0):min(snx, i1)]
+                if blk.size == 0 or (blk > -40).mean() < 0.002: continue
+                img, cov = O.render(x0a, z0a, PER * CH, PER * RES)
+                if img is None or cov < 0.01: continue
+                Image.fromarray(img).save(f'{outdir}/ortho/{ai}_{aj}.jpg', quality=80, optimize=True, progressive=True)
+                lst.append(f'{ai}_{aj}')
+        ortho_index = dict(per=PER, res=RES, list=lst)
+        log('atlas de ortofoto', len(lst))
+    bout['p'] = [v for pts in bout.pop('pl') for v in flat_pts(pts)]
     world = dict(
         format=1,
-        about='Mar Menor Driver. Datos © OpenStreetMap contributors (ODbL 1.0). Relieve: Mapzen Terrain Tiles (AWS Open Data).',
+        about='Mar Menor Driver. Datos © OpenStreetMap contributors (ODbL 1.0). Edificios: © Dirección General del Catastro. Relieve MDT05 y ortofoto PNOA: © Instituto Geográfico Nacional (CC BY 4.0).',
         origin=[LAT0, LON0], bbox=[S, W, N, E], bounds=[[round(X0, 1), round(Z0, 1)], [round(X1, 1), round(Z1, 1)]],
         names=list(names.keys()), roadKinds=ROAD_KINDS, areaClasses=AREA_CLASSES, buildingKinds=BK, treeKinds=TK,
         roads=roads_out, buildings=bout, areas=aout, trees=tout, lamps=lout, rails=rails,
@@ -689,6 +854,7 @@ def main():
         places=[[round(p[0]), round(p[1]), n, k] for p, n, k in h.places],
         peaks=[[round(p[0]), round(p[1]), n, e] for p, n, e in h.peaks],
         pois=[[round(p[0], 1), round(p[1], 1), n, k] for p, n, k in h.pois],
+        ortho=ortho_index,
     )
     s = json.dumps(world, ensure_ascii=False, separators=(',', ':'))
     with open(f'{outdir}/world.json', 'w', encoding='utf-8') as f: f.write(s)

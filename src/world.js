@@ -4,6 +4,7 @@ import { CHUNK, DRIVABLE } from './data.js';
 import { groundMaterial, buildingMaterial, waterMaterial } from './materials.js';
 import { makeTreeGeos, treeMaterial, makeLampGeos, makeWindmill, makeLighthouse, makeSailboat, makeMotorboat, makeParasolGeo } from './props.js';
 import { G, mulberry } from './sky.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const URBAN = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified', 'primary_link', 'secondary_link', 'tertiary_link']);
 const ASPH = { motorway: '#38393b', trunk: '#3a3b3d', primary: '#3c3d3f', secondary: '#3f4042', tertiary: '#424345', residential: '#47484a',
@@ -47,6 +48,7 @@ export class World {
       pool: new THREE.MeshStandardMaterial({ color: 0x3bc3d6, roughness: 0.04, metalness: 0.1, emissive: 0x0a3f48, emissiveIntensity: 0.4, side: THREE.DoubleSide }),
     };
     this.paraGeo = makeParasolGeo();
+    this.beachMats = { skin: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }), towel: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }) };
     this.paraMats = [new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.5 }), new THREE.MeshStandardMaterial({ vertexColors: false, color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide })];
     this.decks = []; // puentes y pantalanes por los que se puede circular
     this.deckGrid = new Map();
@@ -55,6 +57,27 @@ export class World {
     this.buildFar();
     this.buildLandmarks();
     this.center = new THREE.Vector3();
+    this.orthoSet = new Set(data.ortho ? data.ortho.list : []);
+    this.orthoCache = new Map();
+  }
+
+  // ---------------------------------------------------------------- ortofoto PNOA por atlas de 4 km
+  orthoFor(i, j) {
+    const o = this.d.ortho; if (!o) return null;
+    const ai = Math.floor(i / o.per), aj = Math.floor(j / o.per), key = `${ai}_${aj}`;
+    if (!this.orthoSet.has(key)) return null;
+    let e = this.orthoCache.get(key);
+    if (!e) {
+      e = { key, img: null, used: performance.now() };
+      this.orthoCache.set(key, e);
+      fetch(this.d.base + `data/ortho/${key}.jpg`).then(r => r.blob()).then(b => createImageBitmap(b)).then(bm => { e.img = bm; this.orthoReady = true; }).catch(() => { this.orthoSet.delete(key); });
+      if (this.orthoCache.size > 9) {
+        let old = null; for (const v of this.orthoCache.values()) if (v.img && v !== e && (!old || v.used < old.used)) old = v;
+        if (old) { old.img.close?.(); this.orthoCache.delete(old.key); }
+      }
+    }
+    e.used = performance.now();
+    return { key, img: e.img, sx: (i % o.per) * o.res, sy: (j % o.per) * o.res, res: o.res };
   }
 
   // ---------------------------------------------------------------- altura del suelo transitable
@@ -192,6 +215,7 @@ export class World {
     for (const [k, w] of want) {
       const c = this.chunks.get(k);
       if (!c || c.lod !== w.lod) jobs.push(w);
+      else if (c.waitOrtho) { const e = this.orthoCache.get(c.waitOrtho); if (e && e.img) { c.waitOrtho = null; jobs.push({ ...w, refresh: true }); } else if (!this.orthoSet.has(c.waitOrtho)) c.waitOrtho = null; }
     }
     jobs.sort((a, b) => a.dist - b.dist);
     const t0 = performance.now();
@@ -200,6 +224,7 @@ export class World {
       if (built > 0 && performance.now() - t0 > budgetMs) break;
       const k = this.d.key(w.i, w.j);
       const old = this.chunks.get(k);
+      if (w.refresh && old) { this.repaint(old); built++; continue; }
       const c = this.buildChunk(w.i, w.j, w.lod, old);
       if (old) this.disposeChunk(old, c);
       this.chunks.set(k, c);
@@ -224,6 +249,22 @@ export class World {
       b.rotation.y = -a; b.position.y = Math.sin(t * 1.3 + u.ph) * 0.12; b.rotation.z = Math.sin(t * 0.9 + u.ph) * 0.05;
     }
     this.lampHead.emissiveIntensity = G.uNight.value * 3.5;
+    // de noche la playa se vacía
+    const day = G.uNight.value < 0.5 && G.uRain.value < 0.3;
+    this._bt = (this._bt || 0) + 1;
+    if (day !== this._beachDay || this._bt % 60 === 0) { this._beachDay = day; for (const c of this.chunks.values()) for (const o of c.objs) if (o.userData.beach) o.visible = day; }
+  }
+
+  // vuelve a pintar el suelo de un trozo (cuando llega su ortofoto) sin rehacer la geometría
+  repaint(c) {
+    const res = c.lod === 0 ? this.q.texNear : c.lod === 1 ? 256 : 96;
+    const { albedo, mask, maskData } = this.paint(c.i, c.j, res, c.lod);
+    c.waitOrtho = this._lastOrthoWait; c.maskData = maskData; c.maskRes = res >> 1;
+    const m = c.objs[0].material;
+    const ta = new THREE.CanvasTexture(albedo); ta.colorSpace = THREE.SRGBColorSpace; ta.anisotropy = this.maxAniso;
+    const tm = new THREE.CanvasTexture(mask);
+    m.map.dispose(); m.userData.mask.value.dispose();
+    m.map = ta; m.userData.mask.value = tm; m.needsUpdate = true;
   }
 
   disposeChunk(c, keep) {
@@ -241,8 +282,9 @@ export class World {
     const c = { i, j, lod, objs: [], shared: [], x0, z0 };
     const add = (o) => { this.scene.add(o); c.objs.push(o); return o; };
     // terreno
-    const res = lod === 0 ? this.q.texNear : lod === 1 ? 192 : 64;
+    const res = lod === 0 ? this.q.texNear : lod === 1 ? 256 : 96;
     const { albedo, mask, maskData } = this.paint(i, j, res, lod);
+    c.waitOrtho = this._lastOrthoWait;
     c.maskData = maskData; c.maskRes = res >> 1;
     const ta = new THREE.CanvasTexture(albedo); ta.colorSpace = THREE.SRGBColorSpace; ta.anisotropy = this.maxAniso; ta.wrapS = ta.wrapT = THREE.ClampToEdgeWrapping;
     const tm = new THREE.CanvasTexture(mask); tm.wrapS = tm.wrapT = THREE.ClampToEdgeWrapping;
@@ -312,10 +354,14 @@ export class World {
     const a = A.getContext('2d'), m = M.getContext('2d');
     a.setTransform(sc, 0, 0, sc, -x0 * sc, -z0 * sc);
     m.setTransform(sc / 2, 0, 0, sc / 2, -x0 * sc / 2, -z0 * sc / 2);
-    // fondo: tierra mediterránea, más verde en vaguadas, gris en el monte
+    // fondo: ortofoto PNOA si la hay; si no, tierra mediterránea pintada
+    const ort = this.orthoFor(i, j);
+    this._lastOrthoWait = ort && !ort.img ? ort.key : null;
+    const hasOrtho = !!(ort && ort.img);
     a.fillStyle = '#a08c69'; a.fillRect(x0, z0, CHUNK, CHUNK);
+    if (hasOrtho) { a.imageSmoothingQuality = 'high'; a.filter = 'brightness(0.74) saturate(1.15) contrast(1.08)'; a.drawImage(ort.img, ort.sx, ort.sy, ort.res, ort.res, x0, z0, CHUNK, CHUNK); a.filter = 'none'; }
     const rnd = mulberry(k * 7 + 3);
-    if (lod <= 1) {
+    if (lod <= 1 && !hasOrtho) {
       for (let q = 0; q < 60; q++) {
         const x = x0 + rnd() * CHUNK, z = z0 + rnd() * CHUNK, r = 10 + rnd() * 50;
         const g = a.createRadialGradient(x, z, 0, x, z, r);
@@ -328,9 +374,12 @@ export class World {
     const areas = [...d.areasBy[k]].sort((p, q) => AREA_ORDER.indexOf(p.cls) - AREA_ORDER.indexOf(q.cls));
     for (const ar of areas) {
       const fill = AREA_FILL[ar.cls]; if (!fill) continue;
-      a.beginPath(); pathPoly(a, ar.p); for (const h of ar.holes) pathPoly(a, h);
-      a.fillStyle = fill; a.fill('evenodd');
-      if (lod <= 1) this.areaPattern(a, ar, rnd);
+      // con ortofoto solo se repintan las superficies pavimentadas de geometría conocida (nítidas de cerca)
+      if (!hasOrtho || ar.cls === 'pier' || ar.cls === 'plaza' || ar.cls === 'parking' || ar.cls === 'pitch') {
+        a.beginPath(); pathPoly(a, ar.p); for (const h of ar.holes) pathPoly(a, h);
+        a.fillStyle = fill; a.fill('evenodd');
+        if (lod <= 1) this.areaPattern(a, ar, rnd);
+      }
       if (ar.cls === 'beach' || ar.cls === 'sand' || ar.cls === 'bare') { m.beginPath(); pathPoly(m, ar.p); m.fillStyle = '#0000ff'; m.fill(); }
     }
     // calles
@@ -342,7 +391,8 @@ export class World {
     for (const r of roads) {
       if (!URBAN.has(r.kind) || r.unpaved) continue;
       if (!urbanChunk && r.kind !== 'residential' && r.kind !== 'living_street') continue;
-      a.beginPath(); pathLine(a, r.p); a.lineWidth = r.width + 5.6; a.strokeStyle = '#b4a68e'; a.stroke();
+      a.beginPath(); pathLine(a, r.p); a.lineWidth = r.width + 5.6; a.strokeStyle = '#aca08a'; a.stroke();
+      m.beginPath(); pathLine(m, r.p); m.lineWidth = r.width + 5.6; m.strokeStyle = '#000080'; m.stroke();
     }
     if (lod === 0) for (const r of roads) {
       if (!URBAN.has(r.kind) || r.unpaved) continue;
@@ -352,6 +402,7 @@ export class World {
     // caminos y sendas
     for (const r of roads) {
       if (DRIVABLE.has(r.kind) && r.kind !== 'track') continue;
+      if (hasOrtho && r.kind !== 'track' && r.kind !== 'pedestrian') continue; // en la foto ya se ven
       a.beginPath(); pathLine(a, r.p); a.lineWidth = Math.max(r.width, lod ? 3 : 0);
       a.strokeStyle = r.kind === 'cycleway' ? '#8c6a5f' : r.kind === 'track' || r.kind === 'path' ? '#b59d74' : r.kind === 'pedestrian' ? '#cfc0a5' : '#c4b597';
       a.stroke();
@@ -361,7 +412,7 @@ export class World {
     for (const kd of kinds) for (const r of roads) {
       if (r.kind !== kd) continue;
       a.beginPath(); pathLine(a, r.p); a.lineWidth = r.width;
-      a.strokeStyle = r.unpaved ? '#a68f69' : (ASPH[kd.replace('_link', '')] || '#444');
+      a.strokeStyle = r.unpaved ? (hasOrtho ? 'rgba(166,143,105,0.6)' : '#a68f69') : (ASPH[kd.replace('_link', '')] || '#444');
       a.stroke();
       if (!r.unpaved) { m.beginPath(); pathLine(m, r.p); m.lineWidth = r.width; m.strokeStyle = '#ff0000'; m.stroke(); }
     }
@@ -437,6 +488,9 @@ export class World {
       col.set(pal[Math.floor(seed * pal.length * 7) % pal.length]);
       if (b.color) { try { col.set(b.color.split(';')[0]); col.lerp(new THREE.Color(0xe8e2d4), 0.35); } catch { } }
       const roofT = b.roof && n === 4 ? 1 : 0;
+      // color real del tejado (ortofoto PNOA), en lineal
+      let rr = 1, rg = 1, rb = 1, rflag = 0;
+      if (b.rc) { const t = new THREE.Color(((b.rc >> 16) & 255) / 255, ((b.rc >> 8) & 255) / 255, (b.rc & 255) / 255).convertSRGBToLinear(); rr = t.r; rg = t.g; rb = t.b; rflag = 2; }
       let u = 0;
       for (let q = 0; q < n; q++) {
         const a = ccw ? q : n - 1 - q, bq = ccw ? (q + 1) % n : (n - 2 - q + n) % n;
@@ -454,12 +508,12 @@ export class World {
       }
       // cubierta
       if (roofT && !simple) {
-        this.hipRoof(p, top, seed, kindIdx, H, P, N, C, UV, B, I);
+        this.hipRoof(p, top, seed, kindIdx, H, P, N, C, UV, B, I, [rr, rg, rb], rflag);
       } else {
         const contour = []; for (let q = 0; q < n; q++) contour.push(new THREE.Vector2(p[q * 2], p[q * 2 + 1]));
         let tris; try { tris = THREE.ShapeUtils.triangulateShape(contour, []); } catch { tris = []; }
         const v0 = P.length / 3;
-        for (let q = 0; q < n; q++) { P.push(p[q * 2], top, p[q * 2 + 1]); N.push(0, 1, 0); C.push(1, 1, 1); UV.push(0, H); B.push(seed, kindIdx, H, 0); }
+        for (let q = 0; q < n; q++) { P.push(p[q * 2], top, p[q * 2 + 1]); N.push(0, 1, 0); C.push(rr, rg, rb); UV.push(0, H); B.push(seed, kindIdx, H, rflag); }
         for (const t of tris) I.push(v0 + t[0], v0 + t[2], v0 + t[1]);
         // comprobar sentido de la cubierta
         if (tris.length) {
@@ -482,7 +536,7 @@ export class World {
     return g;
   }
 
-  hipRoof(p, top, seed, kindIdx, H, P, N, C, UV, B, I) {
+  hipRoof(p, top, seed, kindIdx, H, P, N, C, UV, B, I, rcol = [1, 1, 1], rflag = 0) {
     // cubierta a cuatro aguas sobre un cuadrilátero
     const pts = [0, 1, 2, 3].map(q => new THREE.Vector3(p[q * 2], top, p[q * 2 + 1]));
     const e0 = pts[0].distanceTo(pts[1]), e1 = pts[1].distanceTo(pts[2]);
@@ -496,7 +550,7 @@ export class World {
       const v0 = P.length / 3;
       const nn = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(cc, a)).normalize();
       if (nn.y < 0) { nn.negate(); [b, cc] = [cc, b]; }
-      for (const v of [a, b, cc]) { P.push(v.x, v.y, v.z); N.push(nn.x, nn.y, nn.z); C.push(1, 1, 1); UV.push(0, H); B.push(seed, kindIdx, H, 1); }
+      for (const v of [a, b, cc]) { P.push(v.x, v.y, v.z); N.push(nn.x, nn.y, nn.z); C.push(rcol[0], rcol[1], rcol[2]); UV.push(0, H); B.push(seed, kindIdx, H, 1 + rflag); }
       I.push(v0, v0 + 1, v0 + 2);
     };
     for (let q = 0; q < 4; q++) {
@@ -664,6 +718,38 @@ export class World {
     });
     pole.computeBoundingSphere(); top.computeBoundingSphere();
     add(pole); add(top);
+    // gente en la playa: tumbados en la toalla junto a las sombrillas, de pie en la orilla y bañándose
+    const G0 = this.beachGeos || (this.beachGeos = beachPeopleGeos());
+    const lying = new THREE.InstancedMesh(G0.lying, this.beachMats.skin, pts.length);
+    const towel = new THREE.InstancedMesh(G0.towel, this.beachMats.towel, pts.length);
+    const standing = new THREE.InstancedMesh(G0.standing, this.beachMats.skin, 120);
+    const swim = new THREE.InstancedMesh(G0.swim, this.beachMats.skin, 120);
+    for (const o of [lying, towel, standing, swim]) { o.userData.sharedGeo = true; o.userData.beach = true; o.castShadow = o !== towel; o.count = 0; }
+    const skin = () => c.setHSL(0.06 + rnd() * 0.03, 0.45, 0.32 + rnd() * 0.38);
+    pts.forEach(([x, z]) => {
+      if (rnd() < 0.35) return;
+      const a = rnd() * 6.28, ox = Math.cos(a) * 1.6, oz = Math.sin(a) * 1.6, y = T.heightAt(x + ox, z + oz);
+      mat.makeRotationY(rnd() * 6.28); mat.setPosition(x + ox, y + 0.02, z + oz);
+      towel.setMatrixAt(towel.count, mat); towel.setColorAt(towel.count++, c.set(cols[Math.floor(rnd() * cols.length)]));
+      lying.setMatrixAt(lying.count, mat); lying.setColorAt(lying.count++, skin());
+    });
+    // orilla y agua: buscar puntos cerca de la línea de costa dentro de la playa
+    for (const b of beaches) {
+      const [a0, b0, a1, b1] = b.bbox;
+      for (let t = 0; t < 600 && (standing.count < 120 || swim.count < 120); t++) {
+        const x = Math.max(a0, x0) - 30 + rnd() * (Math.min(a1, x0 + CHUNK) - Math.max(a0, x0) + 60);
+        const z = Math.max(b0, z0) - 30 + rnd() * (Math.min(b1, z0 + CHUNK) - Math.max(b0, z0) + 60);
+        const sd = T.sdAt(x, z);
+        if (sd > 1 && sd < 9 && standing.count < 120 && rnd() < 0.5) {
+          mat.makeRotationY(rnd() * 6.28); mat.setPosition(x, T.heightAt(x, z), z);
+          standing.setMatrixAt(standing.count, mat); standing.setColorAt(standing.count++, skin());
+        } else if (sd < -3 && sd > -22 && swim.count < 120 && rnd() < 0.4) {
+          mat.makeRotationY(rnd() * 6.28); mat.setPosition(x, -0.05, z);
+          swim.setMatrixAt(swim.count, mat); swim.setColorAt(swim.count++, skin());
+        }
+      }
+    }
+    for (const o of [lying, towel, standing, swim]) if (o.count) { o.computeBoundingSphere(); add(o); }
   }
 
   // estanques, salinas, piscinas, espigones y tableros de puente
@@ -755,12 +841,25 @@ export class World {
       if (px >= 0 && pz >= 0 && px < r && pz < r) {
         const o = (pz * r + px) * 4;
         if (c.maskData[o] > 100) return 'asphalt';
-        if (c.maskData[o + 2] > 100) return 'sand';
+        if (c.maskData[o + 2] > 200) return 'sand';
       }
     }
     for (const dk of this.deckGrid.get(this.dkey(x, z)) || []) if (deckHeightAt(dk, x, z) !== null) return 'asphalt';
     return 'dirt';
   }
+}
+
+// ---------------------------------------------------------------- gente de playa
+function beachPeopleGeos() {
+  const g = (geo) => { geo = geo.index ? geo.toNonIndexed() : geo; geo.deleteAttribute('uv'); return geo; };
+  const body = new THREE.CapsuleGeometry(0.17, 1.15, 3, 8).rotateX(Math.PI / 2).translate(0, 0.17, 0);
+  const head = new THREE.SphereGeometry(0.12, 10, 8).translate(0, 0.2, 0.82);
+  const towel = new THREE.PlaneGeometry(0.95, 1.9).rotateX(-Math.PI / 2).translate(0, 0.01, 0.1);
+  const st = new THREE.CapsuleGeometry(0.17, 1.1, 3, 8).translate(0, 0.72, 0);
+  const sth = new THREE.SphereGeometry(0.12, 10, 8).translate(0, 1.52, 0);
+  const sw = new THREE.SphereGeometry(0.12, 10, 8).translate(0, 0.12, 0);
+  const sws = new THREE.SphereGeometry(0.2, 10, 6).scale(1.3, 0.45, 0.8).translate(0, -0.02, 0);
+  return { lying: mergeGeometries([g(body), g(head)]), towel: g(towel), standing: mergeGeometries([g(st), g(sth)]), swim: mergeGeometries([g(sw), g(sws)]) };
 }
 
 // ---------------------------------------------------------------- utilidades geométricas

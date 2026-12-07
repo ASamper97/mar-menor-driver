@@ -54,7 +54,9 @@ export async function loadWorld(base, progress) {
   ]);
   const W = JSON.parse(new TextDecoder().decode(wbytes));
   const T = decodeTerrain(meta, elevImg, coastImg);
-  return buildWorld(W, T);
+  const world = buildWorld(W, T);
+  world.base = base;
+  return world;
 }
 
 // Lee los píxeles exactos de un PNG (sin gestión de color ni premultiplicación)
@@ -104,9 +106,11 @@ export class Terrain {
   heightAt(x, z) {
     const sd = this.sdAt(x, z);
     if (sd <= 0) return -Math.min(0.25 + -sd * 0.09, 5.5);
-    const e = Math.max(this.elevAt(x, z), 0.7);
-    const beach = 0.12 + sd * 0.05;
-    return beach + (e - beach) * smooth(8, 50, sd) * (sd > 8 ? 1 : 0);
+    const e = Math.max(this.elevAt(x, z), 0.5);
+    const beach = 0.12 + sd * 0.06;
+    // con el relieve LiDAR (paso de 10 m) la orilla es precisa: la transición es corta
+    const a = this.es <= 10 ? 3 : 8, b = this.es <= 10 ? 18 : 50;
+    return beach + (e - beach) * smooth(a, b, sd);
   }
   normalAt(x, z, out) {
     const e = 1.5;
@@ -144,7 +148,7 @@ function buildWorld(W, T) {
   const bpts = decodeFeatures(B.p, B.n);
   const buildings = bpts.map((p, i) => ({
     i, p, kind: W.buildingKinds[B.kind[i]], h: B.h[i] / 10, roof: B.roof[i], color: W.names[B.col[i]],
-    name: W.names[B.name[i]], proc: B.proc[i], pass: B.pass ? B.pass[i] : 0, bbox: bboxOf(p),
+    name: W.names[B.name[i]], proc: B.proc[i], pass: B.pass ? B.pass[i] : 0, rc: B.rc ? B.rc[i] : 0, bbox: bboxOf(p),
   }));
   const buildingsBy = buckets();
   for (const b of buildings) {
@@ -196,7 +200,7 @@ function buildWorld(W, T) {
     raw: W, terrain, X0, Z0, X1, Z1, nx, nz, key, chunkOf,
     roads, roadsBy, buildings, buildingsBy, colGrid, COL, cnx, areas, areasBy, treesBy, lampsBy, rails,
     signals: W.signals, windmills: W.windmills, lighthouses: W.lighthouses, places, pois, peaks: W.peaks,
-    origin: W.origin,
+    origin: W.origin, ortho: W.ortho || null,
     buildingsNear(x, z) { return colGrid.get(Math.floor((z - Z0) / COL) * cnx + Math.floor((x - X0) / COL)) || []; },
     roadsNear(x, z) { const [i, j] = chunkOf(x, z); return (i >= 0 && j >= 0 && i < nx && j < nz) ? roadsBy[key(i, j)] : []; },
     toLatLon(x, z) { const lat0 = W.origin[0], lon0 = W.origin[1]; return [lat0 - z / 110574, lon0 + x / (111320 * Math.cos(lat0 * Math.PI / 180))]; },

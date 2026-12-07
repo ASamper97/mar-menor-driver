@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { DRIVABLE } from './data.js';
 import { CARS, buildCarMesh, buildLiteCar } from './car.js';
+import { Fleet, KINDS } from './fleet.js';
 import { makeTrafficLightGeos } from './props.js';
 import { G, mulberry } from './sky.js';
 import { segDist, pointInPoly } from './world.js';
@@ -210,6 +211,20 @@ export class Traffic {
     this.cars = []; this.rnd = mulberry(4242);
     this.pool = [];
     this.tmp = {};
+    this.fleet = new Fleet(scene, Math.max(20, max));
+    this.mtx = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.one = new THREE.Vector3(1, 1, 1); this.up = new THREE.Vector3(0, 1, 0); this.v = new THREE.Vector3();
+  }
+  pickKind(road) {
+    const k = road.kind, r = this.rnd();
+    const urban = /residential|living|tertiary|unclassified/.test(k);
+    const big = /primary|secondary|trunk/.test(k);
+    if (big && r < 0.05) return 'bus';
+    if (urban && r < 0.07) return 'bike';
+    if (r < 0.17) return 'moto';
+    if (r < 0.26) return 'van';
+    if (r < 0.42) return 'suv';
+    if (r < 0.68) return 'sedan';
+    return 'hatch';
   }
   spawnAround(px, pz) {
     for (let tries = 0; tries < 6 && this.cars.length < this.max; tries++) {
@@ -223,24 +238,33 @@ export class Traffic {
     }
   }
   add(e, dir, s, opts = {}) {
-    const spec = opts.spec || CARS[Math.floor(this.rnd() * 3) * (this.rnd() < 0.85 ? 1 : 0) + (this.rnd() < 0.15 ? 3 : 0)] || CARS[0];
-    const color = opts.color || AI_COLORS[Math.floor(this.rnd() * AI_COLORS.length)];
-    const mesh = opts.mesh || buildLiteCar(spec, color);
-    this.scene.add(mesh);
+    let kind = null, spec, mesh = null, color;
+    if (opts.mesh || opts.spec) {
+      spec = opts.spec || CARS[0];
+      color = opts.color || AI_COLORS[Math.floor(this.rnd() * AI_COLORS.length)];
+      mesh = opts.mesh || buildLiteCar(spec, color);
+      this.scene.add(mesh);
+    } else {
+      kind = opts.kind || this.pickKind(e.road);
+      spec = KINDS[kind];
+      color = new THREE.Color(kind === 'bus' ? (this.rnd() < 0.5 ? '#e8e2d2' : '#d43a2f') : kind === 'bike' ? new THREE.Color().setHSL(this.rnd(), 0.6, 0.45) : AI_COLORS[Math.floor(this.rnd() * AI_COLORS.length)]);
+    }
     const lanes = Math.max(1, e.road.lanes ? (e.oneway ? e.road.lanes : Math.floor(e.road.lanes / 2)) : (e.road.width > 9 ? 2 : 1));
-    const lane = Math.floor(this.rnd() * lanes);
+    const lane = kind === 'bike' || kind === 'bus' ? lanes - 1 : Math.floor(this.rnd() * lanes);
+    const sp = kind ? KINDS[kind].speed : 1;
     const c = {
-      e, dir, s, lane, lanes, mesh, spec, m: spec.mass, speed: 0, target: e.speed * (0.8 + this.rnd() * 0.3), next: null, wreck: 0,
-      pos: new THREE.Vector3(), vel: new THREE.Vector2(), heading: 0, yawRate: 0, police: !!opts.police, flee: !!opts.flee, chase: !!opts.chase,
+      e, dir, s, lane, lanes, mesh, kind, color, spec, m: spec.mass, speed: 0, target: Math.min(e.speed * sp, kind === 'bike' ? 5.5 : 99) * (0.8 + this.rnd() * 0.3), next: null, wreck: 0,
+      pos: new THREE.Vector3(), vel: new THREE.Vector2(), heading: 0, yawRate: 0, police: !!opts.police, flee: !!opts.flee, chase: !!opts.chase, stopT: 0,
       get forward() { return new THREE.Vector2(Math.sin(this.heading), Math.cos(this.heading)); },
     };
     this.place(c);
     this.cars.push(c);
     return c;
   }
-  remove(c) { this.scene.remove(c.mesh); this.cars.splice(this.cars.indexOf(c), 1); disposeMesh(c.mesh); }
+  remove(c) { if (c.mesh) { this.scene.remove(c.mesh); disposeMesh(c.mesh); } this.cars.splice(this.cars.indexOf(c), 1); }
   laneOffset(c) {
     const w = c.e.road.width;
+    if (c.kind === 'bike') return c.e.oneway ? w / 2 - 0.7 : w / 2 - 0.6;
     if (c.e.oneway) return -w / 2 + (c.lane + 0.5) * w / c.lanes;
     return (c.lane + 0.5) * (w / 2) / c.lanes;
   }
@@ -272,7 +296,8 @@ export class Traffic {
   }
   update(dt, player, pedsFn) {
     const P = player.pos;
-    if (this.cars.length < this.max && Math.random() < 0.5) this.spawnAround(P.x, P.z);
+    this.fleet.begin();
+    if (this.cars.length < this.max) this.spawnAround(P.x, P.z);
     for (const c of [...this.cars]) {
       const dist = Math.hypot(c.pos.x - P.x, c.pos.z - P.z);
       if (dist > 480 && !c.keep) { this.remove(c); continue; }
@@ -300,7 +325,9 @@ export class Traffic {
       for (const o of this.cars) if (o !== c) check(o.pos.x, o.pos.z);
       if (!c.chase) check(P.x, P.z);
       pedsFn?.(c, check);
-      if (gap < 40) tgt = Math.min(tgt, Math.max(0, (gap - 7) * 0.7));
+      if (gap < 40) tgt = Math.min(tgt, Math.max(0, (gap - (c.kind === 'bike' || c.kind === 'moto' ? 4 : 7)) * 0.7));
+      if (c.kind === 'bus') { c.busT = (c.busT || 0) + dt * (c.speed > 1 ? 1 : 0); if (c.busT > 45) { c.stopT = 9; c.busT = 0; } }
+      if (c.stopT > 0) { c.stopT -= dt; tgt = 0; }
       if (c.chase) { // persecución: acelerar hacia el jugador por la red
         tgt = Math.min(36, Math.max(tgt, 18));
       }
@@ -313,7 +340,7 @@ export class Traffic {
         c.e = nx.e; c.dir = nx.dir; c.next = null;
         if (c.chase || c.flee) c.next = this.steerTowards(c, player);
         const lanes = Math.max(1, c.e.road.lanes ? (c.e.oneway ? c.e.road.lanes : Math.floor(c.e.road.lanes / 2)) : (c.e.road.width > 9 ? 2 : 1));
-        c.lanes = lanes; c.lane = Math.min(c.lane, lanes - 1);
+        c.lanes = lanes; c.lane = c.kind === 'bike' || c.kind === 'bus' ? lanes - 1 : Math.min(c.lane, lanes - 1);
       }
       this.place(c);
       c.vel.set(f.x * c.speed, f.y * c.speed);
@@ -322,6 +349,7 @@ export class Traffic {
       const hit = collideBodies(player, c);
       if (hit > 0.05) { c.lastHit = hit; player.lastHitCar = c; if (hit > 0.25 && !c.flee && !c.police) c.wreck = 25; c.speed *= 0.3; }
     }
+    this.fleet.end();
   }
   steerTowards(c, player) {
     // en persecución o huida: elegir en cada cruce la salida que acerca (o aleja) del jugador
@@ -338,6 +366,12 @@ export class Traffic {
   }
   sync(c, dt) {
     const y = this.world.groundAt(c.pos.x, c.pos.z);
+    if (!c.mesh) {
+      this.q.setFromAxisAngle(this.up, c.heading);
+      this.mtx.compose(this.v.set(c.pos.x, y, c.pos.z), this.q, this.one);
+      this.fleet.add(c.kind, this.mtx, c.color);
+      return;
+    }
     c.mesh.position.set(c.pos.x, y, c.pos.z);
     c.mesh.rotation.set(0, c.heading, 0);
     const u = c.mesh.userData;
@@ -377,24 +411,32 @@ function disposeMesh(m) {
 }
 
 // ---------------------------------------------------------------- peatones
+const SHIRTS = ['#f4f4f2', '#ffffff', '#1d2a44', '#2f5d8a', '#8fb6d9', '#e1d3b8', '#222222', '#b23a3a', '#3e7a52', '#f2c94c', '#e88f6b', '#7d5ba6', '#c0c7cf', '#5aa1a8'];
+const PANTS = ['#2b3f63', '#1f2b3d', '#c8b99a', '#222222', '#56606b', '#e9e4da', '#6b4f3a'];
+const HAIR = ['#1b1512', '#2b1d14', '#4a3222', '#6b4a2b', '#a77b48', '#d6b27a', '#111111'];
 export class People {
   constructor(world, graph, scene, max = 70) {
     this.w = world; this.g = graph; this.max = max; this.list = []; this.rnd = mulberry(77);
     const mk = (geo, color) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.8 }), max); m.castShadow = true; m.count = 0; m.frustumCulled = false; scene.add(m); return m; };
     this.torso = mk(new THREE.CapsuleGeometry(0.19, 0.5, 4, 8).translate(0, 1.18, 0), 0xffffff);
     this.head = mk(new THREE.SphereGeometry(0.12, 10, 8).translate(0, 1.66, 0), 0xffffff);
+    this.hair = mk(new THREE.SphereGeometry(0.127, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55).translate(0, 1.672, -0.012), 0xffffff);
     this.leg = mk(new THREE.CapsuleGeometry(0.075, 0.68, 3, 6).translate(0, -0.42, 0), 0xffffff);
     this.arm = mk(new THREE.CapsuleGeometry(0.055, 0.52, 3, 6).translate(0, -0.3, 0), 0xffffff);
     this.leg.count = this.arm.count = 0;
     this.leg2 = mk(this.leg.geometry, 0xffffff); this.arm2 = mk(this.arm.geometry, 0xffffff);
-    for (const m of [this.torso, this.head, this.leg, this.arm, this.leg2, this.arm2]) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
+    for (const m of [this.torso, this.head, this.hair, this.leg, this.arm, this.leg2, this.arm2]) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
   }
   update(dt, player) {
     const P = player.pos;
     // altas y bajas
     this.list = this.list.filter(p => Math.hypot(p.x - P.x, p.z - P.z) < 190);
+    // menos gente de madrugada y con lluvia
+    const hr = (window.__game?.sky.hour ?? 12), late = hr < 7 || hr > 23.5 ? 0.25 : hr < 9 ? 0.6 : 1;
+    const want = Math.round(this.max * late * (1 - G.uRain.value * 0.7));
+    while (this.list.length > want + 5) this.list.pop();
     let tries = 0;
-    while (this.list.length < this.max && tries++ < 4) {
+    while (this.list.length < want && tries++ < 10) {
       const a = this.rnd() * 6.28, r = 40 + this.rnd() * 140;
       const x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r;
       const nr = this.g.nearest(x, z, 1, e => /residential|living|tertiary|secondary|primary|unclassified/.test(e.road.kind));
@@ -403,11 +445,20 @@ export class People {
       const side = this.rnd() < 0.5 ? 1 : -1;
       { const p0 = this.g.pointAt(nr.e, nr.s, {}), o0 = (nr.e.road.width / 2 + 1.6) * side;
         if (insideBuilding(this.w.d, p0.x - p0.tz * o0, p0.z + p0.tx * o0)) continue; }
-      const skin = new THREE.Color().setHSL(0.07, 0.4, 0.35 + this.rnd() * 0.35);
-      const shirt = new THREE.Color().setHSL(this.rnd(), 0.5, 0.35 + this.rnd() * 0.35);
-      const pants = new THREE.Color().setHSL(0.6, 0.2, 0.15 + this.rnd() * 0.4);
-      this.list.push({ e: nr.e, s: nr.s, dir: this.rnd() < 0.5 ? 1 : -1, side, off: nr.e.road.width / 2 + 1.4 + this.rnd() * 0.8, sp: 1.1 + this.rnd() * 0.5,
-        x, z, h: 0, ph: this.rnd() * 6, dodge: 0, skin, shirt, pants, sc: 0.92 + this.rnd() * 0.16 });
+      // grupos de 1 a 3 personas: parejas, familias con niños, gente mayor que camina despacio
+      const group = this.rnd() < 0.55 ? 1 : this.rnd() < 0.7 ? 2 : 3;
+      const dir = this.rnd() < 0.5 ? 1 : -1, baseOff = nr.e.road.width / 2 + 1.3 + this.rnd() * 0.6;
+      const old = this.rnd() < 0.15, sp = old ? 0.75 + this.rnd() * 0.2 : 1.1 + this.rnd() * 0.45;
+      for (let gi = 0; gi < group && this.list.length < want; gi++) {
+        const kid = gi > 0 && group === 3 && this.rnd() < 0.7;
+        const skin = new THREE.Color().setHSL(0.05 + this.rnd() * 0.04, 0.35 + this.rnd() * 0.2, 0.3 + this.rnd() * 0.42);
+        const shirt = new THREE.Color(SHIRTS[Math.floor(this.rnd() * SHIRTS.length)]);
+        const shorts = this.rnd() < 0.45;
+        const pants = shorts ? skin.clone() : new THREE.Color(PANTS[Math.floor(this.rnd() * PANTS.length)]);
+        const hair = new THREE.Color(old ? '#c9c4bd' : HAIR[Math.floor(this.rnd() * HAIR.length)]);
+        this.list.push({ e: nr.e, s: nr.s + gi * 0.9 * dir, dir, side, off: baseOff + (gi % 2) * 0.7, sp,
+          x, z, h: 0, ph: this.rnd() * 6, dodge: 0, skin, shirt, pants, hair, sc: kid ? 0.6 + this.rnd() * 0.15 : (old ? 0.94 : 0.95 + this.rnd() * 0.12) });
+      }
     }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), e = new THREE.Euler();
     let i = 0;
@@ -440,11 +491,12 @@ export class People {
       };
       base(Math.abs(Math.sin(t)) * 0.03, 0, p.shirt, this.torso, i);
       base(Math.abs(Math.sin(t)) * 0.03, 0, p.skin, this.head, i);
+      base(Math.abs(Math.sin(t)) * 0.03, 0, p.hair, this.hair, i);
       base(0.86, sw, p.pants, this.leg, i, 0.1); base(0.86, -sw, p.pants, this.leg2, i, -0.1);
       base(1.48, -sw * 0.8, p.shirt, this.arm, i, 0.26); base(1.48, sw * 0.8, p.shirt, this.arm2, i, -0.26);
       i++;
     }
-    for (const mm of [this.torso, this.head, this.leg, this.arm, this.leg2, this.arm2]) { mm.count = i; mm.instanceMatrix.needsUpdate = true; mm.instanceColor.needsUpdate = true; }
+    for (const mm of [this.torso, this.head, this.hair, this.leg, this.arm, this.leg2, this.arm2]) { mm.count = i; mm.instanceMatrix.needsUpdate = true; mm.instanceColor.needsUpdate = true; }
   }
   // para que la IA frene ante peatones que cruzan
   check(c, fn) { for (const p of this.list) if (p.dodge > 0.5) fn(p.x, p.z); }

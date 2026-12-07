@@ -30,7 +30,7 @@ function headMat() { const m = new THREE.MeshStandardMaterial({ color: 0xeeeeee,
 function tailMat() { const m = new THREE.MeshStandardMaterial({ color: 0x5a0a0a, emissive: 0xff1a10, emissiveIntensity: 0.3, roughness: 0.2 }); m.userData.own = true; return m; }
 
 // cuerpo: secciones con esquinas redondeadas y "tumblehome", perfil lateral por estilo
-function loftBody(spec) {
+export function loftBody(spec) {
   const { L, W, belt, style } = spec, segs = 36, ring = 24;
   const y0 = 0.26;
   const S = (a, b, t) => { t = Math.min(1, Math.max(0, (t - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -71,7 +71,7 @@ function loftBody(spec) {
   return g;
 }
 
-function cabin(spec) {
+export function cabin(spec) {
   const { L, W, belt, roof, style } = spec;
   let zA, zB, zC, zD;
   if (style === 'van') { zA = L / 2 - 0.55; zB = L / 2 - 1.15; zC = -L / 2 + 0.12; zD = -L / 2 + 0.05; }
@@ -112,7 +112,7 @@ function pillarFrom(a, b) {
   g.applyMatrix4(m); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); g.deleteAttribute('uv'); return g;
 }
 
-function wheelGeo(R, w) {
+export function wheelGeo(R, w) {
   const pts = [];
   const r0 = R * 0.62;
   pts.push(new THREE.Vector2(r0, -w / 2));

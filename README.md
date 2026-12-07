@@ -5,11 +5,13 @@
 Juego de conducción en 3D, de código abierto, por el **Mar Menor, La Manga, Cartagena y el Campo de Cartagena**. Funciona en el navegador, sin instalar nada, y está hecho con datos abiertos de OpenStreetMap.
 
 - Unos 1.000 km² de mapa real: de San Pedro del Pinatar a Cartagena y de Torre-Pacheco a Cabo de Palos.
-- 43.000 calles, 26.000 edificios de OpenStreetMap y unos 61.000 más generados donde el mapa aún no tiene edificios.
+- Relieve **LiDAR** del IGN (MDT05, a 10 m) y **ortofoto PNOA** del IGN como suelo real y color de cada tejado.
+- **79.000 edificios del Catastro** con su número real de plantas en San Javier, San Pedro del Pinatar, Los Alcázares y Torre-Pacheco; 14.000 de OpenStreetMap en el resto y unos 29.000 generados donde aún no hay datos (Cartagena, La Unión).
+- 43.000 calles de OpenStreetMap con su ancho ajustado a las fachadas.
 - El Mar Menor y el Mediterráneo con su costa real: islas, golas, puertos, playas y salinas.
 - Relieve real de las sierras de Cartagena, Calblanque y el Cabezo Gordo.
 - Ciclo de día y noche, lluvia, nubes, farolas, ventanas que se encienden y el faro de Cabo de Palos girando.
-- Tráfico con semáforos, peatones, veleros en la laguna y molinos de viento.
+- Vida en la calle: coches, furgonetas, autobuses, motos y bicis que respetan los semáforos; peatones en grupos, familias y gente mayor; bañistas, toallas y sombrillas en las playas; veleros en la laguna y molinos de viento.
 - Física de conducción con deslizamiento de neumáticos, derrapes, daños y seis coches.
 - Misiones: un asiático para el capitán, caldero en Cabo de Palos, contrarreloj por La Manga, persecución, huida, ruta de los molinos, gota fría y taxi.
 - GPS con rutas por la red de calles, minimapa y mapa grande con viaje rápido.
@@ -76,13 +78,24 @@ Todo es procedural: no hay modelos ni texturas externas. Las fachadas, los tejad
 ## Regenerar los datos
 
 1. Descarga `murcia-latest.osm.pbf` de [Geofabrik](https://download.geofabrik.de/europe/spain/murcia.html).
-2. Abre `tools/fetch-elevation.html` en un navegador (servido por HTTP) y guarda `elevacion-marmenor.bin`.
-3. Ejecuta:
+2. Abre `tools/fetch-elevation.html` (servido por HTTP) y guarda `elevacion-marmenor.bin` (relieve de reserva).
+3. Sigue `tools/fetch-ign.html` para descargar el MDT05 y la ortofoto PNOA del IGN y los edificios del Catastro, y desempaquétalos:
 
 ```bash
-pip install osmium shapely numpy scipy pillow
-python3 tools/build_data.py murcia-latest.osm.pbf elevacion-marmenor.bin data/
+python3 tools/unpak.py mdt05-marmenor.bin raw/mdt
+python3 tools/unpak.py pnoa-marmenor.bin raw/pnoa
+python3 tools/unpak.py catastro-marmenor.bin raw/catastro && (cd raw/catastro && for z in *.zip; do unzip -o $z -d ${z%.zip}; done)
 ```
+
+4. Genera los datos del juego:
+
+```bash
+pip install osmium shapely numpy scipy pillow pyproj lxml tifffile imagecodecs
+python3 tools/build_data.py murcia-latest.osm.pbf elevacion-marmenor.bin data/ \
+  mdt=raw/mdt pnoa=raw/pnoa catastro=raw/catastro
+```
+
+Las tres últimas opciones son voluntarias: sin ellas se usa el relieve de reserva, suelo pintado y edificios de OpenStreetMap.
 
 Para comprobar que nada queda mal colocado (árboles o farolas en la calzada, dentro de edificios o en el agua):
 
@@ -100,5 +113,7 @@ Hay ideas para todos los niveles en [CONTRIBUTING.md](CONTRIBUTING.md): misiones
 
 - Código: [MIT](LICENSE).
 - Datos del mapa en `data/`: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Si redistribuyes o modificas los datos, deben seguir bajo ODbL.
-- Relieve: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) de Mapzen en AWS Open Data. Sus fuentes y atribuciones están en [ATTRIBUTION.md](ATTRIBUTION.md).
+- Relieve MDT05 y ortofoto PNOA: © Instituto Geográfico Nacional de España, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Edificios: © Dirección General del Catastro, con reconocimiento de la fuente.
+- Relieve de reserva: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) de Mapzen en AWS Open Data. Fuentes y atribuciones en [ATTRIBUTION.md](ATTRIBUTION.md).
 - three.js: MIT, © autores de three.js.

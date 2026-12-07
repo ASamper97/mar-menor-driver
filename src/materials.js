@@ -30,11 +30,17 @@ export function groundMaterial(map, maskMap) {
       diffuseColor.rgb *= 0.86 + dn*0.22 + (dn2-0.5)*0.08*(1.0-gAsph*0.5);
       // grietas y manchas de aceite en el asfalto
       diffuseColor.rgb *= 1.0 - gAsph*smoothstep(0.62,0.7,vnoise(vWPos.xz*0.35))*0.18;
+      // acera: baldosa de 40 cm con juntas (se desvanece a distancia)
+      float side = smoothstep(0.3,0.42,mk.b)*(1.0-smoothstep(0.6,0.72,mk.b))*(1.0-gAsph);
+      vec2 tq = vWPos.xz/0.4; float tfw = length(fwidth(tq));
+      float joint = max(step(0.92, fract(tq.x)), step(0.92, fract(tq.y)));
+      diffuseColor.rgb *= 1.0 - side*joint*0.16*(1.0-smoothstep(0.3,0.9,tfw));
+      diffuseColor.rgb *= 1.0 - side*(hsh(floor(tq))-0.5)*0.08*(1.0-smoothstep(0.5,1.2,tfw));
       // fondo marino y arena mojada
       float wy = vWPos.y;
       vec3 seabed = mix(vec3(0.78,0.72,0.55), vec3(0.42,0.46,0.38), clamp(-wy/4.0,0.,1.));
       diffuseColor.rgb = mix(diffuseColor.rgb, seabed, smoothstep(0.25,-0.3,wy));
-      diffuseColor.rgb *= mix(1.0, 0.72, smoothstep(0.55,0.15,wy)*smoothstep(-0.4,0.1,wy)*mk.b);
+      diffuseColor.rgb *= mix(1.0, 0.72, smoothstep(0.55,0.15,wy)*smoothstep(-0.4,0.1,wy)*step(0.8,mk.b));
       // lluvia: el asfalto se oscurece y forma charcos
       float puddle = smoothstep(0.55,0.75, fbm3(vWPos.xz*0.12+3.))*gAsph;
       gWetMix = uWet*(0.55+0.45*gAsph);
@@ -64,11 +70,21 @@ export function buildingMaterial() {
       float fWin; float fGlass; float fMetal; vec3 fEmit;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       fWin = 0.; fGlass = 0.; fMetal = 0.; fEmit = vec3(0.);
-      float seed = floor(vB.x*4096.+0.5)/4096.; float kind = floor(vB.y+0.5); float H = vB.z; float roofTop = floor(vB.w+0.5);
+      float seed = floor(vB.x*4096.+0.5)/4096.; float kind = floor(vB.y+0.5); float H = vB.z; float rw = floor(vB.w+0.5); float roofTop = mod(rw, 2.0); bool realRoof = rw >= 2.0;
       vec3 wall = diffuseColor.rgb;
       bool isRoof = vWN.y > 0.5;
       if (isRoof) {
-        if (roofTop > 0.5) {
+        if (realRoof) {
+          // color real de la cubierta (ortofoto PNOA) con algo de textura
+          vec2 q = vWPos.xz;
+          float fw2 = length(fwidth(q));
+          if (roofTop > 0.5) {
+            vec2 t = q*vec2(4.0,1.6); float row = fract(t.y + step(0.5,fract(t.x*0.5))*0.5);
+            diffuseColor.rgb = wall*mix(0.78+0.22*smoothstep(0.0,0.35,row), 0.9, smoothstep(0.05,0.2,fw2))*(0.92+0.16*hsh(floor(t)));
+          } else {
+            diffuseColor.rgb = wall*(0.9 + 0.12*fbm3(q*0.35+seed*9.));
+          }
+        } else if (roofTop > 0.5) {
           // teja árabe
           vec2 q = vWPos.xz*vec2(4.0,1.6);
           float row = fract(q.y + step(0.5,fract(q.x*0.5))*0.5);
