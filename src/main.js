@@ -1,0 +1,398 @@
+// Mar Menor Driver — arranque, bucle de juego, cámara, entrada y menús.
+// Código MIT. Datos © OpenStreetMap contributors (ODbL 1.0).
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { loadWorld, CHUNK } from './data.js';
+import { SkySystem, G } from './sky.js';
+import { World, pointInPoly, segDist } from './world.js';
+import { CARS, Vehicle } from './car.js';
+import { collideCar } from './collide.js';
+import { RoadGraph, Signals, Traffic, People } from './traffic.js';
+import { Audio } from './audio.js';
+import { HUD } from './hud.js';
+import { missionCatalog, MissionRunner } from './missions.js';
+
+const $ = (id) => document.getElementById(id);
+const QUALITY = {
+  baja: { pr: 0.7, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 12, people: 24, farBuildings: false },
+  media: { pr: 1, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 22, people: 44, farBuildings: true },
+  alta: { pr: 1.5, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 34, people: 70, farBuildings: true },
+};
+
+class Game {
+  constructor() {
+    this.settings = loadSettings();
+    this.q = QUALITY[this.settings.quality] || QUALITY.media;
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
+    r.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dynScale());
+    r.setSize(innerWidth, innerHeight);
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+    r.shadowMap.enabled = this.q.shadows > 0; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = false;
+    $('app').prepend(r.domElement);
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.3, 26000);
+    this.sky = new SkySystem(r, this.scene);
+    this.sky.sun.shadow.mapSize.set(this.q.shadows || 512, this.q.shadows || 512);
+    this.sky.sun.castShadow = this.q.shadows > 0;
+    this.sky.timeSpeed = this.settings.cycle ? 1 / 60 : 0;
+    this.audio = new Audio(); this.audio.setVolume(this.settings.volume);
+    this.keys = new Set(); this.input = { steer: 0, throttle: 0, brake: 0, handbrake: false };
+    this.camMode = 0; this.state = 'loading';
+    this.camPos = new THREE.Vector3(); this.camLook = new THREE.Vector3(); this.shake = 0;
+    this.sirenLevel = 0; this.dyn = 1; this.fpsAcc = 0; this.fpsN = 0;
+    addEventListener('resize', () => this.resize());
+    this.bindInput();
+  }
+  dynScale() { return this.dyn || 1; }
+
+  async load() {
+    const bar = $('loadbar'), lab = $('loadlabel');
+    const base = new URL('.', location.href).href;
+    this.d = await loadWorld(base, (f) => { bar.style.width = `${Math.round(f * 80)}%`; lab.textContent = `Descargando el mapa abierto de la comarca… ${Math.round(f * 100)} %`; });
+    lab.textContent = 'Levantando calles y edificios…'; bar.style.width = '84%';
+    await frame();
+    this.world = new World(this.d, this.scene, this.renderer, this.q);
+    this.graph = new RoadGraph(this.d);
+    lab.textContent = 'Encendiendo semáforos y poniendo gente en la calle…'; bar.style.width = '90%';
+    await frame();
+    this.signals = new Signals(this.graph, this.scene, this.world);
+    this.traffic = new Traffic(this.graph, this.world, this.scene, this.signals, this.q.traffic);
+    this.people = new People(this.world, this.graph, this.scene, this.q.people);
+    this.hud = new HUD(this);
+    this.missions = new MissionRunner(this);
+    this.catalog = missionCatalog(this.d);
+    this.setCar(CARS.find(c => c.id === this.settings.car) || CARS[0]);
+    // posición de partida para el menú: La Manga al atardecer
+    const start = this.startPoints()[1];
+    this.spawnAt(start.x, start.z);
+    this.setupComposer();
+    // precarga del entorno cercano
+    for (let i = 0; i < 40; i++) { this.world.update(this.player.pos, 0, 40); if (!this.world.pending) break; lab.textContent = `Pintando el terreno… ${i * 3} %`; await frame(); }
+    bar.style.width = '100%';
+    this.buildMenu();
+    this.resetCamera();
+    $('loading').classList.add('done');
+    this.state = 'menu'; $('menu').hidden = false;
+    this.clock = new THREE.Clock();
+    this.renderer.setAnimationLoop(() => this.loop());
+  }
+
+  setupComposer() {
+    const r = this.renderer, size = r.getDrawingBufferSize(new THREE.Vector2());
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+    this.composer = new EffectComposer(r, rt);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    // protege el bloom de valores infinitos o NaN (reflejos especulares extremos en media precisión)
+    this.composer.addPass(new ShaderPass({
+      uniforms: { tDiffuse: { value: null } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); c.rgb = clamp(c.rgb, 0.0, 48.0); if (any(isnan(c.rgb))) c.rgb = vec3(0.0); gl_FragColor = c; }',
+    }));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.28, 0.4, 1.4);
+    this.bloom.enabled = this.q.bloom;
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+  }
+  resize() {
+    this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dyn);
+    this.renderer.setSize(innerWidth, innerHeight);
+    this.composer?.setSize(innerWidth, innerHeight); this.composer?.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dyn);
+    if (this.hud?.bigOpen) this.hud.drawBig();
+  }
+
+  setCar(spec) {
+    const old = this.player;
+    this.player = new Vehicle(spec, this.world);
+    this.scene.add(this.player.mesh);
+    if (old) { this.player.place(old.pos.x, old.pos.z, old.heading); this.scene.remove(old.mesh); }
+    this.settings.car = spec.id; saveSettings(this.settings);
+  }
+  spawnAt(x, z) {
+    const nr = this.graph.nearest(x, z, 4, e => e.road.kind !== 'track' && e.road.kind !== 'service');
+    if (nr) { const p = this.graph.pointAt(nr.e, nr.s); const off = nr.e.oneway ? 0 : nr.e.road.width / 4; this.player.place(p.x - p.tz * off, p.z + p.tx * off, Math.atan2(p.tx, p.tz)); }
+    else this.player.place(x, z, 0);
+    this.traffic?.clear(); if (this.people) this.people.list.length = 0;
+    this.resetCamera();
+  }
+  respawn() {
+    const p = this.player, s = p.lastSafe;
+    const nr = this.graph.nearest(p.pos.x, p.pos.z, 3, e => e.road.kind !== 'track');
+    if (nr && nr.d < 400) { const q = this.graph.pointAt(nr.e, nr.s); const h = Math.atan2(q.tx, q.tz); p.place(q.x, q.z, Math.cos(h - p.heading) < 0 ? h + Math.PI : h); }
+    else if (s) p.place(s.x, s.z, s.heading);
+    this.resetCamera();
+  }
+  startPoints() {
+    const pl = (n) => this.d.places.find(p => p.name === n);
+    const list = [
+      ['Cartagena', 'Puerto, muralla y calle Mayor'], ['La Manga del Mar Menor', 'Entre dos mares'], ['Cabo de Palos', 'El faro y las calas'],
+      ['San Javier', 'Campo de aviación y huerta'], ['Los Alcázares', 'Paseo y balnearios'], ['San Pedro del Pinatar', 'Salinas y flamencos'],
+      ['Torre-Pacheco', 'Campo de Cartagena'], ['La Unión', 'Sierra minera'], ['Los Urrutias', 'Orilla sur del Mar Menor'], ['Los Nietos', 'Tren de vía estrecha'],
+    ];
+    return list.map(([n, d]) => { const p = pl(n); return p ? { name: n, desc: d, x: p.x, z: p.z } : null; }).filter(Boolean);
+  }
+  setRoute(r, tx, tz) { this.route = r; this.routeTarget = r ? [tx, tz] : null; }
+  routeOff() {
+    if (!this.route) return true;
+    const p = this.player.pos, r = this.route; let bd = Infinity;
+    for (let i = 0; i < r.length - 2; i += 2) bd = Math.min(bd, segDist(p.x, p.z, r[i], r[i + 1], r[i + 2], r[i + 3]).d);
+    return bd > 40;
+  }
+  roadName() {
+    const p = this.player.pos; let best = '', bd = 15;
+    for (const r of this.d.roadsNear(p.x, p.z)) {
+      if (!r.name) continue;
+      const q = r.p; for (let i = 0; i < q.length - 2; i += 2) { const d = segDist(p.x, p.z, q[i], q[i + 1], q[i + 2], q[i + 3]).d; if (d < bd) { bd = d; best = r.name; } }
+    }
+    return best;
+  }
+
+  // ---------------------------------------------------------------- entrada
+  bindInput() {
+    addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      this.keys.add(e.code);
+      if (this.state !== 'play') { if (e.code === 'Escape' && this.state === 'paused') this.resume(); return; }
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+      if (e.repeat) return;
+      if (e.code === 'KeyC') this.camMode = (this.camMode + 1) % 4;
+      if (e.code === 'KeyM') this.hud.openMap(!this.hud.bigOpen);
+      if (e.code === 'KeyR') this.respawn();
+      if (e.code === 'KeyT') { this.sky.hour = (this.sky.hour + 1) % 24; this.hud.toast(`Hora: ${Math.floor(this.sky.hour)}:00`, 1.4, true); }
+      if (e.code === 'KeyY') { const w = ['clear', 'cloudy', 'rain'], i = (w.indexOf(this.sky.weather) + 1) % 3; this.sky.setWeather(w[i]); this.hud.toast({ clear: 'Despejado', cloudy: 'Nublado', rain: 'Lluvia' }[w[i]], 1.4, true); }
+      if (e.code === 'KeyH') this.audio.horn(true);
+      if (e.code === 'Escape' || e.code === 'KeyP') this.pause();
+    });
+    addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'KeyH') this.audio.horn(false); });
+    addEventListener('blur', () => this.keys.clear());
+    // táctil
+    const tb = (id, on, off) => { const el = $(id); if (!el) return; el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); on(); }); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); };
+    this.touch = { l: 0, r: 0, g: 0, b: 0, h: 0 };
+    tb('tl', () => this.touch.l = 1, () => this.touch.l = 0); tb('tr', () => this.touch.r = 1, () => this.touch.r = 0);
+    tb('tg', () => this.touch.g = 1, () => this.touch.g = 0); tb('tbk', () => this.touch.b = 1, () => this.touch.b = 0);
+    tb('th', () => this.touch.h = 1, () => this.touch.h = 0);
+    // ratón: arrastrar para mirar alrededor
+    this.orbit = 0; let drag = null;
+    addEventListener('pointerdown', (e) => { if (this.state === 'play' && e.target === this.renderer.domElement) drag = e.clientX; });
+    addEventListener('pointermove', (e) => { if (drag !== null) { this.orbit += (e.clientX - drag) * 0.008; drag = e.clientX; this.orbitT = 2; } });
+    addEventListener('pointerup', () => drag = null);
+  }
+  readInput(dt) {
+    const k = this.keys, t = this.touch;
+    let steer = (k.has('KeyD') || k.has('ArrowRight') || t.r ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') || t.l ? 1 : 0);
+    let thr = k.has('KeyW') || k.has('ArrowUp') || t.g ? 1 : 0, brk = k.has('KeyS') || k.has('ArrowDown') || t.b ? 1 : 0;
+    let hb = k.has('Space') || !!t.h;
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const p of pads) {
+      if (!p) continue;
+      const ax = p.axes[0] || 0; if (Math.abs(ax) > 0.12) steer = ax;
+      thr = Math.max(thr, p.buttons[7]?.value || 0, p.buttons[0]?.pressed ? 1 : 0); brk = Math.max(brk, p.buttons[6]?.value || 0);
+      hb = hb || p.buttons[1]?.pressed || p.buttons[2]?.pressed;
+      if (p.buttons[3]?.pressed && !this._padC) { this.camMode = (this.camMode + 1) % 4; } this._padC = p.buttons[3]?.pressed;
+    }
+    // suavizado del volante con teclado
+    const i = this.input, rate = steer === 0 ? 7 : 4.5;
+    i.steer += Math.max(-rate * dt, Math.min(rate * dt, steer - i.steer));
+    if (Math.sign(steer) !== Math.sign(i.steer) && steer !== 0) i.steer += Math.sign(steer) * dt * 4;
+    i.throttle = thr; i.brake = brk; i.handbrake = hb;
+  }
+
+  // ---------------------------------------------------------------- cámara
+  resetCamera() {
+    const p = this.player, f = p.forward;
+    this.camPos.set(p.pos.x - f.x * 9, p.y + 3.5, p.pos.z - f.y * 9); this.camLook.set(p.pos.x, p.y + 1, p.pos.z);
+    this.camHeading = p.heading;
+  }
+  updateCamera(dt) {
+    const p = this.player, cam = this.camera;
+    if (this.state === 'menu') {
+      const t = G.uTime.value * 0.06;
+      cam.position.set(p.pos.x + Math.cos(t) * 11, p.y + 2.6 + Math.sin(t * 0.7) * 0.8, p.pos.z + Math.sin(t) * 11);
+      cam.lookAt(p.pos.x, p.y + 1.0, p.pos.z); cam.fov = 50; cam.updateProjectionMatrix(); return;
+    }
+    // el rumbo de la cámara sigue la velocidad cuando se derrapa
+    let target = p.heading;
+    if (p.speed > 3) { const vh = Math.atan2(p.vel.x, p.vel.y); if (p.vLong > 0) target = lerpAngle(p.heading, vh, 0.35); }
+    if (p.gear === -1 && p.speed > 1) target = p.heading;
+    this.camHeading = lerpAngle(this.camHeading ?? target, target, 1 - Math.exp(-dt * 4.5));
+    this.orbitT = Math.max(0, (this.orbitT || 0) - dt); if (!this.orbitT) this.orbit *= 1 - Math.min(1, dt * 2);
+    const h = this.camHeading + this.orbit;
+    const fx = Math.sin(h), fz = Math.cos(h);
+    const modes = [[6.6, 2.05, 1.15], [11.5, 3.9, 1.4], [-0.4, 1.25, 1.2], [6, 1.4, 0.8]];
+    let [dist, height, look] = modes[this.camMode];
+    if (this.camMode === 2) {
+      const f = p.forward; cam.position.set(p.pos.x + f.x * 0.6, p.y + height, p.pos.z + f.y * 0.6);
+      cam.rotation.set(0, 0, 0); cam.rotation.order = 'YXZ'; cam.rotation.y = p.heading + Math.PI; cam.rotation.x = p.pitch * 0.8; cam.rotation.z = p.roll * 0.8;
+      cam.fov = 72 + p.speed * 0.12; cam.updateProjectionMatrix(); return;
+    }
+    dist += p.speed * 0.035;
+    // evitar que la cámara atraviese edificios
+    const want = new THREE.Vector3(p.pos.x - fx * dist, p.y + height, p.pos.z - fz * dist);
+    for (let s = 0.25; s <= 1.0001; s += 0.25) {
+      const x = p.pos.x - fx * dist * s, z = p.pos.z - fz * dist * s;
+      let blocked = false;
+      for (const b of this.d.buildingsNear(x, z)) {
+        if (x < b.bbox[0] || x > b.bbox[2] || z < b.bbox[1] || z > b.bbox[3]) continue;
+        if (pointInPoly(x, z, b.p)) { blocked = true; break; }
+      }
+      if (blocked) { const k = Math.max(0.2, s - 0.2); want.set(p.pos.x - fx * dist * k, p.y + height + (1 - k) * 2, p.pos.z - fz * dist * k); break; }
+    }
+    const g = this.world.groundAt(want.x, want.z) + 0.6; if (want.y < g) want.y = g;
+    if (this.camMode === 3) { const t = G.uTime.value * 0.2; want.set(p.pos.x + Math.cos(t) * 9, p.y + 1.6, p.pos.z + Math.sin(t) * 9); }
+    const k = 1 - Math.exp(-dt * (this.camMode === 3 ? 2 : 10));
+    this.camPos.lerp(want, k);
+    this.camLook.lerp(new THREE.Vector3(p.pos.x + p.forward.x * 3, p.y + look, p.pos.z + p.forward.y * 3), 1 - Math.exp(-dt * 14));
+    cam.position.copy(this.camPos);
+    if (this.shake > 0) { cam.position.x += (Math.random() - 0.5) * this.shake; cam.position.y += (Math.random() - 0.5) * this.shake; this.shake *= Math.exp(-dt * 7); }
+    cam.lookAt(this.camLook);
+    cam.fov = 60 + Math.min(18, p.speed * 0.28); cam.updateProjectionMatrix();
+  }
+
+  // ---------------------------------------------------------------- bucle
+  loop() {
+    const dt = Math.min(0.05, this.clock.getDelta());
+    const p = this.player;
+    if (this.state === 'play') {
+      this.readInput(dt);
+      const steps = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / steps;
+      for (let i = 0; i < steps; i++) p.step(h, this.input);
+      // obstáculos cercanos (árboles, farolas)
+      if (!this.obsAt || Math.hypot(p.pos.x - this.obsAt[0], p.pos.z - this.obsAt[1]) > 25) this.gatherObstacles();
+      const hit = collideCar(p, this.world, this.obstacles);
+      p.settle(dt);
+      if (hit > 0.05) { this.audio.thump(hit); this.shake = Math.max(this.shake, hit * 0.5); }
+      if (p.impact > 0.1) { this.audio.thump(p.impact * 0.6); this.shake = Math.max(this.shake, p.impact * 0.4); p.impact = 0; }
+      if (p.inWater > 2.2) { this.hud.toast('¡Al agua! Te sacamos a la orilla.'); this.respawn(); }
+      this.traffic.update(dt, p, (c, check) => this.people.check(c, check));
+      if (p.lastHitCar) { this.audio.thump(p.lastHitCar.lastHit || 0.2); this.shake = Math.max(this.shake, 0.3); p.lastHitCar = null; }
+      this.people.update(dt, p);
+      this.missions.update(dt);
+      this.hud.update(dt);
+    } else if (this.state === 'menu') {
+      p.settle(dt);
+    }
+    p.sync(dt);
+    this.updateCamera(dt);
+    const env = this.sky.update(dt, this.camera.position, new THREE.Vector3(p.vel.x, 0, p.vel.y));
+    this.world.update(this.camera.position, dt, this.state === 'play' ? 6 : 12);
+    this.signals.update();
+    // sombras centradas en el coche
+    const sun = this.sky.sun; const fwd = p.forward;
+    const c = new THREE.Vector3(p.pos.x + fwd.x * 40, p.y, p.pos.z + fwd.y * 40);
+    sun.target.position.copy(c); sun.position.copy(c).addScaledVector(G.uSunDir.value.y > -0.03 ? G.uSunDir.value : new THREE.Vector3(0.3, 0.8, 0.2).normalize(), 400);
+    const ts = 2; sun.position.x = Math.round(sun.position.x / ts) * ts; sun.position.z = Math.round(sun.position.z / ts) * ts;
+    // audio
+    const sd = this.d.terrain.sdAt(p.pos.x, p.pos.z);
+    if (this.state === 'play') this.audio.update(p, { coast: Math.max(0, 1 - Math.abs(sd) / 120) * (env.night > 0.5 ? 0.8 : 1), rain: G.uRain.value, siren: this.sirenLevel });
+    this.renderer.info.reset();
+    this.composer.render();
+    // resolución dinámica
+    this.fpsAcc += dt; this.fpsN++;
+    if (this.fpsAcc > 2) {
+      const fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0;
+      const old = this.dyn;
+      if (fps < 38 && this.dyn > 0.6) this.dyn = Math.max(0.6, this.dyn - 0.1);
+      else if (fps > 57 && this.dyn < 1) this.dyn = Math.min(1, this.dyn + 0.05);
+      if (old !== this.dyn) this.resize();
+      $('fps').textContent = `${Math.round(fps)} fps`;
+    }
+  }
+  gatherObstacles() {
+    const p = this.player, d = this.d, list = [];
+    const [ci, cj] = d.chunkOf(p.pos.x, p.pos.z);
+    for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+      if (i < 0 || j < 0 || i >= d.nx || j >= d.nz) continue;
+      const k = d.key(i, j);
+      for (const t of d.treesBy[k]) if (Math.abs(t[0] - p.pos.x) < 60 && Math.abs(t[1] - p.pos.z) < 60) list.push([t[0], t[1], t[2] === 1 ? 0.35 : 0.3]);
+      for (const l of d.lampsBy[k]) if (Math.abs(l[0] - p.pos.x) < 60 && Math.abs(l[1] - p.pos.z) < 60) list.push([l[0], l[1], 0.14]);
+    }
+    this.obstacles = list; this.obsAt = [p.pos.x, p.pos.z];
+  }
+
+  // ---------------------------------------------------------------- menús
+  buildMenu() {
+    const cars = $('cars'); cars.innerHTML = '';
+    for (const c of CARS) {
+      const b = document.createElement('button'); b.className = 'car' + (c.id === this.settings.car ? ' sel' : ''); b.type = 'button';
+      const sw = document.createElement('i'); sw.style.background = c.color;
+      const n = document.createElement('b'); n.textContent = c.name; const d = document.createElement('span'); d.textContent = c.desc;
+      b.append(sw, n, d);
+      b.onclick = () => { this.setCar(c); for (const x of cars.children) x.classList.remove('sel'); b.classList.add('sel'); };
+      cars.append(b);
+    }
+    const sp = $('starts'); sp.innerHTML = '';
+    for (const s of this.startPoints()) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'start';
+      const n = document.createElement('b'); n.textContent = s.name; const d = document.createElement('span'); d.textContent = s.desc;
+      b.append(n, d);
+      b.onclick = () => { this.missions.stop(true); this.spawnAt(s.x, s.z); this.play(); };
+      sp.append(b);
+    }
+    const ml = $('mlist'); ml.innerHTML = '';
+    for (const m of this.catalog) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'mis';
+      const z = document.createElement('small'); z.textContent = m.zone;
+      const n = document.createElement('b'); n.textContent = m.title; const d = document.createElement('span'); d.textContent = m.brief;
+      const best = this.missions.best[m.id]; if (best) { const r = document.createElement('em'); r.textContent = `Récord ${Math.floor(best / 60)}:${String(Math.floor(best % 60)).padStart(2, '0')}`; b.append(r); }
+      b.prepend(z); b.append(n, d);
+      b.onclick = () => { this.play(); this.missions.start(m); };
+      ml.append(b);
+    }
+    // ajustes
+    const q = $('quality'); q.value = this.settings.quality;
+    q.onchange = () => { this.settings.quality = q.value; saveSettings(this.settings); $('reloadnote').hidden = false; };
+    const hr = $('hour'); hr.value = this.sky.hour; const hrl = $('hourl');
+    const showH = () => { hrl.textContent = `${String(Math.floor(hr.value)).padStart(2, '0')}:${String(Math.floor(hr.value % 1 * 60)).padStart(2, '0')}`; };
+    hr.oninput = () => { this.sky.hour = +hr.value; showH(); }; showH();
+    const wt = $('weather'); wt.value = this.sky.weather; wt.onchange = () => this.sky.setWeather(wt.value);
+    const cy = $('cycle'); cy.checked = !!this.settings.cycle; cy.onchange = () => { this.settings.cycle = cy.checked; this.sky.timeSpeed = cy.checked ? 1 / 60 : 0; saveSettings(this.settings); };
+    const vo = $('volume'); vo.value = this.settings.volume; vo.oninput = () => { this.settings.volume = +vo.value; this.audio.setVolume(+vo.value); saveSettings(this.settings); };
+    $('resume').onclick = () => this.resume();
+    $('tomenu').onclick = () => { this.missions.stop(true); this.toMenu(); };
+    $('quit').onclick = () => { this.missions.stop(); this.resume(); };
+    $('closemap').onclick = () => this.hud.openMap(false);
+    $('bigcanvas').onclick = (e) => {
+      const [x, z] = this.hud.bigToWorld(e);
+      if (e.shiftKey || $('travel').checked) { if (this.missions.m) { this.hud.toast('No se puede viajar durante una misión'); return; } this.spawnAt(x, z); this.hud.openMap(false); return; }
+      this.hud.waypoint = [x, z]; this.setRoute(this.graph.route(this.player.pos.x, this.player.pos.z, x, z), x, z); this.hud.drawBig();
+    };
+    for (const t of document.querySelectorAll('.tab')) t.onclick = () => {
+      for (const x of document.querySelectorAll('.tab')) x.classList.toggle('on', x === t);
+      for (const p of document.querySelectorAll('.pane')) p.hidden = p.id !== t.dataset.p;
+    };
+    $('freeplay').onclick = () => this.play();
+    this.sky.hour = 19.4;
+  }
+  play() {
+    this.audio.start();
+    $('menu').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
+    this.state = 'play'; this.resetCamera();
+    if (matchMedia('(pointer: coarse)').matches) $('touch').hidden = false;
+  }
+  pause() { this.state = 'paused'; $('pause').hidden = false; this.audio.ctx?.suspend(); }
+  resume() { $('pause').hidden = true; this.state = 'play'; this.audio.ctx?.resume(); this.clock.getDelta(); }
+  toMenu() { $('pause').hidden = true; $('hud').hidden = true; $('touch').hidden = true; this.state = 'menu'; $('menu').hidden = false; this.audio.ctx?.suspend(); this.buildMenu(); }
+}
+
+function lerpAngle(a, b, t) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
+function frame() { return new Promise(r => requestAnimationFrame(() => r())); }
+function loadSettings() {
+  const def = { quality: 'media', car: 'calima', volume: 0.6, cycle: false };
+  try { return { ...def, ...JSON.parse(localStorage.getItem('mmd-settings') || '{}') }; } catch { return def; }
+}
+function saveSettings(s) { try { localStorage.setItem('mmd-settings', JSON.stringify(s)); } catch { } }
+
+let game;
+try { game = new Game(); }
+catch (e) {
+  console.error(e);
+  $('loadlabel').textContent = 'Este navegador no puede dibujar 3D (WebGL desactivado). Prueba con Chrome, Edge o Firefox actualizados y la aceleración por hardware activada.';
+}
+if (game) {
+  window.__game = game;
+  game.load().catch((e) => { console.error(e); $('loadlabel').textContent = 'No se pudo cargar el mapa: ' + e.message; });
+}

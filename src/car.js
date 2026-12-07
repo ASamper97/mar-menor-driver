@@ -1,0 +1,378 @@
+// Coches: modelo procedural con pintura metalizada y física de conducción con deslizamiento de neumáticos.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { G } from './sky.js';
+
+export const CARS = [
+  { id: 'calima', name: 'Calima', desc: 'Compacto ágil, ideal para el casco de Cartagena', color: '#a8140f', style: 'hatch', L: 4.05, W: 1.78, belt: 0.98, roof: 1.48, wb: 2.55, power: 0.9, top: 52, drive: 'fwd', mass: 1150 },
+  { id: 'salitre', name: 'Salitre', desc: 'Berlina tranquila para la autovía del Mar Menor', color: '#e9e8e3', style: 'sedan', L: 4.7, W: 1.84, belt: 1.0, roof: 1.45, wb: 2.8, power: 1.05, top: 60, drive: 'fwd', mass: 1420 },
+  { id: 'levante', name: 'Levante', desc: 'Deportivo de propulsión trasera: derrapa con estilo', color: '#1d4fa8', style: 'coupe', L: 4.45, W: 1.9, belt: 0.86, roof: 1.27, wb: 2.6, power: 1.55, top: 74, drive: 'rwd', mass: 1380 },
+  { id: 'calblanque', name: 'Calblanque', desc: 'Todocamino para pistas y calas de tierra', color: '#4f6b3a', style: 'suv', L: 4.55, W: 1.9, belt: 1.15, roof: 1.72, wb: 2.7, power: 1.15, top: 56, drive: 'awd', mass: 1650 },
+  { id: 'caldero', name: 'Caldero', desc: 'Furgoneta de reparto: lenta, pesada y muy útil', color: '#f1c232', style: 'van', L: 4.9, W: 1.95, belt: 1.15, roof: 2.0, wb: 3.0, power: 0.95, top: 46, drive: 'fwd', mass: 1850 },
+  { id: 'flamenco', name: 'Flamenco', desc: 'Descapotable rosa salinas para el paseo de La Manga', color: '#e77fa0', style: 'cabrio', L: 4.2, W: 1.8, belt: 0.88, roof: 1.25, wb: 2.5, power: 1.25, top: 64, drive: 'rwd', mass: 1200 },
+];
+
+const paintCache = new Map();
+function paint(color) {
+  if (!paintCache.has(color)) paintCache.set(color, new THREE.MeshPhysicalMaterial({ color, metalness: 0.0, roughness: 0.55, clearcoat: 0.55, clearcoatRoughness: 0.04, envMapIntensity: 0.7 }));
+  return paintCache.get(color);
+}
+const MAT = {
+  glass: new THREE.MeshPhysicalMaterial({ color: 0x0d1418, metalness: 0.1, roughness: 0.12, transparent: true, opacity: 0.85 }),
+  trim: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.55 }),
+  chrome: new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 1, roughness: 0.15 }),
+  tire: new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.9 }),
+  rim: new THREE.MeshStandardMaterial({ color: 0xb9bcc0, metalness: 0.9, roughness: 0.25 }),
+  plate: new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.5 }),
+  interior: new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 0.8 }),
+};
+function headMat() { const m = new THREE.MeshStandardMaterial({ color: 0xeeeeee, emissive: 0xfff6e0, emissiveIntensity: 0.2, roughness: 0.1, metalness: 0.3 }); m.userData.own = true; return m; }
+function tailMat() { const m = new THREE.MeshStandardMaterial({ color: 0x5a0a0a, emissive: 0xff1a10, emissiveIntensity: 0.3, roughness: 0.2 }); m.userData.own = true; return m; }
+
+// cuerpo: secciones con esquinas redondeadas y "tumblehome", perfil lateral por estilo
+function loftBody(spec) {
+  const { L, W, belt, style } = spec, segs = 36, ring = 24;
+  const y0 = 0.26;
+  const S = (a, b, t) => { t = Math.min(1, Math.max(0, (t - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const prof = (t) => { // t: 0 delante, 1 detrás
+    const nose = style === 'coupe' || style === 'cabrio' ? 0.6 : style === 'van' ? 0.86 : style === 'suv' ? 0.8 : 0.7;
+    const tail = style === 'sedan' ? 0.93 : style === 'van' || style === 'suv' ? 1.0 : style === 'hatch' ? 0.98 : 0.9;
+    // capó que sube hacia el parabrisas y maletero que cae ligeramente
+    let top = belt * (nose + (1 - nose) * S(0, 0.3, t));
+    top = top * (1 - S(0.86, 1, t)) + belt * tail * S(0.86, 1, t);
+    top -= 0.05 * Math.exp(-(((t - 0.03) / 0.03) ** 2)); // labio del paragolpes
+    const endT = Math.min(t, 1 - t);
+    const w = W / 2 * (0.86 + 0.14 * Math.sin(Math.min(1, endT / 0.16) * Math.PI / 2));
+    const bottom = y0 + (endT < 0.09 ? (0.09 - endT) * 1.6 : 0);
+    return { top, w, bottom };
+  };
+  const pos = [], idx = [];
+  for (let s = 0; s <= segs; s++) {
+    const t = s / segs, z = L / 2 - t * L, { top, w, bottom } = prof(t);
+    for (let r = 0; r < ring; r++) {
+      const a = r / ring * Math.PI * 2;
+      const c = Math.cos(a), sn = Math.sin(a);
+      const x0 = Math.sign(c) * Math.pow(Math.abs(c), 0.32);
+      const yy = Math.sign(sn) * Math.pow(Math.abs(sn), 0.42);
+      const tumble = yy > 0 ? 1 - 0.1 * yy * yy : 1 - 0.06 * yy * yy;
+      const y = (top + bottom) / 2 + yy * (top - bottom) / 2;
+      pos.push(x0 * w * tumble, y, z);
+    }
+  }
+  for (let s = 0; s < segs; s++) for (let r = 0; r < ring; r++) {
+    const a = s * ring + r, b = s * ring + (r + 1) % ring, c = a + ring, d = b + ring;
+    idx.push(a, b, c, b, d, c);
+  }
+  const capF = pos.length / 3; pos.push(0, (prof(0).top + prof(0).bottom) / 2, L / 2);
+  const capB = pos.length / 3; pos.push(0, (prof(1).top + prof(1).bottom) / 2, -L / 2);
+  for (let r = 0; r < ring; r++) { idx.push(capF, (r + 1) % ring, r); idx.push(capB, segs * ring + r, segs * ring + (r + 1) % ring); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+function cabin(spec) {
+  const { L, W, belt, roof, style } = spec;
+  let zA, zB, zC, zD;
+  if (style === 'van') { zA = L / 2 - 0.55; zB = L / 2 - 1.15; zC = -L / 2 + 0.12; zD = -L / 2 + 0.05; }
+  else if (style === 'suv') { zA = L * 0.22; zB = L * 0.06; zC = -L * 0.4; zD = -L * 0.46; }
+  else if (style === 'hatch') { zA = L * 0.2; zB = L * 0.02; zC = -L * 0.36; zD = -L * 0.47; }
+  else if (style === 'sedan') { zA = L * 0.18; zB = L * 0.02; zC = -L * 0.2; zD = -L * 0.33; }
+  else { zA = L * 0.12; zB = -L * 0.06; zC = -L * 0.22; zD = -L * 0.38; }
+  const wb = W / 2 * 0.93, wt = W / 2 * (style === 'van' ? 0.9 : 0.74);
+  const yb = belt - 0.02, yt = roof;
+  const v = [
+    [-wb, yb, zA], [wb, yb, zA], [wb, yb, zD], [-wb, yb, zD],
+    [-wt, yt, zB], [wt, yt, zB], [wt, yt, zC], [-wt, yt, zC],
+  ];
+  const quad = (a, b, c, d) => [...v[a], ...v[b], ...v[c], ...v[a], ...v[c], ...v[d]];
+  const glass = new THREE.BufferGeometry(), top = new THREE.BufferGeometry();
+  const gp = [...quad(0, 1, 5, 4), ...quad(2, 3, 7, 6), ...quad(1, 2, 6, 5), ...quad(3, 0, 4, 7)];
+  glass.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); glass.computeVertexNormals();
+  const roofG = new THREE.BufferGeometry();
+  const rp = quad(4, 5, 6, 7).map((x, i) => i % 3 === 1 ? x + 0.012 : x);
+  roofG.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); roofG.computeVertexNormals();
+  // pilares
+  const pil = [];
+  const pillar = (a, b) => {
+    const A = new THREE.Vector3(...v[a]), B = new THREE.Vector3(...v[b]);
+    const len = A.distanceTo(B); const g = new THREE.BoxGeometry(0.07, len, 0.1);
+    const m = new THREE.Matrix4().lookAt(A, B, new THREE.Vector3(0, 0, 1)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+    g.applyMatrix4(m); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); g.deleteAttribute('uv'); return g;
+  };
+  pil.push(pillar(0, 4), pillar(1, 5), pillar(2, 6), pillar(3, 7));
+  const bz = (zA + zD) / 2 + 0.1, btz = (zB + zC) / 2 + 0.05;
+  for (const s of [-1, 1]) pil.push(pillarFrom([s * (wb + 0.005), yb, bz], [s * (wt + 0.005), yt, btz]));
+  return { glass, roof: roofG, pillars: mergeGeometries(pil), zA, zD, wt };
+}
+function pillarFrom(a, b) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+  const g = new THREE.BoxGeometry(0.06, A.distanceTo(B), 0.12);
+  const m = new THREE.Matrix4().lookAt(A, B, new THREE.Vector3(0, 0, 1)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+  g.applyMatrix4(m); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); g.deleteAttribute('uv'); return g;
+}
+
+function wheelGeo(R, w) {
+  const pts = [];
+  const r0 = R * 0.62;
+  pts.push(new THREE.Vector2(r0, -w / 2));
+  for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 + i / 6 * Math.PI; pts.push(new THREE.Vector2(R - 0.05 + Math.cos(a) * 0.05, Math.sin(a) * (w / 2 - 0.02) * 1.0 + 0)); }
+  pts.push(new THREE.Vector2(r0, w / 2));
+  const tire = new THREE.LatheGeometry(pts, 24).rotateZ(Math.PI / 2);
+  const disc = new THREE.CylinderGeometry(r0, r0, 0.04, 20).rotateZ(Math.PI / 2).translate(w / 2 - 0.05, 0, 0);
+  const spokes = [];
+  for (let i = 0; i < 5; i++) { const s = new THREE.BoxGeometry(0.05, r0 * 1.9, 0.07).translate(w / 2 - 0.02, 0, 0); s.rotateX(i / 5 * Math.PI); spokes.push(s); }
+  const hub = new THREE.CylinderGeometry(0.06, 0.06, 0.06, 10).rotateZ(Math.PI / 2).translate(w / 2, 0, 0);
+  for (const g of [disc, hub, ...spokes]) g.deleteAttribute('uv');
+  return { tire, rim: mergeGeometries([hub, ...spokes]), disc };
+}
+
+export function buildCarMesh(spec, opts = {}) {
+  const color = opts.color || spec.color, lite = !!opts.lite;
+  const g = new THREE.Group();
+  const cb = cabin(spec);
+  const xform = (geo, x, y, z, ry = 0) => { geo = geo.index ? geo.toNonIndexed() : geo; if (geo.attributes.uv) geo.deleteAttribute('uv'); if (ry) geo.rotateY(ry); geo.translate(x, y, z); return geo; };
+  // carrocería (un solo mesh con el color de pintura)
+  const paintParts = [loftBody(spec).toNonIndexed()];
+  if (spec.style !== 'cabrio') paintParts.push(cb.roof);
+  for (const s of [-1, 1]) paintParts.push(xform(new THREE.BoxGeometry(0.2, 0.12, 0.08), s * (spec.W / 2 + 0.06), spec.belt + 0.08, cb.zA - 0.15));
+  const body = new THREE.Mesh(mergeGeometries(paintParts.map(x => { if (x.attributes.uv) x.deleteAttribute('uv'); return x.index ? x.toNonIndexed() : x; })), paint(color));
+  body.castShadow = true; body.receiveShadow = true; g.add(body);
+  const glass = new THREE.Mesh(cb.glass, MAT.glass); g.add(glass);
+  if (spec.style === 'cabrio') { glass.scale.set(1, 0.4, 1); glass.position.y = spec.belt * 0.6; }
+  // embellecedores negros: parachoques, rejilla, pilares, asientos
+  const trim = [xform(new THREE.BoxGeometry(spec.W * 0.86, 0.16, 0.12), 0, 0.36, spec.L / 2 - 0.02), xform(new THREE.BoxGeometry(spec.W * 0.86, 0.16, 0.12), 0, 0.38, -spec.L / 2 + 0.02),
+    xform(new THREE.BoxGeometry(spec.W * 0.42, 0.14, 0.05), 0, spec.belt * 0.68, spec.L / 2 + 0.005), xform(new THREE.BoxGeometry(spec.W * 0.8, 0.5, 1.2), 0, spec.belt - 0.15, -0.2)];
+  if (spec.style !== 'cabrio') trim.push(cb.pillars.index ? cb.pillars.toNonIndexed() : cb.pillars);
+  const Rw = spec.style === 'suv' || spec.style === 'van' ? 0.37 : 0.33;
+  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+    const arch = new THREE.TorusGeometry(Rw + 0.07, 0.05, 5, 14, Math.PI).rotateY(Math.PI / 2);
+    trim.push(xform(arch, sx * (spec.W / 2 - 0.02), Rw, sz * spec.wb / 2));
+  }
+  g.add(new THREE.Mesh(mergeGeometries(trim), MAT.trim));
+  if (!lite) {
+    const plateTex = plateTexture(opts.plate || randomPlate());
+    const plM = new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.4 });
+    for (const s of [1, -1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.11), plM); p.position.set(0, 0.48, s * (spec.L / 2 + 0.07)); if (s < 0) p.rotation.y = Math.PI; g.add(p); }
+  }
+  // faros y pilotos
+  const hm = headMat(), tm = tailMat();
+  const hp = [], tp = [];
+  for (const s of [-1, 1]) {
+    hp.push(xform(new THREE.BoxGeometry(0.42, 0.11, 0.08), s * spec.W * 0.33, spec.belt * 0.8, spec.L / 2 - 0.03, s * 0.15));
+    tp.push(xform(new THREE.BoxGeometry(0.36, 0.1, 0.06), s * spec.W * 0.36, spec.belt * 0.86, -spec.L / 2 + 0.03));
+  }
+  g.add(new THREE.Mesh(mergeGeometries(hp), hm), new THREE.Mesh(mergeGeometries(tp), tm));
+  if (spec.style === 'van' && !lite) {
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.5), new THREE.MeshStandardMaterial({ map: textTexture('CALDEROS DEL MAR MENOR', '#1a3b6b'), transparent: true }));
+    for (const s of [-1, 1]) { const m = t.clone(); m.position.set(s * (spec.W / 2 + 0.01), 1.0, -0.5); m.rotation.y = s * Math.PI / 2; g.add(m); }
+  }
+  // ruedas
+  const R = spec.style === 'suv' || spec.style === 'van' ? 0.37 : 0.33;
+  const wg = wheelGeo(R, 0.24);
+  const wheels = [];
+  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+    const pivot = new THREE.Group(); pivot.position.set(sx * (spec.W / 2 - 0.14), R, sz * spec.wb / 2);
+    const spin = new THREE.Group(); pivot.add(spin);
+    const t = new THREE.Mesh(wg.tire, MAT.tire); t.castShadow = !lite; spin.add(t);
+    if (!lite) {
+      const rim = new THREE.Mesh(wg.rim, MAT.rim), disc = new THREE.Mesh(wg.disc, MAT.rim);
+      if (sx < 0) { rim.scale.x = -1; disc.scale.x = -1; }
+      spin.add(rim, disc);
+    } else {
+      const disc = new THREE.Mesh(wg.disc, MAT.rim); if (sx < 0) disc.scale.x = -1; spin.add(disc);
+    }
+    g.add(pivot); wheels.push({ pivot, spin, front: sz > 0 });
+  }
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(spec.W * 1.25, spec.L * 1.15), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.75 }));
+  sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; sh.renderOrder = 2; g.add(sh);
+  g.userData = { wheels, head: hm, tail: tm, R, spec, shadow: sh };
+  return g;
+}
+
+let _blob;
+function blobTexture() {
+  if (_blob) return _blob;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 4, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,0.7)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); _blob = new THREE.CanvasTexture(c); return _blob;
+}
+export function randomPlate() {
+  const L = 'BCDFGHJKLMNPRSTVWXYZ', r = () => L[Math.floor(Math.random() * L.length)];
+  return `${String(Math.floor(Math.random() * 10000)).padStart(4, '0')} ${r()}${r()}${r()}`;
+}
+function plateTexture(txt) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 56; const x = c.getContext('2d');
+  x.fillStyle = '#f4f4f2'; x.fillRect(0, 0, 256, 56); x.fillStyle = '#1f47a8'; x.fillRect(0, 0, 30, 56);
+  x.fillStyle = '#ffd400'; x.font = 'bold 12px sans-serif'; x.fillText('E', 10, 46);
+  x.fillStyle = '#111'; x.font = 'bold 38px "Arial Narrow", Arial, sans-serif'; x.fillText(txt, 40, 42);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function textTexture(txt, color) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 112; const x = c.getContext('2d');
+  x.fillStyle = color; x.font = 'bold 46px Arial, sans-serif'; x.textAlign = 'center'; x.fillText(txt, 256, 70);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// ---------------------------------------------------------------- física
+const GEARS = [3.6, 2.2, 1.55, 1.18, 0.96, 0.8];
+export class Vehicle {
+  constructor(spec, world) {
+    this.spec = spec; this.world = world;
+    this.pos = new THREE.Vector3(); this.vel = new THREE.Vector2(); // vel en (x,z) mundo
+    this.heading = 0; this.yawRate = 0; this.steer = 0;
+    this.y = 0; this.vy = 0; this.pitch = 0; this.roll = 0; this.pitchV = 0; this.rollV = 0;
+    this.gear = 1; this.rpm = 900; this.throttle = 0; this.brake = 0; this.handbrake = false;
+    this.slip = 0; this.wheelSpin = 0; this.damage = 0; this.impact = 0; this.inWater = 0; this.surface = 'asphalt';
+    this.m = spec.mass; this.L = spec.wb; this.a = spec.wb * 0.47; this.b = spec.wb * 0.53;
+    this.Iz = this.m * (spec.L * spec.L + spec.W * spec.W) / 12 * 1.15;
+    this.mesh = buildCarMesh(spec, {}); this.mesh.userData.vehicle = this;
+    this.light = new THREE.SpotLight(0xfff2dc, 0, 70, 0.55, 0.5, 1.6);
+    this.light.position.set(0, 0.8, spec.L / 2); this.light.target.position.set(0, -1.5, spec.L / 2 + 18);
+    this.mesh.add(this.light, this.light.target);
+    this.lastSafe = null;
+  }
+  get speed() { return this.vel.length(); }
+  get forward() { return new THREE.Vector2(Math.sin(this.heading), Math.cos(this.heading)); }
+  get kmh() { return this.speed * 3.6; }
+  place(x, z, heading) {
+    this.pos.set(x, 0, z); this.heading = heading; this.vel.set(0, 0); this.yawRate = 0;
+    this.y = this.world.groundAt(x, z) + 0.02; this.vy = 0; this.inWater = 0; this.lastSafe = { x, z, heading };
+  }
+
+  step(dt, input) {
+    const sp = this.spec, f = this.forward, r = new THREE.Vector2(-f.y, f.x); // derecha del coche
+    let vLong = this.vel.dot(f), vLat = this.vel.dot(r);
+    const spd = Math.abs(vLong);
+    // superficie
+    this.surface = this.world.surfaceAt(this.pos.x, this.pos.z);
+    const wet = G.uWet.value;
+    let mu = { asphalt: 1.08 - wet * 0.25, dirt: 0.78, sand: 0.58 }[this.surface];
+    let roll = { asphalt: 0.012, dirt: 0.03, sand: 0.09 }[this.surface];
+    if (sp.style === 'suv' && this.surface !== 'asphalt') { mu += 0.12; roll *= 0.6; }
+    // dirección
+    const maxSt = 0.62 / (1 + spd / 16);
+    const target = input.steer * maxSt;
+    this.steer += (target - this.steer) * Math.min(1, dt * (input.steer === 0 ? 9 : 6));
+    // marcha automática y motor
+    const wheelR = this.mesh.userData.R;
+    let thr = input.throttle, brk = input.brake;
+    const spdAll = this.vel.length();
+    if (this.gear !== -1 && vLong < 0.6 && spdAll < 2.5 && brk > 0.1 && thr < 0.05) { this.gear = -1; }
+    if (this.gear === -1 && vLong > -0.6 && thr > 0.1 && brk < 0.05) { this.gear = 1; }
+    const reverse = this.gear === -1;
+    if (reverse) { const t = thr; thr = brk; brk = t; }
+    const ratio = reverse ? 3.4 : GEARS[this.gear - 1];
+    const final = 3.9;
+    const wheelRpm = spd / wheelR * 60 / (2 * Math.PI);
+    let rpm = Math.max(850, wheelRpm * ratio * final);
+    if (!reverse) {
+      if (rpm > 6300 && this.gear < GEARS.length) this.gear++;
+      else if (rpm < 2400 && this.gear > 1) this.gear--;
+    }
+    const torque = (120 + 95 * Math.sin(Math.min(1, rpm / 6800) * Math.PI * 0.9)) * sp.power;
+    let Fdrive = thr * torque * ratio * final / wheelR * 0.86;
+    if (rpm > 7000) Fdrive *= 0.2;
+    if (spd * 3.6 > sp.top * 3.6 && !reverse) Fdrive = 0;
+    if (reverse && spd > 8) Fdrive = 0;
+    const dir = reverse ? -1 : 1;
+    // cargas por eje con transferencia longitudinal
+    const g = 9.81, hcg = 0.4;
+    const ax = this._ax || 0;
+    const Ff = Math.max(0.2, this.m * g * this.b / this.L - this.m * ax * hcg / this.L);
+    const Fr = Math.max(0.2, this.m * g * this.a / this.L + this.m * ax * hcg / this.L);
+    // fuerzas longitudinales
+    const brakeF = brk * this.m * 8.5 * mu * Math.sign(vLong) * Math.min(1, spd * 2);
+    const hb = input.handbrake;
+    const drag = 0.42 * vLong * Math.abs(vLong) + roll * this.m * g * Math.sign(vLong) * Math.min(1, spd);
+    // tracción
+    const drivenLoad = sp.drive === 'rwd' ? Fr : sp.drive === 'fwd' ? Ff : Ff + Fr;
+    const tractionMax = mu * drivenLoad;
+    let wheelspin = 0;
+    // control de tracción en tracción delantera e integral; la propulsión trasera puede patinar (derrapes)
+    if (sp.drive !== 'rwd') Fdrive = Math.sign(Fdrive) * Math.min(Math.abs(Fdrive), tractionMax * 0.98);
+    if (Math.abs(Fdrive) > tractionMax) { wheelspin = Math.min(1, (Math.abs(Fdrive) - tractionMax) / tractionMax); Fdrive = Math.sign(Fdrive) * tractionMax * (1 - wheelspin * 0.25); }
+    this.wheelSpin = wheelspin;
+    let Flong = Fdrive * dir - brakeF - drag;
+    if (hb) Flong -= Math.sign(vLong) * Math.min(spd * this.m * 3, mu * Fr * 0.8);
+    // fuerzas laterales (ángulos de deriva)
+    // ángulos de deriva (válidos también marcha atrás: la fuerza lateral siempre se opone al deslizamiento)
+    const vxa = Math.max(Math.abs(vLong), 1.5), sgnx = vLong >= 0 ? 1 : -1;
+    const alphaF = Math.atan((vLat + this.yawRate * this.a) / vxa) - this.steer * sgnx;
+    const alphaR = Math.atan((vLat - this.yawRate * this.b) / vxa);
+    const Cf = 9.5 * Ff, Cr = 10.5 * Fr;
+    let FyF = -Cf * alphaF, FyR = -Cr * alphaR;
+    const maxF = mu * Ff, maxR = mu * Fr * (hb ? 0.42 : 1) * (sp.drive !== 'fwd' ? 1 - wheelspin * 0.6 : 1);
+    const satF = Math.abs(FyF) > maxF, satR = Math.abs(FyR) > maxR;
+    FyF = THREE.MathUtils.clamp(FyF, -maxF, maxF); FyR = THREE.MathUtils.clamp(FyR, -maxR, maxR);
+    this.slip = Math.max(satR ? Math.min(1, Math.abs(alphaR) * 3) : 0, satF ? Math.min(1, Math.abs(alphaF) * 2) : 0, wheelspin * 0.8, hb && spd > 4 ? 0.8 : 0) * Math.min(1, spd / 6);
+    // dinámica
+    const cosS = Math.cos(this.steer);
+    const fx = Flong - FyF * Math.sin(this.steer);
+    const fy = FyF * cosS + FyR;
+    const torq = this.a * FyF * cosS - this.b * FyR;
+    const accLong = fx / this.m, accLat = fy / this.m;
+    this._ax = accLong; this._ay = accLat;
+    vLong += (accLong + vLat * this.yawRate) * dt;
+    vLat += (accLat - vLong * this.yawRate) * dt;
+    this.yawRate += torq / this.Iz * dt;
+    // control de estabilidad: acerca el giro al que pide el volante (más suave en los deportivos)
+    if (!hb && spd > 3) {
+      const want = vLong * Math.tan(this.steer) / this.L;
+      const esp = sp.drive === 'rwd' ? 1.2 : 3.2;
+      const excess = this.yawRate - want;
+      if (Math.abs(this.yawRate) > Math.abs(want) * 1.1) this.yawRate -= excess * Math.min(1, dt * esp);
+    }
+    // estabilización a baja velocidad
+    if (spd < 2 && !thr) { this.yawRate *= 1 - Math.min(1, dt * 6); vLat *= 1 - Math.min(1, dt * 6); }
+    if (spd < 0.3 && thr < 0.05 && brk > 0) { vLong = 0; }
+    this.yawRate *= 1 - dt * 0.4;
+    this.heading -= this.yawRate * dt;
+    const f2 = this.forward, r2 = new THREE.Vector2(-f2.y, f2.x);
+    this.vel.copy(f2).multiplyScalar(vLong).addScaledVector(r2, vLat);
+    // agua: frena y se hunde
+    if (this.inWater) { this.vel.multiplyScalar(1 - Math.min(1, dt * 1.6)); this.yawRate *= 0.95; }
+    this.pos.x += this.vel.x * dt; this.pos.z += this.vel.y * dt;
+    this.rpm += (Math.min(7200, reverse ? rpm : rpm * (1 + wheelspin * 0.5) + (spd < 1 ? thr * 3500 : 0)) - this.rpm) * Math.min(1, dt * 8);
+    this.throttle = thr; this.brake = brk; this.handbrake = hb;
+    this.vLong = vLong;
+  }
+
+  // altura, cabeceo y balanceo según el terreno y las aceleraciones
+  settle(dt) {
+    const sp = this.spec, f = this.forward, r = new THREE.Vector2(-f.y, f.x), W = this.world;
+    const hx = sp.wb / 2, hw = sp.W / 2 - 0.2;
+    const s = (lo, la) => W.groundAt(this.pos.x + f.x * lo + r.x * la, this.pos.z + f.y * lo + r.y * la);
+    const fl = s(hx, -hw), fr = s(hx, hw), bl = s(-hx, -hw), br = s(-hx, hw);
+    const ground = (fl + fr + bl + br) / 4;
+    const tPitch = Math.atan2((fl + fr) / 2 - (bl + br) / 2, sp.wb) + (this._ax || 0) * 0.006;
+    const tRoll = Math.atan2((fr + br) / 2 - (fl + bl) / 2, sp.W) + (this._ay || 0) * 0.008;
+    // muelle visual
+    this.pitchV += ((tPitch - this.pitch) * 90 - this.pitchV * 11) * dt; this.pitch += this.pitchV * dt;
+    this.rollV += ((tRoll - this.roll) * 90 - this.rollV * 11) * dt; this.roll += this.rollV * dt;
+    if (this.y > ground + 0.08) { this.vy -= 9.81 * dt; this.y += this.vy * dt; if (this.y < ground) { this.impact = Math.max(this.impact, Math.min(1, -this.vy / 8)); this.y = ground; this.vy = 0; } }
+    else { const ny = ground; this.vy = (ny - this.y) / Math.max(dt, 1e-3); if (this.vy < 0) this.vy *= 0.3; this.y = ny; if (this.vy > 0) this.vy = Math.min(this.vy, 6); }
+    // agua
+    const T = W.T;
+    if (this.y < -0.45) { this.inWater += dt; } else { this.inWater = 0; if (this.speed < 30 && this.surface === 'asphalt') this.lastSafe = { x: this.pos.x, z: this.pos.z, heading: this.heading }; }
+    this.pos.y = this.y;
+  }
+
+  sync(dt) {
+    const m = this.mesh;
+    m.position.set(this.pos.x, this.y + (this.inWater ? -Math.min(1.2, this.inWater * 0.8) : 0), this.pos.z);
+    m.rotation.set(0, 0, 0); m.rotation.order = 'YXZ';
+    m.rotation.y = this.heading; m.rotation.x = -this.pitch; m.rotation.z = -this.roll;
+    const R = m.userData.R;
+    for (const w of m.userData.wheels) {
+      if (w.front) w.pivot.rotation.y = this.steer;
+      const spin = (this.vLong || 0) / R * dt * (this.handbrake && !w.front ? 0 : 1) * (1 + (!w.front && this.wheelSpin ? this.wheelSpin * 2 : 0));
+      w.spin.rotation.x += spin;
+    }
+    const night = G.uNight.value;
+    m.userData.head.emissiveIntensity = 0.3 + night * 6;
+    m.userData.tail.emissiveIntensity = (this.brake > 0.1 ? 4 : 0.4) + night * 1.5;
+    this.light.intensity = this.inWater ? 0 : night * 90;
+    m.userData.shadow.material.opacity = 0.35 + night * 0.4;
+  }
+}

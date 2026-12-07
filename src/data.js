@@ -1,0 +1,216 @@
+// Carga y decodifica los datos del mundo (data/world.json, data/elevation.png y data/coast.png).
+// Datos © OpenStreetMap contributors (ODbL 1.0). Relieve: Mapzen Terrain Tiles (AWS Open Data).
+
+export const CHUNK = 500; // tamaño de trozo del mundo, en metros
+
+async function fetchBytes(url, onProgress) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`No se pudo cargar ${url} (${res.status})`);
+  const total = +res.headers.get('content-length') || 0;
+  const reader = res.body.getReader();
+  const parts = []; let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    onProgress?.(got, total);
+  }
+  const buf = new Uint8Array(got); let o = 0;
+  for (const p of parts) { buf.set(p, o); o += p.length; }
+  // Algunos servidores ya lo descomprimen (Content-Encoding: gzip): solo se descomprime si empieza por la firma gzip.
+  if (buf[0] === 0x1f && buf[1] === 0x8b) {
+    const ds = new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip')));
+    return new Uint8Array(await ds.arrayBuffer());
+  }
+  return buf;
+}
+
+function decodeFeatures(arr, counts) {
+  // Cada entidad: primer punto absoluto (decímetros), el resto en diferencias.
+  const out = new Array(counts.length);
+  let i = 0;
+  for (let f = 0; f < counts.length; f++) {
+    const n = counts[f]; const pts = new Float32Array(n * 2);
+    let x = 0, z = 0;
+    for (let k = 0; k < n; k++) { x += arr[i++]; z += arr[i++]; pts[k * 2] = x / 10; pts[k * 2 + 1] = z / 10; }
+    out[f] = pts;
+  }
+  return out;
+}
+
+function bboxOf(p) {
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (let i = 0; i < p.length; i += 2) { const x = p[i], z = p[i + 1]; if (x < a) a = x; if (x > c) c = x; if (z < b) b = z; if (z > d) d = z; }
+  return [a, b, c, d];
+}
+
+export async function loadWorld(base, progress) {
+  let wb = 0, wt = 12.5e6;
+  const [wbytes, meta, elevImg, coastImg] = await Promise.all([
+    fetchBytes(base + 'data/world.json', (g, t) => { wb = g; if (t) wt = t; progress?.(Math.min(1, wb / wt)); }),
+    fetch(base + 'data/terrain.json').then(r => r.json()),
+    loadPixels(base + 'data/elevation.png'),
+    loadPixels(base + 'data/coast.png'),
+  ]);
+  const W = JSON.parse(new TextDecoder().decode(wbytes));
+  const T = decodeTerrain(meta, elevImg, coastImg);
+  return buildWorld(W, T);
+}
+
+// Lee los píxeles exactos de un PNG (sin gestión de color ni premultiplicación)
+async function loadPixels(url) {
+  const blob = await (await fetch(url)).blob();
+  const bm = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height;
+  const x = c.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' });
+  x.drawImage(bm, 0, 0);
+  return { w: bm.width, h: bm.height, data: x.getImageData(0, 0, bm.width, bm.height).data };
+}
+
+function decodeTerrain(meta, E, C) {
+  const em = meta.elevation, cm = meta.coast;
+  const elev = new Int16Array(em.nx * em.nz);
+  for (let i = 0; i < elev.length; i++) elev[i] = ((E.data[i * 4] << 8) | E.data[i * 4 + 1]) - 32768;
+  const sd = new Int8Array(cm.nx * cm.nz), lagoon = new Uint8Array(cm.nx * cm.nz);
+  for (let i = 0; i < sd.length; i++) { sd[i] = C.data[i * 4] - 128; lagoon[i] = C.data[i * 4 + 1] > 127 ? 1 : 0; }
+  return { enx: em.nx, enz: em.nz, ex0: em.x0, ez0: em.z0, es: em.step, snx: cm.nx, snz: cm.nz, ss: cm.step, sq: cm.scale, elev, sd, lagoon };
+}
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+export class Terrain {
+  constructor(T) { Object.assign(this, T); }
+  elevAt(x, z) {
+    const fx = (x - this.ex0) / this.es, fz = (z - this.ez0) / this.es;
+    const i = Math.max(0, Math.min(this.enx - 2, Math.floor(fx))), j = Math.max(0, Math.min(this.enz - 2, Math.floor(fz)));
+    const u = Math.min(1, Math.max(0, fx - i)), v = Math.min(1, Math.max(0, fz - j));
+    const e = this.elev, n = this.enx;
+    const a = e[j * n + i], b2 = e[j * n + i + 1], c = e[(j + 1) * n + i], d = e[(j + 1) * n + i + 1];
+    return ((a * (1 - u) + b2 * u) * (1 - v) + (c * (1 - u) + d * u) * v) / 10;
+  }
+  // distancia con signo a la costa en metros (+ tierra, − agua), saturada a ±63,5 m
+  sdAt(x, z) {
+    const fx = (x - this.ex0) / this.ss - 0.5, fz = (z - this.ez0) / this.ss - 0.5;
+    if (fx < 0 || fz < 0 || fx >= this.snx - 1 || fz >= this.snz - 1) return -63.5;
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, s = this.sd, n = this.snx;
+    const a = s[j * n + i], b2 = s[j * n + i + 1], c = s[(j + 1) * n + i], d = s[(j + 1) * n + i + 1];
+    return ((a * (1 - u) + b2 * u) * (1 - v) + (c * (1 - u) + d * u) * v) * this.sq;
+  }
+  lagoonAt(x, z) {
+    const i = Math.floor((x - this.ex0) / this.ss), j = Math.floor((z - this.ez0) / this.ss);
+    if (i < 0 || j < 0 || i >= this.snx || j >= this.snz) return 0;
+    return this.lagoon[j * this.snx + i];
+  }
+  heightAt(x, z) {
+    const sd = this.sdAt(x, z);
+    if (sd <= 0) return -Math.min(0.25 + -sd * 0.09, 5.5);
+    const e = Math.max(this.elevAt(x, z), 0.7);
+    const beach = 0.12 + sd * 0.05;
+    return beach + (e - beach) * smooth(8, 50, sd) * (sd > 8 ? 1 : 0);
+  }
+  normalAt(x, z, out) {
+    const e = 1.5;
+    const hx = this.heightAt(x + e, z) - this.heightAt(x - e, z);
+    const hz = this.heightAt(x, z + e) - this.heightAt(x, z - e);
+    const l = Math.hypot(hx, 2 * e, hz);
+    out.set(-hx / l, 2 * e / l, -hz / l);
+    return out;
+  }
+}
+
+function buildWorld(W, T) {
+  const terrain = new Terrain(T);
+  const [[X0, Z0], [X1, Z1]] = W.bounds;
+  const nx = Math.ceil((X1 - X0) / CHUNK), nz = Math.ceil((Z1 - Z0) / CHUNK);
+  const key = (i, j) => j * nx + i;
+  const chunkOf = (x, z) => [Math.floor((x - X0) / CHUNK), Math.floor((z - Z0) / CHUNK)];
+  const buckets = () => Array.from({ length: nx * nz }, () => []);
+
+  // calles
+  const R = W.roads;
+  const rpts = decodeFeatures(R.p, R.n);
+  const roads = rpts.map((p, i) => ({
+    i, p, kind: W.roadKinds[R.kind[i]], name: W.names[R.name[i]], lanes: R.lanes[i],
+    oneway: !!(R.flags[i] & 1), bridge: !!(R.flags[i] & 2), tunnel: !!(R.flags[i] & 4), ring: !!(R.flags[i] & 8),
+    noaccess: !!(R.flags[i] & 16), unpaved: !!(R.flags[i] & 32), speed: R.speed[i], bbox: bboxOf(p), nodes: null,
+  }));
+  let ni = 0;
+  for (const r of roads) { r.nodes = R.nodes.slice(ni, ni + r.p.length / 2); ni += r.p.length / 2; r.width = roadWidth(r); }
+  const roadsBy = buckets();
+  for (const r of roads) addByBox(roadsBy, r, r.bbox, 12);
+
+  // edificios
+  const B = W.buildings;
+  const bpts = decodeFeatures(B.p, B.n);
+  const buildings = bpts.map((p, i) => ({
+    i, p, kind: W.buildingKinds[B.kind[i]], h: B.h[i] / 10, roof: B.roof[i], color: W.names[B.col[i]],
+    name: W.names[B.name[i]], proc: B.proc[i], bbox: bboxOf(p),
+  }));
+  const buildingsBy = buckets();
+  for (const b of buildings) {
+    const cx = (b.bbox[0] + b.bbox[2]) / 2, cz = (b.bbox[1] + b.bbox[3]) / 2;
+    const [i, j] = chunkOf(cx, cz);
+    if (i >= 0 && j >= 0 && i < nx && j < nz) buildingsBy[key(i, j)].push(b);
+  }
+  // rejilla fina para colisiones (50 m)
+  const COL = 50, cnx = Math.ceil((X1 - X0) / COL), cnz = Math.ceil((Z1 - Z0) / COL);
+  const colGrid = new Map();
+  for (const b of buildings) {
+    if (b.kind === 'greenhouse' && b.h < 3) continue;
+    const [a, c, d, e] = b.bbox;
+    for (let j = Math.floor((c - Z0) / COL); j <= Math.floor((e - Z0) / COL); j++)
+      for (let i = Math.floor((a - X0) / COL); i <= Math.floor((d - X0) / COL); i++) {
+        const k = j * cnx + i; let l = colGrid.get(k); if (!l) colGrid.set(k, l = []); l.push(b);
+      }
+  }
+
+  // zonas
+  const A = W.areas;
+  const apts = decodeFeatures(A.p, A.n);
+  const areas = [];
+  for (let i = 0; i < apts.length; i++) {
+    const a = { cls: W.areaClasses[A.cls[i]], p: apts[i], hole: A.hole[i], name: W.names[A.name[i]], bbox: bboxOf(apts[i]), holes: [] };
+    if (a.hole && areas.length) areas[areas.length - 1].holes.push(a.p); else areas.push(a);
+  }
+  const areasBy = buckets();
+  for (const a of areas) addByBox(areasBy, a, a.bbox, 2);
+
+  // árboles y farolas
+  const trees = []; { let x = 0, z = 0; const p = W.trees.p; for (let i = 0; i < W.trees.k.length; i++) { x += p[i * 2]; z += p[i * 2 + 1]; trees.push([x / 10, z / 10, W.trees.k[i]]); } }
+  const treesBy = buckets();
+  for (const t of trees) { const [i, j] = chunkOf(t[0], t[1]); if (i >= 0 && j >= 0 && i < nx && j < nz) treesBy[key(i, j)].push(t); }
+  const lampsBy = buckets(); { let x = 0, z = 0; const p = W.lamps; for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; const X = x / 10, Z = z / 10; const [ci, cj] = chunkOf(X, Z); if (ci >= 0 && cj >= 0 && ci < nx && cj < nz) lampsBy[key(ci, cj)].push([X, Z]); } }
+
+  const rails = W.rails.map(r => ({ kind: r.k, p: decodeFeatures(r.p, [r.n])[0] }));
+
+  function addByBox(target, item, bb, margin) {
+    const i0 = Math.max(0, Math.floor((bb[0] - margin - X0) / CHUNK)), i1 = Math.min(nx - 1, Math.floor((bb[2] + margin - X0) / CHUNK));
+    const j0 = Math.max(0, Math.floor((bb[1] - margin - Z0) / CHUNK)), j1 = Math.min(nz - 1, Math.floor((bb[3] + margin - Z0) / CHUNK));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) target[key(i, j)].push(item);
+  }
+
+  const places = W.places.map(([x, z, name, kind]) => ({ x, z, name, kind }));
+  const pois = W.pois.map(([x, z, name, kind]) => ({ x, z, name, kind }));
+
+  return {
+    raw: W, terrain, X0, Z0, X1, Z1, nx, nz, key, chunkOf,
+    roads, roadsBy, buildings, buildingsBy, colGrid, COL, cnx, areas, areasBy, treesBy, lampsBy, rails,
+    signals: W.signals, windmills: W.windmills, lighthouses: W.lighthouses, places, pois, peaks: W.peaks,
+    origin: W.origin,
+    buildingsNear(x, z) { return colGrid.get(Math.floor((z - Z0) / COL) * cnx + Math.floor((x - X0) / COL)) || []; },
+    roadsNear(x, z) { const [i, j] = chunkOf(x, z); return (i >= 0 && j >= 0 && i < nx && j < nz) ? roadsBy[key(i, j)] : []; },
+    toLatLon(x, z) { const lat0 = W.origin[0], lon0 = W.origin[1]; return [lat0 - z / 110574, lon0 + x / (111320 * Math.cos(lat0 * Math.PI / 180))]; },
+  };
+}
+
+export const DRIVABLE = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential',
+  'living_street', 'service', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link', 'road', 'track']);
+
+export function roadWidth(r) {
+  const k = r.kind.replace('_link', '');
+  let w = { motorway: 11, trunk: 10, primary: 9, secondary: 8, tertiary: 7, residential: 6, living_street: 5,
+    unclassified: 5.5, service: 4, road: 5, pedestrian: 6, footway: 2, path: 1.6, cycleway: 2.2, track: 3.2, steps: 2, bridleway: 2 }[k] ?? 4;
+  if (r.lanes && DRIVABLE.has(r.kind)) w = Math.max(w, r.lanes * 3.2 + (r.oneway ? 0.6 : 0.8));
+  if (r.kind.endsWith('_link')) w = Math.min(w, r.oneway ? 5 : 7);
+  return w;
+}

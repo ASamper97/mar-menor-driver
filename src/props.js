@@ -1,0 +1,191 @@
+// Geometrías procedurales: árboles, palmeras, pinos, farolas, semáforos, molinos, faros, barcos, sombrillas.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { G } from './sky.js';
+import { mulberry } from './sky.js';
+
+function colorize(geo, color, jitter = 0, rnd = Math.random) {
+  geo = geo.index ? geo.toNonIndexed() : geo;
+  const n = geo.attributes.position.count, c = new Float32Array(n * 3), col = new THREE.Color(color);
+  for (let i = 0; i < n; i += 3) {
+    const k = 1 + (rnd() - 0.5) * jitter;
+    for (let j = 0; j < 3; j++) { c[(i + j) * 3] = col.r * k; c[(i + j) * 3 + 1] = col.g * k; c[(i + j) * 3 + 2] = col.b * k; }
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'color'].includes(k)) geo.deleteAttribute(k);
+  return geo;
+}
+
+function blob(r, detail, rnd, squash = 1) {
+  const g = new THREE.IcosahedronGeometry(r, detail);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const v = new THREE.Vector3().fromBufferAttribute(p, i);
+    const k = 1 + (Math.sin(v.x * 3.1 + v.y * 2.3) * 0.5 + Math.sin(v.z * 4.7) * 0.5) * 0.18 + (rnd() - 0.5) * 0.12;
+    p.setXYZ(i, v.x * k, v.y * k * squash, v.z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+export function makeTreeGeos() {
+  const rnd = mulberry(5);
+  // árbol de alineación (ficus, morera, olmo)
+  const trunk = colorize(new THREE.CylinderGeometry(0.16, 0.26, 3.2, 7).translate(0, 1.6, 0), 0x6b5440, 0.1, rnd);
+  const crowns = [];
+  for (let i = 0; i < 4; i++) {
+    const b = blob(1.6 + rnd() * 0.6, 1, rnd, 0.8).translate((rnd() - 0.5) * 1.6, 4.2 + rnd() * 1.2, (rnd() - 0.5) * 1.6);
+    crowns.push(colorize(b, new THREE.Color().setHSL(0.22 + rnd() * 0.07, 0.38 + rnd() * 0.12, 0.17 + rnd() * 0.07), 0.3, rnd));
+  }
+  const broad = mergeGeometries([trunk, ...crowns]);
+
+  // palmera datilera / washingtonia
+  const parts = [];
+  const tr = new THREE.CylinderGeometry(0.22, 0.32, 9, 8, 12, true);
+  const tp = tr.attributes.position;
+  for (let i = 0; i < tp.count; i++) { const y = tp.getY(i) + 4.5; const bend = (y / 9) ** 2 * 0.9; tp.setXYZ(i, tp.getX(i) * (1 + 0.08 * Math.sin(y * 9)) + bend, y, tp.getZ(i) * (1 + 0.08 * Math.sin(y * 9))); }
+  tr.computeVertexNormals();
+  parts.push(colorize(tr, 0x8a7458, 0.15, rnd));
+  const top = new THREE.Vector3(0.9, 9, 0);
+  for (let i = 0; i < 14; i++) {
+    const a = i / 14 * Math.PI * 2 + rnd() * 0.3, droop = 0.35 + rnd() * 0.5, L = 3.4 + rnd() * 1.0;
+    const g = new THREE.BufferGeometry(); const v = [];
+    const segs = 6;
+    for (let s = 0; s < segs; s++) {
+      const t0 = s / segs, t1 = (s + 1) / segs;
+      const P = t => new THREE.Vector3(Math.cos(a) * L * t, Math.sin(t * Math.PI * 0.55) * 1.2 - t * t * L * droop, Math.sin(a) * L * t);
+      const w0 = Math.sin(t0 * Math.PI) * 0.55 + 0.05, w1 = Math.sin(t1 * Math.PI) * 0.55 + 0.05;
+      const side = new THREE.Vector3(-Math.sin(a), 0.25, Math.cos(a)).normalize();
+      const p0 = P(t0), p1 = P(t1);
+      const A = p0.clone().addScaledVector(side, w0), B = p0.clone().addScaledVector(side, -w0), C = p1.clone().addScaledVector(side, w1), D = p1.clone().addScaledVector(side, -w1);
+      const M = p0.clone().add(new THREE.Vector3(0, 0.12, 0)), M1 = p1.clone().add(new THREE.Vector3(0, 0.12, 0));
+      v.push(...A.toArray(), ...M.toArray(), ...C.toArray(), ...M.toArray(), ...M1.toArray(), ...C.toArray());
+      v.push(...M.toArray(), ...B.toArray(), ...M1.toArray(), ...B.toArray(), ...D.toArray(), ...M1.toArray());
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.translate(top.x, top.y, top.z); g.computeVertexNormals();
+    parts.push(colorize(g, new THREE.Color().setHSL(0.2 + rnd() * 0.04, 0.45, 0.24 + rnd() * 0.06), 0.15, rnd));
+  }
+  parts.push(colorize(blob(0.6, 0, rnd).translate(top.x, top.y - 0.3, top.z), 0x7a6338, 0.2, rnd));
+  const palm = mergeGeometries(parts);
+
+  // pino carrasco: copa en parasol
+  const pt = new THREE.CylinderGeometry(0.18, 0.34, 6.5, 7, 6);
+  const pp = pt.attributes.position;
+  for (let i = 0; i < pp.count; i++) { const y = pp.getY(i) + 3.25; pp.setXYZ(i, pp.getX(i) + Math.sin(y * 0.5) * 0.4, y, pp.getZ(i) + y * 0.08); }
+  pt.computeVertexNormals();
+  const pparts = [colorize(pt, 0x5a4636, 0.15, rnd)];
+  for (let i = 0; i < 6; i++) {
+    const a = rnd() * Math.PI * 2, r = rnd() * 1.8;
+    pparts.push(colorize(blob(1.9 + rnd() * 0.7, 1, rnd, 0.45).translate(Math.cos(a) * r, 6.6 + rnd() * 0.9, Math.sin(a) * r + 0.5),
+      new THREE.Color().setHSL(0.27 + rnd() * 0.04, 0.35, 0.2 + rnd() * 0.05), 0.25, rnd));
+  }
+  const pine = mergeGeometries(pparts);
+  return [broad, palm, pine];
+}
+
+export function treeMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = G.uTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          float ph = instanceMatrix[3].x*0.13 + instanceMatrix[3].z*0.11;
+          float sw = max(0., position.y-2.5)*0.012;
+          transformed.x += sin(uTime*1.3+ph)*sw*(1.0+0.3*sin(uTime*3.1+position.y));
+          transformed.z += cos(uTime*1.1+ph)*sw*0.6;
+        #endif`);
+  };
+  m.customProgramCacheKey = () => 'tree1';
+  return m;
+}
+
+export function makeLampGeos() {
+  const pole = new THREE.CylinderGeometry(0.07, 0.11, 7.5, 6).translate(0, 3.75, 0);
+  const arm = new THREE.CylinderGeometry(0.04, 0.04, 1.6, 5).rotateZ(Math.PI / 2 - 0.15).translate(-0.75, 7.55, 0);
+  const base = new THREE.CylinderGeometry(0.16, 0.2, 0.5, 8).translate(0, 0.25, 0);
+  const metal = mergeGeometries([pole, arm, base].map(g => { g.deleteAttribute('uv'); return g; }));
+  const head = new THREE.BoxGeometry(0.75, 0.16, 0.34).translate(-1.45, 7.62, 0);
+  head.deleteAttribute('uv');
+  return { metal, head };
+}
+
+export function makeTrafficLightGeos() {
+  const pole = new THREE.CylinderGeometry(0.07, 0.09, 3.2, 6).translate(0, 1.6, 0);
+  const box = new THREE.BoxGeometry(0.32, 0.95, 0.26).translate(0, 3.3, 0);
+  const metal = mergeGeometries([pole, box].map(g => { g.deleteAttribute('uv'); return g; }));
+  const lamp = (y) => new THREE.SphereGeometry(0.1, 8, 6).translate(0, y, 0.14);
+  return { metal, red: lamp(3.6), amber: lamp(3.3), green: lamp(3.0) };
+}
+
+// Molino de viento del Campo de Cartagena: torre troncocónica encalada, caperuza y velas triangulares.
+export function makeWindmill() {
+  const g = new THREE.Group();
+  const white = new THREE.MeshStandardMaterial({ color: 0xf1ede4, roughness: 0.9 });
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.4, 9, 20), white); tower.position.y = 4.5; g.add(tower);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(3.0, 2.6, 20), new THREE.MeshStandardMaterial({ color: 0x5d4a38, roughness: 0.8 })); cap.position.y = 10.3; g.add(cap);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, 0.3), new THREE.MeshStandardMaterial({ color: 0x4a6a8a })); door.position.set(0, 1, 3.25); g.add(door);
+  const rotor = new THREE.Group(); rotor.position.set(0, 9.8, 3.1);
+  const wood = new THREE.MeshStandardMaterial({ color: 0x6a5238, roughness: 0.9 });
+  const cloth = new THREE.MeshStandardMaterial({ color: 0xece6d6, roughness: 1, side: THREE.DoubleSide });
+  for (let i = 0; i < 8; i++) {
+    const arm = new THREE.Group(); arm.rotation.z = i / 8 * Math.PI * 2;
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.12, 8, 0.12), wood); pole.position.y = 4; arm.add(pole);
+    const sh = new THREE.Shape(); sh.moveTo(0, 1.2); sh.lineTo(2.2, 7.6); sh.lineTo(0, 8); sh.lineTo(0, 1.2);
+    const sail = new THREE.Mesh(new THREE.ShapeGeometry(sh), cloth); arm.add(sail);
+    rotor.add(arm);
+  }
+  g.add(rotor);
+  g.userData.rotor = rotor;
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+
+// Faro (Cabo de Palos: torre de sillería de unos 51 m)
+export function makeLighthouse(h = 30) {
+  const g = new THREE.Group();
+  const stone = new THREE.MeshStandardMaterial({ color: 0xb8ab92, roughness: 0.9 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(14, 6, 14), new THREE.MeshStandardMaterial({ color: 0xe9e2d2, roughness: 0.9 })); base.position.y = 3; g.add(base);
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.8, h, 24), stone); t.position.y = h / 2; g.add(t);
+  const gal = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 0.5, 24), new THREE.MeshStandardMaterial({ color: 0x333333 })); gal.position.y = h + 0.25; g.add(gal);
+  const lan = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 3.2, 16), new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xfff2c0, emissiveIntensity: 0, roughness: 0.2, metalness: 0.4 })); lan.position.y = h + 2.1; g.add(lan);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1.9, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2e3d33, metalness: 0.6, roughness: 0.4 })); dome.position.y = h + 3.7; g.add(dome);
+  const beamG = new THREE.ConeGeometry(14, 700, 24, 1, true).rotateZ(Math.PI / 2).translate(350, 0, 0);
+  const beam = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ color: 0xfff1c8, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const pivot = new THREE.Group(); pivot.position.y = h + 2.1; pivot.add(beam);
+  const beam2 = beam.clone(); beam2.rotation.y = Math.PI; pivot.add(beam2);
+  g.add(pivot);
+  g.userData = { lantern: lan, pivot };
+  g.traverse(o => { if (o.isMesh && o.material !== beam.material) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+
+export function makeSailboat(rnd) {
+  const g = new THREE.Group();
+  const hullG = new THREE.CylinderGeometry(0.01, 1.2, 7, 8, 1).rotateX(Math.PI / 2).scale(1, 0.5, 1);
+  const hull = new THREE.Mesh(hullG, new THREE.MeshStandardMaterial({ color: rnd() < 0.7 ? 0xf5f5f2 : 0x1f3f6a, roughness: 0.4 }));
+  hull.position.y = 0.3; g.add(hull);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 9, 5), new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.7, roughness: 0.3 }));
+  mast.position.set(0, 4.8, 0.6); g.add(mast);
+  const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0, 8.2); sh.lineTo(3.2, 0.2); sh.lineTo(0, 0);
+  const sail = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshStandardMaterial({ color: rnd() < 0.85 ? 0xfbfbf8 : 0xe85c3a, side: THREE.DoubleSide, roughness: 0.8 }));
+  sail.rotation.y = -Math.PI / 2 + 0.3; sail.position.set(0, 1, 0.6); g.add(sail);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
+export function makeMotorboat(rnd) {
+  const g = new THREE.Group();
+  const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 1.1, 6, 8).rotateX(Math.PI / 2).scale(1, 0.55, 1), new THREE.MeshStandardMaterial({ color: 0xf7f7f4, roughness: 0.35 }));
+  hull.position.y = 0.35; g.add(hull);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 2.2), new THREE.MeshStandardMaterial({ color: rnd() < 0.5 ? 0x223344 : 0xf0f0f0, roughness: 0.2, metalness: 0.3 }));
+  cab.position.set(0, 0.95, 0.4); g.add(cab);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
+export function makeParasolGeo() {
+  const pole = new THREE.CylinderGeometry(0.03, 0.03, 2.3, 5).translate(0, 1.15, 0); pole.deleteAttribute('uv');
+  const top = new THREE.ConeGeometry(1.25, 0.45, 10, 1, true).translate(0, 2.25, 0); top.deleteAttribute('uv');
+  return { pole, top };
+}

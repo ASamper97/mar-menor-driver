@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mar Menor Driver</title>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<meta name="description" content="Juego de conducción de código abierto por el Mar Menor, La Manga, Cartagena y el Campo de Cartagena, construido con datos de OpenStreetMap.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,400..900;1,62..125,400..900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: verano en la costa, carretera y sal; alegre pero cuidado.
+   IDEA: cartel turístico de la Costa Cálida de los años sesenta convertido en señalética de carretera.
+   PICTURE: la propia comarca en 3D en vivo detrás del menú.
+   COLOUR and TYPE: azul profundo de mar abierto, turquesa de laguna, amarillo salitre, coral; Archivo estrecho y grueso.
+   LAYOUT: título grande arriba a la izquierda, panel de pestañas sobre la escena, HUD en las esquinas. */
+:root{--sea:#0b2230;--sea2:#123447;--lag:#38c4b4;--salt:#ffd23f;--coral:#ff6b4a;--sand:#f4e8cc;--ink:#f6f3ea;--mute:#b9c6cc}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--sea);color:var(--ink);font:16px/1.45 Archivo,'Helvetica Neue',Arial,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+canvas{display:block}
+button{font:inherit;color:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{position:fixed;inset:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+
+<style>
+#loading{position:fixed;inset:0;z-index:50;display:grid;place-items:end start;padding:clamp(24px,6vw,80px);background:
+ radial-gradient(120% 80% at 80% 110%,#38c4b455,transparent 60%),linear-gradient(180deg,#0b2230 0%,#123447 55%,#1d5466 100%);transition:opacity .8s}
+#loading.done{opacity:0;pointer-events:none}
+.brand{font-stretch:68%;font-weight:900;line-height:.86;letter-spacing:.5px;font-size:clamp(56px,10vw,132px);margin:0}
+.brand em{font-style:normal;color:var(--salt)}
+.eyebrow{font-weight:600;color:var(--lag);font-size:15px;margin:0 0 14px}
+.track{width:min(440px,80vw);height:4px;background:#ffffff26;margin:28px 0 10px;border-radius:2px;overflow:hidden}
+.track span{display:block;height:100%;width:2%;background:var(--salt);transition:width .25s}
+#loadlabel{color:var(--mute);font-size:14px;min-height:20px}
+</style>
+<section id="loading" aria-live="polite">
+  <div>
+    <p class="eyebrow">Mar Menor · La Manga · Cartagena · Campo de Cartagena</p>
+    <h1 class="brand">MAR MENOR<br><em>DRIVER</em></h1>
+    <div class="track"><span id="loadbar"></span></div>
+    <div id="loadlabel">Preparando el viaje…</div>
+  </div>
+</section>
+
+<style>
+#menu{position:fixed;inset:0;z-index:20;display:grid;grid-template-columns:minmax(0,520px) 1fr;pointer-events:none}
+#menu>.side{pointer-events:auto;background:linear-gradient(90deg,#0b2230f2 0%,#0b2230d9 70%,#0b223000 100%);padding:clamp(20px,3.4vw,44px);display:flex;flex-direction:column;gap:18px;overflow:auto;max-height:100vh}
+#menu .brand{font-size:clamp(48px,6vw,86px)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:0;background:#ffffff14;padding:10px 16px;border-radius:999px;font-weight:700;font-size:15px;min-height:44px}
+.tab.on{background:var(--salt);color:#1a1a12}
+.tab:focus-visible,.car:focus-visible,.start:focus-visible,.mis:focus-visible,.cta:focus-visible{outline:3px solid var(--lag);outline-offset:2px}
+.pane h2{font-size:13px;font-weight:700;color:var(--lag);margin:6px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.car,.start{display:grid;gap:2px;text-align:left;border:1px solid #ffffff22;background:#ffffff0d;border-radius:12px;padding:10px 12px;min-height:44px}
+.car i{width:28px;height:10px;border-radius:5px;display:block;margin-bottom:4px;box-shadow:inset 0 -3px 0 #0003}
+.car b,.start b{font-size:15px}.car span,.start span{font-size:13px;color:var(--mute);line-height:1.3}
+.car.sel{border-color:var(--salt);background:#ffd23f1f}
+.car:hover,.start:hover,.mis:hover{background:#ffffff1c}
+.cta{border:0;background:var(--salt);color:#191912;font-weight:800;font-size:18px;padding:14px 22px;border-radius:12px;min-height:52px;font-stretch:85%}
+.mlist{display:grid;gap:8px}
+.mis{display:grid;gap:3px;text-align:left;border:1px solid #ffffff22;background:#ffffff0d;border-radius:12px;padding:12px 14px;position:relative}
+.mis small{color:var(--lag);font-weight:700;font-size:13px}.mis b{font-size:17px;font-stretch:88%}.mis span{font-size:13px;color:var(--mute)}
+.mis em{position:absolute;right:12px;top:10px;font-style:normal;font-size:13px;color:var(--salt)}
+.set{display:grid;gap:14px}
+.set label{display:grid;gap:6px;font-size:14px;color:var(--mute)}
+.set select,.set input[type=range]{font:inherit;font-size:16px;min-height:44px;background:#ffffff12;color:var(--ink);border:1px solid #ffffff26;border-radius:10px;padding:6px 10px}
+.set select option{color:#111}
+.chk{display:flex!important;align-items:center;gap:10px}.chk input{width:22px;height:22px}
+.keys{font-size:13px;color:var(--mute);display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
+kbd{font:600 12px Archivo,sans-serif;background:#ffffff18;border:1px solid #ffffff2a;border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--ink);white-space:nowrap}
+.credits{font-size:13px;color:var(--mute);margin-top:auto;line-height:1.5}
+.credits a{color:var(--lag)}
+#reloadnote{color:var(--salt);font-size:13px}
+@media (max-width:760px){#menu{grid-template-columns:1fr}#menu>.side{background:#0b2230ee}}
+</style>
+<section id="menu" hidden>
+  <div class="side">
+    <div>
+      <p class="eyebrow">Historias de carretera junto a dos mares</p>
+      <h1 class="brand">MAR MENOR<br><em>DRIVER</em></h1>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-p="p-drive" type="button">Conducir</button>
+      <button class="tab" data-p="p-missions" type="button">Misiones</button>
+      <button class="tab" data-p="p-settings" type="button">Ajustes</button>
+      <button class="tab" data-p="p-help" type="button">Controles</button>
+    </div>
+    <div class="pane" id="p-drive">
+      <h2>Tu coche</h2>
+      <div class="grid" id="cars"></div>
+      <h2 style="margin-top:16px">¿Dónde empiezas?</h2>
+      <div class="grid" id="starts"></div>
+      <p style="margin:14px 0 0"><button class="cta" id="freeplay" type="button">Conducir aquí</button></p>
+    </div>
+    <div class="pane" id="p-missions" hidden>
+      <h2>Historias</h2>
+      <div class="mlist" id="mlist"></div>
+    </div>
+    <div class="pane set" id="p-settings" hidden>
+      <label>Calidad gráfica
+        <select id="quality"><option value="baja">Baja · portátiles y móviles</option><option value="media">Media · recomendada</option><option value="alta">Alta · tarjeta gráfica dedicada</option></select>
+      </label>
+      <span id="reloadnote" hidden>Se aplicará al recargar la página.</span>
+      <label>Hora del día <b id="hourl" style="color:var(--ink)"></b>
+        <input type="range" id="hour" min="0" max="23.9" step="0.1">
+      </label>
+      <label>Tiempo
+        <select id="weather"><option value="clear">Despejado</option><option value="cloudy">Nublado</option><option value="rain">Lluvia</option></select>
+      </label>
+      <label class="chk"><input type="checkbox" id="cycle"> Ciclo de día y noche (1 hora de juego por minuto)</label>
+      <label>Volumen <input type="range" id="volume" min="0" max="1" step="0.05"></label>
+    </div>
+    <div class="pane" id="p-help" hidden>
+      <div class="keys">
+        <span><kbd>W</kbd> <kbd>↑</kbd></span><span>Acelerar</span>
+        <span><kbd>S</kbd> <kbd>↓</kbd></span><span>Frenar y marcha atrás</span>
+        <span><kbd>A</kbd> <kbd>D</kbd></span><span>Girar</span>
+        <span><kbd>Espacio</kbd></span><span>Freno de mano (derrapes)</span>
+        <span><kbd>C</kbd></span><span>Cambiar cámara · arrastra el ratón para mirar</span>
+        <span><kbd>M</kbd></span><span>Mapa: clic para marcar destino, mayúsculas + clic para viajar</span>
+        <span><kbd>R</kbd></span><span>Volver a la carretera</span>
+        <span><kbd>T</kbd> <kbd>Y</kbd></span><span>Avanzar una hora · cambiar el tiempo</span>
+        <span><kbd>H</kbd></span><span>Claxon</span>
+        <span><kbd>Esc</kbd></span><span>Pausa</span>
+      </div>
+      <p style="font-size:13px;color:var(--mute)">También funciona con mando (gatillos para acelerar y frenar) y con botones táctiles en el móvil.</p>
+    </div>
+    <p class="credits">Código abierto con licencia MIT. Mapa © colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL). Relieve: Mapzen Terrain Tiles (AWS Open Data). Motor 3D: three.js.</p>
+  </div>
+</section>
+
+<style>
+#hud{position:fixed;inset:0;z-index:10;pointer-events:none;font-stretch:90%}
+#hud .tl{position:absolute;left:18px;top:16px;display:grid;gap:2px;text-shadow:0 1px 8px #000a}
+#zone b{display:block;font-size:22px;font-weight:800;font-stretch:80%}
+#zone span{display:block;font-size:14px;color:#e6eef0}
+#hud .tr{position:absolute;right:18px;top:16px;text-align:right;text-shadow:0 1px 8px #000a}
+#clock{font-size:20px;font-weight:700}#fps{font-size:13px;color:var(--mute)}
+#objective{position:absolute;left:50%;top:16px;transform:translateX(-50%);background:#0b2230d9;border-left:4px solid var(--salt);padding:9px 16px;border-radius:8px;font-weight:700;font-size:16px;max-width:min(560px,70vw);text-align:center}
+#mstats{position:absolute;left:50%;top:60px;transform:translateX(-50%);font-size:15px;background:#0b2230b3;padding:4px 12px;border-radius:999px;white-space:nowrap}
+#mstats b{font-variant-numeric:tabular-nums}#mstats .warn{color:var(--coral)}
+.mini{position:absolute;left:18px;bottom:18px;width:clamp(150px,18vw,220px);aspect-ratio:1;border-radius:50%;overflow:hidden;border:3px solid #ffffffcc;box-shadow:0 6px 24px #0008}
+#minimap{width:100%;height:100%}
+.speedo{position:absolute;right:22px;bottom:18px;text-align:right;text-shadow:0 2px 12px #000b}
+#spd{font-size:clamp(56px,7vw,84px);font-weight:900;font-stretch:70%;line-height:.9;font-variant-numeric:tabular-nums}
+.unit{font-size:14px;color:#e8eef0;font-weight:600}
+#gear{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:8px;background:var(--salt);color:#1a1a12;font-weight:900;font-size:19px;margin-left:8px;vertical-align:middle;text-shadow:none}
+.bar{width:180px;height:6px;border-radius:3px;background:#ffffff2e;margin:8px 0 0 auto;overflow:hidden}
+.bar span{display:block;height:100%;background:linear-gradient(90deg,var(--lag),var(--salt) 70%,var(--coral))}
+.bar.dmg span{background:var(--coral)}
+.lbl{font-size:13px;color:#dfe7ea;margin-top:4px}
+#toast{position:absolute;left:50%;top:104px;transform:translate(-50%,-8px);opacity:0;background:#0b2230e6;padding:10px 18px;border-radius:10px;font-weight:700;transition:.3s;max-width:80vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast.quiet{background:transparent;font-size:28px;font-weight:900;font-stretch:72%;text-shadow:0 2px 14px #000c}
+#banner{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) scale(.96);opacity:0;transition:.4s;background:#0b2230f0;border-top:5px solid var(--salt);border-radius:14px;padding:22px 28px;width:min(560px,90vw)}
+#banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#btitle{margin:0 0 6px;font-size:34px;font-weight:900;font-stretch:72%;line-height:1}
+#btext{margin:0;color:#e3eaec}
+#touch{position:fixed;inset:auto 0 0 0;z-index:12;display:flex;justify-content:space-between;padding:14px;pointer-events:none}
+#touch div{display:flex;gap:12px;pointer-events:auto}
+#touch button{width:72px;height:72px;border-radius:50%;border:2px solid #ffffff88;background:#0b223088;font-size:26px;touch-action:none}
+</style>
+<section id="hud" hidden>
+  <div class="tl"><div id="zone"></div></div>
+  <div class="tr"><div id="clock"></div><div id="fps"></div></div>
+  <div id="objective" hidden></div>
+  <div id="mstats" hidden></div>
+  <div class="mini"><canvas id="minimap" width="320" height="320"></canvas></div>
+  <div class="speedo">
+    <div><span id="spd">0</span><span id="gear">N</span></div>
+    <div class="unit">km/h</div>
+    <div class="bar"><span id="rpmbar"></span></div>
+    <div class="bar dmg"><span id="dmgbar" style="width:0"></span></div>
+    <div class="lbl">Daños</div>
+  </div>
+  <div id="toast"></div>
+  <div id="banner"><h2 id="btitle"></h2><p id="btext"></p></div>
+</section>
+<section id="touch" hidden>
+  <div><button id="tl" type="button" aria-label="Izquierda">◀</button><button id="tr" type="button" aria-label="Derecha">▶</button></div>
+  <div><button id="th" type="button" aria-label="Freno de mano">⤓</button><button id="tbk" type="button" aria-label="Frenar">▼</button><button id="tg" type="button" aria-label="Acelerar">▲</button></div>
+</section>
+
+<style>
+.overlay{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#05121acc}
+.card{background:var(--sea);border-radius:16px;padding:26px;width:min(420px,90vw);display:grid;gap:10px;border-top:5px solid var(--salt)}
+.card h2{margin:0 0 6px;font-size:36px;font-weight:900;font-stretch:72%}
+.card button{border:0;border-radius:10px;padding:12px;font-weight:700;min-height:48px;background:#ffffff14}
+.card button.cta{background:var(--salt)}
+#bigmap{position:fixed;inset:3vh 3vw;z-index:31;background:#3c80aa;border-radius:16px;overflow:hidden;box-shadow:0 20px 60px #000a}
+#bigcanvas{width:100%;height:100%;cursor:crosshair}
+#bigmap .bar2{position:absolute;left:12px;top:12px;right:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#bigmap .bar2>*{background:#0b2230e6;border-radius:10px;padding:8px 12px;font-size:14px}
+#closemap{border:0;margin-left:auto;font-weight:700;min-height:44px}
+</style>
+<section id="pause" class="overlay" hidden>
+  <div class="card">
+    <h2>Pausa</h2>
+    <button class="cta" id="resume" type="button">Seguir conduciendo</button>
+    <button id="quit" type="button">Abandonar la misión</button>
+    <button id="tomenu" type="button">Volver al menú</button>
+  </div>
+</section>
+<section id="bigmap" hidden>
+  <canvas id="bigcanvas"></canvas>
+  <div class="bar2">
+    <span>Clic: marcar destino con GPS</span>
+    <label><input type="checkbox" id="travel"> Viajar al hacer clic</label>
+    <button id="closemap" type="button">Cerrar mapa (M)</button>
+  </div>
+</section>
+</div>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

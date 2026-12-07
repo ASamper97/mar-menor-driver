@@ -1,0 +1,258 @@
+// Materiales: suelo pintado por trozos, fachadas procedurales, agua del Mar Menor y del Mediterráneo.
+import * as THREE from 'three';
+import { G } from './sky.js';
+
+export const NOISE = /* glsl */`
+float hsh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float hsh3(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
+float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hsh(i),hsh(i+vec2(1,0)),f.x),mix(hsh(i+vec2(0,1)),hsh(i+1.),f.x),f.y); }
+float fbm3(vec2 p){ return vnoise(p)*.55+vnoise(p*2.13+7.)*.3+vnoise(p*4.7+3.)*.15; }
+`;
+
+// ---------------------------------------------------------------- suelo
+// map: color pintado en canvas. maskMap: R asfalto, G charco de luz de farola, B arena/tierra suelta.
+export function groundMaterial(map, maskMap) {
+  const m = new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0 });
+  m.userData.mask = { value: maskMap };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uMask = m.userData.mask; sh.uniforms.uWet = G.uWet; sh.uniforms.uNight = G.uNight; sh.uniforms.uTime = G.uTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vWPos; uniform sampler2D uMask; uniform float uWet,uNight,uTime; ${NOISE}
+      float gAsph; float gWetMix;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 mk = texture2D(uMask, vMapUv).rgb;
+      gAsph = mk.r;
+      float dn = fbm3(vWPos.xz*0.9);
+      float dn2 = vnoise(vWPos.xz*7.0);
+      diffuseColor.rgb *= 0.86 + dn*0.22 + (dn2-0.5)*0.08*(1.0-gAsph*0.5);
+      // grietas y manchas de aceite en el asfalto
+      diffuseColor.rgb *= 1.0 - gAsph*smoothstep(0.62,0.7,vnoise(vWPos.xz*0.35))*0.18;
+      // fondo marino y arena mojada
+      float wy = vWPos.y;
+      vec3 seabed = mix(vec3(0.78,0.72,0.55), vec3(0.42,0.46,0.38), clamp(-wy/4.0,0.,1.));
+      diffuseColor.rgb = mix(diffuseColor.rgb, seabed, smoothstep(0.25,-0.3,wy));
+      diffuseColor.rgb *= mix(1.0, 0.72, smoothstep(0.55,0.15,wy)*smoothstep(-0.4,0.1,wy)*mk.b);
+      // lluvia: el asfalto se oscurece y forma charcos
+      float puddle = smoothstep(0.55,0.75, fbm3(vWPos.xz*0.12+3.))*gAsph;
+      gWetMix = uWet*(0.55+0.45*gAsph);
+      diffuseColor.rgb *= 1.0 - gWetMix*0.35 - puddle*uWet*0.2;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = mix(0.97, 0.78, gAsph);
+      roughnessFactor = mix(roughnessFactor, mix(0.5, 0.08, gAsph*smoothstep(0.5,0.72,fbm3(vWPos.xz*0.12+3.))), gWetMix);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += vec3(1.0,0.66,0.34)*mk.g*mk.g*uNight*1.5;`);
+  };
+  m.customProgramCacheKey = () => 'ground1';
+  return m;
+}
+
+// ---------------------------------------------------------------- edificios
+// Atributos por vértice: uv = (metros a lo largo de la fachada, metros de altura), aB = (semilla, tipo, altura total, cubierta[0/1])
+export function buildingMaterial() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0, vertexColors: true });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = G.uNight; sh.uniforms.uWet = G.uWet; sh.uniforms.uTime = G.uTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      attribute vec4 aB; attribute vec2 aUv; flat varying vec4 vB; varying vec2 vF; varying vec3 vWPos; varying vec3 vWN;`)
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+      vB = aB; vF = aUv; vWPos = (modelMatrix*vec4(transformed,1.)).xyz; vWN = normalize(mat3(modelMatrix)*objectNormal);`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      flat varying vec4 vB; varying vec2 vF; varying vec3 vWPos; varying vec3 vWN; uniform float uNight,uWet,uTime; ${NOISE}
+      float fWin; float fGlass; float fMetal; vec3 fEmit;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      fWin = 0.; fGlass = 0.; fMetal = 0.; fEmit = vec3(0.);
+      float seed = floor(vB.x*4096.+0.5)/4096.; float kind = floor(vB.y+0.5); float H = vB.z; float roofTop = floor(vB.w+0.5);
+      vec3 wall = diffuseColor.rgb;
+      bool isRoof = vWN.y > 0.5;
+      if (isRoof) {
+        if (roofTop > 0.5) {
+          // teja árabe
+          vec2 q = vWPos.xz*vec2(4.0,1.6);
+          float row = fract(q.y + step(0.5,fract(q.x*0.5))*0.5);
+          diffuseColor.rgb = mix(vec3(0.62,0.28,0.17), vec3(0.74,0.38,0.24), hsh(floor(q)))*(0.78+0.22*smoothstep(0.0,0.35,row));
+        } else {
+          // azotea: hormigón claro, manchas, juntas
+          vec2 q = vWPos.xz;
+          float tile = step(0.04, fract(q.x*0.5))*step(0.04, fract(q.y*0.5));
+          diffuseColor.rgb = mix(vec3(0.62,0.6,0.56), vec3(0.78,0.75,0.7), fbm3(q*0.3+seed*9.))*(0.92+0.08*tile);
+        }
+      } else {
+        float u = vF.x, v = vF.y;
+        float fw = length(fwidth(vF));
+        float hf = 1.0 - smoothstep(0.03, 0.1, fw);
+        float ground = (kind==2.||kind==4.||kind==10.||kind==8.) ? 3.8 : 3.0;
+        float fh = 3.1;
+        float bay = kind==10. ? 3.4 : (kind==1. ? 4.2 : 3.3) + floor(seed*3.)*0.3;
+        float bi = floor(u/bay), bu = fract(u/bay);
+        float flo = floor((v-ground)/fh); float fv = fract((v-ground)/fh);
+        float r = hsh(vec2(bi, flo) + seed*31.7);
+        // suciedad en la base y bajantes
+        diffuseColor.rgb *= 0.82 + 0.18*smoothstep(0.,2.5,v);
+        diffuseColor.rgb *= 0.94 + 0.06*vnoise(vec2(u*0.7, v*0.15)+seed*10.);
+        // línea de forjado
+        if (kind!=3. && kind!=7. && v>ground) diffuseColor.rgb *= 1.0 - 0.12*(1.0-smoothstep(0.0,0.06,fv))*step(v, H-0.3);
+        if (kind==3.) {
+          // nave industrial: chapa grecada
+          diffuseColor.rgb = mix(vec3(0.68,0.7,0.72), vec3(0.85,0.86,0.86), seed) * (0.85 + 0.15*step(0.5, fract(u*2.0)));
+          fMetal = 0.5;
+          if (v > H-2.2 && v < H-1.2 && bu > 0.1 && bu < 0.9) { fWin = 1.; }
+        } else if (kind==7.) {
+          diffuseColor.rgb = vec3(0.92,0.93,0.92); fGlass = 0.4;
+        } else if (kind==5.) {
+          // iglesia: sillería y ventanas altas
+          vec2 q = vec2(u*1.6, v*2.8);
+          diffuseColor.rgb = vec3(0.86,0.79,0.64)*(0.9+0.1*hsh(floor(vec2(q.x+floor(q.y)*0.5,q.y))))*(0.9+0.1*step(0.06,fract(q.y)));
+          float wb = fract(u/6.0);
+          if (wb>0.42 && wb<0.58 && v>4. && v<H-3. && length(vec2((wb-0.5)*6.0, max(0.,v-(H-4.))))<0.5) fWin=1.;
+        } else if (v < ground) {
+          // planta baja
+          if (kind==1. || kind==6. || kind==0.) {
+            float d = fract(u/7.0);
+            if (d>0.15 && d<0.32 && v<2.2) { diffuseColor.rgb = mix(vec3(0.35,0.22,0.14), vec3(0.2,0.3,0.25), seed); }
+            else if (bu>0.3 && bu<0.7 && v>0.9 && v<2.1) fWin=1.;
+          } else {
+            float sh = fract(u/5.5); float shopR = hsh(vec2(floor(u/5.5), seed*7.));
+            if (sh>0.06 && sh<0.94 && v<3.0) {
+              if (shopR < 0.35 && uNight < 0.5) { // persiana metálica bajada
+                diffuseColor.rgb = vec3(0.6,0.61,0.6)*(0.8+0.2*step(0.5,fract(v*8.0))*hf); fMetal=0.6;
+              } else { fWin = 1.; fGlass = 1.; fEmit = vec3(1.0,0.84,0.62)*0.55*step(0.3,shopR)*(0.35+0.65*uNight); }
+              if (v>2.6 && shopR>0.5) { // toldo
+                vec3 aw = shopR>0.8 ? vec3(0.1,0.35,0.25) : (shopR>0.65 ? vec3(0.55,0.1,0.1) : vec3(0.85,0.8,0.7));
+                diffuseColor.rgb = aw*(0.85+0.15*step(0.5,fract(u*1.5))); fWin = 0.; fGlass=0.;
+              }
+            } else diffuseColor.rgb *= 0.75;
+          }
+        } else if (v < H-0.6) {
+          if (kind==10. || kind==8.) {
+            // torres de La Manga: terrazas corridas
+            float bal = smoothstep(0.0,0.05,fv)*(1.0-smoothstep(0.30,0.36,fv));
+            if (fv < 0.32) { diffuseColor.rgb = mix(wall, vec3(0.95), 0.6)*(0.8+0.2*step(0.5,fract(u*6.0))*hf); }
+            else if (bu>0.08 && bu<0.92) fWin = 1.;
+          } else {
+            float ww = kind==1. ? 0.36 : 0.44;
+            if (abs(bu-0.5)<ww*0.5 && fv>0.22 && fv<0.8) fWin = 1.;
+            // balcón con barandilla
+            if ((kind==2.||kind==0.) && r>0.45 && abs(bu-0.5)<0.42 && fv<0.36 && fv>0.02) {
+              diffuseColor.rgb *= mix(0.78, 0.55 + 0.45*step(0.5, fract(u*7.0)), hf);
+              if (fv<0.06) diffuseColor.rgb = vec3(0.85);
+            }
+            // recercado de ventana
+            if (fWin<0.5 && abs(bu-0.5)<ww*0.5+0.04 && fv>0.18 && fv<0.84) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93,0.91,0.86), 0.7);
+          }
+        } else {
+          // remate de cornisa
+          diffuseColor.rgb *= 0.85;
+        }
+        if (fWin > 0.5) {
+          float rr = hsh(vec2(bi, flo)*1.7 + seed*13.1);
+          float pers = (kind==3.||kind==5.) ? 0. : step(0.25, rr) * (rr*0.9);
+          float local = (v<ground) ? 0.5 : (fv-0.22)/0.58;
+          if (kind==10.||kind==8.) local = (fv-0.32)/0.68;
+          if (local > 1.0 - pers && v>=ground) {
+            // persiana enrollable
+            diffuseColor.rgb = mix(vec3(0.78,0.72,0.6), vec3(0.88,0.86,0.82), seed)*(0.85+0.15*step(0.5,fract(v*9.0))*hf);
+            fWin = 0.;
+          } else {
+            vec3 inside = mix(vec3(0.08,0.1,0.12), vec3(0.18,0.16,0.14), rr);
+            diffuseColor.rgb = inside;
+            fGlass = 1.;
+            float lit = step(0.55, hsh(vec2(bi*3.1, flo*7.3)+seed)) * uNight;
+            vec3 lc = mix(vec3(1.0,0.78,0.5), vec3(0.75,0.85,1.0), step(0.8, hsh(vec2(bi,flo)+2.0)));
+            fEmit += lc * lit * 1.1;
+          }
+        }
+        // a distancia el patrón de ventanas se sustituye por su color medio (evita el muaré)
+        float lod = smoothstep(0.12, 0.45, fw);
+        vec3 avg = (kind==3.||kind==7.) ? diffuseColor.rgb : mix(wall, vec3(0.16,0.17,0.18), kind==10.||kind==8. ? 0.4 : 0.28);
+        diffuseColor.rgb = mix(diffuseColor.rgb, avg, lod);
+        fGlass *= 1.0 - lod; 
+        fEmit = mix(fEmit, vec3(1.0,0.8,0.55)*0.5*uNight*step(0.5, float(kind!=3.&&kind!=7.)), lod);
+      }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = mix(0.88, 0.06, fGlass); roughnessFactor = mix(roughnessFactor, 0.4, fMetal);
+      roughnessFactor = mix(roughnessFactor, roughnessFactor*0.4, uWet*float(vWN.y>0.5));`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+      metalnessFactor = max(fGlass*0.45, fMetal);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += fEmit;`);
+  };
+  m.customProgramCacheKey = () => 'bld1';
+  return m;
+}
+
+// ---------------------------------------------------------------- agua
+export function waterMaterial(sdTex, terrain) {
+  return new THREE.ShaderMaterial({
+    fog: true, transparent: true, depthWrite: true,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+      uSd: { value: sdTex }, uOrigin: { value: new THREE.Vector2(terrain.ex0, terrain.ez0) },
+      uSize: { value: new THREE.Vector2(terrain.snx * terrain.ss, terrain.snz * terrain.ss) },
+    }]),
+    vertexShader: `
+      #include <fog_pars_vertex>
+      varying vec3 vW;
+      void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; vec4 mvPosition = viewMatrix*w; gl_Position = projectionMatrix*mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      #include <fog_pars_fragment>
+      uniform sampler2D uSd; uniform vec2 uOrigin, uSize;
+      uniform float uTime, uNight, uRain; uniform vec3 uSunDir, uSunColor, uZenith, uHorizon, uCamPos;
+      varying vec3 vW;
+      ${NOISE}
+      vec2 wv(vec2 p, vec2 d, float f, float s, float t){ float ph = dot(p,d)*f + t*s; return d*cos(ph)*f; }
+      void main(){
+        vec2 uv = (vW.xz - uOrigin)/uSize;
+        vec2 sl = texture2D(uSd, uv).rg;
+        float sd = (sl.r*255.0 - 128.0)*0.5;
+        if (uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) { sd = -63.5; sl.g = 0.; }
+        float lagoon = sl.g;
+        float depth = clamp(0.4 - sd*0.1, 0., 6.);
+        float dist = length(uCamPos - vW);
+        // oleaje: suma de ondas + ruido, más calmado en la laguna
+        float calm = mix(1.0, 0.45, lagoon);
+        vec2 p = vW.xz; float t = uTime;
+        // cada componente se apaga con la distancia según su frecuencia (evita el muaré en el horizonte)
+        float fa = 1.0 - smoothstep(600., 2500., dist), fb = 1.0 - smoothstep(350., 1400., dist), fc = 1.0 - smoothstep(180., 700., dist), fd = 1.0 - smoothstep(70., 280., dist);
+        vec2 g = wv(p, normalize(vec2(0.8,0.6)), 0.21, 1.3, t)*0.35*fa + wv(p, normalize(vec2(-0.3,1.0)), 0.37, 1.9, t)*0.22*fb
+               + wv(p, normalize(vec2(0.9,-0.4)), 0.73, 2.6, t)*0.12*fc + wv(p, normalize(vec2(-0.7,-0.7)), 1.6, 3.9, t)*0.05*fd;
+        vec2 nn = vec2(vnoise(p*0.6+t*0.35)-0.5, vnoise(p*0.6+31.-t*0.3)-0.5)*0.35*fc + vec2(vnoise(p*2.7-t*0.8)-0.5, vnoise(p*2.7+11.+t*0.7)-0.5)*0.18*fd;
+        g = (g*calm + nn*(0.6+uRain*0.8));
+        // a lo lejos, rugosidad media en lugar de detalle
+        g += vec2(vnoise(p*0.02+t*0.02)-0.5, vnoise(p*0.02+5.)-0.5)*0.06*(1.0-fb);
+        vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
+        vec3 V = normalize(uCamPos - vW);
+        vec3 R = reflect(-V, N);
+        float fres = 0.02 + 0.98*pow(1.0 - max(dot(N,V),0.), 5.0);
+        float ry = max(R.y, 0.0);
+        vec3 sky = mix(uHorizon, uZenith, pow(ry, 0.6));
+        sky += uSunColor * pow(max(dot(R, uSunDir),0.), 12.0) * 0.25 * (1.0-uNight);
+        vec3 deepMed = vec3(0.02,0.16,0.27), deepLag = vec3(0.05,0.30,0.32);
+        vec3 shallow = mix(vec3(0.16,0.55,0.55), vec3(0.28,0.7,0.62), lagoon);
+        vec3 sand = vec3(0.55,0.62,0.5);
+        vec3 deep = mix(deepMed, deepLag, lagoon);
+        vec3 body = mix(deep, shallow, exp(-depth*0.55));
+        body = mix(body, sand, exp(-depth*2.2)*0.8);
+        float lightAmt = clamp(uSunDir.y*1.4+0.15, 0.04, 1.0) * (1.0 - uNight*0.9);
+        body *= lightAmt*0.9 + 0.1;
+        vec3 col = mix(body, sky, fres);
+        float spec = pow(max(dot(R, uSunDir), 0.), 900.0) * 60.0 + pow(max(dot(R, uSunDir), 0.), 120.0)*1.2;
+        col += uSunColor * spec * step(0.0, uSunDir.y) * (1.0 - uRain*0.8);
+        // luna
+        vec3 md = normalize(vec3(-uSunDir.x*0.8+0.2, abs(uSunDir.y)*0.9+0.25, -uSunDir.z));
+        col += vec3(0.7,0.8,1.0) * (pow(max(dot(R, md),0.), 1500.0) * 1.2 + pow(max(dot(R, md),0.), 60.0)*0.06) * uNight;
+        // espuma en la orilla
+        float fo = smoothstep(-5.0, -0.5, sd) * (0.5 + 0.5*sin(t*1.6 - sd*1.3 + vnoise(p*0.3)*4.0));
+        fo *= smoothstep(0.35, 0.75, vnoise(p*1.8 + vec2(t*0.4, 0.)));
+        col = mix(col, vec3(0.92,0.95,0.95)*(lightAmt*0.85+0.15), fo*0.75*(1.0-lagoon*0.6));
+        float alpha = mix(0.55, 0.97, smoothstep(0.0, 1.6, depth));
+        gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+}
