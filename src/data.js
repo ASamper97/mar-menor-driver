@@ -53,17 +53,18 @@ function bboxOf(p) {
 
 export async function loadWorld(base, progress) {
   let wb = 0, wt = 12.5e6;
-  const [wbytes, meta, elevImg, coastImg, sidewalks] = await Promise.all([
+  const [wbytes, meta, elevImg, coastImg, sidewalks, signage] = await Promise.all([
     fetchBytes(base + 'data/world.json', (g, t) => { wb = g; if (t) wt = t; progress?.(Math.min(1, wb / wt)); }),
     fetch(base + 'data/terrain.json').then(r => r.json()),
     loadPixels(base + 'data/elevation.png'),
     loadPixels(base + 'data/coast.png'),
     fetch(base + 'data/sidewalks.json').then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(base + 'data/signage.json').then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
   const W = JSON.parse(new TextDecoder().decode(wbytes));
   const T = decodeTerrain(meta, elevImg, coastImg);
   const world = buildWorld(W, T);
-  world.base = base; world.sidewalks = sidewalks?.chunks || null;
+  world.base = base; world.sidewalks = sidewalks?.chunks || null; world.signage = signage;
   return world;
 }
 

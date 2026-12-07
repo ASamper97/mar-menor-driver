@@ -46,6 +46,7 @@ import { People } from './people.js';
 import { Audio } from './audio.js';
 import { HUD } from './hud.js';
 import { missionCatalog, MissionRunner } from './missions.js';
+import { loadSignFonts } from './signage.js';
 
 const $ = (id) => document.getElementById(id);
 const QUALITY = {
@@ -104,7 +105,9 @@ class Game {
   async load() {
     const bar = $('loadbar'), lab = $('loadlabel');
     const base = new URL('.', location.href).href;
+    loadSignFonts(base);
     this.d = await loadWorld(base, (f) => { bar.style.width = `${Math.round(f * 80)}%`; lab.textContent = `Descargando el mapa abierto de la comarca… ${Math.round(f * 100)} %`; });
+    await loadSignFonts(base);
     lab.textContent = 'Levantando calles y edificios…'; bar.style.width = '84%';
     await frame();
     this.world = new World(this.d, this.scene, this.renderer, this.q);

@@ -5,15 +5,20 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const SPEEDS = [20, 30, 40, 50, 60, 70, 80, 90, 100, 120];
 const FACES = ['stop', 'yield', 'noentry', 'crossing', 'roundabout', 'noparking', 'noovertaking', 'warning', 'warnround',
-  'info', 'direction', 'ahead', 'keepright', 'prohibition', ...SPEEDS.map(v => 'speed' + v), 'parking', 'oneway'];
+  'info', 'direction', 'ahead', 'keepright', 'prohibition', ...SPEEDS.map(v => 'speed' + v), 'parking', 'oneway',
+  'w_bump', 'w_merge_r', 'w_junc_r', 'w_junc_l', 'w_cross', 'w_curve_r', 'w_curve_l', 'w_bike', 'w_children', 'w_animals', 'w_twoway', 'w_works', 'w_ped', 'w_signals', 'w_dcurve_r', 'w_dcurve_l', 'w_narrow',
+  'noleft', 'noright', 'bikes', 'priority', 'giveway_onc', 'turnright', 'turnleft', 'straight_right', 'straight_left', 'end_noovertake', 'weight', 'nohgv', 'nopeds', 'nomotor', 'noturn',
+  'motorway', 'end_motorway', 'deadend', 'disabled'];
 // silueta trasera (gris) de cada forma
-const SHAPE = { stop: 'oct', yield: 'tridown', crossing: 'square', info: 'square', direction: 'square', parking: 'square', oneway: 'square', warning: 'tri', warnround: 'tri' };
-const BACK = { circle: 26, tri: 27, tridown: 28, oct: 29, square: 30 };
-const COLS = 8, ROWS = 4, CELL = 128;
+const SHAPE = { stop: 'oct', yield: 'tridown', crossing: 'square', info: 'square', direction: 'square', parking: 'square', oneway: 'square', warning: 'tri', warnround: 'tri',
+  priority: 'square', motorway: 'square', end_motorway: 'square', deadend: 'square', disabled: 'square' };
+for (const f of FACES) if (f.startsWith('w_')) SHAPE[f] = 'tri';
+const BACK = { circle: FACES.length, tri: FACES.length + 1, tridown: FACES.length + 2, oct: FACES.length + 3, square: FACES.length + 4 };
+const COLS = 16, ROWS = 8, CELL = 128;
 
 const RED = '#c8102e', BLUE = '#1d4f9c', WHITE = '#f6f6f2', BLACK = '#1a1a1a', GREY = '#8d9196';
 
-function drawAtlas() {
+export function drawAtlas() {
   const c = document.createElement('canvas'); c.width = COLS * CELL; c.height = ROWS * CELL;
   const x = c.getContext('2d');
   const cell = (i, fn) => { x.save(); x.translate((i % COLS) * CELL + CELL / 2, Math.floor(i / COLS) * CELL + CELL / 2); fn(); x.restore(); };
@@ -23,14 +28,17 @@ function drawAtlas() {
   const oct = (r) => Array.from({ length: 8 }, (_, k) => { const a = Math.PI / 8 + k * Math.PI / 4; return [Math.cos(a) * r, Math.sin(a) * r]; });
   const text = (t, size, col, y = 0) => { x.fillStyle = col; x.font = `bold ${size}px Arial, Helvetica, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, y); };
   const arrow = (rot, col) => { x.save(); x.rotate(rot); x.fillStyle = col; x.beginPath(); x.moveTo(0, -38); x.lineTo(22, -10); x.lineTo(8, -10); x.lineTo(8, 34); x.lineTo(-8, 34); x.lineTo(-8, -10); x.lineTo(-22, -10); x.closePath(); x.fill(); x.restore(); };
+  function walkerP(px, py, sc) { const col = BLACK; const dt = (a, b, r) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fillStyle = col; x.fill(); }; const L = (pts, w) => { x.beginPath(); pts.forEach(([a, b], k) => k ? x.lineTo(a, b) : x.moveTo(a, b)); x.lineWidth = w; x.strokeStyle = col; x.lineCap = 'round'; x.stroke(); };
+    dt(px + 2 * sc, py - 20 * sc, 4.5 * sc); L([[px + sc, py - 14 * sc], [px - sc, py + 2 * sc]], 6 * sc); L([[px - sc, py + 2 * sc], [px - 7 * sc, py + 15 * sc]], 5 * sc); L([[px - sc, py + 2 * sc], [px + 7 * sc, py + 15 * sc]], 5 * sc); L([[px + sc, py - 11 * sc], [px - 8 * sc, py - 3 * sc]], 4 * sc); L([[px + sc, py - 11 * sc], [px + 8 * sc, py - 4 * sc]], 4 * sc); x.lineCap = 'butt'; }
+  function carP(px, py, sc, col) { x.fillStyle = col; x.beginPath(); x.roundRect(px - 14 * sc, py - 4 * sc, 28 * sc, 12 * sc, 3 * sc); x.fill(); x.beginPath(); x.moveTo(px - 9 * sc, py - 4 * sc); x.lineTo(px - 6 * sc, py - 13 * sc); x.lineTo(px + 6 * sc, py - 13 * sc); x.lineTo(px + 9 * sc, py - 4 * sc); x.fill(); for (const bx of [-8, 8]) { x.beginPath(); x.arc(px + bx * sc, py + 9 * sc, 4 * sc, 0, 7); x.fill(); } }
   const draw = {
     stop: () => { poly(oct(60), RED, WHITE, 5); text('STOP', 34, WHITE, 2); },
     yield: () => poly(tri(true), WHITE, RED, 14),
     noentry: () => { circle(60, RED); x.fillStyle = WHITE; x.fillRect(-44, -10, 88, 20); },
-    crossing: () => { x.fillStyle = BLUE; x.fillRect(-58, -58, 116, 116); poly([[0, -46], [46, 36], [-46, 36]], WHITE); x.fillStyle = BLACK; x.fillRect(-26, 22, 52, 6); x.beginPath(); x.arc(0, -14, 6, 0, 7); x.fill(); x.fillRect(-3, -7, 6, 20); x.fillRect(-12, 12, 6, 12); x.fillRect(6, 12, 6, 12); },
+    crossing: () => { x.fillStyle = BLUE; x.fillRect(-58, -58, 116, 116); poly([[0, -50], [50, 40], [-50, 40]], WHITE); x.fillStyle = BLACK; for (let k = 0; k < 5; k++) x.fillRect(-30 + k * 13, 26, 8, 8); walkerP(2, 6, 1.0); },
     roundabout: () => { circle(60, BLUE); x.strokeStyle = WHITE; x.lineWidth = 10; x.beginPath(); x.arc(0, 0, 30, 0.3, 5.9); x.stroke(); poly([[30, -14], [44, 8], [18, 8]], WHITE); },
     noparking: () => { circle(56, BLUE, RED, 10); x.strokeStyle = RED; x.lineWidth = 10; x.beginPath(); x.moveTo(-40, -40); x.lineTo(40, 40); x.stroke(); },
-    noovertaking: () => { circle(56, WHITE, RED, 10); x.fillStyle = RED; x.fillRect(-28, -10, 22, 34); x.fillStyle = BLACK; x.fillRect(6, -10, 22, 34); },
+    noovertaking: () => { circle(56, WHITE, RED, 10); carP(-15, 4, 0.78, RED); carP(15, 4, 0.78, BLACK); },
     warning: () => { poly(tri(false), WHITE, RED, 14); x.fillStyle = BLACK; x.fillRect(-5, -22, 10, 34); x.fillRect(-5, 18, 10, 10); },
     warnround: () => { poly(tri(false), WHITE, RED, 14); x.strokeStyle = BLACK; x.lineWidth = 6; x.beginPath(); x.arc(0, 8, 18, 0.3, 5.9); x.stroke(); },
     info: () => { x.fillStyle = BLUE; x.fillRect(-58, -58, 116, 116); text('i', 74, WHITE, 4); },
@@ -41,6 +49,57 @@ function drawAtlas() {
     parking: () => { x.fillStyle = BLUE; x.fillRect(-58, -58, 116, 116); text('P', 86, WHITE, 6); },
     oneway: () => { x.fillStyle = BLUE; x.fillRect(-58, -58, 116, 116); arrow(0, WHITE); },
   };
+  // pictogramas (catálogo oficial de señales de la DGT, simplificados)
+  const ln = (pts, w = 7, col = BLACK, cap = 'butt') => { x.beginPath(); pts.forEach(([a, b], k) => k ? x.lineTo(a, b) : x.moveTo(a, b)); x.lineWidth = w; x.strokeStyle = col; x.lineCap = cap; x.lineJoin = 'round'; x.stroke(); };
+  const head = (px, py, ang, s = 11, col = BLACK) => { x.save(); x.translate(px, py); x.rotate(ang); x.fillStyle = col; x.beginPath(); x.moveTo(0, -s); x.lineTo(s * 0.9, s * 0.4); x.lineTo(-s * 0.9, s * 0.4); x.closePath(); x.fill(); x.restore(); };
+  const dot = (px, py, r, col = BLACK) => { x.beginPath(); x.arc(px, py, r, 0, 7); x.fillStyle = col; x.fill(); };
+  const walker = (px, py, s = 1, col = BLACK) => { dot(px + 2 * s, py - 20 * s, 4.5 * s, col); ln([[px + 1 * s, py - 14 * s], [px - 1 * s, py + 2 * s]], 6 * s, col, 'round'); ln([[px - 1 * s, py + 2 * s], [px - 7 * s, py + 15 * s]], 5 * s, col, 'round'); ln([[px - 1 * s, py + 2 * s], [px + 7 * s, py + 15 * s]], 5 * s, col, 'round'); ln([[px + 1 * s, py - 11 * s], [px - 8 * s, py - 3 * s]], 4 * s, col, 'round'); ln([[px + 1 * s, py - 11 * s], [px + 8 * s, py - 4 * s]], 4 * s, col, 'round'); };
+  const bike = (px, py, s = 1, col = BLACK) => { x.lineWidth = 3.5 * s; x.strokeStyle = col; for (const bx of [-13, 13]) { x.beginPath(); x.arc(px + bx * s, py + 6 * s, 8 * s, 0, 7); x.stroke(); } ln([[px - 13 * s, py + 6 * s], [px - 3 * s, py - 6 * s], [px + 8 * s, py - 6 * s], [px + 13 * s, py + 6 * s]], 3.5 * s, col); ln([[px - 3 * s, py - 6 * s], [px + 1 * s, py + 6 * s], [px + 8 * s, py - 6 * s]], 3.5 * s, col); ln([[px + 8 * s, py - 6 * s], [px + 6 * s, py - 12 * s], [px + 11 * s, py - 12 * s]], 3 * s, col); };
+  const car = (px, py, s = 1, col = BLACK) => { x.fillStyle = col; x.beginPath(); x.roundRect(px - 14 * s, py - 4 * s, 28 * s, 10 * s, 3 * s); x.fill(); x.beginPath(); x.moveTo(px - 8 * s, py - 4 * s); x.lineTo(px - 5 * s, py - 11 * s); x.lineTo(px + 6 * s, py - 11 * s); x.lineTo(px + 9 * s, py - 4 * s); x.fill(); dot(px - 8 * s, py + 7 * s, 3.5 * s, col); dot(px + 8 * s, py + 7 * s, 3.5 * s, col); };
+  const W_ = (fn) => () => { poly(tri(false), WHITE, RED, 14); x.save(); x.translate(0, 10); fn(); x.restore(); };
+  const R_ = (fn, bar) => () => { circle(56, WHITE, RED, 11); fn(); if (bar) { x.strokeStyle = RED; x.lineWidth = 9; x.beginPath(); x.moveTo(-38, -38); x.lineTo(38, 38); x.stroke(); } };
+  const B_ = (fn) => () => { circle(60, BLUE); fn(); };
+  const SQ = (fn) => () => { x.fillStyle = BLUE; x.fillRect(-58, -58, 116, 116); x.strokeStyle = WHITE; x.lineWidth = 3; x.strokeRect(-53, -53, 106, 106); fn(); };
+  const turnArrow = (dir, col = WHITE, w = 11) => { ln([[0, 30], [0, -2], [dir * 6, -12], [dir * 22, -12]], w, col); head(dir * 22, -12, dir * Math.PI / 2, 15, col); };
+  const motorwayPic = (col = WHITE) => { x.fillStyle = col; x.beginPath(); x.moveTo(-30, 40); x.lineTo(-8, -26); x.lineTo(-3, -26); x.lineTo(-12, 40); x.fill(); x.beginPath(); x.moveTo(30, 40); x.lineTo(8, -26); x.lineTo(3, -26); x.lineTo(12, 40); x.fill(); x.fillRect(-36, -4, 72, 7); x.fillRect(-36, 6, 6, 10); x.fillRect(30, 6, 6, 10); };
+  Object.assign(draw, {
+    w_bump: W_(() => { x.fillStyle = BLACK; x.fillRect(-32, 18, 64, 6); x.beginPath(); x.moveTo(-20, 19); x.bezierCurveTo(-12, -14, 12, -14, 20, 19); x.closePath(); x.fill(); }),
+    w_merge_r: W_(() => { ln([[-6, 26], [-6, -22]], 8); head(-6, -24, 0, 10); ln([[18, 26], [18, 10], [-4, -4]], 6); }),
+    w_junc_r: W_(() => { ln([[0, 28], [0, -24]], 9); ln([[0, 2], [24, 2]], 7); }),
+    w_junc_l: W_(() => { ln([[0, 28], [0, -24]], 9); ln([[0, 2], [-24, 2]], 7); }),
+    w_cross: W_(() => { ln([[0, 28], [0, -24]], 9); ln([[-24, 2], [24, 2]], 9); }),
+    w_curve_r: W_(() => { x.beginPath(); x.moveTo(-8, 28); x.lineTo(-8, 4); x.quadraticCurveTo(-8, -14, 12, -16); x.lineWidth = 8; x.strokeStyle = BLACK; x.stroke(); head(14, -16, Math.PI / 2, 11); }),
+    w_curve_l: W_(() => { x.beginPath(); x.moveTo(8, 28); x.lineTo(8, 4); x.quadraticCurveTo(8, -14, -12, -16); x.lineWidth = 8; x.strokeStyle = BLACK; x.stroke(); head(-14, -16, -Math.PI / 2, 11); }),
+    w_bike: W_(() => bike(0, 4, 1.05)),
+    w_children: W_(() => { walker(-9, 8, 0.9); walker(10, 12, 0.75); }),
+    w_animals: W_(() => { x.fillStyle = BLACK; x.beginPath(); x.ellipse(-2, 6, 15, 7, -0.2, 0, 7); x.fill(); ln([[-12, 8], [-20, 22]], 4); ln([[-8, 9], [-6, 24]], 4); ln([[8, 4], [14, 22]], 4); ln([[10, 3], [22, 16]], 4); ln([[-14, 2], [-20, -10]], 5); dot(-21, -12, 4.5); ln([[-21, -14], [-26, -24], [-30, -22]], 2.5); ln([[-21, -14], [-16, -26], [-12, -24]], 2.5); }),
+    w_twoway: W_(() => { ln([[-9, 26], [-9, -12]], 6); head(-9, -16, 0, 9); ln([[9, -22], [9, 16]], 6); head(9, 20, Math.PI, 9); }),
+    w_works: W_(() => { walker(-4, 6, 0.95); ln([[6, -4], [18, 18]], 4); x.fillStyle = BLACK; x.beginPath(); x.moveTo(8, 26); x.quadraticCurveTo(22, 6, 32, 26); x.fill(); }),
+    w_ped: W_(() => walker(0, 6, 1.15)),
+    w_signals: W_(() => { x.fillStyle = BLACK; x.beginPath(); x.roundRect(-11, -24, 22, 52, 5); x.fill(); dot(0, -14, 6.5, '#e0281e'); dot(0, 2, 6.5, '#f2b51c'); dot(0, 18, 6.5, '#20a050'); }),
+    w_dcurve_r: W_(() => { x.beginPath(); x.moveTo(-4, 28); x.bezierCurveTo(-4, 12, 14, 12, 8, 0); x.bezierCurveTo(2, -10, -12, -10, -4, -20); x.lineWidth = 7; x.strokeStyle = BLACK; x.stroke(); head(-3, -22, 0.4, 9); }),
+    w_dcurve_l: W_(() => { x.beginPath(); x.moveTo(4, 28); x.bezierCurveTo(4, 12, -14, 12, -8, 0); x.bezierCurveTo(-2, -10, 12, -10, 4, -20); x.lineWidth = 7; x.strokeStyle = BLACK; x.stroke(); head(3, -22, -0.4, 9); }),
+    w_narrow: W_(() => { ln([[-20, 28], [-20, 10], [-8, -6], [-8, -24]], 6); ln([[20, 28], [20, 10], [8, -6], [8, -24]], 6); }),
+    noleft: R_(() => turnArrow(-1, BLACK, 9), true),
+    noright: R_(() => turnArrow(1, BLACK, 9), true),
+    noturn: R_(() => { x.beginPath(); x.moveTo(10, 30); x.lineTo(10, -6); x.arc(-4, -6, 14, 0, Math.PI, true); x.lineTo(-18, 10); x.lineWidth = 8; x.strokeStyle = BLACK; x.stroke(); head(-18, 14, Math.PI, 11); }, true),
+    bikes: B_(() => bike(0, 2, 1.45, WHITE)),
+    priority: SQ(() => { ln([[-14, 34], [-14, -18]], 10, WHITE); head(-14, -24, 0, 15, WHITE); ln([[16, -30], [16, 18]], 8, RED); head(16, 24, Math.PI, 12, RED); }),
+    giveway_onc: R_(() => { ln([[-14, 32], [-14, -14]], 9); head(-14, -20, 0, 13); ln([[14, -30], [14, 16]], 9, RED); head(14, 22, Math.PI, 13, RED); }),
+    turnright: B_(() => turnArrow(1)),
+    turnleft: B_(() => turnArrow(-1)),
+    straight_right: B_(() => { ln([[-4, 34], [-4, -18]], 10, WHITE); head(-4, -24, 0, 14, WHITE); ln([[-4, 12], [6, 0], [20, 0]], 9, WHITE); head(22, 0, Math.PI / 2, 13, WHITE); }),
+    straight_left: B_(() => { ln([[4, 34], [4, -18]], 10, WHITE); head(4, -24, 0, 14, WHITE); ln([[4, 12], [-6, 0], [-20, 0]], 9, WHITE); head(-22, 0, -Math.PI / 2, 13, WHITE); }),
+    end_noovertake: () => { circle(58, WHITE, BLACK, 2); car(-14, 2, 0.75, '#7a7a7a'); car(14, 2, 0.75, '#7a7a7a'); x.strokeStyle = '#333'; x.lineWidth = 3; for (const o of [-10, -3, 4]) { x.beginPath(); x.moveTo(-36 + o, -40 + o); x.lineTo(40 + o, 36 + o); x.stroke(); } },
+    weight: R_(() => text('5,5t', 38, BLACK, 3)),
+    nohgv: R_(() => { x.fillStyle = BLACK; x.fillRect(-28, -14, 34, 26); x.fillRect(8, -6, 18, 18); dot(-18, 16, 6); dot(16, 16, 6); }),
+    nopeds: R_(() => walker(0, 6, 1.4), true),
+    nomotor: R_(() => { car(-1, -10, 1.0); x.lineWidth = 3; x.strokeStyle = BLACK; for (const bx of [-12, 12]) { x.beginPath(); x.arc(bx, 22, 6, 0, 7); x.stroke(); } ln([[-12, 22], [-2, 12], [8, 12], [12, 22]], 4); }),
+    motorway: SQ(() => motorwayPic()),
+    end_motorway: SQ(() => { motorwayPic('#cfd6de'); x.strokeStyle = RED; x.lineWidth = 9; x.beginPath(); x.moveTo(-44, 44); x.lineTo(44, -44); x.stroke(); }),
+    deadend: SQ(() => { x.fillStyle = WHITE; x.fillRect(-11, -14, 22, 52); x.fillStyle = RED; x.fillRect(-28, -32, 56, 18); }),
+    disabled: SQ(() => { x.strokeStyle = WHITE; x.fillStyle = WHITE; dot(-2, -30, 6, WHITE); ln([[-4, -20], [-6, 6], [16, 6], [22, 26]], 7, WHITE); ln([[-6, -8], [12, -8]], 6, WHITE); x.lineWidth = 6; x.beginPath(); x.arc(-6, 18, 18, -0.6, Math.PI + 1.2); x.stroke(); }),
+  });
   FACES.forEach((f, i) => cell(i, () => {
     if (draw[f]) draw[f]();
     else { const v = +f.slice(5); circle(56, WHITE, RED, 11); text(String(v), v >= 100 ? 42 : 52, BLACK, 3); }
@@ -92,6 +151,7 @@ export class StreetProps {
   // devuelve los obstáculos del trozo: [x, z, radio, ref]; ref permite derribar el objeto (ver knock)
   build(signs, props, T, add) {
     const obs = [];
+    if (this.skipDir && signs) signs = signs.filter(sg => FACES[sg[2]] !== 'direction');
     if (signs?.length) {
       if (!this.atlas) { this.atlas = drawAtlas(); this.plateMat.map = this.atlas; this.plateMat.needsUpdate = true; }
       const n = signs.length;

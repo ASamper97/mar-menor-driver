@@ -10,6 +10,7 @@ import { ParkedCars, cullParked } from './parked.js';
 import { buildSeafront } from './seafront.js';
 import { buildMonuments } from './monuments.js';
 import { buildSidewalks, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
+import { Signage } from './signage.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const URBAN = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified', 'primary_link', 'secondary_link', 'tertiary_link']);
@@ -44,6 +45,8 @@ export class World {
     this.treeGeos = makeTreeGeos(); this.treeMat = treeMaterial();
     this.lampGeos = makeLampGeos();
     this.street = new StreetProps();
+    this.signage = new Signage(data.signage, data, CHUNK);
+    this.street.skipDir = !!data.signage?.dirs;
     this.parked = new ParkedCars();
     this.lampMetal = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.6 });
     this.lampHead = new THREE.MeshStandardMaterial({ color: 0xdedede, emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.4 });
@@ -322,7 +325,7 @@ export class World {
     c.disposed = true; c.tasks = null;
     for (const o of c.objs) {
       if (keep && keep.shared?.includes(o)) continue;
-      this.scene.remove(o);
+      this.scene.remove(o); o.userData.onDispose?.();
       if (o.geometry && !o.userData.sharedGeo) o.geometry.dispose();
       if (o.userData.ownMat) { o.material.map?.dispose(); o.material.userData.mask?.value?.dispose(); o.material.dispose(); }
       if (o.isInstancedMesh) o.dispose();
@@ -372,8 +375,11 @@ export class World {
       T.push(() => { this.roofProps(d.buildingsBy[k], k, add); c._roofVis = undefined; c._shadowNear = undefined; });
       T.push(() => this.beachProps(x0, z0, k, add));
       T.push(() => buildSeafront(this, k, x0, z0, CHUNK, add));
+      T.push(() => this.signage.plates(k, { heightAt: hAt }, add));
+      T.push(() => this.signage.dirs(k, { heightAt: hAt }, add));
+      T.push(() => this.signage.panels(k, this.T, add));
       c.tasks = T;
-    }
+    } else if (lod === 1) c.tasks = [() => this.signage.panels(k, this.T, add)];
     return c;
   }
 

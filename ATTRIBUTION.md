@@ -36,3 +36,12 @@ Rejilla de elevación obtenida de Terrain Tiles (Mapzen, alojadas en AWS Open Da
 ## Inspiración
 
 Murcia Driver, de dperezcabrera (https://dperezcabrera.github.io/murcia-driver/). Este proyecto no contiene código ni recursos de aquel.
+
+## Rótulos con texto real (`data/signage.json`)
+
+Generado por `tools/signage.py` a partir de OpenStreetMap (ODbL): nombres de calle (`name`), salidas de autovía (`motorway_junction` con `ref`), destinos de los ramales (`destination`, `destination:ref`) y límites municipales. Las placas de calle siguen el modelo de las *Instrucciones técnicas para la rotulación y colocación de placas de nominación de vías* del Ayuntamiento de Cartagena (placa azul ultramar RAL 5002, rótulo blanco en tipografía Antonio, altura de 3,5 m y 0,95 m desde la esquina); el escudo se representa de forma esquemática. Los carteles flecha blancos sobre las señales de dirección que detecta Mapillary se rotulan con los núcleos reales que quedan en el sentido de la marcha (el texto exacto de cada cartel no se conoce).
+
+## Tipografías
+
+- Antonio (Bold) — © The Antonio Project Authors, SIL Open Font License 1.1 (`vendor/fonts/OFL-antonio.txt`).
+- Overpass (Bold) — © The Overpass Project Authors, SIL Open Font License 1.1 (`vendor/fonts/OFL-overpass.txt`).
