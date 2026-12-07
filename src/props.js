@@ -128,13 +128,14 @@ export function makeWindmill() {
   const rotor = new THREE.Group(); rotor.position.set(0, 9.8, 3.1);
   const wood = new THREE.MeshStandardMaterial({ color: 0x6a5238, roughness: 0.9 });
   const cloth = new THREE.MeshStandardMaterial({ color: 0xece6d6, roughness: 1, side: THREE.DoubleSide });
+  const poles = [], sails = [];
   for (let i = 0; i < 8; i++) {
-    const arm = new THREE.Group(); arm.rotation.z = i / 8 * Math.PI * 2;
-    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.12, 8, 0.12), wood); pole.position.y = 4; arm.add(pole);
+    const a = i / 8 * Math.PI * 2;
+    const pole = new THREE.BoxGeometry(0.12, 8, 0.12).translate(0, 4, 0).rotateZ(a); pole.deleteAttribute('uv'); poles.push(pole);
     const sh = new THREE.Shape(); sh.moveTo(0, 1.2); sh.lineTo(2.2, 7.6); sh.lineTo(0, 8); sh.lineTo(0, 1.2);
-    const sail = new THREE.Mesh(new THREE.ShapeGeometry(sh), cloth); arm.add(sail);
-    rotor.add(arm);
+    const sg = new THREE.ShapeGeometry(sh).rotateZ(a); sg.deleteAttribute('uv'); sails.push(sg);
   }
+  rotor.add(new THREE.Mesh(mergeGeometries(poles), wood), new THREE.Mesh(mergeGeometries(sails), cloth));
   g.add(rotor);
   g.userData.rotor = rotor;
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -160,28 +161,29 @@ export function makeLighthouse(h = 30) {
   return g;
 }
 
+const boatMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: THREE.DoubleSide });
+function vc(geo, color) {
+  geo = geo.index ? geo.toNonIndexed() : geo; if (geo.attributes.uv) geo.deleteAttribute('uv');
+  const c = new THREE.Color(color), n = geo.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+  geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); return geo;
+}
 export function makeSailboat(rnd) {
-  const g = new THREE.Group();
-  const hullG = new THREE.CylinderGeometry(0.01, 1.2, 7, 8, 1).rotateX(Math.PI / 2).scale(1, 0.5, 1);
-  const hull = new THREE.Mesh(hullG, new THREE.MeshStandardMaterial({ color: rnd() < 0.7 ? 0xf5f5f2 : 0x1f3f6a, roughness: 0.4 }));
-  hull.position.y = 0.3; g.add(hull);
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 9, 5), new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.7, roughness: 0.3 }));
-  mast.position.set(0, 4.8, 0.6); g.add(mast);
+  const hull = new THREE.CylinderGeometry(0.01, 1.2, 7, 8, 1).rotateX(Math.PI / 2).scale(1, 0.5, 1).translate(0, 0.3, 0);
+  const mast = new THREE.CylinderGeometry(0.05, 0.06, 9, 5).translate(0, 4.8, 0.6);
   const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0, 8.2); sh.lineTo(3.2, 0.2); sh.lineTo(0, 0);
-  const sail = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshStandardMaterial({ color: rnd() < 0.85 ? 0xfbfbf8 : 0xe85c3a, side: THREE.DoubleSide, roughness: 0.8 }));
-  sail.rotation.y = -Math.PI / 2 + 0.3; sail.position.set(0, 1, 0.6); g.add(sail);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  return g;
+  const sail = new THREE.ShapeGeometry(sh).rotateY(-Math.PI / 2 + 0.3).translate(0, 1, 0.6);
+  const m = new THREE.Mesh(mergeGeometries([vc(hull, rnd() < 0.7 ? 0xf5f5f2 : 0x1f3f6a), vc(mast, 0xcccccc), vc(sail, rnd() < 0.85 ? 0xfbfbf8 : 0xe85c3a)]), boatMat);
+  m.castShadow = true;
+  const g = new THREE.Group(); g.add(m); return g;
 }
 
 export function makeMotorboat(rnd) {
-  const g = new THREE.Group();
-  const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 1.1, 6, 8).rotateX(Math.PI / 2).scale(1, 0.55, 1), new THREE.MeshStandardMaterial({ color: 0xf7f7f4, roughness: 0.35 }));
-  hull.position.y = 0.35; g.add(hull);
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 2.2), new THREE.MeshStandardMaterial({ color: rnd() < 0.5 ? 0x223344 : 0xf0f0f0, roughness: 0.2, metalness: 0.3 }));
-  cab.position.set(0, 0.95, 0.4); g.add(cab);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  return g;
+  const hull = new THREE.CylinderGeometry(0.01, 1.1, 6, 8).rotateX(Math.PI / 2).scale(1, 0.55, 1).translate(0, 0.35, 0);
+  const cab = new THREE.BoxGeometry(1.4, 0.9, 2.2).translate(0, 0.95, 0.4);
+  const m = new THREE.Mesh(mergeGeometries([vc(hull, 0xf7f7f4), vc(cab, rnd() < 0.5 ? 0x223344 : 0xf0f0f0)]), boatMat);
+  m.castShadow = true;
+  const g = new THREE.Group(); g.add(m); return g;
 }
 
 export function makeParasolGeo() {

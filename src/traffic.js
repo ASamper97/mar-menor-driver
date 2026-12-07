@@ -1,7 +1,7 @@
 // Grafo de calles, GPS (A*), tráfico con IA, semáforos y peatones.
 import * as THREE from 'three';
 import { DRIVABLE } from './data.js';
-import { CARS, buildCarMesh } from './car.js';
+import { CARS, buildCarMesh, buildLiteCar } from './car.js';
 import { makeTrafficLightGeos } from './props.js';
 import { G, mulberry } from './sky.js';
 import { segDist } from './world.js';
@@ -210,7 +210,7 @@ export class Traffic {
   add(e, dir, s, opts = {}) {
     const spec = opts.spec || CARS[Math.floor(this.rnd() * 3) * (this.rnd() < 0.85 ? 1 : 0) + (this.rnd() < 0.15 ? 3 : 0)] || CARS[0];
     const color = opts.color || AI_COLORS[Math.floor(this.rnd() * AI_COLORS.length)];
-    const mesh = opts.mesh || buildCarMesh(spec, { color, lite: true });
+    const mesh = opts.mesh || buildLiteCar(spec, color);
     this.scene.add(mesh);
     const lanes = Math.max(1, e.road.lanes ? (e.oneway ? e.road.lanes : Math.floor(e.road.lanes / 2)) : (e.road.width > 9 ? 2 : 1));
     const lane = Math.floor(this.rnd() * lanes);
@@ -328,8 +328,12 @@ export class Traffic {
     const u = c.mesh.userData;
     for (const w of u.wheels) w.spin.rotation.x += c.speed / u.R * dt;
     const night = G.uNight.value;
-    u.head.emissiveIntensity = 0.3 + night * 5;
-    u.tail.emissiveIntensity = (c.speed < 2 ? 3 : 0.4) + night * 1.2 + (c.wreck > 0 ? (Math.sin(G.uTime.value * 8) > 0 ? 4 : 0) : 0);
+    if (!u.lite) {
+      u.head.emissiveIntensity = 0.3 + night * 5;
+      u.tail.emissiveIntensity = (c.speed < 2 ? 3 : 0.4) + night * 1.2 + (c.wreck > 0 ? (Math.sin(G.uTime.value * 8) > 0 ? 4 : 0) : 0);
+    } else if (!this._litFrame || this._litFrame !== G.uTime.value) {
+      this._litFrame = G.uTime.value; u.head.emissiveIntensity = 0.3 + night * 5; u.tail.emissiveIntensity = 0.5 + night * 1.6;
+    }
     if (u.siren) {
       const t = G.uTime.value * 7;
       u.siren[0].material.emissiveIntensity = Math.sin(t) > 0 ? 8 : 0.2;

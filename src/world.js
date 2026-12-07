@@ -210,12 +210,15 @@ export class World {
     this.water.position.set(Math.round(camPos.x / 100) * 100, 0, Math.round(camPos.z / 100) * 100);
     // animaciones de elementos singulares
     const t = G.uTime.value;
-    for (const m of this.windmills) m.userData.rotor.rotation.z = t * 0.6;
+    const cx = camPos.x, cz = camPos.z, near = (o, r) => Math.abs(o.position.x - cx) < r && Math.abs(o.position.z - cz) < r;
+    for (const m of this.windmills) { m.visible = near(m, 2600); if (m.visible) m.userData.rotor.rotation.z = t * 0.6; }
+    for (const m of this.lighthouses) m.visible = near(m, 7000) || G.uNight.value > 0.3;
     for (const m of this.lighthouses) {
       m.userData.pivot.rotation.y = t * 0.9; m.userData.pivot.visible = G.uNight.value > 0.3;
       m.userData.lantern.material.emissiveIntensity = G.uNight.value * 6;
     }
     for (const b of this.boats) {
+      b.visible = near(b, 2600); if (!b.visible) continue;
       const u = b.userData; const a = t * 0.02 * u.sp + u.ph;
       b.position.x = u.home.x + Math.cos(a) * 120; b.position.z = u.home.y + Math.sin(a) * 120;
       b.rotation.y = -a; b.position.y = Math.sin(t * 1.3 + u.ph) * 0.12; b.rotation.z = Math.sin(t * 0.9 + u.ph) * 0.05;
