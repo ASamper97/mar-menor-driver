@@ -4,7 +4,12 @@ import { DRIVABLE } from './data.js';
 import { CARS, buildCarMesh, buildLiteCar } from './car.js';
 import { makeTrafficLightGeos } from './props.js';
 import { G, mulberry } from './sky.js';
-import { segDist } from './world.js';
+import { segDist, pointInPoly } from './world.js';
+
+function insideBuilding(d, x, z) {
+  for (const b of d.buildingsNear(x, z)) if (!b.pass && x >= b.bbox[0] && x <= b.bbox[2] && z >= b.bbox[1] && z <= b.bbox[3] && pointInPoly(x, z, b.p)) return true;
+  return false;
+}
 import { collideBodies } from './collide.js';
 
 const SPEED = { motorway: 33, trunk: 25, primary: 15, secondary: 14, tertiary: 12, unclassified: 11, residential: 9, living_street: 5,
@@ -150,12 +155,22 @@ export class Signals {
       let nx = x, nz = z, ang = 0, axis = 0;
       if (nr) {
         const p = graph.pointAt(nr.e, nr.s);
-        const w = nr.e.road.width / 2 + 1.0;
-        nx = p.x - p.tz * w; nz = p.z + p.tx * w; // a la derecha del sentido de la vía
+        // a la derecha del sentido de la vía, sobre la acera y sin pisar otra calzada
+        for (let w = nr.e.road.width / 2 + 1.0; w < nr.e.road.width / 2 + 9; w += 0.75) {
+          nx = p.x - p.tz * w; nz = p.z + p.tx * w;
+          let onRoad = false;
+          for (const e of graph.edgesNear(nx, nz, 0)) {
+            const q = e.pts;
+            for (let k = 0; k < q.length / 2 - 1 && !onRoad; k++) if (segDist(nx, nz, q[k * 2], q[k * 2 + 1], q[k * 2 + 2], q[k * 2 + 3]).d < e.road.width / 2 + 0.4) onRoad = true;
+            if (onRoad) break;
+          }
+          if (!onRoad) break;
+        }
         ang = Math.atan2(p.tx, p.tz) + Math.PI;
         axis = Math.abs(p.tx) > Math.abs(p.tz) ? 0 : 1;
       }
-      q.setFromAxisAngle(up, ang); m.compose(v.set(nx, world.groundAt(nx, nz), nz), q, one);
+      const hide = insideBuilding(graph.d, nx, nz);
+      q.setFromAxisAngle(up, ang); m.compose(v.set(nx, world.groundAt(nx, nz) - (hide ? 50 : 0), nz), q, one);
       this.pole.setMatrixAt(i, m); for (const l of this.lamps) l.setMatrixAt(i, m);
       this.items.push({ x, z, axis, ph: Math.floor((x * 0.013 + z * 0.007) * 7) });
     });
@@ -386,6 +401,8 @@ export class People {
       if (!nr || nr.d > 25) continue;
       if (this.w.d.buildingsNear(x, z).length < 6) continue;
       const side = this.rnd() < 0.5 ? 1 : -1;
+      { const p0 = this.g.pointAt(nr.e, nr.s, {}), o0 = (nr.e.road.width / 2 + 1.6) * side;
+        if (insideBuilding(this.w.d, p0.x - p0.tz * o0, p0.z + p0.tx * o0)) continue; }
       const skin = new THREE.Color().setHSL(0.07, 0.4, 0.35 + this.rnd() * 0.35);
       const shirt = new THREE.Color().setHSL(this.rnd(), 0.5, 0.35 + this.rnd() * 0.35);
       const pants = new THREE.Color().setHSL(0.6, 0.2, 0.15 + this.rnd() * 0.4);
@@ -405,7 +422,10 @@ export class People {
       if (pspd > 3 && along > -2 && along < 4 + pspd * 0.8 && Math.abs(lat) < 2.6) p.dodge = Math.min(4, p.dodge + dt * 9) * 1;
       else p.dodge = Math.max(0, p.dodge - dt * 0.8);
       off += p.side * p.dodge;
-      p.x = pt.x - pt.tz * off; p.z = pt.z + pt.tx * off;
+      // si la acera se estrecha contra una fachada, el peatón se pega al bordillo
+      let nx = pt.x - pt.tz * off, nz = pt.z + pt.tx * off;
+      if (insideBuilding(this.w.d, nx, nz)) { const o2 = (p.e.road.width / 2 + 0.6) * p.side; nx = pt.x - pt.tz * o2; nz = pt.z + pt.tx * o2; }
+      p.x = nx; p.z = nz;
       // empujón si aun así hay contacto: nunca se atropella a nadie
       const d2 = Math.hypot(p.x - P.x, p.z - P.z);
       if (d2 < 2.2) { p.side = -p.side * 1; p.dodge = 4; }

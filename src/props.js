@@ -41,7 +41,7 @@ export function makeTreeGeos() {
 
   // palmera datilera / washingtonia
   const parts = [];
-  const tr = new THREE.CylinderGeometry(0.22, 0.32, 9, 8, 12, true);
+  const tr = new THREE.CylinderGeometry(0.17, 0.24, 9, 8, 12, true);
   const tp = tr.attributes.position;
   for (let i = 0; i < tp.count; i++) { const y = tp.getY(i) + 4.5; const bend = (y / 9) ** 2 * 0.9; tp.setXYZ(i, tp.getX(i) * (1 + 0.08 * Math.sin(y * 9)) + bend, y, tp.getZ(i) * (1 + 0.08 * Math.sin(y * 9))); }
   tr.computeVertexNormals();

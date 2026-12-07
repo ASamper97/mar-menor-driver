@@ -84,6 +84,12 @@ pip install osmium shapely numpy scipy pillow
 python3 tools/build_data.py murcia-latest.osm.pbf elevacion-marmenor.bin data/
 ```
 
+Para comprobar que nada queda mal colocado (árboles o farolas en la calzada, dentro de edificios o en el agua):
+
+```bash
+python3 tools/audit.py data/
+```
+
 Para cambiar la zona, edita el recuadro (`S, N, W, E`) y el origen (`LAT0, LON0`) al principio de `tools/build_data.py`, y los mismos límites en `tools/fetch-elevation.html`.
 
 ## Cómo colaborar

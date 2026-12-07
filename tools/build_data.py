@@ -212,6 +212,24 @@ class Handler(osmium.SimpleHandler):
         except Exception:
             return
 
+DRIVE_SET = set(DRIVE)
+
+def rwidth(r):
+    """Ancho de calzada en metros. Una vía de sentido único suele ser una de las dos calzadas de una avenida
+    con mediana: sin carriles etiquetados se le da un ancho menor, para no invadir la mediana."""
+    k = r['kind'].replace('_link', '')
+    two = {'motorway': 11, 'trunk': 10, 'primary': 9, 'secondary': 8, 'tertiary': 7, 'residential': 6,
+           'living_street': 5, 'unclassified': 5.5, 'service': 4, 'road': 5, 'pedestrian': 6, 'footway': 2, 'path': 1.6,
+           'cycleway': 2.2, 'track': 3.2, 'steps': 2, 'bridleway': 2}.get(k, 4)
+    one = {'motorway': 8.5, 'trunk': 7.5, 'primary': 7, 'secondary': 6.5, 'tertiary': 6, 'residential': 4.5,
+           'living_street': 4, 'unclassified': 4.5, 'service': 3.5, 'road': 4.5}.get(k, two)
+    w = one if (r['oneway'] and r['kind'] in DRIVE_SET) else two
+    if r['lanes'] and r['kind'] in DRIVE_SET:
+        w = r['lanes'] * 3.3 + (0.8 if r['oneway'] else 1.0)
+    if r['kind'].endswith('_link'): w = min(w, 5 if r['oneway'] else 7)
+    if r.get('ring') and not r['lanes']: w = min(w, 7.5)
+    return w
+
 def log(*a):
     print(f'[{time.strftime("%H:%M:%S")}]', *a, flush=True)
 
@@ -362,7 +380,7 @@ def main():
             out += [ix - lx, iz - lz]; lx, lz = ix, iz
         return out
 
-    roads_out = dict(kind=[], name=[], lanes=[], flags=[], speed=[], n=[], p=[], nodes=[])
+    roads_out = dict(kind=[], name=[], lanes=[], flags=[], speed=[], n=[], p=[], nodes=[], w=[])
     node_ids = {}
     for r in h.roads:
         if not any(X0 <= x <= X1 and Z0 <= z <= Z1 for x, z in r['pts']): continue
@@ -372,6 +390,7 @@ def main():
         roads_out['flags'].append(int(r['oneway']) | int(r['bridge']) << 1 | int(r['tunnel']) << 2 |
                                   int(r['ring']) << 3 | int(r['access']) << 4 | (1 << 5 if r['surface'] in ('unpaved', 'dirt', 'gravel', 'ground', 'sand', 'compacted') else 0))
         roads_out['speed'].append(int(r['maxspeed'] or 0))
+        roads_out['w'].append(int(round(rwidth(r) * 10)))
         roads_out['n'].append(len(r['pts']))
         roads_out['p'] += flat_pts(r['pts'])
         for nref in r['nodes']:
@@ -464,12 +483,7 @@ def main():
         dmin = min((math.hypot(x - p[0], z - p[1]) for p, n, k in places_by_kind if k in ('town', 'city')), default=9e9)
         return 'town' if dmin < 1300 else 'urb'
 
-    def road_width(r):
-        k = r['kind']
-        base = {'motorway': 11, 'trunk': 10, 'primary': 9, 'secondary': 8, 'tertiary': 7, 'residential': 6,
-                'living_street': 5, 'unclassified': 5.5, 'service': 4}.get(k.replace('_link', ''), 5)
-        if r['lanes']: base = max(base, r['lanes'] * 3.2 + (0 if r['oneway'] else 0.5))
-        return base
+    road_width = rwidth
 
     proc = 0
     taken = []  # polígonos procedurales para no solaparse
@@ -566,7 +580,7 @@ def main():
             if 0 <= i < snx and 0 <= j < snz and 0 < sdq[j, i] / 2 < 50:
                 p1 = L.interpolate(min(d + 1, L.length)); dx, dz = p1.x - p.x, p1.y - p.y; ll = math.hypot(dx, dz) or 1
                 side = 1 if random.random() < .5 else -1
-                off = road_width(r) / 2 + 1.6
+                off = road_width(r) / 2 + 2.2
                 trees.append((p.x - dz / ll * off * side, p.y + dx / ll * off * side, 'palm')); pal += 1
             d += 11
     # pinares en zonas forestales
@@ -586,6 +600,47 @@ def main():
             if gp.contains(Point(x, z)):
                 trees.append((x, z, 'pine' if a['cls'] in ('forest', 'scrub') else ('palm' if random.random() < .25 else ''))); k += 1
     log('árboles', len(trees), 'palmeras de paseo', pal)
+    # ---- nada encima de la calzada: se aparta a la acera o se descarta
+    drv = [(LineString(r['pts']), rwidth(r) / 2) for r in h.roads if r['kind'] in DRIVE_SET and r['kind'] != 'track' and len(r['pts']) > 1]
+    dtree = STRtree([g for g, _ in drv])
+    def clear(x, z, margin):
+        pt = Point(x, z)
+        for i in dtree.query(pt.buffer(14)):
+            g, hw = drv[i]
+            if g.distance(pt) < hw + margin: return g, hw
+        return None
+    def settle_point(x, z, margin):
+        for _ in range(3):
+            hit = clear(x, z, margin)
+            if hit is None: return (x, z)
+            g, hw = hit
+            pt = Point(x, z); q = g.interpolate(g.project(pt))
+            dx, dz = x - q.x, z - q.y; d = math.hypot(dx, dz)
+            if d < 0.05: return None
+            x, z = q.x + dx / d * (hw + margin + 0.3), q.y + dz / d * (hw + margin + 0.3)
+        return None
+    # edificios (OSM y generados) para no plantar nada dentro
+    allb = bpolys + taken
+    btree2 = STRtree(allb)
+    def in_building(x, z, m):
+        pt = Point(x, z)
+        return any(allb[i].distance(pt) < m for i in btree2.query(pt.buffer(m + 1)))
+    def in_water(x, z):
+        i = int((x - X0) / 10); j = int((z - Z0) / 10)
+        return not (0 <= i < snx and 0 <= j < snz) or sdq[j, i] <= 2
+    kept, moved, dropped = [], 0, 0
+    for x, z, k in trees:
+        if in_building(x, z, 0.8) or in_water(x, z): dropped += 1; continue
+        r = settle_point(x, z, 1.0)
+        if r is None or in_building(r[0], r[1], 0.8) or in_water(r[0], r[1]): dropped += 1; continue
+        if r != (x, z): moved += 1
+        kept.append((r[0], r[1], k))
+    trees = kept
+    log('árboles fuera de la calzada: movidos', moved, 'descartados', dropped)
+    # edificios de OSM que pisan el eje de una calzada (marquesinas de gasolineras, pasajes, soportales):
+    # se dibujan, pero el coche puede pasar
+    bout['pass'] = [int(any(drv[i][0].intersects(g) for i in dtree.query(g))) for g in bpolys] + [0] * proc
+    log('edificios transitables (cruzan una calzada)', sum(bout['pass']))
     TK = ['', 'palm', 'pine']
     tout = dict(p=[], k=[])
     lx = lz = 0
@@ -608,6 +663,12 @@ def main():
             lamps.append((p.x - dz / ll * off * side, p.y + dx / ll * off * side))
             side = -side if r['kind'] in ('residential', 'living_street', 'pedestrian') else side
             d += 28 if r['kind'] in ('residential', 'living_street', 'pedestrian') else 34
+    kept = []
+    for x, z in lamps:
+        r = settle_point(x, z, 0.4)
+        if r is not None and not in_building(r[0], r[1], 0.4) and not in_water(r[0], r[1]): kept.append(r)
+    log('farolas descartadas (calzada, edificio o agua)', len(lamps) - len(kept))
+    lamps = kept
     lout = []
     lx = lz = 0
     for x, z in sorted(lamps, key=lambda t: (int(t[1] // 500), t[0])):

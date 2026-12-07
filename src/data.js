@@ -135,7 +135,7 @@ function buildWorld(W, T) {
     noaccess: !!(R.flags[i] & 16), unpaved: !!(R.flags[i] & 32), speed: R.speed[i], bbox: bboxOf(p), nodes: null,
   }));
   let ni = 0;
-  for (const r of roads) { r.nodes = R.nodes.slice(ni, ni + r.p.length / 2); ni += r.p.length / 2; r.width = roadWidth(r); }
+  for (const r of roads) { r.nodes = R.nodes.slice(ni, ni + r.p.length / 2); ni += r.p.length / 2; r.width = R.w ? R.w[r.i] / 10 : roadWidth(r); }
   const roadsBy = buckets();
   for (const r of roads) addByBox(roadsBy, r, r.bbox, 12);
 
@@ -144,7 +144,7 @@ function buildWorld(W, T) {
   const bpts = decodeFeatures(B.p, B.n);
   const buildings = bpts.map((p, i) => ({
     i, p, kind: W.buildingKinds[B.kind[i]], h: B.h[i] / 10, roof: B.roof[i], color: W.names[B.col[i]],
-    name: W.names[B.name[i]], proc: B.proc[i], bbox: bboxOf(p),
+    name: W.names[B.name[i]], proc: B.proc[i], pass: B.pass ? B.pass[i] : 0, bbox: bboxOf(p),
   }));
   const buildingsBy = buckets();
   for (const b of buildings) {
@@ -156,7 +156,7 @@ function buildWorld(W, T) {
   const COL = 50, cnx = Math.ceil((X1 - X0) / COL), cnz = Math.ceil((Z1 - Z0) / COL);
   const colGrid = new Map();
   for (const b of buildings) {
-    if (b.kind === 'greenhouse' && b.h < 3) continue;
+    if ((b.kind === 'greenhouse' && b.h < 3) || b.pass) continue;
     const [a, c, d, e] = b.bbox;
     for (let j = Math.floor((c - Z0) / COL); j <= Math.floor((e - Z0) / COL); j++)
       for (let i = Math.floor((a - X0) / COL); i <= Math.floor((d - X0) / COL); i++) {
@@ -206,11 +206,15 @@ function buildWorld(W, T) {
 export const DRIVABLE = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential',
   'living_street', 'service', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link', 'road', 'track']);
 
+// Ancho de reserva si los datos no lo traen (el generador ya lo calcula igual en tools/build_data.py)
 export function roadWidth(r) {
   const k = r.kind.replace('_link', '');
-  let w = { motorway: 11, trunk: 10, primary: 9, secondary: 8, tertiary: 7, residential: 6, living_street: 5,
+  const two = { motorway: 11, trunk: 10, primary: 9, secondary: 8, tertiary: 7, residential: 6, living_street: 5,
     unclassified: 5.5, service: 4, road: 5, pedestrian: 6, footway: 2, path: 1.6, cycleway: 2.2, track: 3.2, steps: 2, bridleway: 2 }[k] ?? 4;
-  if (r.lanes && DRIVABLE.has(r.kind)) w = Math.max(w, r.lanes * 3.2 + (r.oneway ? 0.6 : 0.8));
+  const one = { motorway: 8.5, trunk: 7.5, primary: 7, secondary: 6.5, tertiary: 6, residential: 4.5, living_street: 4, unclassified: 4.5, service: 3.5, road: 4.5 }[k] ?? two;
+  let w = r.oneway && DRIVABLE.has(r.kind) ? one : two;
+  if (r.lanes && DRIVABLE.has(r.kind)) w = r.lanes * 3.3 + (r.oneway ? 0.8 : 1.0);
   if (r.kind.endsWith('_link')) w = Math.min(w, r.oneway ? 5 : 7);
+  if (r.ring && !r.lanes) w = Math.min(w, 7.5);
   return w;
 }
