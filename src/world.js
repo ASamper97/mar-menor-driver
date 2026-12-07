@@ -227,6 +227,12 @@ export class World {
       if (c._shadowNear === near) continue; c._shadowNear = near;
       for (const o of c.objs) if (o.userData.tree || o.userData.smallCaster) o.castShadow = near;
     }
+    const rd = this.q.roofDist || 260;
+    for (const c of this.chunks.values()) {
+      const dx = Math.max(c.x0 - camPos.x, 0, camPos.x - c.x0 - CHUNK), dz = Math.max(c.z0 - camPos.z, 0, camPos.z - c.z0 - CHUNK), v = Math.hypot(dx, dz) < rd;
+      if (c._roofVis === v) continue; c._roofVis = v;
+      for (const o of c.objs) if (o.userData.roofProp) o.visible = v;
+    }
     const ci = Math.floor((camPos.x - d.X0) / CHUNK), cj = Math.floor((camPos.z - d.Z0) / CHUNK);
     const R = this.q.radius;
     const want = new Map();
@@ -324,7 +330,7 @@ export class World {
       if (old && old.bmesh && (old.lod <= 1) === (lod <= 1)) { c.bmesh = old.bmesh; c.shared.push(old.bmesh); c.objs.push(old.bmesh); }
       else {
         const g = this.buildingsGeo(d.buildingsBy[k], lod >= 2);
-        if (g) { c.bmesh = add(new THREE.Mesh(g, this.bmat)); c.bmesh.castShadow = lod <= 1; c.bmesh.receiveShadow = true; c.bmesh.layers.enable(1); }
+        if (g) { c.bmesh = add(new THREE.Mesh(g, this.bmat)); c.bmesh.castShadow = lod <= 1; c.bmesh.userData.smallCaster = lod <= 1; c.bmesh.receiveShadow = true; c.bmesh.layers.enable(1); }
         if (lod === 0) this.roofProps(d.buildingsBy[k], k, add);
       }
     }
@@ -614,7 +620,7 @@ export class World {
       };
       if (ind) { for (let i = 0; i < Math.min(6, area / 300); i++) tryPut(1, 1, 0); continue; }
       if (b.h >= 8 && area > 90) tryPut(0, 2.2, Math.round(rnd() * 4) * Math.PI / 2);
-      const m = Math.min(12, Math.floor(area / 45) + 1);
+      const m = Math.min(6, Math.floor(area / 70) + 1);
       for (let i = 0; i < m; i++) {
         const r = rnd();
         tryPut(r < 0.3 ? 2 : r < 0.6 ? 1 : r < 0.8 ? 4 : 3, 1.2);
@@ -629,7 +635,7 @@ export class World {
         q.setFromAxisAngle(up, a); mat.compose(v.set(x, y, z), q, one); m.setMatrixAt(i, mat);
         if (type === 0) { const pal = WALL_PALETTES[b.kind] || WALL_PALETTES.apartments; m.setColorAt(i, c.set(pal[Math.floor(((b.i * 2654435761) >>> 0) / 4294967296 * pal.length * 7) % pal.length])); }
       });
-      m.castShadow = true; m.receiveShadow = true; m.userData.sharedGeo = true; m.userData.smallCaster = true; m.computeBoundingSphere(); add(m);
+      m.castShadow = false; m.receiveShadow = true; m.userData.sharedGeo = true; m.userData.roofProp = true; m.computeBoundingSphere(); add(m);
     });
   }
 
@@ -960,15 +966,15 @@ function makeRoofGeos() {
   const vc = (g, hex) => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
   const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
   // 0) casetón de escalera (color de la fachada por instancia), con puerta y remate
-  const cas = mergeGeometries([vc(box(2.6, 2.5, 3.0, 0, 1.25, 0), '#ffffff'), vc(box(0.9, 2.0, 0.04, 0.6, 1.0, 1.52), '#3b3e42'), vc(box(2.8, 0.12, 3.2, 0, 2.56, 0), '#cfcfc9')]);
+  const cas = mergeGeometries([vc(box(2.6, 2.5, 3.0, 0, 1.25, 0), '#ffffff'), vc(box(0.9, 2.0, 0.04, 0.6, 1.0, 1.52), '#3b3e42')]);
   // 1) depósito de agua sobre soporte (o extractor en las naves)
-  const tank = mergeGeometries([vc(new THREE.CylinderGeometry(0.55, 0.55, 1.1, 12).translate(0, 0.85, 0), '#dcdcd6'), vc(box(1.1, 0.3, 1.1, 0, 0.15, 0), '#8a8d90'), vc(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 8).translate(0, 1.45, 0), '#b9bab6')]);
+  const tank = mergeGeometries([vc(new THREE.CylinderGeometry(0.55, 0.55, 1.1, 7).translate(0, 0.85, 0), '#dcdcd6'), vc(box(1.1, 0.3, 1.1, 0, 0.15, 0), '#8a8d90')]);
   // 2) aire acondicionado con rejilla
-  const ac = mergeGeometries([vc(box(0.9, 0.62, 0.34, 0, 0.36, 0), '#d6d8d9'), vc(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 12).rotateX(Math.PI / 2).translate(-0.15, 0.36, 0.175), '#4a4d50'), vc(box(0.9, 0.05, 0.4, 0, 0.025, 0), '#6d7073')]);
+  const ac = mergeGeometries([vc(box(0.9, 0.62, 0.34, 0, 0.36, 0), '#d6d8d9'), vc(new THREE.CircleGeometry(0.22, 7).translate(-0.15, 0.36, 0.172), '#4a4d50')]);
   // 3) antena de televisión
-  const ant = mergeGeometries([vc(new THREE.CylinderGeometry(0.025, 0.03, 3.2, 5).translate(0, 1.6, 0), '#8c8f92'), vc(box(1.2, 0.025, 0.025, 0, 2.9, 0), '#8c8f92'), vc(box(0.8, 0.025, 0.025, 0, 2.55, 0), '#8c8f92'), vc(box(0.025, 0.025, 1.0, 0, 2.2, 0), '#8c8f92'), vc(new THREE.CylinderGeometry(0.32, 0.32, 0.05, 14).rotateX(1.2).translate(0, 1.6, 0.1), '#d0d2d0')]);
+  const ant = mergeGeometries([vc(new THREE.CylinderGeometry(0.025, 0.03, 3.2, 5).translate(0, 1.6, 0), '#8c8f92'), vc(box(1.2, 0.025, 0.025, 0, 2.9, 0), '#8c8f92'), vc(box(0.8, 0.025, 0.025, 0, 2.55, 0), '#8c8f92'), vc(new THREE.CircleGeometry(0.32, 7).rotateX(-0.4).translate(0, 1.6, 0.1), '#d0d2d0')]);
   // 4) termo solar: placa inclinada y depósito horizontal
-  const sol = mergeGeometries([vc(box(1.0, 0.05, 2.0, 0, 0.75, 0).rotateX(-0.6), '#1b2a44'), vc(new THREE.CylinderGeometry(0.25, 0.25, 1.1, 10).rotateZ(Math.PI / 2).translate(0, 1.25, -0.7), '#e2e2de'), vc(box(1.0, 0.04, 0.04, 0, 0.3, 0.8), '#9a9da0'), vc(box(0.04, 1.0, 0.04, 0.45, 0.6, -0.6), '#9a9da0'), vc(box(0.04, 1.0, 0.04, -0.45, 0.6, -0.6), '#9a9da0')]);
+  const sol = mergeGeometries([vc(box(1.0, 0.05, 2.0, 0, 0.75, 0).rotateX(-0.6), '#1b2a44'), vc(new THREE.CylinderGeometry(0.25, 0.25, 1.1, 6).rotateZ(Math.PI / 2).translate(0, 1.25, -0.7), '#e2e2de')]);
   return [cas, tank, ac, ant, sol];
 }
 

@@ -101,9 +101,9 @@ export function treeMaterial() {
 }
 
 export function makeLampGeos() {
-  const pole = new THREE.CylinderGeometry(0.07, 0.11, 7.5, 6).translate(0, 3.75, 0);
-  const arm = new THREE.CylinderGeometry(0.04, 0.04, 1.6, 5).rotateZ(Math.PI / 2 - 0.15).translate(-0.75, 7.55, 0);
-  const base = new THREE.CylinderGeometry(0.16, 0.2, 0.5, 8).translate(0, 0.25, 0);
+  const pole = new THREE.CylinderGeometry(0.07, 0.11, 7.5, 5, 1, true).translate(0, 3.75, 0);
+  const arm = new THREE.CylinderGeometry(0.04, 0.04, 1.6, 4, 1, true).rotateZ(Math.PI / 2 - 0.15).translate(-0.75, 7.55, 0);
+  const base = new THREE.CylinderGeometry(0.16, 0.2, 0.5, 6, 1, true).translate(0, 0.25, 0);
   const metal = mergeGeometries([pole, arm, base].map(g => { g.deleteAttribute('uv'); return g; }));
   const head = new THREE.BoxGeometry(0.75, 0.16, 0.34).translate(-1.45, 7.62, 0);
   head.deleteAttribute('uv');
@@ -114,7 +114,7 @@ export function makeTrafficLightGeos() {
   const pole = new THREE.CylinderGeometry(0.07, 0.09, 3.2, 6).translate(0, 1.6, 0);
   const box = new THREE.BoxGeometry(0.32, 0.95, 0.26).translate(0, 3.3, 0);
   const metal = mergeGeometries([pole, box].map(g => { g.deleteAttribute('uv'); return g; }));
-  const lamp = (y) => new THREE.SphereGeometry(0.1, 8, 6).translate(0, y, 0.14);
+  const lamp = (y) => new THREE.CircleGeometry(0.1, 8).translate(0, y, 0.135); // disco plano: 8 triángulos
   return { metal, red: lamp(3.6), amber: lamp(3.3), green: lamp(3.0) };
 }
 

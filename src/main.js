@@ -49,7 +49,7 @@ const $ = (id) => document.getElementById(id);
 const QUALITY = {
   baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, ao: 0, reflect: 0, farBuildings: false },
   media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, parkDist: 280, ao: 0.5, reflect: 128, farBuildings: true },
-  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 620, mid: 1300, far: 2050, texNear: 640, traffic: 60, people: 110, parkDist: 170, ao: 0.5, reflect: 64, shadowR: 75, farBuildings: true },
+  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 620, mid: 1300, far: 2050, texNear: 640, traffic: 60, people: 110, parkDist: 150, ao: 0.5, reflect: 0, shadowR: 75, roofDist: 160, farBuildings: true },
   alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, parkDist: 450, ao: 0.75, reflect: 256, farBuildings: true },
 };
 
