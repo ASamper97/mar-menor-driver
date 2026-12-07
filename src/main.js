@@ -49,7 +49,7 @@ const $ = (id) => document.getElementById(id);
 const QUALITY = {
   baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, ao: 0, reflect: 0, farBuildings: false },
   media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, parkDist: 280, ao: 0.5, reflect: 128, farBuildings: true },
-  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 75, people: 130, parkDist: 200, ao: 0.5, reflect: 64, farBuildings: true },
+  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 620, mid: 1300, far: 2050, texNear: 640, traffic: 60, people: 110, parkDist: 170, ao: 0.5, reflect: 64, shadowR: 75, farBuildings: true },
   alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, parkDist: 450, ao: 0.75, reflect: 256, farBuildings: true },
 };
 
@@ -64,11 +64,11 @@ class Game {
       try { const gl = r.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ''; } catch { }
       qn = /Intel|UHD|Iris|Mali|Adreno|PowerVR|Apple GPU|SwiftShader/i.test(gpu) || matchMedia('(pointer: coarse)').matches ? 'equilibrada' : 'media';
     }
-    this.q = QUALITY[qn];
+    this.q = QUALITY[qn]; this.qName = qn;
     // si la gráfica se reinicia (memoria agotada, controlador colgado), se baja un nivel la calidad para la próxima vez
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
-      const order = ['alta', 'media', 'equilibrada', 'baja'], k = Math.max(0, order.indexOf(this.q === QUALITY.equilibrada ? 'equilibrada' : this.settings.quality));
+      const order = ['alta', 'media', 'equilibrada', 'baja'], k = Math.max(0, order.indexOf(this.qName));
       this.settings.quality = order[Math.min(3, k + 1)]; saveSettings(this.settings);
       this.state = 'paused';
       const n = document.createElement('div'); n.className = 'glnote';
@@ -86,6 +86,7 @@ class Game {
     this.sky = new SkySystem(r, this.scene);
     for (const o of [this.sky.sky, this.sky.haze, this.sky.clouds]) o.layers.enable(1); // visibles en los reflejos del coche
     this.sky.sun.shadow.mapSize.set(this.q.shadows || 512, this.q.shadows || 512);
+    { const R = this.q.shadowR || 110, sc = this.sky.sun.shadow.camera; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.updateProjectionMatrix(); }
     this.sky.sun.castShadow = this.q.shadows > 0;
     this.sky.timeSpeed = this.settings.cycle ? 1 / 60 : 0;
     this.audio = new Audio(); this.audio.setVolume(this.settings.volume);
@@ -193,7 +194,7 @@ class Game {
   setupReflections() {
     if (!this.q.reflect || this.cube) return;
     const rt = new THREE.WebGLCubeRenderTarget(this.q.reflect, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    const cc = new THREE.CubeCamera(0.5, 25000, rt);
+    const cc = new THREE.CubeCamera(0.5, 450, rt);
     cc.layers.set(1); for (const c of cc.children) c.layers.set(1);
     this.cube = { cc, rt, face: 0 };
   }
@@ -214,7 +215,12 @@ class Game {
     if (C.cc.coordinateSystem !== r.coordinateSystem) { C.cc.coordinateSystem = r.coordinateSystem; C.cc.updateCoordinateSystem(); }
     const prevRT = r.getRenderTarget(), auto = r.shadowMap.autoUpdate, fog = this.scene.fog.density;
     r.shadowMap.autoUpdate = false; p.mesh.visible = false;
+    // el cielo, la bruma y las nubes son esferas enormes: se encogen para caber en el alcance de la cámara cúbica
+    const S = this.sky, big = [S.sky, S.haze, S.clouds], sv = big.map(o => o.scale.x);
+    for (const o of big) { o.scale.multiplyScalar(400 / (o === S.sky ? 20000 : o === S.haze ? 13000 : 16000)); o.updateMatrixWorld(); }
+    const cp = S.clouds.position.clone(); S.clouds.position.set(C.cc.position.x, 0, C.cc.position.z); S.clouds.updateMatrixWorld();
     r.setRenderTarget(C.rt, C.face); r.render(this.scene, C.cc.children[C.face]);
+    big.forEach((o, i) => { o.scale.setScalar(sv[i]); o.updateMatrixWorld(); }); S.clouds.position.copy(cp); S.clouds.updateMatrixWorld();
     r.setRenderTarget(prevRT); r.shadowMap.autoUpdate = auto; p.mesh.visible = true;
     if (++C.face === 6) { C.face = 0; C.rt.texture.needsPMREMUpdate = true; }
   }
@@ -491,10 +497,10 @@ class Game {
 function lerpAngle(a, b, t) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
 function frame() { return new Promise(r => requestAnimationFrame(() => r())); }
 function loadSettings() {
-  const def = { v: 2, quality: 'auto', car: 'calima', volume: 0.6, cycle: false };
+  const def = { v: 3, quality: 'auto', car: 'calima', volume: 0.6, cycle: false };
   try {
     const s = { ...def, ...JSON.parse(localStorage.getItem('mmd-settings') || '{}') };
-    if (!s.v) { if (s.quality === 'media') s.quality = 'auto'; s.v = 2; } // antes «media» era el valor por defecto
+    if (!s.v || s.v < 3) { if (s.quality === 'media') s.quality = 'auto'; s.v = 3; } // antes «media» era el valor por defecto
     return s;
   } catch { return def; }
 }

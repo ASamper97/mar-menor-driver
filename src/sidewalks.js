@@ -23,10 +23,8 @@ function paverTexture() {
 }
 export function sidewalkMaterials() {
   if (_mats) return _mats;
-  _mats = {
-    top: new THREE.MeshStandardMaterial({ map: paverTexture(), roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-    curb: new THREE.MeshStandardMaterial({ color: 0xbdb8ae, roughness: 0.7, side: THREE.DoubleSide }),
-  };
+  // una sola malla y material para losa y bordillo: el bordillo usa el interior de una baldosa y su color de vértice
+  _mats = { top: new THREE.MeshStandardMaterial({ map: paverTexture(), vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }) };
   return _mats;
 }
 
@@ -49,8 +47,8 @@ function densify(pts) {
 export function buildSidewalks(polys, T, x0, z0, size) {
   if (!polys || !polys.length) return null;
   const top = { p: [], n: [], uv: [], idx: [] }, side = { p: [], n: [] };
-  const N = Math.round(size / RAST);
-  const cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const NN = Math.round(size / RAST);
+  const cv = document.createElement('canvas'); cv.width = cv.height = NN;
   const cx = cv.getContext('2d', { willReadFrequently: true }); cx.fillStyle = '#fff';
   for (const poly of polys) {
     const rings = poly.map(r => densify(decodeRing(r)));
@@ -88,12 +86,20 @@ export function buildSidewalks(polys, T, x0, z0, size) {
   gt.setAttribute('normal', new THREE.Float32BufferAttribute(top.n, 3));
   gt.setAttribute('uv', new THREE.Float32BufferAttribute(top.uv, 2));
   gt.setIndex(top.idx);
-  const gs = new THREE.BufferGeometry();
-  gs.setAttribute('position', new THREE.Float32BufferAttribute(side.p, 3));
-  gs.setAttribute('normal', new THREE.Float32BufferAttribute(side.n, 3));
-  const px = cx.getImageData(0, 0, N, N).data, grid = new Uint8Array(N * N);
-  for (let i = 0; i < N * N; i++) grid[i] = px[i * 4 + 3] > 127 ? 1 : 0;
-  return { top: gt, side: gs, grid: { data: grid, n: N, x0, z0 } };
+  // losa y bordillo en una geometría (sin índice)
+  const gt2 = gt.toNonIndexed(); gt.dispose();
+  const nt = gt2.attributes.position.count, ns = side.p.length / 3;
+  const P = new Float32Array((nt + ns) * 3), N = new Float32Array((nt + ns) * 3), UV = new Float32Array((nt + ns) * 2), C = new Float32Array((nt + ns) * 3);
+  P.set(gt2.attributes.position.array); N.set(gt2.attributes.normal.array); UV.set(gt2.attributes.uv.array); C.fill(1, 0, nt * 3);
+  P.set(side.p, nt * 3); N.set(side.n, nt * 3);
+  for (let i = nt; i < nt + ns; i++) { UV[i * 2] = 0.06; UV[i * 2 + 1] = 0.06; C[i * 3] = 1.22; C[i * 3 + 1] = 1.2; C[i * 3 + 2] = 1.18; }
+  gt2.dispose();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(UV, 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  const px = cx.getImageData(0, 0, NN, NN).data, grid = new Uint8Array(NN * NN);
+  for (let i = 0; i < NN * NN; i++) grid[i] = px[i * 4 + 3] > 127 ? 1 : 0;
+  return { mesh: g, grid: { data: grid, n: NN, x0, z0 } };
 }
 
 export function onSidewalk(grid, x, z) {

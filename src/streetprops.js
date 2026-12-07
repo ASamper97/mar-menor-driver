@@ -114,14 +114,14 @@ export class StreetProps {
       front.geometry = this.plateGeo.clone(); backM.geometry = this.plateGeo.clone();
       front.geometry.setAttribute('aCell', new THREE.InstancedBufferAttribute(cf, 1));
       backM.geometry.setAttribute('aCell', new THREE.InstancedBufferAttribute(cb, 1));
-      poles.userData.sharedGeo = true; poles.castShadow = true; front.castShadow = true;
+      poles.userData.sharedGeo = true; poles.userData.smallCaster = front.userData.smallCaster = true; poles.castShadow = true; front.castShadow = true;
       for (const o of [front, backM, poles]) { o.computeBoundingSphere(); add(o); }
     }
     if (props?.length) {
       const counts = [0, 0, 0, 0]; for (const p of props) counts[p[2]]++;
       const meshes = counts.map((c, k) => c ? new THREE.InstancedMesh(this.propGeos[k], this.propMats[k], c) : null);
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
-      for (const o of meshes) if (o) { o.count = 0; o.userData.sharedGeo = true; o.castShadow = true; }
+      for (const o of meshes) if (o) { o.count = 0; o.userData.sharedGeo = true; o.userData.smallCaster = true; o.castShadow = true; }
       for (const [x, z, k, a] of props) {
         const o = meshes[k]; if (!o) continue;
         const y = T.heightAt(x, z) - 0.05;

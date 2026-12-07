@@ -3,19 +3,44 @@
 // y chocan como obstáculos.
 import * as THREE from 'three';
 import { buildModel } from './fleet.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DRIVABLE } from './data.js';
 import { mulberry } from './sky.js';
 
-const KINDS = ['hatch', 'hatch', 'hatch', 'sedan', 'sedan', 'suv', 'suv', 'van'];
+const KINDS = ['hatch', 'hatch', 'hatch', 'sedan', 'sedan', 'suv', 'suv'];
 const LEN = { hatch: 4.05, sedan: 4.7, suv: 4.55, van: 4.9 };
 const PALETTE = ['#f2f2f0', '#f2f2f0', '#d9dadc', '#1c1c1e', '#1c1c1e', '#7d8084', '#a7a9ad', '#8a1c1c', '#1f3d6b', '#3c4d5e',
   '#2f4a36', '#c9b48a', '#5a3b2a', '#b53a1d', '#e0c341', '#4a6c8f'];
 export class ParkedCars {
   constructor() {
     this.models = {};
-    this.paintMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.1 });
-    this.restMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1 });
-    for (const k of new Set(KINDS)) this.models[k] = buildModel(k, true);
+    // una sola malla por modelo: la pintura toma el color de la instancia, el resto (cristales, ruedas) su propio color
+    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.1 });
+    this.mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPaint;')
+        .replace('#include <color_vertex>', `#if defined( USE_COLOR_ALPHA )
+            vColor = vec4( 1.0 );
+          #elif defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR ) || defined( USE_BATCHING_COLOR )
+            vColor = vec3( 1.0 );
+          #endif
+          #ifdef USE_COLOR
+            vColor *= color;
+          #endif
+          #ifdef USE_INSTANCING_COLOR
+            vColor.xyz = mix(vColor.xyz, vColor.xyz * instanceColor.xyz, aPaint);
+          #endif`);
+    };
+    this.mat.customProgramCacheKey = () => 'parked1';
+    for (const k of new Set(KINDS)) {
+      const m = buildModel(k, true);
+      const paint = m.paint.index ? m.paint.toNonIndexed() : m.paint.clone();
+      const n0 = paint.attributes.position.count, n1 = m.rest.attributes.position.count;
+      paint.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n0 * 3).fill(1), 3));
+      paint.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(n0).fill(1), 1));
+      const rest = m.rest.clone(); rest.deleteAttribute('aEmit');
+      rest.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(n1), 1));
+      this.models[k] = mergeGeometries([paint, rest]);
+    }
   }
 
   // huecos de un trozo: [x, z, rumbo, tipo]
@@ -99,14 +124,14 @@ export class ParkedCars {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     const rnd = mulberry(k * 31 + 5);
     for (const kind in by) {
-      const arr = by[kind], M = this.models[kind];
-      const a = new THREE.InstancedMesh(M.paint, this.paintMat, arr.length), b = new THREE.InstancedMesh(M.rest, this.restMat, arr.length);
+      const arr = by[kind];
+      const a = new THREE.InstancedMesh(this.models[kind], this.mat, arr.length);
       a.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(arr.length * 3), 3);
       arr.forEach(([x, z, h], i) => {
         q.setFromAxisAngle(up, h); m.compose(v.set(x, hAt(x, z), z), q, one);
-        a.setMatrixAt(i, m); b.setMatrixAt(i, m); a.setColorAt(i, c.set(PALETTE[Math.floor(rnd() * PALETTE.length)]));
+        a.setMatrixAt(i, m); a.setColorAt(i, c.set(PALETTE[Math.floor(rnd() * PALETTE.length)]));
       });
-      for (const o of [a, b]) { o.userData.sharedGeo = true; o.castShadow = true; o.receiveShadow = true; o.computeBoundingSphere(); add(o); meshes.push(o); }
+      a.userData.sharedGeo = true; a.castShadow = true; a.receiveShadow = true; a.computeBoundingSphere(); add(a); meshes.push(a);
     }
     // obstáculos: tres círculos por coche
     const obs = [];

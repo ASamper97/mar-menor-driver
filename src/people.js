@@ -22,24 +22,24 @@ const vcol = (g, hex) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute
 // geometrías con el origen en la articulación de la que cuelgan
 function geos() {
   const pelvis = vcol(new THREE.CylinderGeometry(0.155, 0.15, 0.2, 10).scale(1, 1, 0.72).translate(0, 0, 0), '#fff');
-  const torso = vcol(new THREE.CapsuleGeometry(0.16, 0.3, 4, 10).scale(1.22, 1, 0.74).translate(0, 0.25, 0), '#fff');
+  const torso = vcol(new THREE.CapsuleGeometry(0.16, 0.3, 2, 8).scale(1.22, 1, 0.74).translate(0, 0.25, 0), '#fff');
   const head = mergeGeometries([
     vcol(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 8).translate(0, 0.04, 0), '#fff'),
-    vcol(new THREE.SphereGeometry(0.108, 12, 10).scale(0.9, 1.08, 1).translate(0, 0.17, 0.01), '#fff'),
+    vcol(new THREE.SphereGeometry(0.108, 9, 7).scale(0.9, 1.08, 1).translate(0, 0.17, 0.01), '#fff'),
     vcol(new THREE.SphereGeometry(0.022, 6, 4).scale(1, 1.4, 0.8).translate(0, 0.16, 0.115), '#fff'), // nariz
   ]);
-  const hairS = vcol(new THREE.SphereGeometry(0.116, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(0.92, 1.08, 1.02).translate(0, 0.185, -0.008), '#fff');
-  const hairL = mergeGeometries([hairS.clone(), vcol(new THREE.CapsuleGeometry(0.095, 0.2, 3, 8).scale(1.05, 1, 0.55).translate(0, 0.07, -0.07), '#fff')]);
-  const skirt = vcol(new THREE.CylinderGeometry(0.16, 0.27, 0.46, 12, 1, true).translate(0, -0.2, 0), '#fff');
-  const thigh = vcol(new THREE.CapsuleGeometry(0.072, 0.32, 3, 8).translate(0, -0.21, 0), '#fff');
+  const hairS = vcol(new THREE.SphereGeometry(0.116, 9, 4, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(0.92, 1.08, 1.02).translate(0, 0.185, -0.008), '#fff');
+  const hairL = mergeGeometries([hairS.clone(), vcol(new THREE.CapsuleGeometry(0.095, 0.2, 2, 6).scale(1.05, 1, 0.55).translate(0, 0.07, -0.07), '#fff')]);
+  const skirt = vcol(new THREE.CylinderGeometry(0.16, 0.27, 0.46, 9, 1, true).translate(0, -0.2, 0), '#fff');
+  const thigh = vcol(new THREE.CapsuleGeometry(0.072, 0.32, 2, 6).translate(0, -0.21, 0), '#fff');
   const shin = mergeGeometries([
-    vcol(new THREE.CapsuleGeometry(0.058, 0.34, 3, 8).translate(0, -0.2, 0), '#fff'),
+    vcol(new THREE.CapsuleGeometry(0.058, 0.34, 2, 6).translate(0, -0.2, 0), '#fff'),
     vcol(new THREE.BoxGeometry(0.1, 0.07, 0.25).translate(0, -0.42, 0.05), '#222'), // zapato
   ]);
-  const upper = vcol(new THREE.CapsuleGeometry(0.052, 0.22, 3, 8).translate(0, -0.14, 0), '#fff');
+  const upper = vcol(new THREE.CapsuleGeometry(0.052, 0.22, 2, 5).translate(0, -0.14, 0), '#fff');
   const fore = mergeGeometries([
-    vcol(new THREE.CapsuleGeometry(0.045, 0.2, 3, 8).translate(0, -0.12, 0), '#fff'),
-    vcol(new THREE.SphereGeometry(0.05, 8, 6).scale(0.8, 1.1, 0.6).translate(0, -0.29, 0), '#fff'), // mano
+    vcol(new THREE.CapsuleGeometry(0.045, 0.2, 2, 5).translate(0, -0.12, 0), '#fff'),
+    vcol(new THREE.SphereGeometry(0.05, 6, 4).scale(0.8, 1.1, 0.6).translate(0, -0.29, 0), '#fff'), // mano
   ]);
   return { pelvis, torso, head, hairS, hairL, skirt, thigh, shin, upper, fore };
 }

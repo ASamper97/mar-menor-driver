@@ -130,10 +130,10 @@ export function makeTreeGeos() {
     b.rotateZ(0.6); b.rotateY(a); b.translate(0, 3.1, 0); broad.push(bark(b));
   }
   const c0 = new THREE.Vector3(0, 4.9, 0);
-  const core = new THREE.IcosahedronGeometry(1.25, 1); core.scale(1.1, 0.8, 1.1); core.translate(c0.x, c0.y, c0.z);
+  const core = new THREE.IcosahedronGeometry(1.3, 0); core.scale(1.1, 0.8, 1.1); core.translate(c0.x, c0.y, c0.z);
   { const uv = new Float32Array(core.attributes.position.count * 2).fill(0); core.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); uvRegion(core, [0.488, 0.006, 0.496, 0.016]); }
   broad.push(tint(core, '#26361c'));
-  broad.push(...crown(c0, 2.4, 1.8, 34, 2.3, R_LEAF, rnd, '#ffffff'));
+  broad.push(...crown(c0, 2.4, 1.8, 24, 2.6, R_LEAF, rnd, '#ffffff'));
   const g0 = mergeGeometries(broad.map(clean));
 
   // 1) palmera: tronco curvado con anillos y ~16 frondas texturizadas
@@ -144,9 +144,9 @@ export function makeTreeGeos() {
   tr.computeVertexNormals();
   palm.push(tint(uvRegion(tr, R_PALMBARK, 1, 3), '#ffffff'));
   const top = new THREE.Vector3(0.9, 9, 0);
-  for (let i = 0; i < 16; i++) {
-    const a = i / 16 * Math.PI * 2 + rnd() * 0.3, droop = 0.3 + rnd() * 0.55 + (i % 2) * 0.15, L = 3.6 + rnd() * 1.0, W = 1.25;
-    const segs = 8, P = [], UV = [], N = [];
+  for (let i = 0; i < 13; i++) {
+    const a = i / 13 * Math.PI * 2 + rnd() * 0.3, droop = 0.3 + rnd() * 0.55 + (i % 2) * 0.15, L = 3.6 + rnd() * 1.0, W = 1.25;
+    const segs = 6, P = [], UV = [], N = [];
     const side = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
     const pt = t => new THREE.Vector3(Math.cos(a) * L * t, Math.sin(t * Math.PI * 0.55) * 1.1 - t * t * L * droop, Math.sin(a) * L * t);
     for (let s = 0; s < segs; s++) {
@@ -181,10 +181,10 @@ export function makeTreeGeos() {
   for (let i = 0; i < pp.count; i++) { const y = pp.getY(i) + 3.25; pp.setXYZ(i, pp.getX(i) + Math.sin(y * 0.5) * 0.4, y, pp.getZ(i) + y * 0.08); }
   pt.computeVertexNormals(); pine.push(bark(pt));
   const pc = new THREE.Vector3(0.2, 7.1, 0.55);
-  const pcore = new THREE.IcosahedronGeometry(1.6, 1); pcore.scale(1.7, 0.55, 1.7); pcore.translate(pc.x, pc.y, pc.z);
+  const pcore = new THREE.IcosahedronGeometry(1.6, 0); pcore.scale(1.7, 0.55, 1.7); pcore.translate(pc.x, pc.y, pc.z);
   { pcore.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(pcore.attributes.position.count * 2), 2)); uvRegion(pcore, [0.488, 0.006, 0.496, 0.016]); }
   pine.push(tint(pcore, '#34452c'));
-  pine.push(...crown(pc, 3.2, 1.1, 30, 2.4, R_NEEDLE, rnd, '#ffffff'));
+  pine.push(...crown(pc, 3.2, 1.1, 22, 2.7, R_NEEDLE, rnd, '#ffffff'));
   const g2 = mergeGeometries(pine.map(clean));
   return [g0, g1, g2];
 }

@@ -219,6 +219,14 @@ export class World {
       const vis = Math.hypot(dx, dz) < pd, sh = Math.hypot(dx, dz) < 60;
       for (const m of c.parkedMeshes) { m.visible = vis; m.castShadow = sh; }
     }
+    // sombras de árboles y objetos pequeños solo en los trozos que tocan el área de sombras
+    const sr = (this.q.shadowR || 110) + 40;
+    for (const c of this.chunks.values()) {
+      const dx = Math.max(c.x0 - camPos.x, 0, camPos.x - c.x0 - CHUNK), dz = Math.max(c.z0 - camPos.z, 0, camPos.z - c.z0 - CHUNK);
+      const near = Math.hypot(dx, dz) < sr;
+      if (c._shadowNear === near) continue; c._shadowNear = near;
+      for (const o of c.objs) if (o.userData.tree || o.userData.smallCaster) o.castShadow = near;
+    }
     const ci = Math.floor((camPos.x - d.X0) / CHUNK), cj = Math.floor((camPos.z - d.Z0) / CHUNK);
     const R = this.q.radius;
     const want = new Map();
@@ -331,8 +339,7 @@ export class World {
       const sw = d.sidewalks ? buildSidewalks(d.sidewalks[`${i},${j}`], this.T, x0, z0, CHUNK) : null;
       if (sw) {
         const M = sidewalkMaterials();
-        add(new THREE.Mesh(sw.top, M.top)).receiveShadow = true;
-        const cm = add(new THREE.Mesh(sw.side, M.curb)); cm.receiveShadow = true;
+        add(new THREE.Mesh(sw.mesh, M.top)).receiveShadow = true;
         c.swGrid = sw.grid;
       }
       const hAt = (x, z) => this.T.heightAt(x, z) + (c.swGrid && onSidewalk(c.swGrid, x, z) ? CURB : 0);
@@ -622,7 +629,7 @@ export class World {
         q.setFromAxisAngle(up, a); mat.compose(v.set(x, y, z), q, one); m.setMatrixAt(i, mat);
         if (type === 0) { const pal = WALL_PALETTES[b.kind] || WALL_PALETTES.apartments; m.setColorAt(i, c.set(pal[Math.floor(((b.i * 2654435761) >>> 0) / 4294967296 * pal.length * 7) % pal.length])); }
       });
-      m.castShadow = true; m.receiveShadow = true; m.userData.sharedGeo = true; m.computeBoundingSphere(); add(m);
+      m.castShadow = true; m.receiveShadow = true; m.userData.sharedGeo = true; m.userData.smallCaster = true; m.computeBoundingSphere(); add(m);
     });
   }
 
@@ -739,7 +746,7 @@ export class World {
     const meshes = counts.map((n, kind) => {
       if (!n) return null;
       const m = new THREE.InstancedMesh(this.treeGeos[kind], this.treeMat, n);
-      m.castShadow = true; m.receiveShadow = true; m.userData.sharedGeo = true; m.count = 0; return m;
+      m.castShadow = true; m.receiveShadow = true; m.userData.sharedGeo = true; m.userData.tree = true; m.count = 0; return m;
     });
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     for (const [x, z, kind] of list) {
@@ -758,7 +765,7 @@ export class World {
     const list = this.d.lampsBy[k]; if (!list.length) return;
     const a = new THREE.InstancedMesh(this.lampGeos.metal, this.lampMetal, list.length);
     const b = new THREE.InstancedMesh(this.lampGeos.head, this.lampHead, list.length);
-    a.userData.sharedGeo = b.userData.sharedGeo = true; a.castShadow = true;
+    a.userData.sharedGeo = b.userData.sharedGeo = true; a.castShadow = true; a.userData.smallCaster = true;
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     let n = 0;
     for (const [x, z] of list) {
