@@ -7,6 +7,8 @@ import { makeLampGeos, makeWindmill, makeLighthouse, makeSailboat, makeMotorboat
 import { G, mulberry } from './sky.js';
 import { StreetProps } from './streetprops.js';
 import { ParkedCars } from './parked.js';
+import { buildSeafront } from './seafront.js';
+import { buildMonuments } from './monuments.js';
 import { buildSidewalks, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -46,7 +48,7 @@ export class World {
     this.lampMetal = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.6 });
     this.lampHead = new THREE.MeshStandardMaterial({ color: 0xdedede, emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.4 });
     this.markMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide });
-    this.slabMat = new THREE.MeshStandardMaterial({ color: 0xb2ada2, roughness: 0.9, side: THREE.DoubleSide });
+    this.slabMat = new THREE.MeshStandardMaterial({ color: 0xb2ada2, roughness: 0.9, side: THREE.DoubleSide, vertexColors: true });
     this.rockMat = new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 1, flatShading: true });
     this.pondMats = {
       water: new THREE.MeshStandardMaterial({ color: 0x3f6f73, roughness: 0.06, metalness: 0.2, side: THREE.DoubleSide }),
@@ -182,6 +184,7 @@ export class World {
 
   buildLandmarks() {
     this.windmills = []; this.lighthouses = []; this.boats = [];
+    this.monuments = buildMonuments(this, this.scene);
     for (const [x, z, name] of this.d.windmills) {
       const m = makeWindmill(); m.position.set(x, this.T.heightAt(x, z) - 0.3, z); m.rotation.y = (x * 13 + z) % 6.28;
       m.userData.name = name; this.scene.add(m); this.windmills.push(m);
@@ -338,6 +341,7 @@ export class World {
       c.knock = this.street.build(this.d.signsBy[k], this.d.propsBy[k], { heightAt: hAt }, add);
       const pk = this.parked.build(d, k, x0, z0, CHUNK, hAt, add); c.parkedObs = pk.obs; c.parkedMeshes = pk.meshes;
       this.beachProps(x0, z0, k, add);
+      buildSeafront(this, k, x0, z0, CHUNK, add);
     }
     return c;
   }
@@ -697,8 +701,8 @@ export class World {
       if (!r.oneway && lanes >= 4) for (const s of [-1, 1]) line(r.p, s * w / 4, 0.12, 3, 6, white);
       if (big || r.kind === 'secondary') for (const s of [-1, 1]) line(r.p, s * (w / 2 - 0.35), 0.15, 1e9, 0, white);
     }
-    // pasos de cebra en los semáforos
-    for (const [sx, sz] of d.signals) {
+    // pasos de cebra: en los semáforos y en los pasos reales (OpenStreetMap y Mapillary)
+    for (const [sx, sz] of d.signals.concat(d.crossings)) {
       if (!inChunk(sx, sz)) continue;
       let best = null, bd = 18;
       for (const r of d.roadsBy[k]) {
@@ -910,6 +914,14 @@ export class World {
     if (I.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
       const ng = g.toNonIndexed(); ng.computeVertexNormals();
+      // pantalanes de madera en el Mar Menor, piedra y hormigón en el resto
+      { const pp = ng.attributes.position, cc = new Float32Array(pp.count * 3);
+        for (let q = 0; q < pp.count; q += 3) {
+          const cx = (pp.getX(q) + pp.getX(q + 1) + pp.getX(q + 2)) / 3, cz = (pp.getZ(q) + pp.getZ(q + 1) + pp.getZ(q + 2)) / 3;
+          const wood = this.T.lagoonAt(cx, cz) > 0.5;
+          for (let r = 0; r < 3; r++) { cc[(q + r) * 3] = wood ? 0.55 : 1; cc[(q + r) * 3 + 1] = wood ? 0.42 : 1; cc[(q + r) * 3 + 2] = wood ? 0.3 : 1; }
+        }
+        ng.setAttribute('color', new THREE.BufferAttribute(cc, 3)); }
       const m = add(new THREE.Mesh(ng, this.slabMat)); m.castShadow = true; m.receiveShadow = true; out.push(m);
       // superficie del puente con asfalto: se pinta con un material oscuro encima
       g.dispose();

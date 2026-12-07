@@ -1,0 +1,24 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Edificios del Catastro por WFS</title>
+<style>body{font:15px system-ui;max-width:760px;margin:40px auto;padding:0 16px}code{background:#eee;padding:1px 4px}textarea{width:100%;height:90px}</style></head><body>
+<h1>Edificios del Catastro por WFS (Cartagena, La Unión…)</h1>
+<p>Cartagena y La Unión no están en el servicio ATOM del Catastro, pero sí en su WFS de edificios. Este script descarga las partes de edificio (<code>BU.BUILDINGPART</code>, con su número de plantas) en celdas de 500 m (EPSG:25830) y las guarda en <code>catastro-cartagena.parts.json</code>, que <code>tools/build_data.py catastro=…</code> lee junto a los ficheros ATOM.</p>
+<p><b>Cómo usarlo:</b> el servicio no admite peticiones desde otros dominios, así que copia la función de abajo, abre <a href="https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=WFS&version=2.0.0&request=GetCapabilities">el servicio WFS</a>, pega el código en la consola del navegador (F12) y llama a <code>catastroWFS([[1353,8327], …])</code> con las celdas (x/500, y/500 en metros UTM 30N). Tarda entre 20 y 60 minutos para toda la zona; el servidor contesta despacio en el centro de Cartagena.</p>
+<textarea readonly>
+async function catastroWFS(cells, workers = 8) {
+  const out = [], enc = t => { const v = t.trim().split(/\s+/).map(Number), o = []; for (let i = 0; i < v.length; i += 2) o.push(Math.round(v[i] * 10), Math.round(v[i + 1] * 10)); return o; };
+  let done = 0; const q = cells.slice();
+  const work = async () => { while (q.length) { const [cx, cy] = q.shift(); const bb = [cx * 500, cy * 500, cx * 500 + 500, cy * 500 + 500].join(',');
+    for (let a = 0; a < 3; a++) { try { const r = await fetch(`/INSPIRE/wfsBU.aspx?service=wfs&version=2.0.0&request=getfeature&typenames=BU.BUILDINGPART&bbox=${bb}&srsname=EPSG::25830`); const x = await r.text();
+      if (!r.ok || /ExceptionText/.test(x)) continue;
+      for (const c of x.split('<bu-ext2d:BuildingPart ').slice(1)) { const id = (c.match(/<base:localId>([^<]+)</) || [])[1] || '', fl = +((c.match(/numberOfFloorsAboveGround>(\d+)</) || [])[1] || 0);
+        const ext = c.match(/<gml:exterior>[\s\S]*?<gml:posList[^>]*>([^<]+)</); if (!ext) continue;
+        out.push([id, fl, enc(ext[1]), [...c.matchAll(/<gml:interior>[\s\S]*?<gml:posList[^>]*>([^<]+)</g)].map(m => enc(m[1]))]); }
+      break; } catch (e) { await new Promise(z => setTimeout(z, 2000)); } }
+    console.log(++done, '/', cells.length); } };
+  await Promise.all(Array.from({ length: workers }, work));
+  const f = document.createElementNS('http://www.w3.org/1999/xhtml', 'iframe'); document.documentElement.appendChild(f); await new Promise(z => setTimeout(z, 300));
+  const a = f.contentDocument.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)])); a.download = 'catastro-cartagena.parts.json'; f.contentDocument.body.appendChild(a); a.click();
+}
+</textarea>
+<p>Las celdas que usa el proyecto son las que tienen edificios sin datos del Catastro en <code>data/world.json</code> (los de OpenStreetMap o generados).</p>
+</body></html>

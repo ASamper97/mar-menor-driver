@@ -217,7 +217,7 @@ function buildWorld(W, T) {
   return {
     raw: W, terrain, X0, Z0, X1, Z1, nx, nz, key, chunkOf,
     roads, roadsBy, buildings, buildingsBy, colGrid, COL, cnx, areas, areasBy, treesBy, lampsBy, signsBy, propsBy, rails,
-    signals: W.signals, windmills: W.windmills, lighthouses: W.lighthouses, places, pois, peaks: W.peaks,
+    signals: W.signals, walls: (W.walls || []).map(w => ({ p: decodeFeatures(w.p, [w.n])[0], h: w.h })), lights: W.lights || [], crossings: W.crossings || [], windmills: W.windmills, lighthouses: W.lighthouses, places, pois, peaks: W.peaks,
     origin: W.origin, ortho: W.ortho || null,
     buildingsNear(x, z) { return colGrid.get(Math.floor((z - Z0) / COL) * cnx + Math.floor((x - X0) / COL)) || []; },
     roadsNear(x, z) { const [i, j] = chunkOf(x, z); return (i >= 0 && j >= 0 && i < nx && j < nz) ? roadsBy[key(i, j)] : []; },

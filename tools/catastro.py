@@ -65,4 +65,15 @@ def load(folder, proj):
                                   pts=conv(_pairs(ext)), holes=[conv(_pairs(h)) for h in holes]))
             el.clear()
             while el.getprevious() is not None: del el.getparent()[0]
+    # partes descargadas del servicio WFS (tools/fetch-catastro-wfs.html): [localId, plantas, anillo, huecos]
+    # en decímetros EPSG:25830; sirve para los municipios que no están en el servicio ATOM (Cartagena, La Unión)
+    import json
+    seen = set()
+    for f in glob.glob(os.path.join(folder, '**', '*.parts.json'), recursive=True):
+        for lid, floors, ext, holes in json.load(open(f)):
+            if lid in seen: continue
+            seen.add(lid)
+            ref = lid.split('_part')[0]
+            dm = lambda a: [(a[i] / 10, a[i + 1] / 10) for i in range(0, len(a), 2)]
+            parts.append(dict(ref=ref, floors=int(floors), use='', year=0, pts=conv(dm(ext)), holes=[conv(dm(h)) for h in holes]))
     return parts

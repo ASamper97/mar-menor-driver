@@ -143,15 +143,37 @@ export class Signals {
   constructor(graph, scene, world) {
     this.ctrls = [];
     const geos = makeTrafficLightGeos();
-    const pts = graph.d.signals;
+    const d = graph.d;
+    // semáforos reales (Mapillary) y, donde no los hay, los de OpenStreetMap colocados a mano
+    const real = d.lights || [];
+    const rgrid = new Map(); for (const l of real) { const k = Math.floor(l[0] / 50) * 100000 + Math.floor(l[1] / 50); (rgrid.get(k) || rgrid.set(k, []).get(k)).push(l); }
+    const nearReal = (x, z, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const l of rgrid.get((Math.floor(x / 50) + i) * 100000 + Math.floor(z / 50) + j) || []) if (Math.hypot(l[0] - x, l[1] - z) < r) return true; return false; };
+    const osm = d.signals.filter(([x, z]) => !nearReal(x, z, 40));
+    const N = real.length + osm.length;
     const metal = new THREE.MeshStandardMaterial({ color: 0x2d3033, roughness: 0.6, metalness: 0.5 });
-    this.mats = ['red', 'amber', 'green'].map(() => new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.3 }));
-    this.pole = new THREE.InstancedMesh(geos.metal, metal, pts.length);
-    this.lamps = ['red', 'amber', 'green'].map((k, i) => new THREE.InstancedMesh(geos[k], new THREE.MeshStandardMaterial({ color: 0x151515, emissive: 0xffffff, roughness: 0.3, emissiveIntensity: 2.2 }), pts.length));
+    this.pole = new THREE.InstancedMesh(geos.metal, metal, Math.max(1, N));
+    this.lamps = ['red', 'amber', 'green'].map((k) => new THREE.InstancedMesh(geos[k], new THREE.MeshStandardMaterial({ color: 0x151515, emissive: 0xffffff, roughness: 0.3, emissiveIntensity: 2.2 }), Math.max(1, N)));
     this.pole.castShadow = true;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
     this.items = [];
-    pts.forEach(([x, z], i) => {
+    // cruce del grafo más cercano: todos sus semáforos comparten fase
+    const nodeNear = (x, z) => { let best = null, bd = 30; for (const e of graph.edgesNear(x, z, 0)) for (const n of [e.a, e.b]) { const dd = Math.hypot(n.x - x, n.z - z); if (dd < bd) { bd = dd; best = n; } } return best; };
+    const put = (nx, nz, ang, axis, x, z) => {
+      const i = this.items.length;
+      const hide = insideBuilding(d, nx, nz);
+      q.setFromAxisAngle(up, ang); m.compose(v.set(nx, world.groundAt(nx, nz) - (hide ? 50 : 0), nz), q, one);
+      this.pole.setMatrixAt(i, m); for (const l of this.lamps) l.setMatrixAt(i, m);
+      const node = nodeNear(x, z);
+      const ph = node ? Math.floor((node.x * 0.013 + node.z * 0.007) * 7) : Math.floor((x * 0.013 + z * 0.007) * 7);
+      const it = { x, z, axis, ph };
+      this.items.push(it);
+      if (node && !node.ctrl) node.ctrl = it;
+    };
+    for (const [x, z, a] of real) {
+      const ang = a * Math.PI / 180;
+      put(x, z, ang, Math.abs(Math.sin(ang)) > Math.abs(Math.cos(ang)) ? 0 : 1, x, z);
+    }
+    for (const [x, z] of osm) {
       const nr = graph.nearest(x, z, 1);
       let nx = x, nz = z, ang = 0, axis = 0;
       if (nr) {
@@ -161,8 +183,8 @@ export class Signals {
           nx = p.x - p.tz * w; nz = p.z + p.tx * w;
           let onRoad = false;
           for (const e of graph.edgesNear(nx, nz, 0)) {
-            const q = e.pts;
-            for (let k = 0; k < q.length / 2 - 1 && !onRoad; k++) if (segDist(nx, nz, q[k * 2], q[k * 2 + 1], q[k * 2 + 2], q[k * 2 + 3]).d < e.road.width / 2 + 0.4) onRoad = true;
+            const qq = e.pts;
+            for (let k = 0; k < qq.length / 2 - 1 && !onRoad; k++) if (segDist(nx, nz, qq[k * 2], qq[k * 2 + 1], qq[k * 2 + 2], qq[k * 2 + 3]).d < e.road.width / 2 + 0.4) onRoad = true;
             if (onRoad) break;
           }
           if (!onRoad) break;
@@ -170,19 +192,11 @@ export class Signals {
         ang = Math.atan2(p.tx, p.tz) + Math.PI;
         axis = Math.abs(p.tx) > Math.abs(p.tz) ? 0 : 1;
       }
-      const hide = insideBuilding(graph.d, nx, nz);
-      q.setFromAxisAngle(up, ang); m.compose(v.set(nx, world.groundAt(nx, nz) - (hide ? 50 : 0), nz), q, one);
-      this.pole.setMatrixAt(i, m); for (const l of this.lamps) l.setMatrixAt(i, m);
-      this.items.push({ x, z, axis, ph: Math.floor((x * 0.013 + z * 0.007) * 7) });
-    });
+      put(nx, nz, ang, axis, x, z);
+    }
+    this.pole.count = this.items.length; for (const l of this.lamps) l.count = this.items.length;
     for (const o of [this.pole, ...this.lamps]) { o.computeBoundingSphere(); scene.add(o); }
     this.lamps.forEach(l => l.setColorAt(0, new THREE.Color()));
-    // nodos del grafo con semáforo
-    for (const it of this.items) {
-      let best = null, bd = 28;
-      for (const e of graph.edgesNear(it.x, it.z, 0)) for (const n of [e.a, e.b]) { const d = Math.hypot(n.x - it.x, n.z - it.z); if (d < bd) { bd = d; best = n; } }
-      if (best) { best.ctrl = it; }
-    }
     this.cycle = 26;
   }
   // estado para un eje (0 este-oeste, 1 norte-sur): 'g', 'a' o 'r'

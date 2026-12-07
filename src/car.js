@@ -182,6 +182,7 @@ export function buildCarMesh(spec, opts = {}) {
   const cb = carBody(spec);
   const body = new THREE.Mesh(cb.geo, [paint(color), MAT.glass, MAT.trim]);
   body.castShadow = true; body.receiveShadow = true; g.add(body);
+  g.userData.body = body;
   const zA = -spec.L / 2 + cb.cabinT[1] * spec.L;
   // retrovisores, paragolpes, rejilla
   const mir = [];
@@ -226,7 +227,7 @@ export function buildCarMesh(spec, opts = {}) {
   }
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(spec.W * 1.25, spec.L * 1.15), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.75 }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; sh.renderOrder = 2; g.add(sh);
-  g.userData = { wheels, head: hm, tail: tm, R, spec, shadow: sh };
+  g.userData = { ...g.userData, wheels, head: hm, tail: tm, R, spec, shadow: sh };
   return g;
 }
 
@@ -271,6 +272,32 @@ export class Vehicle {
     this.light.position.set(0, 0.8, spec.L / 2); this.light.target.position.set(0, -1.5, spec.L / 2 + 18);
     this.mesh.add(this.light, this.light.target);
     this.lastSafe = null;
+  }
+  // abolladura: hunde la chapa alrededor del punto de choque (n apunta del obstáculo hacia el coche)
+  dent(px, pz, nx, nz, s) {
+    const body = this.mesh.userData.body; if (!body) return;
+    const g = body.geometry, pos = g.attributes.position;
+    if (!this._orig) this._orig = pos.array.slice();
+    const f = this.forward, r = new THREE.Vector2(-f.y, f.x);
+    const dx = px - this.pos.x, dz = pz - this.pos.z;
+    // a coordenadas del modelo: +z hacia delante, -x hacia la derecha
+    const lx = -(dx * r.x + dz * r.y), lz = dx * f.x + dz * f.y;
+    const inx = -(nx * r.x + nz * r.y), inz = nx * f.x + nz * f.y;
+    const R = 0.55 + s * 0.5, depth = Math.min(0.2, 0.05 + s * 0.22), O = this._orig, A = pos.array;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = A[i * 3], vy = A[i * 3 + 1], vz = A[i * 3 + 2];
+      const d = Math.hypot(vx - lx, (vy - 0.65) * 0.8, vz - lz);
+      if (d > R) continue;
+      const w = (1 - d / R) ** 2 * depth;
+      let nxv = vx + inx * w, nzv = vz + inz * w, nyv = vy - w * 0.25 * (vy > 0.9 ? 1 : 0);
+      // tope: la chapa no se hunde más de 30 cm respecto a la forma original
+      const ox = O[i * 3], oy = O[i * 3 + 1], oz = O[i * 3 + 2], dd = Math.hypot(nxv - ox, nyv - oy, nzv - oz);
+      if (dd > 0.3) { const k = 0.3 / dd; nxv = ox + (nxv - ox) * k; nyv = oy + (nyv - oy) * k; nzv = oz + (nzv - oz) * k; }
+      A[i * 3] = nxv; A[i * 3 + 1] = nyv; A[i * 3 + 2] = nzv;
+    }
+    pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
+    // un golpe fuerte de frente o de culo rompe el faro o el piloto de ese lado
+    if (s > 0.45 && Math.abs(lz) > this.spec.L * 0.35) { const m = lz > 0 ? this.mesh.userData.head : this.mesh.userData.tail; if (m) m.userData.broken = (m.userData.broken || 0) + 1; }
   }
   get speed() { return this.vel.length(); }
   get forward() { return new THREE.Vector2(Math.sin(this.heading), Math.cos(this.heading)); }

@@ -37,7 +37,7 @@ export function collideCar(car, world, extraCircles = [], debris = null) {
       if (cx < b.bbox[0] - rad || cx > b.bbox[2] + rad || cz < b.bbox[1] - rad || cz > b.bbox[3] + rad) continue;
       if (b.h < 1.5) continue;
       const c = circlePoly(cx, cz, rad, b.p);
-      if (c) hit = Math.max(hit, resolve(car, c.nx, c.nz, c.depth, 0.25, o));
+      if (c) hit = Math.max(hit, resolve(car, c.nx, c.nz, c.depth, 0.25, o, cx - c.nx * rad, cz - c.nz * rad));
     }
     // árboles, farolas y otros obstáculos puntuales
     for (const ob of extraCircles) {
@@ -47,7 +47,7 @@ export function collideCar(car, world, extraCircles = [], debris = null) {
       if (d < rad + pr && d > 1e-3) {
         // objetos ligeros (señales, papeleras, bancos): salen volando si vas lanzado
         if (ref && debris && car.speed > 2.2) { hit = Math.max(hit, debris.knock(ref, car)); continue; }
-        hit = Math.max(hit, resolve(car, dx / d, dz / d, rad + pr - d, 0.3, o));
+        hit = Math.max(hit, resolve(car, dx / d, dz / d, rad + pr - d, 0.3, o, cx - dx / d * rad, cz - dz / d * rad));
       }
     }
   }
@@ -60,7 +60,7 @@ export function collideCar(car, world, extraCircles = [], debris = null) {
   return hit;
 }
 
-function resolve(car, nx, nz, depth, e, lever) {
+function resolve(car, nx, nz, depth, e, lever, px, pz) {
   car.pos.x += nx * depth; car.pos.z += nz * depth;
   const vn = car.vel.x * nx + car.vel.y * nz;
   if (vn >= 0) return 0;
@@ -72,6 +72,7 @@ function resolve(car, nx, nz, depth, e, lever) {
   car.yawRate += cross * vn * 0.08 * Math.sign(lever || 1) * (lever ? 1 : 0.3);
   const impact = Math.min(1, -vn / 14);
   car.damage = Math.min(1, car.damage + impact * 0.08);
+  if (impact > 0.07 && px !== undefined && car.dent) car.dent(px, pz, nx, nz, impact);
   return impact;
 }
 
@@ -92,7 +93,10 @@ export function collideBodies(a, b) {
       const j = -(1.3) * rv / (1 / a.m + 1 / b.m);
       a.vel.x += j / a.m * nx; a.vel.y += j / a.m * nz; b.vel.x -= j / b.m * nx; b.vel.y -= j / b.m * nz;
       a.yawRate += (Math.random() - 0.5) * rv * 0.05; b.yawRate += (Math.random() - 0.5) * rv * 0.05;
-      hit = Math.max(hit, Math.min(1, -rv / 14));
+      const im = Math.min(1, -rv / 14);
+      hit = Math.max(hit, im);
+      // abolladuras en los dos coches, en el punto de contacto
+      if (im > 0.07) { const cx = (ax + bx) / 2, cz = (az + bz) / 2; a.dent?.(cx, cz, nx, nz, im); b.dent?.(cx, cz, -nx, -nz, im); }
     }
   }
   return hit;

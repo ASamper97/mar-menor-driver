@@ -56,6 +56,9 @@ export class People {
     // aristas de cada cruce, para seguir andando por otra calle al llegar a la esquina
     this.adj = new Map();
     for (const e of graph.edges) for (const n of [e.a, e.b]) { let l = this.adj.get(n); if (!l) this.adj.set(n, l = []); l.push(e); }
+    // pasos de cebra reales para cruzar a mitad de calle
+    this.xgrid = new Map();
+    (world.d.crossings || []).forEach(([x, z], i) => { const k = Math.floor(x / 20) * 100000 + Math.floor(z / 20); (this.xgrid.get(k) || this.xgrid.set(k, []).get(k)).push([x, z, i]); });
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(); this._v = new THREE.Vector3(); this._s = new THREE.Vector3();
   }
 
@@ -139,6 +142,11 @@ export class People {
     }
   }
 
+  zebraNear(x, z, r) {
+    const ci = Math.floor(x / 20), cj = Math.floor(z / 20);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const c of this.xgrid.get((ci + i) * 100000 + cj + j) || []) if (Math.hypot(c[0] - x, c[1] - z) < r) return c;
+    return null;
+  }
   // al llegar al final de la calle: girar en la esquina o cruzar
   nextEdge(p) {
     const node = p.dir > 0 ? p.e.b : p.e.a;
@@ -184,6 +192,15 @@ export class People {
           const th = Math.atan2(nx - p.x, nz - p.z);
           if (Math.hypot(nx - p.x, nz - p.z) > 1e-3) p.h = lerpAngle(p.h, th, Math.min(1, dt * 8));
           p.x = nx; p.z = nz; moving = p.sp;
+          // al llegar a un paso de cebra, a veces se cruza al otro lado
+          const zc = this.zebraNear(p.x, p.z, p.e.road.width / 2 + 3.5);
+          if (zc && zc[2] !== p.lastZ) {
+            p.lastZ = zc[2];
+            if (this.rnd() < 0.55 && p.dodge < 0.1) {
+              const o = p.off * p.side;
+              p.mode = 'cross'; p.cx0 = p.x; p.cz0 = p.z; p.cx1 = pt.x + pt.tz * o; p.cz1 = pt.z - pt.tx * o; p.ct = 0; p.cl = Math.max(1, Math.hypot(p.cx1 - p.x, p.cz1 - p.z)); p.side = -p.side;
+            }
+          }
         }
       } else if (p.mode === 'cross') {
         // cruza en línea recta; espera si viene un coche cerca y rápido

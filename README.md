@@ -11,7 +11,11 @@ Juego de conducción en 3D, de código abierto, por el **Mar Menor, La Manga, Ca
 - **Peatones articulados** (cadera, rodillas, codos) que pasean, giran en las esquinas o cruzan la calle, charlan en corrillos o se sientan en los bancos.
 - **Suspensión por rueda** (cabeceo, balanceo, botes) y **objetos derribables**: señales, papeleras y bancos salen volando si les das.
 - **Señales de tráfico, farolas, postes, papeleras y bancos reales**: unos 8.000 de cada, situados con los objetos que [Mapillary](https://www.mapillary.com) detecta en fotos a pie de calle (stop, ceda, prohibido, velocidad, pasos de peatones, rotondas, aparcamiento, paneles de dirección…).
-- **79.000 edificios del Catastro** con su número real de plantas en San Javier, San Pedro del Pinatar, Los Alcázares y Torre-Pacheco; 14.000 de OpenStreetMap en el resto y unos 29.000 generados donde aún no hay datos (Cartagena, La Unión).
+- **Edificios reales del Catastro** con su número de plantas en toda la zona: San Javier, San Pedro del Pinatar, Los Alcázares y Torre-Pacheco (servicio ATOM) y Cartagena, La Unión y su campo (servicio WFS, `tools/fetch-catastro-wfs.html`).
+- **Monumentos de Cartagena**: cúpulas del Palacio Consistorial, Teatro Romano, murallas, un crucero en el muelle de Alfonso XII y buques de la Armada en el Arsenal.
+- **Semáforos reales** (unos 580 de Mapillary) y **pasos de cebra** de OpenStreetMap y Mapillary, que los peatones usan para cruzar.
+- **Abolladuras**: la chapa se hunde donde chocas.
+- **Paseos marítimos**: barandillas, pantalanes de madera con sus casetas de balneario en el Mar Menor, chiringuitos y pasarelas en las playas.
 - 43.000 calles de OpenStreetMap con su ancho ajustado a las fachadas.
 - El Mar Menor y el Mediterráneo con su costa real: islas, golas, puertos, playas y salinas.
 - Relieve real de las sierras de Cartagena, Calblanque y el Cabezo Gordo.

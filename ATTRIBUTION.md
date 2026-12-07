@@ -18,7 +18,7 @@ Una parte de los edificios (los que llevan `proc = 1` en los datos) no está en 
 
 ## Catastro
 
-Edificios (huella, número de plantas sobre rasante, uso y año) de San Javier, San Pedro del Pinatar, Los Alcázares y Torre-Pacheco: © Dirección General del Catastro, servicio INSPIRE Buildings (ATOM). Se usan con reconocimiento de la fuente.
+Edificios (huella, número de plantas sobre rasante, uso y año) de San Javier, San Pedro del Pinatar, Los Alcázares y Torre-Pacheco: © Dirección General del Catastro, servicio INSPIRE Buildings (ATOM). Partes de edificio de Cartagena, La Unión y su entorno: © Dirección General del Catastro, servicio WFS INSPIRE de edificios (https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx). Se usan con reconocimiento de la fuente.
 
 ## Mapillary: señales y mobiliario urbano
 

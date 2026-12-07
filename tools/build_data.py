@@ -105,6 +105,8 @@ class Handler(osmium.SimpleHandler):
         self.areas, self.buildings = [], []
         self.trees, self.lamps, self.signals, self.windmills, self.lighthouses = [], [], [], [], []
         self.places, self.pois, self.peaks, self.stops = [], [], [], []
+        self.crossings = []
+        self.walls = []
 
     def _pts(self, nodes):
         pts = []
@@ -128,6 +130,7 @@ class Handler(osmium.SimpleHandler):
             self.trees.append((p, kind))
         elif hw == 'street_lamp': self.lamps.append(p)
         elif hw == 'traffic_signals' or t.get('crossing') == 'traffic_signals': self.signals.append(p)
+        if hw == 'crossing' and t.get('crossing') not in ('unmarked', 'no', 'informal'): self.crossings.append(p)
         elif hw == 'bus_stop' and t.get('name'): self.stops.append((p, t.get('name')))
         if mm == 'windmill': self.windmills.append((p, t.get('name', '')))
         if mm == 'lighthouse': self.lighthouses.append((p, t.get('name', ''), parse_float(t.get('height'), 0)))
@@ -142,8 +145,9 @@ class Handler(osmium.SimpleHandler):
     def way(self, w):
         t = w.tags
         hw, nat, rw, mm = t.get('highway'), t.get('natural'), t.get('railway'), t.get('man_made')
+        wall = t.get('barrier') == 'city_wall' or t.get('historic') == 'citywalls'
         if not (hw in ROAD_KINDS or nat in ('coastline', 'tree_row') or rw in ('rail', 'narrow_gauge', 'light_rail')
-                or mm in ('pier', 'breakwater', 'groyne')):
+                or mm in ('pier', 'breakwater', 'groyne') or wall):
             return
         try:
             l = w.nodes[0].location
@@ -158,6 +162,8 @@ class Handler(osmium.SimpleHandler):
         if not any(X0 - 50 <= x <= X1 + 50 and Z0 - 50 <= z <= Z1 + 50 for x, z in pts): return
         if False:
             self.coast.append(pts); return
+        if wall:
+            self.walls.append((pts, parse_float(t.get('height'), 0))); return
         if nat == 'tree_row':
             self.tree_rows.append(pts); return
         if rw:
@@ -230,6 +236,14 @@ def rwidth(r):
     if r['kind'].endswith('_link'): w = min(w, 5 if r['oneway'] else 7)
     if r.get('ring') and not r['lanes']: w = min(w, 7.5)
     return w
+
+def dedupe_pts(pts, d):
+    out, grid = [], {}
+    for x, z in pts:
+        k = (int(x // d), int(z // d))
+        if any(abs(x - a) < d and abs(z - b) < d for i in (-1, 0, 1) for j in (-1, 0, 1) for a, b in grid.get((k[0] + i, k[1] + j), [])): continue
+        grid.setdefault(k, []).append((x, z)); out.append((x, z))
+    return out
 
 def log(*a):
     print(f'[{time.strftime("%H:%M:%S")}]', *a, flush=True)
@@ -527,12 +541,19 @@ def main():
                 try: a += g.intersection(cpolys[i]).area
                 except Exception: pass
             return a
-        keep_idx = [i for i, g in enumerate(bpolys) if not (covered.contains(g.centroid) and overlap(g) > 0.4 * g.area)]
+        names_list = list(names.keys())
+        import re as _re
+        LAND = _re.compile(r'palacio|castillo|puerta|teatro|catedral|iglesia|museo|muralla|ayuntamiento|torre|casino|gran hotel|estación|faro|basílica|ermita|convento|cuartel|hospital|mercado', _re.I)
+        named = set(i for i in range(len(bpolys)) if names_list[bout['name'][i]] and (BK[bout['kind'][i]] in ('civic', 'church', 'hotel') or LAND.search(names_list[bout['name'][i]])))
+        keep_idx = [i for i, g in enumerate(bpolys) if i in named or not (covered.contains(g.centroid) and overlap(g) > 0.4 * g.area)]
+        ntree = STRtree([bpolys[i] for i in named]) if named else None
+        named_polys = [bpolys[i] for i in named]
         removed = len(bpolys) - len(keep_idx)
         for key in bout: bout[key] = [bout[key][i] for i in keep_idx]
         bpolys = [bpolys[i] for i in keep_idx]
         log('edificios OSM sustituidos por el Catastro', removed)
         for g, (fl, use, year) in zip(cpolys, cinfo):
+            if ntree is not None and any(g.intersection(named_polys[j]).area > 0.4 * g.area for j in ntree.query(g)): continue
             simp = g.simplify(0.2)
             c = list(simp.exterior.coords)[:-1]
             if len(c) < 3: continue
@@ -540,6 +561,7 @@ def main():
             if use in ('industrial', 'agriculture'): k = 'industrial' if g.area > 120 else 'small'; hh = max(hh, 4.5 if g.area > 120 else 3.0)
             elif use in ('retail', 'office'): k = 'commercial'
             elif use == 'publicServices': k = 'civic'
+            elif use == '' and fl <= 2 and g.area > 600: k = 'industrial'; hh = max(hh, 5.5)  # partes del WFS sin uso: naves
             elif fl >= 8: k = 'tower'
             elif fl <= 2 and g.area < 320: k = 'house'
             else: k = 'apartments'
@@ -780,7 +802,7 @@ def main():
             side = -side if r['kind'] in ('residential', 'living_street', 'pedestrian') else side
             d += 28 if r['kind'] in ('residential', 'living_street', 'pedestrian') else 34
     # Mapillary: objetos detectados en fotos a pie de calle (farolas, señales, postes, papeleras, bancos)
-    mly_signs, mly_props = [], []
+    mly_signs, mly_props, mly_lights, mly_cross = [], [], [], []
     if opt.get('mly'):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import mapillary
         pts = mapillary.load(opt['mly'], proj)
@@ -804,6 +826,19 @@ def main():
             # circulación por la derecha: el coche que llega tiene la señal a su derecha (derecha de (dx,dz) = (-dz, dx))
             dx, dz = (tx, tz) if (-tz * sx + tx * sz) > 0 else (-tx, -tz)
             return (-dx, -dz, sx, sz)
+        # semáforos reales (orientados al tráfico que llega) y pasos de cebra
+        LIGHTS = ('object--traffic-light--general-upright', 'object--traffic-light--general-upright-front', 'object--traffic-light--general-horizontal', 'object--traffic-light--general-horizontal-front')
+        for x, z, v in pts:
+            if v in LIGHTS:
+                r = settle_point(x, z, 0.4)
+                if r is None or in_building(r[0], r[1], 0.3): continue
+                f = facing(*r)
+                if f is None: continue
+                if any(abs(r[0] - a) < 2 and abs(r[1] - b) < 2 for a, b, _ in mly_lights): continue
+                mly_lights.append((r[0], r[1], round(math.degrees(math.atan2(f[0], f[1])))))
+            elif v == 'marking--discrete--crosswalk-zebra':
+                mly_cross.append((x, z))
+        log('Mapillary: semáforos', len(mly_lights), 'pasos de cebra', len(mly_cross))
         nsk = 0
         for x, z, v in pts:
             face = mapillary.sign_face(v)
@@ -904,9 +939,12 @@ def main():
         signals=pl(h.signals), windmills=[[round(p[0], 1), round(p[1], 1), n] for p, n in h.windmills],
         lighthouses=[[round(p[0], 1), round(p[1], 1), n, hgt] for p, n, hgt in h.lighthouses],
         places=[[round(p[0]), round(p[1]), n, k] for p, n, k in h.places],
+        walls=[dict(p=flat_pts(pts), n=len(pts), h=hh) for pts, hh in h.walls],
         peaks=[[round(p[0]), round(p[1]), n, e] for p, n, e in h.peaks],
         pois=[[round(p[0], 1), round(p[1], 1), n, k] for p, n, k in h.pois],
         ortho=ortho_index,
+        lights=[[round(x, 1), round(z, 1), a] for x, z, a in mly_lights],
+        crossings=[[round(x, 1), round(z, 1)] for x, z in dedupe_pts(list(h.crossings) + mly_cross, 7.0)],
         mly=dict(signs=[v for x, z, k, a in sorted(mly_signs, key=lambda t: (int(t[1] // 500), t[0])) for v in (q(x), q(z), k, a)],
                  props=[v for x, z, k, a in sorted(mly_props, key=lambda t: (int(t[1] // 500), t[0])) for v in (q(x), q(z), k, a)]) if mly_signs or mly_props else None,
     )
