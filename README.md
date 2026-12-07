@@ -6,6 +6,10 @@ Juego de conducción en 3D, de código abierto, por el **Mar Menor, La Manga, Ca
 
 - Unos 1.000 km² de mapa real: de San Pedro del Pinatar a Cartagena y de Torre-Pacheco a Cabo de Palos.
 - Relieve **LiDAR** del IGN (MDT05, a 10 m) y **ortofoto PNOA** del IGN como suelo real y color de cada tejado.
+- **Aceras en 3D con bordillo** en todas las calles urbanas (unos 14 km² de baldosa): el coche nota el escalón al subirse.
+- **Coches aparcados** en cordón en las calles de sentido único y llenando los aparcamientos en superficie; más tráfico circulando.
+- **Peatones articulados** (cadera, rodillas, codos) que pasean, giran en las esquinas o cruzan la calle, charlan en corrillos o se sientan en los bancos.
+- **Suspensión por rueda** (cabeceo, balanceo, botes) y **objetos derribables**: señales, papeleras y bancos salen volando si les das.
 - **Señales de tráfico, farolas, postes, papeleras y bancos reales**: unos 8.000 de cada, situados con los objetos que [Mapillary](https://www.mapillary.com) detecta en fotos a pie de calle (stop, ceda, prohibido, velocidad, pasos de peatones, rotondas, aparcamiento, paneles de dirección…).
 - **79.000 edificios del Catastro** con su número real de plantas en San Javier, San Pedro del Pinatar, Los Alcázares y Torre-Pacheco; 14.000 de OpenStreetMap en el resto y unos 29.000 generados donde aún no hay datos (Cartagena, La Unión).
 - 43.000 calles de OpenStreetMap con su ancho ajustado a las fachadas.

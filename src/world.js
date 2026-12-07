@@ -5,6 +5,8 @@ import { groundMaterial, buildingMaterial, waterMaterial } from './materials.js'
 import { makeTreeGeos, treeMaterial, makeLampGeos, makeWindmill, makeLighthouse, makeSailboat, makeMotorboat, makeParasolGeo } from './props.js';
 import { G, mulberry } from './sky.js';
 import { StreetProps } from './streetprops.js';
+import { ParkedCars } from './parked.js';
+import { buildSidewalks, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const URBAN = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified', 'primary_link', 'secondary_link', 'tertiary_link']);
@@ -39,6 +41,7 @@ export class World {
     this.treeGeos = makeTreeGeos(); this.treeMat = treeMaterial();
     this.lampGeos = makeLampGeos();
     this.street = new StreetProps();
+    this.parked = new ParkedCars();
     this.lampMetal = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.6 });
     this.lampHead = new THREE.MeshStandardMaterial({ color: 0xdedede, emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.4 });
     this.markMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide });
@@ -85,6 +88,9 @@ export class World {
   // ---------------------------------------------------------------- altura del suelo transitable
   groundAt(x, z) {
     let h = this.T.heightAt(x, z);
+    const d = this.d, ci = Math.floor((x - d.X0) / CHUNK), cj = Math.floor((z - d.Z0) / CHUNK);
+    const ch = this.chunks.get(d.key(ci, cj));
+    if (ch && ch.swGrid && onSidewalk(ch.swGrid, x, z)) h += CURB;
     const list = this.deckGrid.get(this.dkey(x, z));
     if (list) for (const dk of list) {
       const v = deckHeightAt(dk, x, z);
@@ -309,9 +315,19 @@ export class World {
     if (lod === 0) {
       const mg = this.markingsGeo(x0, z0, k);
       if (mg) add(new THREE.Mesh(mg, this.markMat)).receiveShadow = true;
+      // aceras con bordillo
+      const sw = d.sidewalks ? buildSidewalks(d.sidewalks[`${i},${j}`], this.T, x0, z0, CHUNK) : null;
+      if (sw) {
+        const M = sidewalkMaterials();
+        add(new THREE.Mesh(sw.top, M.top)).receiveShadow = true;
+        const cm = add(new THREE.Mesh(sw.side, M.curb)); cm.receiveShadow = true;
+        c.swGrid = sw.grid;
+      }
+      const hAt = (x, z) => this.T.heightAt(x, z) + (c.swGrid && onSidewalk(c.swGrid, x, z) ? CURB : 0);
       this.vegetation(k, add);
       this.lamps(k, add);
-      this.street.build(this.d.signsBy[k], this.d.propsBy[k], this.T, add);
+      c.knock = this.street.build(this.d.signsBy[k], this.d.propsBy[k], { heightAt: hAt }, add);
+      c.parkedObs = this.parked.build(d, k, x0, z0, CHUNK, hAt, add);
       this.beachProps(x0, z0, k, add);
     }
     return c;
@@ -847,6 +863,7 @@ export class World {
         if (c.maskData[o + 2] > 200) return 'sand';
       }
     }
+    if (c && c.swGrid && onSidewalk(c.swGrid, x, z)) return 'asphalt';
     for (const dk of this.deckGrid.get(this.dkey(x, z)) || []) if (deckHeightAt(dk, x, z) !== null) return 'asphalt';
     return 'dirt';
   }

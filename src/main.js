@@ -11,16 +11,18 @@ import { SkySystem, G } from './sky.js';
 import { World, pointInPoly, segDist } from './world.js';
 import { CARS, Vehicle } from './car.js';
 import { collideCar } from './collide.js';
-import { RoadGraph, Signals, Traffic, People } from './traffic.js';
+import { Debris } from './debris.js';
+import { RoadGraph, Signals, Traffic } from './traffic.js';
+import { People } from './people.js';
 import { Audio } from './audio.js';
 import { HUD } from './hud.js';
 import { missionCatalog, MissionRunner } from './missions.js';
 
 const $ = (id) => document.getElementById(id);
 const QUALITY = {
-  baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 30, people: 50, farBuildings: false },
-  media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 60, people: 100, farBuildings: true },
-  alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 100, people: 160, farBuildings: true },
+  baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, farBuildings: false },
+  media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, farBuildings: true },
+  alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, farBuildings: true },
 };
 
 class Game {
@@ -62,6 +64,7 @@ class Game {
     this.signals = new Signals(this.graph, this.scene, this.world);
     this.traffic = new Traffic(this.graph, this.world, this.scene, this.signals, this.q.traffic);
     this.people = new People(this.world, this.graph, this.scene, this.q.people);
+    this.debris = new Debris(this.scene, this.world);
     this.hud = new HUD(this);
     this.missions = new MissionRunner(this);
     this.catalog = missionCatalog(this.d);
@@ -114,7 +117,7 @@ class Game {
   }
   spawnAt(x, z) {
     const nr = this.graph.nearest(x, z, 4, e => e.road.kind !== 'track' && e.road.kind !== 'service');
-    if (nr) { const p = this.graph.pointAt(nr.e, nr.s); const off = nr.e.oneway ? 0 : nr.e.road.width / 4; this.player.place(p.x - p.tz * off, p.z + p.tx * off, Math.atan2(p.tx, p.tz)); }
+    if (nr) { const p = this.graph.pointAt(nr.e, nr.s); const rw = nr.e.road.width, pk = nr.e.road.park || 0; const off = nr.e.oneway ? (pk & 1 ? -1.05 : 0) : (pk === 3 ? (rw / 2 - 2.1) / 2 : rw / 4); this.player.place(p.x - p.tz * off, p.z + p.tx * off, Math.atan2(p.tx, p.tz)); }
     else this.player.place(x, z, 0);
     this.traffic?.clear(); if (this.people) this.people.list.length = 0;
     this.resetCamera();
@@ -122,7 +125,7 @@ class Game {
   respawn() {
     const p = this.player, s = p.lastSafe;
     const nr = this.graph.nearest(p.pos.x, p.pos.z, 3, e => e.road.kind !== 'track');
-    if (nr && nr.d < 400) { const q = this.graph.pointAt(nr.e, nr.s); const h = Math.atan2(q.tx, q.tz); p.place(q.x, q.z, Math.cos(h - p.heading) < 0 ? h + Math.PI : h); }
+    if (nr && nr.d < 400) { const q = this.graph.pointAt(nr.e, nr.s); const h = Math.atan2(q.tx, q.tz); const o = nr.e.oneway && (nr.e.road.park & 1) ? -1.05 : 0; p.place(q.x - q.tz * o, q.z + q.tx * o, nr.e.oneway || Math.cos(h - p.heading) >= 0 ? h : h + Math.PI); }
     else if (s) p.place(s.x, s.z, s.heading);
     this.resetCamera();
   }
@@ -262,7 +265,7 @@ class Game {
       for (let i = 0; i < steps; i++) p.step(h, this.input);
       // obstáculos cercanos (árboles, farolas)
       if (!this.obsAt || Math.hypot(p.pos.x - this.obsAt[0], p.pos.z - this.obsAt[1]) > 25) this.gatherObstacles();
-      const hit = collideCar(p, this.world, this.obstacles);
+      const hit = collideCar(p, this.world, this.obstacles, this.debris);
       p.settle(dt);
       if (hit > 0.05) { this.audio.thump(hit); this.shake = Math.max(this.shake, hit * 0.5); }
       if (p.impact > 0.1) { this.audio.thump(p.impact * 0.6); this.shake = Math.max(this.shake, p.impact * 0.4); p.impact = 0; }
@@ -270,6 +273,7 @@ class Game {
       this.traffic.update(dt, p, (c, check) => this.people.check(c, check));
       if (p.lastHitCar) { this.audio.thump(p.lastHitCar.lastHit || 0.2); this.shake = Math.max(this.shake, 0.3); p.lastHitCar = null; }
       this.people.update(dt, p);
+      this.debris.update(dt);
       this.missions.update(dt);
       this.hud.update(dt);
     } else if (this.state === 'menu') {
@@ -309,8 +313,8 @@ class Game {
       const k = d.key(i, j);
       for (const t of d.treesBy[k]) if (Math.abs(t[0] - p.pos.x) < 60 && Math.abs(t[1] - p.pos.z) < 60) list.push([t[0], t[1], t[2] === 1 ? 0.35 : 0.3]);
       for (const l of d.lampsBy[k]) if (Math.abs(l[0] - p.pos.x) < 60 && Math.abs(l[1] - p.pos.z) < 60) list.push([l[0], l[1], 0.14]);
-      for (const l of d.signsBy[k]) if (Math.abs(l[0] - p.pos.x) < 60 && Math.abs(l[1] - p.pos.z) < 60) list.push([l[0], l[1], 0.08]);
-      for (const l of d.propsBy[k]) if (Math.abs(l[0] - p.pos.x) < 60 && Math.abs(l[1] - p.pos.z) < 60) list.push([l[0], l[1], [0.16, 0.24, 0.5, 0.14][l[2]]]);
+      const ch = this.world.chunks.get(k);
+      if (ch) for (const arr of [ch.knock, ch.parkedObs]) if (arr) for (const o of arr) if (Math.abs(o[0] - p.pos.x) < 60 && Math.abs(o[1] - p.pos.z) < 60 && (!o[3] || o[3].alive)) list.push(o);
     }
     this.obstacles = list; this.obsAt = [p.pos.x, p.pos.z];
   }

@@ -24,7 +24,7 @@ function circlePoly(cx, cz, r, p) {
   return { nx, nz, depth: inside ? d + r : r - d };
 }
 
-export function collideCar(car, world, extraCircles = []) {
+export function collideCar(car, world, extraCircles = [], debris = null) {
   const sp = car.spec, f = car.forward;
   const rad = sp.W / 2 + 0.05;
   const offs = [sp.L / 2 - rad, 0, -(sp.L / 2 - rad)];
@@ -40,9 +40,15 @@ export function collideCar(car, world, extraCircles = []) {
       if (c) hit = Math.max(hit, resolve(car, c.nx, c.nz, c.depth, 0.25, o));
     }
     // árboles, farolas y otros obstáculos puntuales
-    for (const [px, pz, pr] of extraCircles) {
+    for (const ob of extraCircles) {
+      const [px, pz, pr, ref] = ob;
+      if (ref && !ref.alive) continue;
       const dx = cx - px, dz = cz - pz, d = Math.hypot(dx, dz);
-      if (d < rad + pr && d > 1e-3) hit = Math.max(hit, resolve(car, dx / d, dz / d, rad + pr - d, 0.3, o));
+      if (d < rad + pr && d > 1e-3) {
+        // objetos ligeros (señales, papeleras, bancos): salen volando si vas lanzado
+        if (ref && debris && car.speed > 2.2) { hit = Math.max(hit, debris.knock(ref, car)); continue; }
+        hit = Math.max(hit, resolve(car, dx / d, dz / d, rad + pr - d, 0.3, o));
+      }
     }
   }
   // límites del mapa

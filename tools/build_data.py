@@ -752,6 +752,11 @@ def main():
     # se dibujan, pero el coche puede pasar
     bout['pass'] = [int(any(drv[j][0].distance(g) < 1.0 for j in dtree.query(g.buffer(1.0)))) for i, g in enumerate(bpolys)] + [0] * proc
     log('edificios transitables (cruzan una calzada)', sum(bout['pass']))
+    # aceras en 3D (fichero aparte: el navegador solo triangula los trozos cercanos)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import sidewalks
+    sw = sidewalks.build(h.roads, rwidth, DRIVE_SET, allb, X0, Z0, X1, Z1, log)
+    with open(f'{outdir}/sidewalks.json', 'w') as f: json.dump(dict(format=1, h=0.15, chunks=sw), f, separators=(',', ':'))
+    log('sidewalks.json', round(os.path.getsize(f'{outdir}/sidewalks.json') / 1e6, 2), 'MB')
     TK = ['', 'palm', 'pine']
     tout = dict(p=[], k=[])
     lx = lz = 0

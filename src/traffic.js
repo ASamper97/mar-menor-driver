@@ -264,9 +264,10 @@ export class Traffic {
   remove(c) { if (c.mesh) { this.scene.remove(c.mesh); disposeMesh(c.mesh); } this.cars.splice(this.cars.indexOf(c), 1); }
   laneOffset(c) {
     const w = c.e.road.width;
-    if (c.kind === 'bike') return c.e.oneway ? w / 2 - 0.7 : w / 2 - 0.6;
-    if (c.e.oneway) return -w / 2 + (c.lane + 0.5) * w / c.lanes;
-    return (c.lane + 0.5) * (w / 2) / c.lanes;
+    const park = c.e.road.park || 0;
+    if (c.kind === 'bike') return (c.e.oneway ? w / 2 - 0.7 : w / 2 - 0.6) - (park ? 2.1 : 0);
+    if (c.e.oneway) { const wd = park & 1 ? w - 2.1 : w; return -w / 2 + (c.lane + 0.5) * wd / c.lanes; }
+    return (c.lane + 0.5) * (park === 3 ? w / 2 - 2.1 : w / 2) / c.lanes;
   }
   place(c) {
     const p = this.g.pointAt(c.e, c.dir > 0 ? c.s : c.e.len - c.s, this.tmp);
@@ -411,93 +412,3 @@ function disposeMesh(m) {
 }
 
 // ---------------------------------------------------------------- peatones
-const SHIRTS = ['#f4f4f2', '#ffffff', '#1d2a44', '#2f5d8a', '#8fb6d9', '#e1d3b8', '#222222', '#b23a3a', '#3e7a52', '#f2c94c', '#e88f6b', '#7d5ba6', '#c0c7cf', '#5aa1a8'];
-const PANTS = ['#2b3f63', '#1f2b3d', '#c8b99a', '#222222', '#56606b', '#e9e4da', '#6b4f3a'];
-const HAIR = ['#1b1512', '#2b1d14', '#4a3222', '#6b4a2b', '#a77b48', '#d6b27a', '#111111'];
-export class People {
-  constructor(world, graph, scene, max = 70) {
-    this.w = world; this.g = graph; this.max = max; this.list = []; this.rnd = mulberry(77);
-    const mk = (geo, color) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.8 }), max); m.castShadow = true; m.count = 0; m.frustumCulled = false; scene.add(m); return m; };
-    this.torso = mk(new THREE.CapsuleGeometry(0.19, 0.5, 4, 8).translate(0, 1.18, 0), 0xffffff);
-    this.head = mk(new THREE.SphereGeometry(0.12, 10, 8).translate(0, 1.66, 0), 0xffffff);
-    this.hair = mk(new THREE.SphereGeometry(0.127, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55).translate(0, 1.672, -0.012), 0xffffff);
-    this.leg = mk(new THREE.CapsuleGeometry(0.075, 0.68, 3, 6).translate(0, -0.42, 0), 0xffffff);
-    this.arm = mk(new THREE.CapsuleGeometry(0.055, 0.52, 3, 6).translate(0, -0.3, 0), 0xffffff);
-    this.leg.count = this.arm.count = 0;
-    this.leg2 = mk(this.leg.geometry, 0xffffff); this.arm2 = mk(this.arm.geometry, 0xffffff);
-    for (const m of [this.torso, this.head, this.hair, this.leg, this.arm, this.leg2, this.arm2]) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
-  }
-  update(dt, player) {
-    const P = player.pos;
-    // altas y bajas
-    this.list = this.list.filter(p => Math.hypot(p.x - P.x, p.z - P.z) < 190);
-    // menos gente de madrugada y con lluvia
-    const hr = (window.__game?.sky.hour ?? 12), late = hr < 7 || hr > 23.5 ? 0.25 : hr < 9 ? 0.6 : 1;
-    const want = Math.round(this.max * late * (1 - G.uRain.value * 0.7));
-    while (this.list.length > want + 5) this.list.pop();
-    let tries = 0;
-    while (this.list.length < want && tries++ < 10) {
-      const a = this.rnd() * 6.28, r = 40 + this.rnd() * 140;
-      const x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r;
-      const nr = this.g.nearest(x, z, 1, e => /residential|living|tertiary|secondary|primary|unclassified/.test(e.road.kind));
-      if (!nr || nr.d > 25) continue;
-      if (this.w.d.buildingsNear(x, z).length < 6) continue;
-      const side = this.rnd() < 0.5 ? 1 : -1;
-      { const p0 = this.g.pointAt(nr.e, nr.s, {}), o0 = (nr.e.road.width / 2 + 1.6) * side;
-        if (insideBuilding(this.w.d, p0.x - p0.tz * o0, p0.z + p0.tx * o0)) continue; }
-      // grupos de 1 a 3 personas: parejas, familias con niños, gente mayor que camina despacio
-      const group = this.rnd() < 0.55 ? 1 : this.rnd() < 0.7 ? 2 : 3;
-      const dir = this.rnd() < 0.5 ? 1 : -1, baseOff = nr.e.road.width / 2 + 1.3 + this.rnd() * 0.6;
-      const old = this.rnd() < 0.15, sp = old ? 0.75 + this.rnd() * 0.2 : 1.1 + this.rnd() * 0.45;
-      for (let gi = 0; gi < group && this.list.length < want; gi++) {
-        const kid = gi > 0 && group === 3 && this.rnd() < 0.7;
-        const skin = new THREE.Color().setHSL(0.05 + this.rnd() * 0.04, 0.35 + this.rnd() * 0.2, 0.3 + this.rnd() * 0.42);
-        const shirt = new THREE.Color(SHIRTS[Math.floor(this.rnd() * SHIRTS.length)]);
-        const shorts = this.rnd() < 0.45;
-        const pants = shorts ? skin.clone() : new THREE.Color(PANTS[Math.floor(this.rnd() * PANTS.length)]);
-        const hair = new THREE.Color(old ? '#c9c4bd' : HAIR[Math.floor(this.rnd() * HAIR.length)]);
-        this.list.push({ e: nr.e, s: nr.s + gi * 0.9 * dir, dir, side, off: baseOff + (gi % 2) * 0.7, sp,
-          x, z, h: 0, ph: this.rnd() * 6, dodge: 0, skin, shirt, pants, hair, sc: kid ? 0.6 + this.rnd() * 0.15 : (old ? 0.94 : 0.95 + this.rnd() * 0.12) });
-      }
-    }
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), e = new THREE.Euler();
-    let i = 0;
-    const pf = player.forward, pspd = player.speed;
-    for (const p of this.list) {
-      p.s += p.sp * p.dir * dt;
-      if (p.s > p.e.len || p.s < 0) { p.dir = -p.dir; p.s = Math.max(0, Math.min(p.e.len, p.s)); }
-      const pt = this.g.pointAt(p.e, p.s, {});
-      let off = p.off * p.side;
-      // esquivar al coche
-      const dx = p.x - P.x, dz = p.z - P.z, along = dx * pf.x + dz * pf.y, lat = dx * -pf.y + dz * pf.x;
-      if (pspd > 3 && along > -2 && along < 4 + pspd * 0.8 && Math.abs(lat) < 2.6) p.dodge = Math.min(4, p.dodge + dt * 9) * 1;
-      else p.dodge = Math.max(0, p.dodge - dt * 0.8);
-      off += p.side * p.dodge;
-      // si la acera se estrecha contra una fachada, el peatón se pega al bordillo
-      let nx = pt.x - pt.tz * off, nz = pt.z + pt.tx * off;
-      if (insideBuilding(this.w.d, nx, nz)) { const o2 = (p.e.road.width / 2 + 0.6) * p.side; nx = pt.x - pt.tz * o2; nz = pt.z + pt.tx * o2; }
-      p.x = nx; p.z = nz;
-      // empujón si aun así hay contacto: nunca se atropella a nadie
-      const d2 = Math.hypot(p.x - P.x, p.z - P.z);
-      if (d2 < 2.2) { p.side = -p.side * 1; p.dodge = 4; }
-      p.h = Math.atan2(pt.tx * p.dir, pt.tz * p.dir);
-      const y = this.w.groundAt(p.x, p.z);
-      const t = G.uTime.value * p.sp * 4.2 + p.ph, sw = Math.sin(t) * 0.55;
-      const base = (oy, rx, color, mesh, idx, ox = 0) => {
-        e.set(rx, p.h, 0, 'YXZ'); q.setFromEuler(e);
-        const c = Math.cos(p.h), sn = Math.sin(p.h);
-        v.set(p.x + c * ox, y + oy * p.sc, p.z - sn * ox);
-        s.setScalar(p.sc); m.compose(v, q, s); mesh.setMatrixAt(idx, m); mesh.setColorAt(idx, color);
-      };
-      base(Math.abs(Math.sin(t)) * 0.03, 0, p.shirt, this.torso, i);
-      base(Math.abs(Math.sin(t)) * 0.03, 0, p.skin, this.head, i);
-      base(Math.abs(Math.sin(t)) * 0.03, 0, p.hair, this.hair, i);
-      base(0.86, sw, p.pants, this.leg, i, 0.1); base(0.86, -sw, p.pants, this.leg2, i, -0.1);
-      base(1.48, -sw * 0.8, p.shirt, this.arm, i, 0.26); base(1.48, sw * 0.8, p.shirt, this.arm2, i, -0.26);
-      i++;
-    }
-    for (const mm of [this.torso, this.head, this.hair, this.leg, this.arm, this.leg2, this.arm2]) { mm.count = i; mm.instanceMatrix.needsUpdate = true; mm.instanceColor.needsUpdate = true; }
-  }
-  // para que la IA frene ante peatones que cruzan
-  check(c, fn) { for (const p of this.list) if (p.dodge > 0.5) fn(p.x, p.z); }
-}

@@ -1,6 +1,13 @@
 // Carga y decodifica los datos del mundo (data/world.json, data/elevation.png y data/coast.png).
 // Datos © OpenStreetMap contributors (ODbL 1.0). Relieve: Mapzen Terrain Tiles (AWS Open Data).
 
+const STREET = new Set(['residential', 'living_street', 'unclassified', 'tertiary', 'secondary']);
+// lados con aparcamiento de una calle: 1 = a la derecha del sentido (sentido único), 3 = ambos lados
+export function parkSides(r, urban) {
+  if (!urban || r.bridge || r.tunnel || r.unpaved || r.ring || r.noaccess || !STREET.has(r.kind)) return 0;
+  if (r.oneway) return r.width >= 4.4 && r.lanes <= 1 ? 1 : 0;
+  return r.width >= 10.5 ? 3 : 0;
+}
 export const CHUNK = 500; // tamaño de trozo del mundo, en metros
 
 async function fetchBytes(url, onProgress) {
@@ -46,16 +53,17 @@ function bboxOf(p) {
 
 export async function loadWorld(base, progress) {
   let wb = 0, wt = 12.5e6;
-  const [wbytes, meta, elevImg, coastImg] = await Promise.all([
+  const [wbytes, meta, elevImg, coastImg, sidewalks] = await Promise.all([
     fetchBytes(base + 'data/world.json', (g, t) => { wb = g; if (t) wt = t; progress?.(Math.min(1, wb / wt)); }),
     fetch(base + 'data/terrain.json').then(r => r.json()),
     loadPixels(base + 'data/elevation.png'),
     loadPixels(base + 'data/coast.png'),
+    fetch(base + 'data/sidewalks.json').then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
   const W = JSON.parse(new TextDecoder().decode(wbytes));
   const T = decodeTerrain(meta, elevImg, coastImg);
   const world = buildWorld(W, T);
-  world.base = base;
+  world.base = base; world.sidewalks = sidewalks?.chunks || null;
   return world;
 }
 
@@ -155,6 +163,12 @@ function buildWorld(W, T) {
     const cx = (b.bbox[0] + b.bbox[2]) / 2, cz = (b.bbox[1] + b.bbox[3]) / 2;
     const [i, j] = chunkOf(cx, cz);
     if (i >= 0 && j >= 0 && i < nx && j < nz) buildingsBy[key(i, j)].push(b);
+  }
+  // calles con coches aparcados en cordón (el tráfico circula apartado de ellos)
+  for (const r of roads) {
+    const [ci, cj] = chunkOf((r.bbox[0] + r.bbox[2]) / 2, (r.bbox[1] + r.bbox[3]) / 2);
+    const urban = ci >= 0 && cj >= 0 && ci < nx && cj < nz && buildingsBy[key(ci, cj)].length > 25;
+    r.park = parkSides(r, urban || r.kind === 'residential' || r.kind === 'living_street');
   }
   // rejilla fina para colisiones (50 m)
   const COL = 50, cnx = Math.ceil((X1 - X0) / COL), cnz = Math.ceil((Z1 - Z0) / COL);

@@ -89,7 +89,9 @@ export class StreetProps {
     ];
   }
 
+  // devuelve los obstáculos del trozo: [x, z, radio, ref]; ref permite derribar el objeto (ver knock)
   build(signs, props, T, add) {
+    const obs = [];
     if (signs?.length) {
       if (!this.atlas) { this.atlas = drawAtlas(); this.plateMat.map = this.atlas; this.plateMat.needsUpdate = true; }
       const n = signs.length;
@@ -107,6 +109,7 @@ export class StreetProps {
         m.compose(v.set(x + fx * 0.6, y + h, z + fz * 0.6), qb, s); backM.setMatrixAt(i, m);
         m.compose(v.set(x, y - 0.05, z), q, s.set(1, dir ? 1.2 : 1, 1)); poles.setMatrixAt(i, m);
         cf[i] = f; cb[i] = BACK[shapeOf(f)];
+        obs.push([x, z, 0.09, { type: 'sign', meshes: [front, backM, poles], i, x, z, y, a, f, dir, alive: true, mass: 25 }]);
       });
       front.geometry = this.plateGeo.clone(); backM.geometry = this.plateGeo.clone();
       front.geometry.setAttribute('aCell', new THREE.InstancedBufferAttribute(cf, 1));
@@ -121,9 +124,45 @@ export class StreetProps {
       for (const o of meshes) if (o) { o.count = 0; o.userData.sharedGeo = true; o.castShadow = true; }
       for (const [x, z, k, a] of props) {
         const o = meshes[k]; if (!o) continue;
-        q.setFromAxisAngle(up, a); m.compose(v.set(x, T.heightAt(x, z) - 0.05, z), q, s); o.setMatrixAt(o.count++, m);
+        const y = T.heightAt(x, z) - 0.05;
+        q.setFromAxisAngle(up, a); m.compose(v.set(x, y, z), q, s);
+        const i = o.count++; o.setMatrixAt(i, m);
+        const R = [0.16, 0.24, 0.5, 0.14][k];
+        obs.push([x, z, R, k === 0 ? null : { type: 'prop', k, meshes: [o], i, x, z, y, a, alive: true, mass: [0, 15, 45, 60][k] }]);
       }
       for (const o of meshes) if (o) { o.computeBoundingSphere(); add(o); }
     }
+    return obs;
+  }
+
+  // pieza suelta para la física de derribo: grupo con las mismas mallas, el origen en el centro de masas
+  loose(ref) {
+    const root = new THREE.Group(), inner = new THREE.Group(); root.add(inner);
+    const up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion().setFromAxisAngle(up, ref.a), m = new THREE.Matrix4(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    let com;
+    if (ref.type === 'sign') {
+      const dir = ref.dir, h = dir ? 2.75 : 2.25, fx = Math.sin(ref.a) * 0.045, fz = Math.cos(ref.a) * 0.045;
+      sc.set(dir ? 2.4 : 1, dir ? 1.1 : 1, 1);
+      const mk = (cell, ry, k) => {
+        const g = this.plateGeo.clone(); g.setAttribute('aCell', new THREE.InstancedBufferAttribute(new Float32Array([cell]), 1));
+        const im = new THREE.InstancedMesh(g, this.plateMat, 1);
+        m.compose(v.set(fx * k, h, fz * k), new THREE.Quaternion().setFromAxisAngle(up, ref.a + ry), sc); im.setMatrixAt(0, m); im.castShadow = true; return im;
+      };
+      inner.add(mk(ref.f, 0, 1), mk(BACK[shapeOf(ref.f)], Math.PI, 0.6));
+      const pole = new THREE.Mesh(this.poleGeo, this.poleMat); pole.scale.y = dir ? 1.2 : 1; pole.position.y = -0.05; pole.castShadow = true; inner.add(pole);
+      com = 1.6;
+    } else {
+      const mesh = new THREE.Mesh(this.propGeos[ref.k], this.propMats[ref.k]); mesh.quaternion.copy(q); mesh.castShadow = true; inner.add(mesh);
+      com = [4, 0.5, 0.45, 0.35][ref.k];
+    }
+    inner.position.y = -com;
+    root.position.set(ref.x, ref.y + com, ref.z);
+    root.userData.com = com; root.userData.sharedGeo = true;
+    return root;
+  }
+  hide(ref) {
+    const z = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const o of ref.meshes) { o.setMatrixAt(ref.i, z); o.instanceMatrix.needsUpdate = true; }
+    ref.alive = false;
   }
 }

@@ -277,7 +277,7 @@ export class Vehicle {
   get kmh() { return this.speed * 3.6; }
   place(x, z, heading) {
     this.pos.set(x, 0, z); this.heading = heading; this.vel.set(0, 0); this.yawRate = 0;
-    this.y = this.world.groundAt(x, z) + 0.02; this.vy = 0; this.inWater = 0; this.lastSafe = { x, z, heading };
+    this.y = this.world.groundAt(x, z) + 0.02; this.vy = 0; this.inWater = 0; this.lastSafe = { x, z, heading }; this._resetSusp = true;
   }
 
   step(dt, input) {
@@ -378,22 +378,65 @@ export class Vehicle {
     this.vLong = vLong;
   }
 
-  // altura, cabeceo y balanceo según el terreno y las aceleraciones
+  // suspensión: carrocería con altura, cabeceo y balanceo sobre cuatro muelles (uno por rueda).
+  // Los bordillos y baches se notan rueda a rueda; frenadas y curvas cargan el peso.
   settle(dt) {
     const sp = this.spec, f = this.forward, r = new THREE.Vector2(-f.y, f.x), W = this.world;
     const hx = sp.wb / 2, hw = sp.W / 2 - 0.2;
-    const s = (lo, la) => W.groundAt(this.pos.x + f.x * lo + r.x * la, this.pos.z + f.y * lo + r.y * la);
-    const fl = s(hx, -hw), fr = s(hx, hw), bl = s(-hx, -hw), br = s(-hx, hw);
-    const ground = (fl + fr + bl + br) / 4;
-    const tPitch = Math.atan2((fl + fr) / 2 - (bl + br) / 2, sp.wb) + (this._ax || 0) * 0.006;
-    const tRoll = Math.atan2((fr + br) / 2 - (fl + bl) / 2, sp.W) + (this._ay || 0) * 0.008;
-    // muelle visual
-    this.pitchV += ((tPitch - this.pitch) * 90 - this.pitchV * 11) * dt; this.pitch += this.pitchV * dt;
-    this.rollV += ((tRoll - this.roll) * 90 - this.rollV * 11) * dt; this.roll += this.rollV * dt;
-    if (this.y > ground + 0.08) { this.vy -= 9.81 * dt; this.y += this.vy * dt; if (this.y < ground) { this.impact = Math.max(this.impact, Math.min(1, -this.vy / 8)); this.y = ground; this.vy = 0; } }
-    else { const ny = ground; this.vy = (ny - this.y) / Math.max(dt, 1e-3); if (this.vy < 0) this.vy *= 0.3; this.y = ny; if (this.vy > 0) this.vy = Math.min(this.vy, 6); }
+    const K = 19.4, C = 2.1, S0 = 9.81 / (4 * K), BUMP = 0.11, Ip = sp.wb * sp.wb / 5, Ir = sp.W * sp.W / 7.5, hcg = 0.45;
+    const lo = [hx, hx, -hx, -hx], la = [-hw, hw, -hw, hw]; // del-izq, del-der, tras-izq, tras-der (la > 0: derecha)
+    const g = this._g || (this._g = [0, 0, 0, 0]), gp = this._gp || (this._gp = [null, null, null, null]);
+    for (let i = 0; i < 4; i++) g[i] = W.groundAt(this.pos.x + f.x * lo[i] + r.x * la[i], this.pos.z + f.y * lo[i] + r.y * la[i]);
+    if (this._resetSusp) { this._resetSusp = false; const m = (g[0] + g[1] + g[2] + g[3]) / 4; this.y = m; this.vy = 0; this.pitch = this.roll = this.pitchV = this.rollV = 0; for (let i = 0; i < 4; i++) gp[i] = g[i]; }
+    const gv = [0, 0, 0, 0];
+    const spd = this.speed;
+    for (let i = 0; i < 4; i++) {
+      if (gp[i] === null) gp[i] = g[i];
+      const step = g[i] - gp[i];
+      gv[i] = THREE.MathUtils.clamp(step / Math.max(dt, 1e-3), -2.5, 2.5);
+      // golpe contra un escalón (bordillo): la rueda pierde velocidad y la carrocería da un bote
+      if (step > 0.07 && step < 0.6 && spd > 1.2) {
+        const k = Math.min(1, step / 0.15) * (i < 2 ? 1 : 0.5);
+        this.vel.multiplyScalar(1 - Math.min(0.15, k * (0.03 + spd * 0.0028)));
+        this.impact = Math.max(this.impact, Math.min(0.9, k * (0.15 + spd / 40)));
+        if (spd > 14) this.damage = Math.min(1, this.damage + k * 0.01);
+      }
+      gp[i] = g[i];
+    }
+    const ax = this._ax || 0, ay = this._ay || 0;
+    const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
+    let contact = 0, wasAir = this._air || false;
+    for (let s = 0; s < n; s++) {
+      let F = 0, Mp = 0, Mr = 0; contact = 0;
+      for (let i = 0; i < 4; i++) {
+        const yi = this.y + this.pitch * lo[i] + this.roll * la[i];
+        const vi = this.vy + this.pitchV * lo[i] + this.rollV * la[i];
+        const c = g[i] - yi + S0;
+        if (c <= 0) continue;
+        contact++;
+        let Fi = K * c + C * (gv[i] - vi);
+        if (c > S0 + BUMP) Fi += K * 10 * (c - S0 - BUMP) + C * 4 * Math.max(0, gv[i] - vi); // tope de suspensión
+        Fi = Math.max(0, Fi);
+        F += Fi; Mp += Fi * lo[i]; Mr += Fi * la[i];
+      }
+      const accY = F - 9.81;
+      const accP = (Mp + (contact ? ax * hcg : 0)) / Ip - this.pitchV * (contact ? 0.6 : 0.2);
+      const accR = (Mr + (contact ? ay * hcg : 0)) / Ir - this.rollV * (contact ? 0.8 : 0.2);
+      if (wasAir && contact && this.vy < -3) this.impact = Math.max(this.impact, Math.min(1, -this.vy / 9));
+      wasAir = contact === 0;
+      this.vy += accY * h; this.y += this.vy * h;
+      this.pitchV += accP * h; this.pitch += this.pitchV * h;
+      this.rollV += accR * h; this.roll += this.rollV * h;
+    }
+    this._air = contact === 0;
+    // límites de seguridad (vuelcos no previstos)
+    this.pitch = THREE.MathUtils.clamp(this.pitch, -0.6, 0.6); this.roll = THREE.MathUtils.clamp(this.roll, -0.5, 0.5);
+    const gmax = Math.max(g[0], g[1], g[2], g[3]);
+    if (this.y < gmax - 0.5) { this.y = gmax - 0.5; this.vy = Math.max(this.vy, 0); }
+    // altura visible de cada rueda respecto a la carrocería
+    const wo = this.wOff || (this.wOff = [0, 0, 0, 0]);
+    for (let i = 0; i < 4; i++) wo[i] = THREE.MathUtils.clamp(g[i] - (this.y + this.pitch * lo[i] + this.roll * la[i]), -0.14, BUMP);
     // agua
-    const T = W.T;
     if (this.y < -0.45) { this.inWater += dt; } else { this.inWater = 0; if (this.speed < 30 && this.surface === 'asphalt') this.lastSafe = { x: this.pos.x, z: this.pos.z, heading: this.heading }; }
     this.pos.y = this.y;
   }
@@ -406,6 +449,7 @@ export class Vehicle {
     const R = m.userData.R;
     for (const w of m.userData.wheels) {
       if (w.front) w.pivot.rotation.y = this.steer;
+      if (this.wOff) { const i = (w.front ? 0 : 2) + (w.pivot.position.x < 0 ? 1 : 0); w.pivot.position.y = R + this.wOff[i]; }
       const spin = (this.vLong || 0) / R * dt * (this.handbrake && !w.front ? 0 : 1) * (1 + (!w.front && this.wheelSpin ? this.wheelSpin * 2 : 0));
       w.spin.rotation.x += spin;
     }
