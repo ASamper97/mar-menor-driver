@@ -7,8 +7,8 @@ Planificación general, estado de cada fase y registro de progreso. Este documen
 | # | Fase | Estado |
 |---|---|---|
 | 1 | Auditoría técnica y primeras mejoras | Completada: fusionada en `main` y publicada con autorización (commit `070c0b9`) |
-| 2 | Remasterización gráfica (zona piloto: Cabo de Palos) | **En curso** en la rama `remaster/cabo-de-palos` |
-| 3 | Fidelidad geográfica e identidad local | Pendiente. Se adelantan actuaciones en Cabo de Palos (faro, puerto, comercios reales) para validar la dirección artística |
+| 2 | Remasterización gráfica (zona piloto: Cabo de Palos) | Cerrada en desarrollo (`245e8d1`, referencia estable); validación en Iris Xe parcial (ver bloque 2.8) |
+| 3 | Transformación visual (dirección artística aprobada, estrategia híbrida) | **En curso** en `remaster/cabo-de-palos`: bloques 3.1–3.6 sobre la zona piloto de Cabo de Palos. 3.7 y 3.8 esperan a la aprobación del piloto |
 | 4 | Mundo abierto y libertad de movimiento | Pendiente (no empezar sin autorización) |
 | 5 | Mundo vivo: tráfico, peatones y eventos dinámicos | Pendiente (no empezar sin autorización) |
 | 6 | Misiones, economía y progresión | Pendiente (no empezar sin autorización) |
@@ -58,8 +58,24 @@ A esto se suma la iglesia, bloqueada. Propuesta: una tanda de datos del mapa en 
   - capturas de cinco versiones y regresiones.
   Pendiente: verificar los 30 fps de Cartagena y los recorridos de Cabo y La Manga en la Iris Xe con la pantalla encendida, y probar en un segundo equipo. Detalle en REMASTER.md, en la sección «Fase 2: consolidación final».
 - **2026-12-08 (cierre técnico)** — Mediciones de la Iris Xe aplazadas: la pantalla estuvo apagada o bloqueada durante toda la sesión (ver REMASTER.md). Investigadas las sombras de Cartagena: partir los edificios ahorraría ~1 % de triángulos, así que no se aplica. Creado `docs/ART_DIRECTION.md`: diagnóstico, estándares, estrategia híbrida, recursos CC0/CC BY verificados y propuesta de vehículos glTF y PBR. **Fase 3 no iniciada.**
+- **2026-12-09** — Fase 3 (bloques 3.1–3.6) sobre `remaster/cabo-de-palos`, de `b185711` a `d81ea89`: iluminación con HDRI, materiales PBR, pantalanes, mobiliario glTF, referencias de Cabo de Palos y roca del cabo. Vehículos glTF bloqueados (Sketchfab exige sesión). Nada fusionado ni desplegado; fases 4 a 8 sin empezar.
 
-## Fase 3 (propuesta, pendiente de aprobación)
+## Fase 3: bloques
+
+Referencia estable de la fase 2: commit `245e8d1` (se mide por su hash en `rawcdn.githack.com`; las pruebas de cada fase van por separado). Estados: pendiente, en curso, completado, parcialmente completado, bloqueado.
+
+| Bloque | Estado | Evidencias / notas |
+|---|---|---|
+| 3.1 Referencias | Completado para Cabo de Palos | `docs/REFERENCIAS_CABO_DE_PALOS.md`: 49 fotos de Commons con licencia y autor verificados uno a uno; solo referencia. Cartagena y La Manga, con 3.7 y 3.8. |
+| 3.2 Iluminación | Completado (día); noche revisada | `b185711`: HDRI CC0 alineado con el sol, ambiente desde el entorno (sin el ×2,4), tono neutro, gradación contenida. Ciclo de día, noche y tiempo intacto. Comparativas en REMASTER.md. |
+| 3.3 Materiales PBR | Completado en suelo, aceras, fachadas, cubiertas y pantalanes | `f8dddcd`, `3ae29c7`, `20afac8`: 12 materiales CC0 en dos `Texture2DArray`, mismas llamadas de dibujo; antialias de persianas, escaparates y celosías; pantalanes con tablazón (corregido un fallo que los pintaba lisos). Memoria: 64 MB de GPU calculados, +3,6 MB de heap medidos. Sin compresión KTX2 todavía. |
+| 3.4 Vehículos glTF | **Bloqueado** | Los candidatos CC BY están en Sketchfab, que exige iniciar sesión. No se ha procesado ningún modelo nuevo. El Mistral GT (fase 2) sigue en glTF. |
+| 3.5 Vegetación y mobiliario | Parcialmente completado | `64b73f7`: terrazas (mesa y silla) y bancos con modelos CC0, LOD0/LOD1 e instanciado. Pendiente: palmeras, pinos, agaves, farolas, boyas y salvavidas en el puerto. |
+| 3.6 Cabo de Palos piloto | En curso | Roca del cabo según las referencias (`d81ea89`); iglesia sin modelar por falta de foto libre del exterior. Capturas del piloto en REMASTER.md. |
+| 3.7 Cartagena · 3.8 resto del mapa | Pendiente (requiere aprobación del piloto) | Los materiales y la luz ya se aplican en todo el mapa; la fidelidad local no. |
+| 3.9 Validación | En curso | Comparativas `main` / fase 2 / candidato y mediciones en Iris Xe: ver REMASTER.md, «Fase 3». |
+
+## Fase 3: propuesta original (aprobada el 08/12)
 
 Orden propuesto, de mayor a menor impacto visual por coste:
 1. Iluminación: entorno HDRI CC0 mezclado con el cielo, ambiente con rebote cálido y relación sol/ambiente de unos 6:1.

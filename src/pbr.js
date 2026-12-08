@@ -20,8 +20,10 @@ export const PBR = {
   bytes: 0,
 };
 
+// crossOrigin: algunos alojamientos (p. ej. githack) sirven los archivos desde otro dominio y, sin CORS, el lienzo
+// quedaría «contaminado» y getImageData fallaría (medido en la Iris Xe: el PBR no se cargaba)
 function loadImg(url) {
-  return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('no se pudo cargar ' + url)); im.src = url; });
+  return new Promise((res, rej) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => rej(new Error('no se pudo cargar ' + url)); im.src = url; });
 }
 
 async function buildArray(names, size, suffix, srgb, base) {

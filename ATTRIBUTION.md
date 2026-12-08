@@ -49,3 +49,13 @@ Generado por `tools/signage.py` a partir de OpenStreetMap (ODbL): nombres de cal
 ## Modelo 3D del Mistral GT (`assets/models/concept-car.glb`)
 
 «Car Concept», de Eric Chadwick © 2024 Darmstadt Graphics Group GmbH, con licencia Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/). Procede de los modelos de ejemplo de Khronos (https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) y, a su vez, de un modelo de dominio público (CC0) de «Unity Fan». Cambios: soldado de vértices, simplificación al 50 % con bordes bloqueados y compresión Meshopt (gltf-transform). Los logotipos de Khronos no forman parte de la licencia.
+
+## Texturas, HDRI y mobiliario de la fase 3 (`assets/tex`, `assets/models/kit_*`)
+
+Recursos de Poly Haven (https://polyhaven.com) con licencia **CC0 1.0** (dominio público). No exigen atribución; se registran por trazabilidad:
+
+- Texturas: Clean Asphalt, Asphalt Track, Concrete Tiles, White Stucco 02, Worn Plaster Wall, Concrete Wall 008, Coral Stone Wall, Clay Roof Tiles, Gravel Road, Coast Sand 05, Dry Riverbed Rock, Weathered Planks. Reprocesadas (color con AO; normal + rugosidad empaquetadas). Detalle en `assets/tex/README.md`.
+- HDRI: Blue Lagoon (1K).
+- Modelos: Outdoor Table Chair Set 01 (James Ray Cock), Modular Street Seating (GurJas Studios), Lifebuoy (Hank Kaamura). Reprocesados con `tools/buildkit.mjs` (selección de piezas, simplificación y atlas). Detalle en `assets/models/README.md`.
+
+Las fotografías de referencia de `docs/REFERENCIAS_CABO_DE_PALOS.md` no forman parte del juego: solo se enlazan, con su licencia y su autor.
