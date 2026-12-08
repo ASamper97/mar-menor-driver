@@ -171,26 +171,34 @@ export class World {
     this.scene.add(this.water);
   }
 
-  // terreno lejano de toda la región, a 100 m, con colores por cota
+  // terreno lejano de toda la región, a 100 m, con colores por cota. En teselas de 3,2 km para que la
+  // cámara descarte las que no ve; las que quedan enteras bajo el agua no se crean.
   buildFar() {
-    const T = this.T, d = this.d, S = 100;
-    const nx = Math.ceil((d.X1 - d.X0) / S) + 1, nz = Math.ceil((d.Z1 - d.Z0) / S) + 1;
-    const g = new THREE.PlaneGeometry((nx - 1) * S, (nz - 1) * S, nx - 1, nz - 1).rotateX(-Math.PI / 2);
-    g.translate(d.X0 + (nx - 1) * S / 2, 0, d.Z0 + (nz - 1) * S / 2);
-    const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
+    const T = this.T, d = this.d, S = 100, TILE = 32;
+    const nx = Math.ceil((d.X1 - d.X0) / S), nz = Math.ceil((d.Z1 - d.Z0) / S);
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+    this.far = new THREE.Group(); this.far.layers.enable(2);
     const c = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i);
-      const h = T.heightAt(x, z);
-      pos.setY(i, h - 2.0);
-      if (h > 60) c.set('#8b8169'); else if (h > 15) c.set('#9b8b66'); else c.set('#a39070');
-      c.offsetHSL(0, 0, (Math.sin(x * 0.01) * Math.cos(z * 0.013)) * 0.03);
-      col.set([c.r, c.g, c.b], i * 3);
+    for (let tj = 0; tj < nz; tj += TILE) for (let ti = 0; ti < nx; ti += TILE) {
+      const cx = Math.min(TILE, nx - ti), cz = Math.min(TILE, nz - tj);
+      const g = new THREE.PlaneGeometry(cx * S, cz * S, cx, cz).rotateX(-Math.PI / 2);
+      g.translate(d.X0 + (ti + cx / 2) * S, 0, d.Z0 + (tj + cz / 2) * S);
+      const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
+      let land = false;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), z = pos.getZ(i);
+        const h = T.heightAt(x, z); if (h > -0.5) land = true;
+        pos.setY(i, h - 2.0);
+        if (h > 60) c.set('#8b8169'); else if (h > 15) c.set('#9b8b66'); else c.set('#a39070');
+        c.offsetHSL(0, 0, (Math.sin(x * 0.01) * Math.cos(z * 0.013)) * 0.03);
+        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      }
+      if (!land) { g.dispose(); continue; }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      g.computeVertexNormals(); g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = false; m.layers.enable(2);
+      this.far.add(m);
     }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.computeVertexNormals();
-    this.far = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); this.far.layers.enable(2);
-    this.far.receiveShadow = false;
     this.scene.add(this.far);
   }
 
@@ -320,7 +328,18 @@ export class World {
     // de noche la playa se vacía
     const day = G.uNight.value < 0.5 && G.uRain.value < 0.3;
     this._bt = (this._bt || 0) + 1;
-    if (day !== this._beachDay || this._bt % 60 === 0) { this._beachDay = day; for (const c of this.chunks.values()) for (const o of c.objs) if (o.userData.beach) o.visible = day; }
+    // bañistas: ocupación según la hora (vacía de noche y a primera hora, llena a mediodía) y nada más allá
+    // de 200–320 m, donde apenas ocupan un píxel
+    if (day !== this._beachDay || this._bt % 30 === 0) {
+      this._beachDay = day;
+      const h = window.__game?.sky.hour ?? 12;
+      const occ = !day ? 0 : h < 8 ? 0.05 : h < 11 ? 0.2 + (h - 8) * 0.25 : h < 18 ? 1 : h < 21 ? 1 - (h - 18) * 0.27 : 0.05;
+      for (const c of this.chunks.values()) for (const o of c.objs) if (o.userData.beach) {
+        const sp = o.boundingSphere, dd = sp ? Math.hypot(sp.center.x - camPos.x, sp.center.z - camPos.z) - sp.radius : 0;
+        o.count = Math.round((o.userData.full || 0) * occ);
+        o.visible = day && o.count > 0 && dd < o.userData.far;
+      }
+    }
   }
 
   // vuelve a pintar el suelo de un trozo (cuando llega su ortofoto) sin rehacer la geometría
@@ -895,7 +914,7 @@ export class World {
         }
       }
     }
-    for (const o of [lying, towel, standing, swim]) if (o.count) { o.computeBoundingSphere(); add(o); }
+    for (const o of [lying, towel, standing, swim]) if (o.count) { o.computeBoundingSphere(); o.userData.full = o.count; o.userData.far = o === lying || o === towel ? 320 : 200; add(o); }
   }
 
   // estanques, salinas, piscinas, espigones y tableros de puente
