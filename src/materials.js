@@ -369,7 +369,12 @@ export function waterMaterial(sdTex, terrain) {
         if (uReflOn > 0.01) {
           vec4 rc = uReflMat * vec4(vW.x, 0.0, vW.z, 1.0);
           vec2 ruv = rc.xy / rc.w + N.xz * 0.05 * (1.0 - smoothstep(200.0, 900.0, dist));
-          vec4 rf = texture2D(uRefl, clamp(ruv, vec2(0.002), vec2(0.998)));
+          // agua de dársena casi en calma: un rizo fino mínimo para que el reflejo no parezca un espejo
+          ruv += vec2(sin(vW.x * 1.7 + uTime * 1.3 + sin(vW.z * 0.9)), cos(vW.z * 1.9 - uTime * 1.1 + sin(vW.x * 0.7))) * 0.0025 * (1.0 - smoothstep(60.0, 250.0, dist));
+          // cuatro muestras en rejilla girada: suaviza la escalera de un reflejo dibujado a 1/4 de resolución
+          vec2 rt = 0.6 / vec2(textureSize(uRefl, 0)); vec2 rc0 = clamp(ruv, vec2(0.002), vec2(0.998));
+          vec4 rf = 0.25 * (texture2D(uRefl, rc0 + vec2(rt.x, rt.y * 0.4)) + texture2D(uRefl, rc0 + vec2(-rt.x * 0.4, rt.y))
+                          + texture2D(uRefl, rc0 - vec2(rt.x, rt.y * 0.4)) + texture2D(uRefl, rc0 - vec2(-rt.x * 0.4, rt.y)));
           float inside = step(0.0, ruv.x) * step(ruv.x, 1.0) * step(0.0, ruv.y) * step(ruv.y, 1.0);
           sky = mix(sky, rf.rgb + uSunColor * pow(max(dot(R, uSunDir),0.), 12.0) * 0.15 * (1.0-uNight), uReflOn * inside * rf.a);
           fres = mix(fres, max(fres, 0.2), uReflOn * quay);
