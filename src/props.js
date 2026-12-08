@@ -161,6 +161,84 @@ export function makeLighthouse(h = 30) {
   return g;
 }
 
+// sillería: hiladas de 50 cm y sillares de ~90 cm a matajuntas, con tono variable y llagas oscuras.
+// En la torre (uCyl = 1) los sillares se cuentan a lo largo del perímetro.
+function ashlarMat(color, cyl, rough = 0.9) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: rough });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAP; varying vec3 vAN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAP = position; vAN = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vAP; varying vec3 vAN;
+      float ah(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      float row = floor(vAP.y / 0.5);
+      float along = ${cyl ? 'atan(vAP.z, vAP.x) * length(vAP.xz)' : '(abs(vAN.x) > 0.5 ? vAP.z : vAP.x)'};
+      float colx = (along + row * 0.45) / 0.9;
+      vec2 cell = vec2(floor(colx), row);
+      float mort = max(1.0 - smoothstep(0.0, 0.05, fract(vAP.y / 0.5)), 1.0 - smoothstep(0.0, 0.035, fract(colx)));
+      diffuseColor.rgb *= (0.86 + ah(cell)*0.22) * (1.0 - mort*0.28) * (0.95 + 0.05*sin(vAP.y*0.7));`);
+  };
+  m.customProgramCacheKey = () => 'ashlar' + (cyl ? 'c' : 'b');
+  return m;
+}
+
+// Faro de Cabo de Palos (1865): torre troncocónica de sillería gris de 51 m sobre la casa de los
+// fareros, de planta cuadrada y dos alturas; cornisa sobre ménsulas, galería con barandilla y linterna.
+export function makeFaroCaboPalos() {
+  const g = new THREE.Group();
+  const stone = ashlarMat(0x9d978c, true), house = ashlarMat(0xc6b998, false);
+  const trim = new THREE.MeshStandardMaterial({ color: 0xe6e1d6, roughness: 0.8 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1d2228, roughness: 0.5, metalness: 0.5 });
+  const add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  // casa de los fareros: cuadrada, dos alturas, cornisa y pretil; ventanas con recercado claro
+  const W = 21, Hh = 8.5;
+  add(new THREE.BoxGeometry(W, Hh + 4, W), house, 0, (Hh - 4) / 2, 0); // se hunde en la ladera
+  add(new THREE.BoxGeometry(W + 0.6, 0.35, W + 0.6), trim, 0, Hh + 0.15, 0);
+  add(new THREE.BoxGeometry(W + 0.2, 0.9, W + 0.2), house, 0, Hh + 0.75, 0);
+  add(new THREE.BoxGeometry(W + 0.5, 0.5, W + 0.5), trim, 0, 0.25, 0);
+  for (const side of [0, 1, 2, 3]) for (let i = -3; i <= 3; i++) for (const fy of [2.1, 6.0]) {
+    if (i === 0 && fy < 3 && side === 0) { // puerta
+      const d = add(new THREE.BoxGeometry(1.6, 2.9, 0.1), dark, 0, 1.45, W / 2 + 0.02); d.rotation.y = 0; continue;
+    }
+    if (Math.abs(i) === 3) continue;
+    const a = side * Math.PI / 2, r = W / 2 + 0.03, x = Math.sin(a) * r + Math.cos(a) * i * 2.8, z = Math.cos(a) * r - Math.sin(a) * i * 2.8;
+    const fr = add(new THREE.BoxGeometry(1.35, 1.95, 0.08), trim, x, fy, z); fr.rotation.y = a;
+    const gl = add(new THREE.BoxGeometry(0.95, 1.55, 0.1), dark, x + Math.sin(a) * 0.02, fy, z + Math.cos(a) * 0.02); gl.rotation.y = a;
+  }
+  // torre: arranca en el tejado de la casa, de 3,9 a 2,7 m de radio
+  const t0 = Hh, H = 51, top = H - 6.5;
+  add(new THREE.CylinderGeometry(4.3, 4.4, 1.2, 32), stone, 0, t0 + 1.2, 0); // basamento
+  add(new THREE.CylinderGeometry(2.75, 3.9, top - t0, 32, 1, true), stone, 0, t0 + (top - t0) / 2 + 0.6, 0);
+  // ventanucos de la escalera en vertical
+  for (let y = t0 + 5; y < top - 3; y += 6.5) {
+    const r = 3.9 - (3.9 - 2.75) * (y - t0) / (top - t0) + 0.02;
+    add(new THREE.BoxGeometry(0.55, 1.1, 0.12), dark, 0, y, r);
+  }
+  // cornisa con ménsulas y galería
+  add(new THREE.CylinderGeometry(3.6, 2.85, 1.0, 32), stone, 0, top + 1.1, 0);
+  for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; const m = add(new THREE.BoxGeometry(0.35, 0.8, 0.7), stone, Math.sin(a) * 2.95, top + 0.3, Math.cos(a) * 2.95); m.rotation.y = a; }
+  add(new THREE.CylinderGeometry(3.7, 3.7, 0.25, 32), trim, 0, top + 1.7, 0);
+  // barandilla de la galería
+  const rail = new THREE.MeshStandardMaterial({ color: 0xdfe3e6, roughness: 0.4, metalness: 0.6 });
+  add(new THREE.TorusGeometry(3.55, 0.05, 4, 48).rotateX(Math.PI / 2), rail, 0, top + 2.75, 0);
+  for (let k = 0; k < 32; k++) { const a = k / 32 * Math.PI * 2; add(new THREE.CylinderGeometry(0.03, 0.03, 1.0, 4), rail, Math.sin(a) * 3.55, top + 2.25, Math.cos(a) * 3.55); }
+  // linterna: basamento, cristalera de 16 caras, cúpula oscura con veleta
+  add(new THREE.CylinderGeometry(1.9, 1.9, 0.9, 16), trim, 0, top + 2.25, 0);
+  const lan = add(new THREE.CylinderGeometry(1.75, 1.75, 2.6, 16), new THREE.MeshStandardMaterial({ color: 0x9fb3bf, emissive: 0xfff2c0, emissiveIntensity: 0, roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.75 }), 0, top + 4.0, 0);
+  for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; add(new THREE.CylinderGeometry(0.035, 0.035, 2.6, 4), dark, Math.sin(a) * 1.77, top + 4.0, Math.cos(a) * 1.77); }
+  add(new THREE.SphereGeometry(1.95, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1), dark, 0, top + 5.3, 0);
+  add(new THREE.SphereGeometry(0.22, 10, 6), dark, 0, top + 6.75, 0);
+  add(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 4), dark, 0, top + 7.3, 0);
+  const beamG = new THREE.ConeGeometry(14, 700, 24, 1, true).rotateZ(Math.PI / 2).translate(350, 0, 0);
+  const beam = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ color: 0xfff1c8, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const pivot = new THREE.Group(); pivot.position.y = top + 4.0; pivot.add(beam);
+  const beam2 = beam.clone(); beam2.rotation.y = Math.PI; pivot.add(beam2); g.add(pivot);
+  g.userData = { lantern: lan, pivot };
+  g.traverse(o => { if (o.isMesh && o.material !== beam.material && o !== lan) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+
 const boatMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: THREE.DoubleSide });
 function vc(geo, color) {
   geo = geo.index ? geo.toNonIndexed() : geo; if (geo.attributes.uv) geo.deleteAttribute('uv');

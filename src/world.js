@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CHUNK, DRIVABLE } from './data.js';
 import { groundMaterial, buildingMaterial, waterMaterial } from './materials.js';
 import { makeTreeGeos, treeMaterial } from './trees.js';
-import { makeLampGeos, makeWindmill, makeLighthouse, makeSailboat, makeMotorboat, makeParasolGeo } from './props.js';
+import { makeLampGeos, makeWindmill, makeLighthouse, makeFaroCaboPalos, makeSailboat, makeMotorboat, makeParasolGeo } from './props.js';
 import { G, mulberry } from './sky.js';
 import { StreetProps } from './streetprops.js';
 import { ParkedCars, cullParked } from './parked.js';
@@ -12,6 +12,7 @@ import { buildMonuments } from './monuments.js';
 import { buildSidewalks, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
 import { Signage } from './signage.js';
 import { Quays } from './harbour.js';
+import { Marina } from './marina.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const URBAN = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified', 'primary_link', 'secondary_link', 'tertiary_link']);
@@ -49,6 +50,7 @@ export class World {
     this.signage = new Signage(data.signage, data, CHUNK);
     this.street.skipDir = !!data.signage?.dirs;
     this.quays = new Quays(data.quays, data, CHUNK);
+    this.marina = new Marina(data, data.terrain, data.quays, CHUNK);
     this.parked = new ParkedCars();
     this.lampMetal = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.6 });
     this.lampHead = new THREE.MeshStandardMaterial({ color: 0xdedede, emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.4 });
@@ -187,7 +189,7 @@ export class World {
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.computeVertexNormals();
-    this.far = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+    this.far = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); this.far.layers.enable(2);
     this.far.receiveShadow = false;
     this.scene.add(this.far);
   }
@@ -195,13 +197,18 @@ export class World {
   buildLandmarks() {
     this.windmills = []; this.lighthouses = []; this.boats = [];
     this.monuments = buildMonuments(this, this.scene);
+    for (const m of this.monuments) m.layers.enable(2);
     for (const [x, z, name] of this.d.windmills) {
       const m = makeWindmill(); m.position.set(x, this.T.heightAt(x, z) - 0.3, z); m.rotation.y = (x * 13 + z) % 6.28;
       m.userData.name = name; this.scene.add(m); this.windmills.push(m);
     }
     for (const [x, z, name, h] of this.d.lighthouses) {
       const H = /palos/i.test(name) ? 46 : Math.max(14, Math.min(h || 18, 40));
-      const m = makeLighthouse(H); m.position.set(x, this.T.heightAt(x, z), z); m.userData.name = name;
+      const real = /cabo de palos/i.test(name);
+      // el modelo propio sustituye a los edificios genéricos que ocupan su sitio
+      if (real) for (const b of this.d.buildings) { const cx = (b.bbox[0] + b.bbox[2]) / 2, cz = (b.bbox[1] + b.bbox[3]) / 2; if (Math.hypot(cx - x, cz - z) < 17) b.hidden = true; }
+      const m = real ? makeFaroCaboPalos() : makeLighthouse(H); m.position.set(x, this.T.heightAt(x, z), z); m.userData.name = name;
+      m.traverse(o => o.layers.enable(2));
       this.scene.add(m); this.lighthouses.push(m);
     }
     // veleros en el Mar Menor y barcos fondeados frente a los puertos
@@ -353,13 +360,13 @@ export class World {
     const mat = groundMaterial(ta, tm);
     const seg = lod === 0 ? 64 : lod === 1 ? 24 : 10;
     const tmesh = add(new THREE.Mesh(this.terrainGeo(x0, z0, seg), mat));
-    tmesh.userData.ownMat = true; tmesh.receiveShadow = true; tmesh.layers.enable(1);
+    tmesh.userData.ownMat = true; tmesh.receiveShadow = true; tmesh.layers.enable(1); tmesh.layers.enable(2);
     // edificios (se reutilizan entre niveles 0 y 1)
     if (lod <= 1 || this.q.farBuildings) {
       if (old && old.bmesh && (old.lod <= 1) === (lod <= 1)) { c.bmesh = old.bmesh; c.shared.push(old.bmesh); c.objs.push(old.bmesh); }
       else {
         const g = this.buildingsGeo(d.buildingsBy[k], lod >= 2);
-        if (g) { c.bmesh = add(new THREE.Mesh(g, this.bmat)); c.bmesh.castShadow = lod <= 1; c.bmesh.userData.smallCaster = lod <= 1; c.bmesh.receiveShadow = true; c.bmesh.layers.enable(1); }
+        if (g) { c.bmesh = add(new THREE.Mesh(g, this.bmat)); c.bmesh.castShadow = lod <= 1; c.bmesh.userData.smallCaster = lod <= 1; c.bmesh.receiveShadow = true; c.bmesh.layers.enable(1); c.bmesh.layers.enable(2); }
       }
     }
     if (lod <= 1) {
@@ -387,8 +394,9 @@ export class World {
       T.push(() => this.signage.shops(k, { heightAt: hAt }, add));
       T.push(() => this.signage.panels(k, this.T, add));
       if (this.quays.has(k)) T.unshift(() => this.quays.build(k, this.T, add, 0));
+      if (this.marina.has(k)) T.unshift(() => this.marina.build(k, add));
       c.tasks = T;
-    } else if (lod === 1) c.tasks = [() => this.signage.panels(k, this.T, add), () => this.quays.build(k, this.T, add, 1)];
+    } else if (lod === 1) c.tasks = [() => this.signage.panels(k, this.T, add), () => this.quays.build(k, this.T, add, 1), () => this.marina.build(k, add)];
     return c;
   }
 
@@ -551,6 +559,7 @@ export class World {
     const P = [], N = [], C = [], UV = [], B = [], I = [];
     const col = new THREE.Color();
     for (const b of list) {
+      if (b.hidden) continue;
       const p = b.p, n = p.length / 2;
       if (n < 3) continue;
       // orientación antihoraria en (x, z)
@@ -635,6 +644,7 @@ export class World {
     if (!this.roofGeos) this.roofGeos = makeRoofGeos();
     const T = this.T, rnd = mulberry(k * 977 + 3), items = [[], [], [], [], []];
     for (const b of list) {
+      if (b.hidden) continue;
       const p = b.p, n = p.length / 2;
       if (n < 3 || b.h < 4.5 || (b.roof && n === 4) || b.kind === 'church') continue;
       const bb = b.bbox, w = bb[2] - bb[0], dpt = bb[3] - bb[1];
@@ -785,7 +795,7 @@ export class World {
     const meshes = counts.map((n, kind) => {
       if (!n) return null;
       const m = new THREE.InstancedMesh(this.treeGeos[kind], this.treeMat, n);
-      m.castShadow = true; m.receiveShadow = true; m.userData.sharedGeo = true; m.userData.tree = true; m.count = 0; return m;
+      m.castShadow = true; m.receiveShadow = true; m.userData.sharedGeo = true; m.userData.tree = true; m.count = 0; m.layers.enable(2); return m;
     });
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     for (const [x, z, kind] of list) {

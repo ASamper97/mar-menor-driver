@@ -85,7 +85,7 @@ export class Quays {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, MAT); m.receiveShadow = true; m.castShadow = lod === 0; m.userData.smallCaster = true; add(m);
+    const m = new THREE.Mesh(g, MAT); m.layers.enable(2); m.receiveShadow = true; m.castShadow = lod === 0; m.userData.smallCaster = true; add(m);
     if (bol.length) {
       const im = new THREE.InstancedMesh(BOLLARD, BMAT, bol.length); const mm = new THREE.Matrix4();
       bol.forEach((p, i) => im.setMatrixAt(i, mm.makeTranslation(p[0], p[1], p[2])));
