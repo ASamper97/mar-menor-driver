@@ -370,7 +370,10 @@ export class FacadeKit {
           for (let fl = 0; ground + (fl + 1) * fh < H - 0.6; fl++) {
             const y = ground + fl * fh;
             put(true, (u0 + u1) / 2, y - 0.05, 0, L, 0.16, 1.3, '#ecebe6', PAT.stone);
-            for (let x = u0 + 0.2; x < u1 - 0.3; x += bay) { const w = Math.min(bay, u1 - 0.2 - x); put(true, x + w / 2, y + 0.11, 1.25, w, 1.0, 0.04, railCol, PAT.rail); }
+            // antepecho macizo de obra con pasamanos (lo habitual en los bloques de La Manga y Cartagena); con
+            // barandillas recortadas costaba ~4 ms de GPU en Cartagena (miles de paños con discard)
+            put(false, (u0 + u1) / 2, y + 0.11, 1.2, L, 0.95, 0.1, trim, PAT.plain);
+            put(false, (u0 + u1) / 2, y + 1.06, 1.18, L, 0.05, 0.14, railCol === '#eeeeea' ? '#9a9da1' : railCol, PAT.metal);
           }
           continue;
         }
