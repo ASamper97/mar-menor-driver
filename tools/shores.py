@@ -31,6 +31,7 @@ class H(osmium.SimpleHandler):
     def __init__(self, box):
         super().__init__(); self.box = box
         self.quay_weak, self.quay_src, self.sand, self.pebble, self.rock, self.coast, self.breakwater = [], [], [], [], [], [], []
+        self.quay_land = []  # polígonos industriales, militares y ferroviarios: muelle solo fuera del Mar Menor
         self.slip_lines, self.slip_nodes = [], []
     def inb(self, pts):
         x0, z0, x1, z1 = self.box
@@ -70,7 +71,8 @@ class H(osmium.SimpleHandler):
         lu, nat = t.get('landuse'), t.get('natural')
         kind = None
         if t.get('leisure') == 'marina': kind = ('q', 40)
-        elif lu in ('harbour', 'port', 'industrial', 'military', 'railway'): kind = ('q', 30)
+        elif lu in ('harbour', 'port'): kind = ('q', 30)
+        elif lu in ('industrial', 'military', 'railway'): kind = ('l', 30)
         elif t.get('man_made') in ('quay', 'pier') : kind = ('q', 12)
         elif nat == 'beach': kind = ('b', 25)
         elif nat in ('bare_rock', 'cliff', 'rock', 'stone'): kind = ('r', 20)
@@ -85,6 +87,7 @@ class H(osmium.SimpleHandler):
         if not polys: return
         g = unary_union(polys).buffer(kind[1])
         if kind[0] == 'q': self.quay_src.append(g)
+        elif kind[0] == 'l': self.quay_land.append(g)
         elif kind[0] == 'b': self.add_beach(g, t.get('surface'))
         else: self.rock.append(g)
 
@@ -103,6 +106,7 @@ def main():
     print('puertos', len(h.quay_src), 'escolleras', len(h.breakwater), 'playas arena', len(h.sand), 'canto', len(h.pebble), 'roca', len(h.rock), 'costa', len(h.coast))
     U = lambda L: prepared.prep(unary_union(L)) if L else None
     quay, weak, brk, sand, peb, rock = U(h.quay_src), U(h.quay_weak), U(h.breakwater), U(h.sand), U(h.pebble), U(h.rock)
+    qland = U(h.quay_land)
     out_t = np.zeros((nz, nx), np.uint8)
     band = np.abs(sd) <= 45
     js, is_ = np.nonzero(band)
@@ -114,6 +118,9 @@ def main():
         if brk is not None and brk.contains(p): out_t[j, i] = 2; n_r += 1; continue
         if sand is not None and sand.contains(p): continue
         if weak is not None and weak.contains(p): out_t[j, i] = 1; n_q += 1; continue
+        # suelo industrial, militar o ferroviario junto al mar: muelle en la costa mediterránea (Escombreras,
+        # Cartagena), pero no en el Mar Menor, cuya orilla es de playa y paseo (p. ej. la Academia General del Aire)
+        if qland is not None and not lagoon[j, i] and qland.contains(p): out_t[j, i] = 1; n_q += 1; continue
         if peb is not None and peb.contains(p): out_t[j, i] = 3; n_p += 1; continue
         if rock is not None and rock.contains(p): out_t[j, i] = 2; n_r += 1; continue
         if lagoon[j, i]: continue
@@ -126,14 +133,21 @@ def main():
     Image.fromarray(rgb, 'RGB').save(f'{out}/shore.png', optimize=True)
     # tramos de muelle: la línea de costa dentro de los puertos
     lines = []
-    if h.quay_src or h.quay_weak:
+    if h.quay_src or h.quay_weak or h.quay_land:
         sandg = unary_union(h.sand) if h.sand else None
-        qgeom = unary_union(h.quay_src + [g.difference(sandg) if sandg is not None else g for g in h.quay_weak])
+        qgeom = unary_union(h.quay_src + [g.difference(sandg) if sandg is not None else g for g in h.quay_weak + h.quay_land])
+        def in_lagoon(part):
+            mx, mz = part.interpolate(0.5, normalized=True).coords[0]
+            i, j = int((mx - x0) / st), int((mz - z0) / st)
+            return 0 <= i < nx and 0 <= j < nz and lagoon[j, i]
+        land = unary_union(h.quay_land) if h.quay_land else None
         for L in h.coast:
             g = L.intersection(qgeom)
             parts = [g] if g.geom_type == 'LineString' else list(getattr(g, 'geoms', []))
             for part in parts:
                 if part.geom_type != 'LineString' or part.length < 4: continue
+                # en el Mar Menor, los tramos que solo deben su muelle a suelo industrial o militar se quedan en playa
+                if land is not None and in_lagoon(part) and not unary_union(h.quay_src + h.quay_weak).buffer(0).intersects(part.interpolate(0.5, normalized=True).buffer(1)): continue
                 pts = [c for c in part.simplify(0.6).coords]
                 lines.append([round(v, 1) for c in pts for v in c])
     # rampas de varada: tramo de tierra hasta el agua, prolongado 8 m bajo el agua
