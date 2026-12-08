@@ -174,7 +174,7 @@ export class World {
   // terreno lejano de toda la región, a 100 m, con colores por cota. En teselas de 3,2 km para que la
   // cámara descarte las que no ve; las que quedan enteras bajo el agua no se crean.
   buildFar() {
-    const T = this.T, d = this.d, S = 100, TILE = 32;
+    const T = this.T, d = this.d, S = 100, TILE = 64; // teselas de 6,4 km: ~4 veces menos llamadas de dibujo que con 3,2 km (91 → ~25 vistas desde el puerto)
     const nx = Math.ceil((d.X1 - d.X0) / S), nz = Math.ceil((d.Z1 - d.Z0) / S);
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
     // cerca de la cámara ya están los trozos detallados: allí no se dibuja (a 100 m de paso la malla lejana

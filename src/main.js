@@ -16,6 +16,31 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 
+// Salida final en un solo pase: [oclusión ambiental] + tonemapping y sRGB (como OutputPass) + gradación de color
+// (contraste, saturación, sombras frías y luces cálidas, viñeta y algo de grano contra el bandeado)
+class FinalPass extends OutputPass {
+  constructor(withAO) {
+    super();
+    Object.assign(this.uniforms, { tAO: { value: null }, uAO: { value: 0 }, uSat: { value: 1.1 }, uCon: { value: 1.07 }, uTone: { value: 1 }, uVig: { value: 0.32 } });
+    let fs = this.material.fragmentShader;
+    fs = fs.replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse, tAO; uniform float uAO, uSat, uCon, uTone, uVig;');
+    fs = fs.replace('gl_FragColor = texture2D( tDiffuse, vUv );', `gl_FragColor = texture2D( tDiffuse, vUv );
+      ${withAO ? `gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0.0, 48.0); if (!(gl_FragColor.r == gl_FragColor.r && gl_FragColor.g == gl_FragColor.g && gl_FragColor.b == gl_FragColor.b)) gl_FragColor.rgb = vec3(0.0); // GLSL ES 1.0: sin isnan()
+      if (uAO > 0.0) gl_FragColor.rgb *= mix(1.0, texture2D(tAO, vUv).r, uAO);` : ''}`);
+    const i = fs.lastIndexOf('}');
+    fs = fs.slice(0, i) + `
+      { vec3 c = gl_FragColor.rgb;
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        c = mix(vec3(l), c, uSat);
+        c = (c - 0.5) * uCon + 0.5;
+        c += (vec3(0.028, 0.012, -0.022) * smoothstep(0.45, 1.0, l) + vec3(-0.018, 0.0, 0.026) * (1.0 - smoothstep(0.0, 0.4, l))) * uTone;
+        vec2 d = vUv - 0.5; c *= 1.0 - uVig * dot(d, d) * 1.7;
+        c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+        gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }
+}`;
+    this.material.fragmentShader = fs; this.material.needsUpdate = true;
+  }
+}
 // GTAO con normales reconstruidas de la profundidad (sin segundo pase de geometría), a la resolución indicada
 class AOPass extends GTAOPass {
   constructor(scene, camera, w, h, scale) {
@@ -153,36 +178,31 @@ class Game {
       this.ao = new AOPass(this.scene, this.camera, size.x, size.y, this.q.ao);
       this.composer.addPass(this.ao);
     }
-    // aplica la oclusión y protege el bloom de valores infinitos o NaN (reflejos especulares extremos en media precisión)
-    this.aoMix = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, tAO: { value: null }, uAO: { value: this.ao ? 1 : 0 } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `uniform sampler2D tDiffuse, tAO; uniform float uAO; varying vec2 vUv;
-        void main(){ vec4 c = texture2D(tDiffuse, vUv); c.rgb = clamp(c.rgb, 0.0, 48.0); if (any(isnan(c.rgb))) c.rgb = vec3(0.0);
-          if (uAO > 0.0) { float ao = texture2D(tAO, vUv).r; c.rgb *= mix(1.0, ao, uAO); }
-          gl_FragColor = c; }`,
-    });
-    if (this.ao) this.aoMix.uniforms.tAO.value = this.ao.pdRenderTarget.texture; // ShaderPass no copia texturas de render targets
-    this.composer.addPass(this.aoMix);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.28, 0.4, 1.4);
-    this.bloom.enabled = this.q.bloom;
-    this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
-    // gradación de color: contraste, saturación, sombras frías y luces cálidas, viñeta y algo de grano contra el bandeado
-    this.grade = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uSat: { value: 1.1 }, uCon: { value: 1.07 }, uTone: { value: 1 }, uVig: { value: 0.32 } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat, uCon, uTone, uVig; varying vec2 vUv;
-        void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
-          float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-          c = mix(vec3(l), c, uSat);
-          c = (c - 0.5) * uCon + 0.5;
-          c += (vec3(0.028, 0.012, -0.022) * smoothstep(0.45, 1.0, l) + vec3(-0.018, 0.0, 0.026) * (1.0 - smoothstep(0.0, 0.4, l))) * uTone;
-          vec2 d = vUv - 0.5; c *= 1.0 - uVig * dot(d, d) * 1.7;
-          c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
-          gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }`,
-    });
-    this.composer.addPass(this.grade);
+    // Pases de pantalla completa: en la Iris Xe cada uno cuesta ~2,7 ms a 1920×889 (medido con consultas de tiempo de GPU),
+    // así que la oclusión, la salida (tonemapping + sRGB) y la gradación de color van en un único pase. Con bloom
+    // (perfiles media y alta) la oclusión se aplica antes, en su propio pase, para que el bloom la vea.
+    const fused = new FinalPass(!this.q.bloom);
+    if (this.q.bloom) {
+      // aplica la oclusión y protege el bloom de valores infinitos o NaN (reflejos especulares extremos en media precisión)
+      this.aoMix = new ShaderPass({
+        uniforms: { tDiffuse: { value: null }, tAO: { value: null }, uAO: { value: this.ao ? 1 : 0 } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: `uniform sampler2D tDiffuse, tAO; uniform float uAO; varying vec2 vUv;
+          void main(){ vec4 c = texture2D(tDiffuse, vUv); c.rgb = clamp(c.rgb, 0.0, 48.0); if (any(isnan(c.rgb))) c.rgb = vec3(0.0);
+            if (uAO > 0.0) { float ao = texture2D(tAO, vUv).r; c.rgb *= mix(1.0, ao, uAO); }
+            gl_FragColor = c; }`,
+      });
+      if (this.ao) this.aoMix.uniforms.tAO.value = this.ao.pdRenderTarget.texture; // ShaderPass no copia texturas de render targets
+      this.composer.addPass(this.aoMix);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.28, 0.4, 1.4);
+      this.composer.addPass(this.bloom);
+    } else {
+      fused.uniforms.uAO.value = this.ao ? 1 : 0;
+      if (this.ao) fused.uniforms.tAO.value = this.ao.pdRenderTarget.texture;
+      this.aoMix = fused;
+    }
+    this.composer.addPass(fused);
+    this.grade = fused;
     // suavizado de bordes al final: SMAA en calidades altas, FXAA (más barato) en las demás
     if (this.q.msaa >= 2) { this.aa = new SMAAPass(size.x, size.y); }
     else { this.aa = new ShaderPass(FXAAShader); this.aa.uniforms.resolution.value.set(1 / size.x, 1 / size.y); this.aa.fxaa = true; }
