@@ -17,6 +17,17 @@ import { FacadeKit } from './facades.js';
 import { Scatter } from './scatter.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // perfilado opcional (globalThis.__mmdProf = (etiqueta, ms) => …): cronometra cada paso de un trabajo por partes
+// array tipado que crece por duplicación, con push(...) y length como un Array
+class TBuf {
+  constructor(T, n = 1 << 14) { this.T = T; this.a = new T(n); this.length = 0; }
+  push() {
+    const k = arguments.length;
+    if (this.length + k > this.a.length) { const b = new this.T(Math.max(this.a.length * 2, this.length + k)); b.set(this.a); this.a = b; }
+    for (let i = 0; i < k; i++) this.a[this.length++] = arguments[i];
+    return this.length;
+  }
+  out() { return this.a.slice(0, this.length); }
+}
 const profNext = (job, tag) => { const PR = globalThis.__mmdProf; if (!PR) return job.next(); const t = performance.now(); const r = job.next(); PR(tag, performance.now() - t); return r; };
 
 const URBAN = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified', 'primary_link', 'secondary_link', 'tertiary_link']);
@@ -698,12 +709,14 @@ export class World {
   *buildingsGen(list, simple) {
     if (!list.length) return null;
     const T = this.T;
-    const P = [], N = [], C = [], UV = [], B = [], I = [], E = [];
+    // búferes tipados que crecen por duplicación: el cierre ya no convierte arrays JS enormes de una vez
+    // (en Cartagena ese último paso llegaba a 270 ms en la Iris Xe)
+    const P = new TBuf(Float32Array), N = new TBuf(Float32Array), C = new TBuf(Float32Array), UV = new TBuf(Float32Array), B = new TBuf(Float32Array), I = new TBuf(Uint32Array), E = new TBuf(Float32Array);
     const col = new THREE.Color();
     const padE = () => { while (E.length < P.length / 3 * 2) E.push(0, 0); };
     let bc = 0;
     for (const b of list) {
-      if (++bc % 16 === 0) yield;
+      if (++bc % 4 === 0) yield;
       if (b.hidden) continue;
       const p = b.p, n = p.length / 2;
       if (n < 3) continue;
@@ -769,21 +782,29 @@ export class World {
         if (tris.length) {
           const t = tris[0];
           const ax = p[t[1] * 2] - p[t[0] * 2], az = p[t[1] * 2 + 1] - p[t[0] * 2 + 1], bx = p[t[2] * 2] - p[t[0] * 2], bz = p[t[2] * 2 + 1] - p[t[0] * 2 + 1];
-          if ((az * bx - ax * bz) > 0) { const L = I.length; for (let q = L - tris.length * 3; q < L; q += 3) { const tmp = I[q + 1]; I[q + 1] = I[q + 2]; I[q + 2] = tmp; } }
+          if ((az * bx - ax * bz) > 0) { const L = I.length; for (let q = L - tris.length * 3; q < L; q += 3) { const ia = I.a, tmp = ia[q + 1]; ia[q + 1] = ia[q + 2]; ia[q + 2] = tmp; } }
         }
       }
       padE();
     }
     // las normales de pared se escribieron hacia dentro: se invierten para todo el lote
-    for (let q = 0; q < N.length; q += 3) { if (N[q + 1] === 0) { N[q] = -N[q]; N[q + 2] = -N[q + 2]; } else if (N[q + 1] === 0.001) N[q + 1] = 0; }
+    yield;
+    const na = N.a, F32 = Math.fround(0.001);
+    for (let q = 0; q < N.length; q += 3) {
+      if (q % 60000 === 0 && q) yield;
+      if (na[q + 1] === 0) { na[q] = -na[q]; na[q + 2] = -na[q + 2]; } else if (na[q + 1] === F32) na[q + 1] = 0;
+    }
+    yield;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
-    g.setAttribute('aUv', new THREE.Float32BufferAttribute(UV, 2));
-    g.setAttribute('aB', new THREE.Float32BufferAttribute(B, 4));
-    padE(); g.setAttribute('aE', new THREE.Float32BufferAttribute(E, 2));
-    g.setIndex(I);
+    g.setAttribute('position', new THREE.BufferAttribute(P.out(), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(N.out(), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(C.out(), 3));
+    yield;
+    g.setAttribute('aUv', new THREE.BufferAttribute(UV.out(), 2));
+    g.setAttribute('aB', new THREE.BufferAttribute(B.out(), 4));
+    padE(); g.setAttribute('aE', new THREE.BufferAttribute(E.out(), 2));
+    g.setIndex(new THREE.BufferAttribute(I.out(), 1));
+    yield;
     g.computeBoundingSphere();
     return g;
   }
