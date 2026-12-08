@@ -1,6 +1,11 @@
-# Remasterización gráfica — fase 1 (zona piloto: Cabo de Palos)
+# Remasterización gráfica (zona piloto: Cabo de Palos)
 
-Rama: `remaster/cabo-de-palos`. No está publicada en `main` ni en GitHub Pages.
+Rama de trabajo: `remaster/cabo-de-palos`. La fase 1 está fusionada en `main` y publicada (commit `070c0b9`, con autorización). La fase 2 está solo en la rama: ni fusionada ni desplegada. Estado por bloques en [ROADMAP.md](ROADMAP.md).
+
+- [Fase 1](#fase-1)
+- [Fase 2](#fase-2)
+
+# Fase 1
 
 ## Referencia inicial (versión `d39dd87`, la de `main`)
 
@@ -53,9 +58,9 @@ No se añade ningún recurso externo nuevo en esta fase. Todo es procedimental o
 
 ## Limitaciones pendientes
 
-- Sin reflejos planos reales: el agua refleja el cielo y una aproximación de la orilla, no los barcos ni las fachadas.
-- La cuña estrecha de la dársena es una rampa de varada mapeada como costa en OSM; ahora se ve como un espigón de hormigón.
-- El faro sigue siendo un modelo genérico. La explanada junto al faro (aparcamiento de tierra mapeado en OSM) es de color plano.
+- Sin reflejos planos reales: el agua refleja el cielo y una aproximación de la orilla, no los barcos ni las fachadas. *(Resuelto en la fase 2.)*
+- ~~La cuña estrecha de la dársena es una rampa de varada mapeada como costa en OSM.~~ **Corrección (fase 2):** esa afirmación era errónea. En OSM no hay ninguna rampa de varada (`leisure=slipway`) en Cabo de Palos; la cuña es un espigón estrecho que la línea de costa de OSM dibuja como tierra, y por eso se representa con muros de muelle.
+- El faro sigue siendo un modelo genérico. La explanada junto al faro es de color plano. *(Resuelto en la fase 2: faro propio; la «explanada» era la malla del terreno lejano asomando sobre el relieve.)*
 - Las calles sin playa del Mediterráneo con pendiente se clasifican como roca. Puede haber algún tramo mal asignado fuera de Cabo de Palos y Cartagena.
 - Los rendimientos están medidos solo en Iris Xe.
 
@@ -68,3 +73,208 @@ No se añade ningún recurso externo nuevo en esta fase. Todo es procedimental o
 5. Bañistas con nivel de detalle y según la hora (alto impacto en rendimiento, esfuerzo bajo).
 6. Vehículo principal en glTF con licencia CC0/CC-BY, conservando el modelo procedural como alternativa (alto impacto, esfuerzo medio).
 7. Perfil de memoria con instantáneas del heap (riesgo medio, esfuerzo bajo).
+
+# Fase 2
+
+Commits de la fase 2, todos en la rama, del `21b5b50` al `d6fe8b0`. Cada uno es pequeño y se puede revertir por separado.
+
+## Cambios
+
+| Bloque | Archivos | Cambio |
+|---|---|---|
+| 2.1 | `src/world.js` | Terreno lejano en teselas de 6,4 km con descarte por cámara. Las teselas que quedan enteras bajo el agua no se crean. Bajo la cámara la malla lejana se descarta donde ya hay trozos detallados. |
+| 2.1 | `src/world.js` | Bañistas según la hora (ocupación) y la distancia: tumbados y toallas hasta 320 m, el resto hasta 200 m. |
+| 2.1 | `src/main.js` | Oclusión ambiental a 1/3 de resolución en «equilibrada». Tope de 1,45 Mpx dibujados en ese perfil y resolución dinámica con pasos del 5 % y suelo en 0,8. |
+| 2.1 | `src/main.js` | La oclusión, la salida (tonemapping y sRGB) y la gradación de color van en un único pase de pantalla completa (`FinalPass`). Antes eran tres pases. Con bloom (perfiles media y alta) la oclusión sigue en su propio pase. |
+| 2.1 | `src/main.js`, `src/waterrefl.js` | En «equilibrada», el mapa de sombras se rehace en fotogramas alternos y nunca en el mismo fotograma que el reflejo del agua. |
+| 2.2 | `src/car.js`, `assets/models/concept-car.glb`, `vendor/three/examples/jsm/loaders/GLTFLoader.js`, `vendor/three/examples/jsm/libs/meshopt_decoder.module.js` | Nuevo coche «Mistral GT» con modelo glTF (CC BY 4.0), con interior, llantas, frenos y luces. Detalle técnico: <ul><li>Las ruedas del modelo se montan en los pivotes de la física.</li><li>Las abolladuras se aplican sobre la chapa del modelo.</li><li>Color de pintura elegible.</li><li>Si la carga falla, o en calidad «baja», usa el modelo procedural.</li><li>Carga diferida: solo al elegir el coche.</li></ul> |
+| 2.3 | `src/props.js`, `src/world.js` | Faro de Cabo de Palos propio, en lugar del genérico: torre troncocónica de sillería de 44,5 m, cornisa con 16 ménsulas, galería, linterna de 16 lados y casa de los fareros de dos alturas. Los edificios OSM genéricos que se solapan con él se ocultan. |
+| 2.4 | `src/marina.js` (nuevo), `src/main.js` | Barcos amarrados en pantalanes (zonas `pier` de OSM) y muelles, unos 1.969 en todo el mapa: veleros, lanchas y dos variantes de barca de pesca tradicional. Cabecean por sombreador. <br>Detalles por trozo: cornamusas, torretas de agua y luz, amarras de popa y muerto, defensas, boyas que se mecen, y redes, cajas y nasas en los muelles. Todo instanciado; los aparejos tienen colisión. |
+| 2.5 | `src/materials.js` | Asfalto con árido visible de cerca, parches de reparación, red de grietas finas, tapas de alcantarilla y marcas de neumáticos. Calas de canto rodado con cantos en lugar de arena. |
+| 2.5 | `src/world.js`, `src/harbour.js`, `tools/shores.py` | Corregida la «explanada» beige plana junto al faro, un fallo de todo el mapa: era la malla del terreno lejano asomando sobre el relieve cercano. Las rampas de varada de OSM (7) se dibujan como rampas. |
+| 2.6 | `src/waterrefl.js` (nuevo), `src/materials.js`, `src/main.js` | Reflejo plano real en el agua, solo cerca de ella y por debajo de 140 m de altura: cámara espejo con plano de recorte oblicuo, capa 2, a 1/4 de resolución cada 2 fotogramas en «equilibrada». Se desactiva por perfil (en «baja» no se usa). <br>Se muestrea con cuatro tomas en rejilla girada y con un rizo fino mínimo en aguas de dársena. |
+| 2.7 | `src/main.js`, `index.html`, `README.md` | Modo foto (tecla F): cámara libre sin HUD, cambio de hora (T) y de tiempo (Y), campo de visión con la rueda y captura PNG con Intro. |
+
+## Rendimiento: comparativa de las tres versiones
+
+**Montaje:**
+- Portátil con Intel Iris Xe (ANGLE / Direct3D 11), Chrome 158, enchufado a la corriente.
+- Ventana de 1920 × 889 px y perfil «equilibrada» (el automático en esta gráfica).
+- Resolución dinámica fijada al 100 % durante las medidas.
+- Tiempo despejado y hora fija.
+- Las versiones se cargaron por commit con raw.githack / rawcdn.githack. Es un proxy de solo lectura, no un despliegue.
+
+**Protocolo por escena:**
+1. Teletransporte y espera a que no queden trozos pendientes.
+2. 10 s de calentamiento.
+3. Tres tandas de 30 s.
+
+Escenas (Cabo de Palos, salvo las dos últimas):
+- calle con la cámara de conducción (Calle Marín);
+- puerto (cámara fija a 5,5 m sobre la dársena);
+- vista aérea al atardecer (95 m);
+- calle de noche (22:30);
+- Cartagena (puerto);
+- La Manga (Gran Vía).
+
+Se midieron dos cosas:
+
+1. **Tiempo de GPU por fotograma** con consultas `EXT_disjoint_timer_query_webgl2`: tres muestras de 9 s, cubriendo todos los pases y el reflejo. Es la medida más estable: las tres muestras difieren menos de un 3 % y una repetición de control al final de la sesión dio lo mismo (puerto 22,5 → 22,8 ms). Es la que sirve para comparar versiones.
+2. **fps y percentiles del intervalo entre fotogramas** con `requestAnimationFrame`. Varían bastante de una tanda a otra porque, con unos 30 ms por fotograma, la presentación salta entre 30 y 20 fps.
+
+### Tiempo de GPU por fotograma a la misma resolución (1920 × 889), en ms
+
+| Escena | `main` original `d39dd87` | Fase 1 `070c0b9` | Fase 2 `b317ba3` | Fase 2 frente a `main` |
+|---|---|---|---|---|
+| Calle | 30,0 | 34,0 | 22,8 | −24 % |
+| Puerto | 27,8 | 33,0 | 22,5 | −19 % |
+| Aérea al atardecer | 26,4 | 30,0 | 19,0 | −28 % |
+| Calle de noche | 28,4 | 30,2 | 19,6 | −31 % |
+| Cartagena | 30,7 | 33,3 | 22,9 | −25 % |
+| La Manga | 26,6 | 28,9 | 18,3 | −31 % |
+
+**Por qué baja el tiempo:**
+- Pase final fusionado: de 3 pases de unos 2,7 ms cada uno a 1 de unos 3,5 ms. No cambia la imagen: la diferencia media en una captura es de 0,25/255.
+- Sombras en fotogramas alternos: el pase de sombras cuesta unos 4,2 ms y ahora se paga uno de cada dos fotogramas.
+- Oclusión a 1/3 de resolución en lugar de 1/2.
+- Teselas lejanas: de 91 a unas 25 llamadas de dibujo en el puerto.
+
+**Costes que sí añade la fase 2:**
+- Reflejo del agua: unos 1,4–2,3 ms de media.
+- Barcos y aparejos.
+- Asfalto detallado.
+
+La fase 1 era más cara en GPU que `main`, entre un 6 y un 19 % según la escena. Esto no se vio en las medidas de la fase 1, que se hicieron con 6 s por vista y en otra sesión. La fase 2 lo compensa de sobra.
+
+### fps a 1920 × 889 (media de 3 × 30 s; p95 y p99 del intervalo entre fotogramas en ms)
+
+| Escena | `d39dd87` | `070c0b9` | `b317ba3` | `b317ba3` con su configuración por defecto (lienzo 1769 × 819) |
+|---|---|---|---|---|
+| Calle | 21,4 (59 / 78) | 25,0 (48 / 58) | 28,6 (48 / 61) | **33,9** (57 / 74) |
+| Puerto | 25,2 (58 / 79) | 24,7 (55 / 91) | 28,9 (44 / 56) | **38,5** (31 / 33) |
+| Aérea al atardecer | 27,3 (51 / 75) | 24,5 (66 / 90) | 30,2 (47 / 54) | **39,9** (35 / 38) |
+| Calle de noche | 27,8 (45 / 61) | 25,7 (50 / 61) | 30,4 (49 / 65) | **39,7** (31 / 34) |
+| Cartagena | 25,1 (50 / 62) | 23,9 (48 / 52) | 23,7 (52 / 57) | **34,2** (37 / 39) |
+| La Manga | 29,9 (39 / 50) | 25,6 (44 / 49) | 38,3 (35 / 39) | **34,8** (37 / 40) |
+
+La última columna es lo que verá un usuario con Iris Xe: «equilibrada» con su tope de 1,45 Mpx, que deja el lienzo a 1769 × 819. No es una comparación a igual resolución con las demás columnas; para eso está la tabla de tiempos de GPU.
+
+**Objetivo de 30 fps estables en Iris Xe:**
+- La media supera los 30 fps en las 6 escenas; ninguna tanda bajó de 32,7.
+- El p99 queda por debajo de 41 ms en cinco escenas.
+- La excepción es la calle con la cámara de conducción, que tiene tirones: p95 de 57 ms y mediana de 24 ms, con fotogramas que se alternan entre rápidos y lentos. Ahí el objetivo solo se cumple en media, no en estabilidad.
+
+Otros datos de la sesión:
+- **CPU:** el bucle de JavaScript tarda unos 9,3 ms por fotograma en el puerto (5,7 ms preparando el dibujo) y 9,7 ms en Cartagena. No es el cuello de botella.
+- **Llamadas de dibujo:** suben de unas 170–270 en `main` a 230–490 en la fase 2, por el reflejo, los barcos y los aparejos.
+- **Triángulos:** bajan, por ejemplo de 1,57 M a 1,02 M en la calle.
+
+### Recorrido rápido y conducción
+
+| Prueba | `d39dd87` | `070c0b9` | `b317ba3` (1920 × 889) |
+|---|---|---|---|
+| Vuelo a 30 m/s y 25 m de altura de Cabo de Palos hacia La Manga, 30 s, carga continua de trozos | 24,4 fps, p99 176 ms (pestaña nueva) | 24,9 fps, p99 158 ms | 37,7 fps, p99 103 ms |
+| Acelerador a fondo 30 s desde la Gran Vía de La Manga | (otro punto de salida: 25,7 fps) | 24,6 fps | 37,8 fps |
+
+**Incidencia en `d39dd87`:** tras las 6 escenas en la misma pestaña, el primer vuelo provocó una **pérdida del contexto WebGL**. El juego mostró su aviso de reinicio de la gráfica y Chrome bloqueó WebGL en ese dominio. No se reprodujo en una pestaña nueva, y no ocurrió con la fase 1 ni con la fase 2 con la misma secuencia. Es un único caso: no permite atribuir la causa.
+
+**Limitación de la prueba de conducción:** el punto de salida apunta a una calle sin salida. El coche recorre 74–81 m a un máximo de 61–66 km/h y se detiene, así que mide sobre todo la carga de escena con el coche, no un recorrido largo.
+
+## Pruebas de regresión
+
+Ejecutadas en Chrome con la Iris Xe sobre `b317ba3`, salvo indicación. No hubo ningún error de consola ni rechazo de promesa en toda la sesión de medidas y pruebas.
+
+| Prueba | Resultado |
+|---|---|
+| Cambio de coche: los 7 (calima, salitre, levante, calblanque, caldero, mistral, flamenco), acelerando 2,2 s cada uno | Todos arrancan y avanzan: 20–41 km/h, 6–13 m. |
+| Mistral GT (glTF) | Modelo cargado con 20 nodos de rueda, frenos e interior (126,6 k triángulos). Conduce a 72 km/h. |
+| Colisiones | En Cartagena, contra un obstáculo, el coche se para (1 km/h) y el daño sube de 0,06 a 0,09. En Cabo de Palos y La Manga el obstáculo más cercano era una farola fina que el coche esquivó: esos dos intentos no prueban nada. |
+| GPS | Ruta de Cabo de Palos a Cartagena con 1.191 puntos; `routeOff()` es falso sobre la ruta. |
+| Misiones | Hay 8 en el catálogo. La primera («Un asiático para el capitán») arranca con su etapa y una ruta de 108 puntos. |
+| Tráfico | 50 coches; los 5 muestreados se mueven en 3 s. |
+| Teletransportes y memoria | 9 saltos entre Cartagena, La Manga y Cabo de Palos: <ul><li>geometrías en GPU estables, entre 555 y 576;</li><li>texturas de 99 a 117;</li><li>heap de JS oscilando entre 530 y 794 MB (en Chrome normal no se puede forzar la recolección).</li></ul> En la fase 1 se midió sin fuga con `--expose-gc`, pero el heap es alto (ver limitaciones). |
+| Modo foto | Entra y sale, oculta el HUD y no da errores. La descarga PNG se probó en el banco sin gráfica, para no descargar archivos en el equipo del usuario. |
+| Pase final fusionado | Compila sin errores en «equilibrada» (sin bloom) y en «media» (con bloom) en el banco sin gráfica. La captura es igual a la anterior (diferencia media de 0,25/255 en «equilibrada»). |
+| Muestreo del reflejo en 4 tomas (`d6fe8b0`) | Tiempo de GPU en el puerto: 22,6 ms a 1920 × 945, frente a 22,5 ms de `b317ba3` a 1920 × 889. Sin coste apreciable. |
+
+**No probado:**
+- Otras gráficas, incluida una dedicada.
+- Móviles.
+- Firefox y Safari.
+- Los perfiles «baja», «media» y «alta» en la Iris Xe (solo se compilaron en el banco sin gráfica).
+- Sesiones de más de 45 minutos.
+
+## Capturas (Iris Xe, Chrome)
+
+| | |
+|---|---|
+| ![Reflejo antes](img/f2_puerto_reflejo_antes.jpg) | ![Reflejo después](img/f2_puerto_reflejo_despues.jpg) |
+| Dársena con el reflejo de una sola muestra: bordes en escalera. | Con cuatro muestras y rizo fino. |
+| ![Faro al atardecer](img/f2_faro_atardecer.jpg) | ![Puerto de noche](img/f2_puerto_noche.jpg) |
+| Faro propio sobre la colina; ya no aparece la explanada beige. | Puerto a las 22:30 con reflejos. |
+| ![Fachadas de cerca](img/f2_fachadas_cerca.jpg) | ![Conducción en La Manga](img/f2_conduccion_lamanga.jpg) |
+| Fachadas a 2 m: los balcones y las persianas siguen siendo pintura plana. | Conducción a 59 km/h con sombras en fotogramas alternos: la sombra del coche no se despega. |
+
+## Evaluación artística (sobre las capturas reales)
+
+La referencia pedida es un mundo abierto mediterráneo de acabado tipo GTA V. Estamos lejos.
+
+**Qué ha mejorado de verdad:**
+- El puerto tiene vida: barcos, amarras, boyas y aparejos.
+- El agua refleja fachadas y palmeras.
+- El faro es reconocible.
+- El asfalto tiene textura de cerca.
+- Ha desaparecido el defecto de la explanada beige, que afectaba a todo el mapa.
+
+**Qué sigue delatando el juego:**
+- **Fachadas cercanas planas** (bloque 2.3, sin hacer):
+  - los balcones son franjas pintadas;
+  - las persianas, rectángulos;
+  - no hay vuelo de balcón, barandillas en relieve, desgaste ni bajantes.
+  
+  Es lo que más se nota a pie de calle.
+- **Ventanas de noche:** rectángulos blancos saturados a media distancia.
+- **Reflejo de noche:** algo de escalera en los bordes de alto contraste (edificio iluminado contra el cielo negro).
+- **Colina del faro:** lisa y marrón, sin afloramientos rocosos ni matorral.
+- **Aparcamiento:** una hilera uniforme de coches iguales.
+- **Muelle del puerto:** parece el borde de una piscina; la albardilla y el muro son demasiado limpios.
+- **Coches procedurales:** de pocos polígonos. Solo el Mistral GT tiene calidad de modelo profesional.
+
+## Licencias y recursos
+
+- **«Car Concept»**, de Eric Chadwick / Darmstadt Graphics Group: CC BY 4.0, de los modelos de ejemplo de Khronos, derivado de un modelo CC0 de «Unity Fan». Atribución en `ATTRIBUTION.md`. No se usa ningún recurso de GTA ni de otros juegos comerciales.
+- Datos de OpenStreetMap (ODbL), como en la fase 1.
+- `GLTFLoader` y el decodificador Meshopt vienen de three.js r170 (MIT).
+
+## Mejoras descartadas o bloqueadas, con el motivo
+
+- **Iglesia de Santa María del Mar:** bloqueada. No conseguí una referencia arquitectónica utilizable: las fuentes de texto solo dicen que es una iglesia moderna en el Paseo del Puerto, en el lado oeste de la dársena. Modelarla a ciegas daría un edificio inventado con nombre real.
+- **Sombras a cada fotograma en «equilibrada»:** descartadas en ese perfil por su coste (unos 4,2 ms). Los demás perfiles no cambian.
+- **Reflejo a más resolución en «equilibrada»:** no se ha probado. A 1/4 con cuatro muestras ya no se ve escalera de día; de noche queda algo en los bordes de alto contraste.
+- **Bajar la calidad de los barcos:** se midió su coste, pero no se separó del de los coches aparcados (comparten el sombreador de la flota), así que no se tocó sin una medida limpia.
+
+## Limitaciones pendientes
+
+- Arquitectura mediterránea de cerca: balcones con vuelo, persianas, toldos en fachada, barandillas, aparatos de aire acondicionado en relieve y desgaste. Sin hacer.
+- Iglesia: bloqueada. Formaciones rocosas de las calas: solo por sombreador, sin geometría. Pantalanes con tablazón detallada: sin hacer.
+- Bordillos detallados, caminos de tierra con transición, vegetación baja y piedras sueltas: sin hacer.
+- Mejora del modelo procedural de los coches: sin hacer. El glTF es una alternativa, no un sustituto.
+- Revisión de la clasificación de la orilla fuera de Cabo de Palos y Cartagena: sin hacer.
+- Tirones en la calle con la cámara de conducción (p95 de 57 ms con la configuración por defecto).
+- Heap de JavaScript alto, de 0,5 a 0,8 GB, igual que en `main`.
+- Solo se ha medido en una máquina.
+
+## Recomendación sobre la publicación
+
+**Argumentos a favor de publicar el estado actual como versión intermedia:**
+- En la Iris Xe la fase 2 es entre un 19 y un 31 % más barata en GPU que el `main` original, y entre un 31 y un 37 % más que la fase 1 publicada, a igual resolución.
+- Con su configuración por defecto supera los 30 fps de media en todas las escenas medidas.
+- Añade contenido visible: puerto, faro, reflejos, Mistral GT y modo foto.
+- No se ha detectado ninguna regresión funcional ni ningún error de consola.
+
+**Argumentos en contra, o para esperar:**
+- Solo se ha medido en un equipo.
+- Los tirones de la calle no están resueltos.
+- La fase 2 no está terminada: falta el bloque de arquitectura, que es el más visible a pie de calle.
+
+**Mi recomendación:** la mejora de rendimiento justificaría publicarla como intermedia, pero **sin dar la fase 2 por cerrada**. Lo prudente es probarla antes en al menos otro equipo (gráfica dedicada o móvil). La decisión de fusionar y desplegar es tuya: no he fusionado ni desplegado nada.
