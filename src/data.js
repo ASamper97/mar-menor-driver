@@ -66,7 +66,7 @@ export async function loadWorld(base, progress) {
   const W = JSON.parse(new TextDecoder().decode(wbytes));
   const T = decodeTerrain(meta, elevImg, coastImg, shoreImg);
   const world = buildWorld(W, T);
-  world.base = base; world.sidewalks = sidewalks?.chunks || null; world.signage = signage; world.quays = quays?.quays || [];
+  world.base = base; world.sidewalks = sidewalks?.chunks || null; world.signage = signage; world.quays = quays?.quays || []; world.slipways = quays?.slipways || [];
   return world;
 }
 

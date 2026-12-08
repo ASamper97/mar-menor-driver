@@ -64,6 +64,15 @@ export function groundMaterial(map, maskMap) {
         rockCol = mix(rockCol, vec3(0.16,0.2,0.14), smoothstep(0.4, -0.2, wy)*0.7); // algas bajo el agua
         diffuseColor.rgb = mix(diffuseColor.rgb, rockCol, rockM);
       }
+      // calas de canto rodado y roca (Cala Túnez, Cala Roja…): cantos grises y ocres en vez de arena lisa
+      float peb = cst.a * step(0.8, mk.b) * step(-0.4, wy) * (1.0 - gAsph);
+      if (peb > 0.01) {
+        vec2 pq = vWPos.xz * 4.0; vec2 pc = floor(pq); vec2 pf = fract(pq) - 0.5;
+        float pr = hsh(pc), stone = smoothstep(0.48, 0.3, length(pf + (vec2(hsh(pc + 3.1), hsh(pc + 7.7)) - 0.5) * 0.3));
+        vec3 pcol = mix(vec3(0.45,0.42,0.38), vec3(0.68,0.6,0.5), pr) * (0.75 + 0.35*stone);
+        pcol = mix(pcol, vec3(0.32,0.3,0.27), (1.0 - stone)*0.5);
+        diffuseColor.rgb = mix(diffuseColor.rgb, pcol, peb * 0.9);
+      }
       // muelle: losa de hormigón con juntas hasta el borde del agua
       float quayM = cst.b*smoothstep(14.0, 6.0, csd)*step(0.3, wy)*(1.0 - gAsph*0.6);
       if (quayM > 0.01) {
@@ -88,7 +97,7 @@ export function groundMaterial(map, maskMap) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += vec3(1.0,0.66,0.34)*mk.g*mk.g*uNight*1.5;`);
   };
-  m.customProgramCacheKey = () => 'ground3';
+  m.customProgramCacheKey = () => 'ground4';
   return m;
 }
 

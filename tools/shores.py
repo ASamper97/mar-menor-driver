@@ -31,17 +31,22 @@ class H(osmium.SimpleHandler):
     def __init__(self, box):
         super().__init__(); self.box = box
         self.quay_weak, self.quay_src, self.sand, self.pebble, self.rock, self.coast, self.breakwater = [], [], [], [], [], [], []
+        self.slip_lines, self.slip_nodes = [], []
     def inb(self, pts):
         x0, z0, x1, z1 = self.box
         return any(x0 <= x <= x1 and z0 <= z <= z1 for x, z in pts)
     def node(self, n):
         t = n.tags
+        if t.get('leisure') == 'slipway' or t.get('seamark:small_craft_facility:category') == 'slipway':
+            x, z = proj(n.location.lat, n.location.lon)
+            if self.inb([(x, z)]): self.slip_nodes.append((x, z))
         if t.get('leisure') == 'marina' or t.get('harbour') in ('yes', 'marina') or t.get('seamark:type') == 'harbour':
             x, z = proj(n.location.lat, n.location.lon)
             if self.inb([(x, z)]): self.quay_weak.append(Point(x, z).buffer(230))
     def way(self, w):
         t = w.tags
         tags = {k: t.get(k) for k in ('natural', 'man_made', 'leisure', 'landuse', 'surface', 'harbour', 'industrial')}
+        if t.get('leisure') == 'slipway': tags['leisure'] = 'slipway'
         if not any(tags.values()): return
         try: pts = [proj(n.location.lat, n.location.lon) for n in w.nodes]
         except osmium.InvalidLocationError: return
@@ -50,6 +55,7 @@ class H(osmium.SimpleHandler):
         poly = Polygon(pts).buffer(0) if closed else None
         nat, mm = tags['natural'], tags['man_made']
         if nat == 'coastline': self.coast.append(LineString(pts)); return
+        if t.get('leisure') == 'slipway' and not closed: self.slip_lines.append(pts); return
         if closed and (tags['leisure'] == 'marina' or tags['landuse'] or nat in ('beach', 'bare_rock', 'cliff', 'rock', 'stone')):
             return  # los polígonos se tratan en area() (también los de relaciones)
         if mm == 'quay': self.quay_src.append(LineString(pts).buffer(15))
@@ -130,7 +136,27 @@ def main():
                 if part.geom_type != 'LineString' or part.length < 4: continue
                 pts = [c for c in part.simplify(0.6).coords]
                 lines.append([round(v, 1) for c in pts for v in c])
-    json.dump({'quays': lines}, open(f'{out}/quays.json', 'w'), separators=(',', ':'))
+    # rampas de varada: tramo de tierra hasta el agua, prolongado 8 m bajo el agua
+    def sd_at(x, z):
+        i, j = int((x - x0) / st), int((z - z0) / st)
+        return float(sd[j, i]) if 0 <= i < nx and 0 <= j < nz else -63.5
+    slips = []
+    for pts in h.slip_lines:
+        a, b = pts[0], pts[-1]
+        if sd_at(*a) < sd_at(*b): a, b = b, a  # a en tierra, b hacia el agua
+        L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+        d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+        e = (b[0] + d[0] * 8, b[1] + d[1] * 8)
+        if sd_at(*e) < 0: slips.append([round(a[0], 1), round(a[1], 1), round(e[0], 1), round(e[1], 1), 4.5])
+    for x, z in h.slip_nodes:
+        if abs(sd_at(x, z)) > 25 or any(math.hypot(x - s_[0], z - s_[1]) < 30 for s_ in slips): continue
+        # hacia el agua: gradiente de la distancia a la costa
+        gx, gz = sd_at(x + 5, z) - sd_at(x - 5, z), sd_at(x, z + 5) - sd_at(x, z - 5); g = math.hypot(gx, gz) or 1
+        d = (-gx / g, -gz / g)
+        a = (x - d[0] * 10, z - d[1] * 10); e = (x + d[0] * 10, z + d[1] * 10)
+        if sd_at(*a) > 0 and sd_at(*e) < 0: slips.append([round(a[0], 1), round(a[1], 1), round(e[0], 1), round(e[1], 1), 4.0])
+    print('rampas de varada', len(slips))
+    json.dump({'quays': lines, 'slipways': slips}, open(f'{out}/quays.json', 'w'), separators=(',', ':'))
     print('muelles', len(lines), 'longitud', round(sum(LineString(list(zip(l[0::2], l[1::2]))).length for l in lines)), 'm')
 
 

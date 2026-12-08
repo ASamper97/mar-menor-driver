@@ -49,7 +49,7 @@ export class World {
     this.street = new StreetProps();
     this.signage = new Signage(data.signage, data, CHUNK);
     this.street.skipDir = !!data.signage?.dirs;
-    this.quays = new Quays(data.quays, data, CHUNK);
+    this.quays = new Quays(data.quays, data, CHUNK, data.slipways);
     this.marina = new Marina(data, data.terrain, data.quays, CHUNK);
     this.parked = new ParkedCars();
     this.lampMetal = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.6 });
@@ -177,6 +177,15 @@ export class World {
     const T = this.T, d = this.d, S = 100, TILE = 32;
     const nx = Math.ceil((d.X1 - d.X0) / S), nz = Math.ceil((d.Z1 - d.Z0) / S);
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+    // cerca de la cámara ya están los trozos detallados: allí no se dibuja (a 100 m de paso la malla lejana
+    // sobresalía del relieve real en las laderas, como la explanada beige junto al faro de Cabo de Palos)
+    const hole = { value: Math.min(this.q.radius * CHUNK, this.q.far) - 450 };
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uCamPos = G.uCamPos; sh.uniforms.uFarHole = hole;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFarW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvFarW = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFarW; uniform vec3 uCamPos; uniform float uFarHole;').replace('void main() {', 'void main() {\n  if (length(vFarW - uCamPos.xz) < uFarHole) discard;');
+    };
+    mat.customProgramCacheKey = () => 'farterrain1';
     this.far = new THREE.Group(); this.far.layers.enable(2);
     const c = new THREE.Color();
     for (let tj = 0; tj < nz; tj += TILE) for (let ti = 0; ti < nx; ti += TILE) {

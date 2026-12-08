@@ -34,8 +34,12 @@ function materials() {
 }
 
 export class Quays {
-  constructor(lines, d, chunk) {
-    this.by = new Map();
+  constructor(lines, d, chunk, slips = []) {
+    this.by = new Map(); this.slipBy = new Map();
+    for (const sl of slips) {
+      const k = d.key(Math.floor(((sl[0] + sl[2]) / 2 - d.X0) / chunk), Math.floor(((sl[1] + sl[3]) / 2 - d.Z0) / chunk));
+      let a = this.slipBy.get(k); if (!a) this.slipBy.set(k, a = []); a.push(sl);
+    }
     for (const l of lines || []) for (let i = 0; i + 3 < l.length; i += 2) {
       const mx = (l[i] + l[i + 2]) / 2, mz = (l[i + 1] + l[i + 3]) / 2;
       const k = d.key(Math.floor((mx - d.X0) / chunk), Math.floor((mz - d.Z0) / chunk));
@@ -43,9 +47,33 @@ export class Quays {
       a.push([l[i], l[i + 1], l[i + 2], l[i + 3], i > 0 ? [l[i - 2], l[i - 1]] : null, i + 5 < l.length ? [l[i + 4], l[i + 5]] : null]);
     }
   }
-  has(k) { return this.by.has(k); }
+  has(k) { return this.by.has(k) || this.slipBy.has(k); }
+
+  // rampa de varada: losa de hormigón que entra en el agua con bordillos laterales
+  slipways(k, T, add) {
+    const list = this.slipBy.get(k); if (!list) return;
+    materials();
+    const pos = [], nor = [], col = [], uv = [], idx = [];
+    const quad = (a, b, c, d, n, cc) => { const o = pos.length / 3; for (const [p, u, v] of [[a, 0, 0], [b, 1, 0], [c, 1, 1], [d, 0, 1]]) { pos.push(...p); nor.push(...n); col.push(cc, cc, cc); uv.push(u * 2, v * 8); } idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+    for (const [ax, az, ex, ez, w] of list) {
+      const L = Math.hypot(ex - ax, ez - az), dx = (ex - ax) / L, dz = (ez - az) / L, rx = -dz * w / 2, rz = dx * w / 2;
+      // apoyada en el terreno mientras está en seco y en pendiente constante bajo el agua
+      const N = Math.max(4, Math.ceil(L / 3)), H = [];
+      for (let i = 0; i <= N; i++) { const t = i / N, x = ax + (ex - ax) * t, z = az + (ez - az) * t; H.push(Math.max(T.heightAt(x, z, true) + 0.06, -1.1 * t)); }
+      for (let i = 0; i < N; i++) {
+        const t0 = i / N, t1 = (i + 1) / N, x0 = ax + (ex - ax) * t0, z0 = az + (ez - az) * t0, x1 = ax + (ex - ax) * t1, z1 = az + (ez - az) * t1;
+        quad([x0 - rx, H[i], z0 - rz], [x0 + rx, H[i], z0 + rz], [x1 + rx, H[i + 1], z1 + rz], [x1 - rx, H[i + 1], z1 - rz], [0, 1, 0], 0.6);
+        for (const sd of [-1, 1]) { const ox = rx * sd * 1.06, oz = rz * sd * 1.06; quad([x0 + ox, H[i] - 0.1, z0 + oz], [x1 + ox, H[i + 1] - 0.1, z1 + oz], [x1 + ox, H[i + 1] + 0.16, z1 + oz], [x0 + ox, H[i] + 0.16, z0 + oz], [sd * -dz, 0, sd * dx], 0.7); }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, MAT); m.receiveShadow = true; m.layers.enable(2); add(m);
+  }
 
   build(k, T, add, lod) {
+    this.slipways(k, T, add);
     const segs = this.by.get(k); if (!segs) return;
     materials();
     const pos = [], col = [], uv = [], nor = [], idx = [];
