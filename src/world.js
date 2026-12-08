@@ -89,14 +89,14 @@ export class World {
     if (!e) {
       e = { key, img: null, used: performance.now() };
       this.orthoCache.set(key, e);
-      fetch(this.d.base + `data/ortho/${key}.jpg`).then(r => r.blob()).then(b => createImageBitmap(b)).then(bm => orthoFilter(bm)).then(([bm, filtered]) => { e.img = bm; e.filtered = filtered; this.orthoReady = true; }).catch(() => { this.orthoSet.delete(key); });
+      fetch(this.d.base + `data/ortho/${key}.jpg`).then(r => r.blob()).then(b => createImageBitmap(b)).then(bm => orthoFilter(bm)).then(([bm, filtered, small, S]) => { e.img = bm; e.filtered = filtered; e.small = small; e.smallS = S; this.orthoReady = true; }).catch(() => { this.orthoSet.delete(key); });
       if (this.orthoCache.size > 9) {
         let old = null; for (const v of this.orthoCache.values()) if (v.img && v !== e && (!old || v.used < old.used)) old = v;
         if (old) { old.img.close?.(); this.orthoCache.delete(old.key); }
       }
     }
     e.used = performance.now();
-    return { key, img: e.img, filtered: e.filtered, sx: (i % o.per) * o.res, sy: (j % o.per) * o.res, res: o.res };
+    return { key, img: e.img, filtered: e.filtered, small: e.small, smallS: e.smallS, sx: (i % o.per) * o.res, sy: (j % o.per) * o.res, res: o.res };
   }
 
   // ---------------------------------------------------------------- altura del suelo transitable
@@ -559,6 +559,20 @@ export class World {
     const dirtPark = (ar) => {
       // muestra la ortofoto original en un lienzo de 24×24 px (leer el lienzo grande obligaba a bajarlo de la GPU)
       if (!hasOrtho) return false;
+      if (ort.small) {
+        // copia pequeña de la hoja (512 px, ~8 m por píxel) preparada en el hilo de trabajo: sin leer la GPU
+        const S2 = ort.smallS; let r = 0, g = 0, b = 0, n = 0;
+        for (let t = 0; t < 200 && n < 60; t++) {
+          const x = ar.bbox[0] + rnd() * (ar.bbox[2] - ar.bbox[0]), z = ar.bbox[1] + rnd() * (ar.bbox[3] - ar.bbox[1]);
+          if (!pointInPoly(x, z, ar.p)) continue;
+          const px = Math.floor((ort.sx + (x - x0) * ort.res / CHUNK) * S2 / ort.img.width), pz = Math.floor((ort.sy + (z - z0) * ort.res / CHUNK) * S2 / ort.img.width);
+          if (px < 0 || pz < 0 || px >= S2 || pz >= S2) continue;
+          const o4 = (pz * S2 + px) * 4; r += ort.small[o4]; g += ort.small[o4 + 1]; b += ort.small[o4 + 2]; n++;
+        }
+        if (n < 4) return false;
+        r /= n; g /= n; b /= n;
+        return r - b > 16 && r > 85;
+      }
       const [bx0, bz0, bx1, bz1] = ar.bbox, S = 24;
       const cv = this._dpc || (this._dpc = Object.assign(document.createElement('canvas'), { width: S, height: S }));
       const cx = cv.getContext('2d', { willReadFrequently: true });
@@ -1217,13 +1231,15 @@ function orthoFilter(bm) {
   try {
     if (!_ofw) {
       const src = `onmessage = (e) => { const { id, bm } = e.data; try { const c = new OffscreenCanvas(bm.width, bm.height); const x = c.getContext('2d');
-        x.filter = 'brightness(0.74) saturate(1.15) contrast(1.08)'; x.drawImage(bm, 0, 0); bm.close(); const out = c.transferToImageBitmap(); postMessage({ id, out }, [out]); }
+        x.filter = 'brightness(0.74) saturate(1.15) contrast(1.08)'; x.drawImage(bm, 0, 0); bm.close();
+        const S = 512, sc = new OffscreenCanvas(S, S), sx = sc.getContext('2d'); sx.drawImage(c, 0, 0, S, S); const small = sx.getImageData(0, 0, S, S).data;
+        const out = c.transferToImageBitmap(); postMessage({ id, out, small, S }, [out, small.buffer]); }
         catch (err) { postMessage({ id, out: bm, raw: true }, [bm]); } };`;
       _ofw = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-      _ofw.onmessage = (e) => { const r = _ofq.get(e.data.id); _ofq.delete(e.data.id); r?.(e.data.out, e.data.raw); };
+      _ofw.onmessage = (e) => { const r = _ofq.get(e.data.id); _ofq.delete(e.data.id); r?.(e.data.out, e.data.raw, e.data.small, e.data.S); };
     }
     const id = ++_ofn;
-    return new Promise((res) => { _ofq.set(id, (out, raw) => res([out, !raw])); _ofw.postMessage({ id, bm }, [bm]); });
+    return new Promise((res) => { _ofq.set(id, (out, raw, small, S) => res([out, !raw, small, S])); _ofw.postMessage({ id, bm }, [bm]); });
   } catch { return Promise.resolve([bm, false]); }
 }
 
