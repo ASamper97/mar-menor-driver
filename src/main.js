@@ -284,11 +284,20 @@ class Game {
     addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
       this.keys.add(e.code);
+      if (this.state === 'photo') {
+        e.preventDefault();
+        if (e.code === 'KeyF' || e.code === 'Escape') this.photoMode(false);
+        if (e.code === 'Enter') this.photoShot = true;
+        if (e.code === 'KeyT' && !e.repeat) this.sky.hour = (this.sky.hour + 0.5) % 24;
+        if (e.code === 'KeyY' && !e.repeat) { const w = ['clear', 'cloudy', 'rain'], i = (w.indexOf(this.sky.weather) + 1) % 3; this.sky.setWeather(w[i]); }
+        return;
+      }
       if (this.state !== 'play') { if (e.code === 'Escape' && this.state === 'paused') this.resume(); return; }
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       if (e.code === 'KeyC') this.camMode = (this.camMode + 1) % 4;
       if (e.code === 'KeyM') this.hud.openMap(!this.hud.bigOpen);
+      if (e.code === 'KeyF') this.photoMode(true);
       if (e.code === 'KeyR') this.respawn();
       if (e.code === 'KeyT') { this.sky.hour = (this.sky.hour + 1) % 24; this.hud.toast(`Hora: ${Math.floor(this.sky.hour)}:00`, 1.4, true); }
       if (e.code === 'KeyY') { const w = ['clear', 'cloudy', 'rain'], i = (w.indexOf(this.sky.weather) + 1) % 3; this.sky.setWeather(w[i]); this.hud.toast({ clear: 'Despejado', cloudy: 'Nublado', rain: 'Lluvia' }[w[i]], 1.4, true); }
@@ -335,8 +344,48 @@ class Game {
     this.camPos.set(p.pos.x - f.x * 9, p.y + 3.5, p.pos.z - f.y * 9); this.camLook.set(p.pos.x, p.y + 1, p.pos.z);
     this.camHeading = p.heading;
   }
+  // modo foto: la partida se congela, se oculta el HUD y la cámara vuela libre
+  photoMode(on) {
+    if (on) {
+      const c = this.camera, dir = new THREE.Vector3(); c.getWorldDirection(dir);
+      this.photo = { yaw: Math.atan2(dir.x, dir.z), pitch: Math.asin(Math.max(-1, Math.min(1, dir.y))), fov: c.fov, prev: this.state };
+      this.state = 'photo'; $('hud').hidden = true; $('touch').hidden = true;
+      this.hud.toast?.('', 0);
+      if (!this._photoHelp) { this._photoHelp = document.createElement('div'); this._photoHelp.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;font:600 13px system-ui;color:#fff;background:#0008;padding:8px 14px;border-radius:10px;pointer-events:none;transition:opacity .6s'; document.body.appendChild(this._photoHelp); }
+      this._photoHelp.textContent = 'Modo foto · WASD/flechas mover · Q/E bajar/subir · ratón girar · rueda zoom · Mayús rápido · T hora · Y tiempo · Intro captura · F salir';
+      this._photoHelp.style.opacity = 1; clearTimeout(this._photoT); this._photoT = setTimeout(() => { if (this._photoHelp) this._photoHelp.style.opacity = 0; }, 5000);
+      if (!this._photoMouse) {
+        this._photoMouse = true; let drag = null;
+        const cv = this.renderer.domElement;
+        cv.addEventListener('pointerdown', (e) => { if (this.state === 'photo') { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); } });
+        cv.addEventListener('pointerup', () => { drag = null; });
+        cv.addEventListener('pointermove', (e) => { if (!drag || this.state !== 'photo') return; this.photo.yaw -= (e.clientX - drag[0]) * 0.004; this.photo.pitch = Math.max(-1.45, Math.min(1.45, this.photo.pitch - (e.clientY - drag[1]) * 0.004)); drag = [e.clientX, e.clientY]; });
+        cv.addEventListener('wheel', (e) => { if (this.state === 'photo') { e.preventDefault(); this.photo.fov = Math.max(15, Math.min(90, this.photo.fov + Math.sign(e.deltaY) * 3)); } }, { passive: false });
+      }
+    } else if (this.photo) {
+      this.state = this.photo.prev === 'photo' ? 'play' : this.photo.prev; this.photo = null;
+      $('hud').hidden = false; if (this._photoHelp) this._photoHelp.style.opacity = 0;
+    }
+  }
+  updatePhotoCamera(dt) {
+    const c = this.camera, P = this.photo, k = this.keys, sp = (k.has('ShiftLeft') || k.has('ShiftRight') ? 40 : 10) * dt;
+    const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+    let mx = 0, mz = 0, my = 0;
+    if (k.has('KeyW') || k.has('ArrowUp')) { mx += fx; mz += fz; }
+    if (k.has('KeyS') || k.has('ArrowDown')) { mx -= fx; mz -= fz; }
+    if (k.has('KeyA') || k.has('ArrowLeft')) { mx += fz; mz -= fx; }
+    if (k.has('KeyD') || k.has('ArrowRight')) { mx -= fz; mz += fx; }
+    if (k.has('KeyE')) my += 1; if (k.has('KeyQ')) my -= 1;
+    c.position.x += mx * sp; c.position.z += mz * sp; c.position.y += my * sp;
+    const g = this.world.groundAt(c.position.x, c.position.z) + 0.3; if (c.position.y < g) c.position.y = g;
+    const cp = Math.cos(P.pitch);
+    c.lookAt(c.position.x + Math.sin(P.yaw) * cp, c.position.y + Math.sin(P.pitch), c.position.z + Math.cos(P.yaw) * cp);
+    c.fov = P.fov; c.updateProjectionMatrix();
+  }
+
   updateCamera(dt) {
     const p = this.player, cam = this.camera;
+    if (this.state === 'photo') return this.updatePhotoCamera(dt);
     if (this.state === 'menu') {
       const t = G.uTime.value * 0.06;
       cam.position.set(p.pos.x + Math.cos(t) * 11, p.y + 2.6 + Math.sin(t * 0.7) * 0.8, p.pos.z + Math.sin(t) * 11);
@@ -437,6 +486,11 @@ class Game {
       this.world.water.visible = false; this.wrefl.update(this.scene, this.camera, want, this.q.wreflEvery); this.world.water.visible = true;
     }
     this.composer.render();
+    if (this.photoShot) {
+      this.photoShot = false;
+      // la captura se lee en el mismo fotograma en que se ha dibujado
+      this.renderer.domElement.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `mar-menor-driver-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
+    }
     // resolución dinámica
     this.fpsAcc += dt; this.fpsN++;
     if (this.fpsAcc > 2) {

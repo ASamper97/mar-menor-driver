@@ -59,6 +59,7 @@ Abrir `index.html` directamente con `file://` no funciona, porque el navegador b
 | R | Volver a la carretera |
 | T / Y | Avanzar una hora / cambiar el tiempo |
 | H | Claxon |
+| F | Modo foto: cámara libre sin HUD; Intro guarda una captura PNG |
 | Esc | Pausa |
 
 También funciona con mando y con botones táctiles en el móvil.
