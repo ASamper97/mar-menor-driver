@@ -192,11 +192,14 @@ export function buildingMaterial() {
         diffuseColor.rgb *= 0.82 + 0.18*smoothstep(0.,2.5,v);
         diffuseColor.rgb *= 0.94 + 0.06*vnoise(vec2(u*0.7, v*0.15)+seed*10.);
         // acabado y desgaste: enfoscado rugoso en unos, desconchones en los más viejos, sol en las plantas altas
-        float age = kr(0.,0.,sdI,9.);
-        diffuseColor.rgb *= 1.0 + (0.035 + 0.05*step(0.5, kr(0.,0.,sdI,15.))) * (vnoise(vec2(u, v)*7.0+seed*3.0)-0.5) * hf;
-        if (age > 0.62 && kind != 3. && kind != 7.) {
-          float pe = fbm3(vec2(u*0.9, v*1.3) + seed*20.0);
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.83,0.8,0.76), smoothstep(0.62, 0.66, pe)*hf);
+        // (solo de cerca: de lejos no se ve y cuesta en las fachadas grandes)
+        if (hf > 0.02) {
+          float age = kr(0.,0.,sdI,9.);
+          diffuseColor.rgb *= 1.0 + (0.035 + 0.05*step(0.5, kr(0.,0.,sdI,15.))) * (vnoise(vec2(u, v)*7.0+seed*3.0)-0.5) * hf;
+          if (age > 0.62 && kind != 3. && kind != 7.) {
+            float pe = fbm3(vec2(u*0.9, v*1.3) + seed*20.0);
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.83,0.8,0.76), smoothstep(0.62, 0.66, pe)*hf);
+          }
         }
         diffuseColor.rgb *= 1.0 + 0.04*smoothstep(4.0, 12.0, v);
         // línea de forjado
@@ -275,7 +278,7 @@ export function buildingMaterial() {
               if (abs(u-uc)<hw+0.12 && v>wy0-0.04 && v<wy1+0.14) diffuseColor.rgb = mix(diffuseColor.rgb, trimC, 0.7);
               if (!bal && abs(u-uc)<hw+0.15 && v>wy0-0.07 && v<wy0) diffuseColor.rgb = vec3(0.86,0.85,0.82);
               // sombra de contacto bajo el alféizar o la losa del balcón y churretes de suciedad
-              if (!bal && abs(u-uc)<hw+0.1 && v<wy0-0.07 && v>wy0-1.5) {
+              if (hf > 0.02 && !bal && abs(u-uc)<hw+0.1 && v<wy0-0.07 && v>wy0-1.5) {
                 float st = (1.0 - smoothstep(0.0, 1.4, wy0-0.07-v)) * (0.5 + 0.5*vnoise(vec2(u*9.0, v*0.6)+seed*7.0));
                 diffuseColor.rgb *= 1.0 - 0.13*st*hf - 0.25*(1.0-smoothstep(0.0,0.12,wy0-0.07-v));
               }
