@@ -401,8 +401,18 @@ export class World {
     if (lod <= 1 || this.q.farBuildings) {
       if (old && old.bmesh && (old.lod <= 1) === (lod <= 1)) { c.bmesh = old.bmesh; c.shared.push(old.bmesh); c.objs.push(old.bmesh); }
       else {
-        const g = this.buildingsGeo(d.buildingsBy[k], lod >= 2);
-        if (g) { c.bmesh = add(new THREE.Mesh(g, this.bmat)); c.bmesh.castShadow = lod <= 1; c.bmesh.userData.smallCaster = lod <= 1; c.bmesh.receiveShadow = true; c.bmesh.layers.enable(1); c.bmesh.layers.enable(2); }
+        // la malla nueva se construye por partes; mientras tanto sigue a la vista la del nivel anterior
+        const job = this.buildingsGen(d.buildingsBy[k], lod >= 2);
+        let oldB = null;
+        if (old && old.bmesh) { oldB = old.bmesh; c.shared.push(oldB); c.objs.push(oldB); }
+        c.bjob = () => {
+          if (c.disposed) return;
+          const t0 = performance.now(); let r;
+          while (!(r = job.next()).done) if (performance.now() - t0 > 3) { c.tasks.unshift(c.bjob); return; }
+          if (oldB) { this.scene.remove(oldB); oldB.geometry.dispose(); c.objs.splice(c.objs.indexOf(oldB), 1); c.shared.splice(c.shared.indexOf(oldB), 1); }
+          const g = r.value;
+          if (g) { c.bmesh = add(new THREE.Mesh(g, this.bmat)); c.bmesh.castShadow = lod <= 1; c.bmesh.userData.smallCaster = lod <= 1; c.bmesh.receiveShadow = true; c.bmesh.layers.enable(1); c.bmesh.layers.enable(2); c._shadowNear = undefined; }
+        };
       }
     }
     if (lod <= 1) {
@@ -445,6 +455,7 @@ export class World {
       if (this.marina.has(k)) T.unshift(() => { c.portObs = this.marina.build(k, add); });
       c.tasks = T;
     } else if (lod === 1) c.tasks = [() => this.signage.panels(k, this.T, add), () => this.quays.build(k, this.T, add, 1), () => { c.portObs = this.marina.build(k, add); }];
+    if (c.bjob) { c.tasks = c.tasks || []; c.tasks.unshift(c.bjob); }
     return c;
   }
 
@@ -618,13 +629,17 @@ export class World {
   }
 
   // ---------------------------------------------------------------- edificios
-  buildingsGeo(list, simple) {
+  buildingsGeo(list, simple) { const it = this.buildingsGen(list, simple); let r; while (!(r = it.next()).done); return r.value; }
+  // por partes: en La Manga un trozo de 1.000 edificios costaba ~70 ms de una vez (tirón al conducir)
+  *buildingsGen(list, simple) {
     if (!list.length) return null;
     const T = this.T;
     const P = [], N = [], C = [], UV = [], B = [], I = [], E = [];
     const col = new THREE.Color();
     const padE = () => { while (E.length < P.length / 3 * 2) E.push(0, 0); };
+    let bc = 0;
     for (const b of list) {
+      if (++bc % 48 === 0) yield;
       if (b.hidden) continue;
       const p = b.p, n = p.length / 2;
       if (n < 3) continue;
