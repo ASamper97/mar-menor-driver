@@ -362,7 +362,8 @@ export class World {
     const res = c.lod === 0 ? this.q.texNear : c.lod === 1 ? 256 : 96;
     const { albedo, mask, maskData } = this.paint(c.i, c.j, res, c.lod);
     c.waitOrtho = this._lastOrthoWait; c.maskData = maskData; c.maskRes = res >> 1;
-    const m = c.objs[0].material;
+    if (!c.tmesh || c.tjob) return;
+    const m = c.tmesh.material;
     const ta = new THREE.CanvasTexture(albedo); ta.colorSpace = THREE.SRGBColorSpace; ta.anisotropy = this.maxAniso;
     const tm = new THREE.CanvasTexture(mask);
     m.map.dispose(); m.userData.mask.value.dispose();
@@ -386,17 +387,37 @@ export class World {
     const d = this.d, x0 = d.X0 + i * CHUNK, z0 = d.Z0 + j * CHUNK, k = d.key(i, j);
     const c = { i, j, lod, objs: [], shared: [], x0, z0 };
     const add = (o) => { this.scene.add(o); c.objs.push(o); return o; };
-    // terreno
+    // terreno: pintado, texturas y malla. Al cambiar de nivel de detalle se hace por partes en los fotogramas
+    // siguientes (pintar un trozo cerca de 20–50 ms y su malla 10–20 ms) mientras sigue a la vista el anterior
     const res = lod === 0 ? this.q.texNear : lod === 1 ? 256 : 96;
-    const { albedo, mask, maskData } = this.paint(i, j, res, lod);
-    c.waitOrtho = this._lastOrthoWait;
-    c.maskData = maskData; c.maskRes = res >> 1;
-    const ta = new THREE.CanvasTexture(albedo); ta.colorSpace = THREE.SRGBColorSpace; ta.anisotropy = this.maxAniso; ta.wrapS = ta.wrapT = THREE.ClampToEdgeWrapping;
-    const tm = new THREE.CanvasTexture(mask); tm.wrapS = tm.wrapT = THREE.ClampToEdgeWrapping;
-    const mat = groundMaterial(ta, tm);
     const seg = lod === 0 ? 64 : lod === 1 ? 24 : 10;
-    const tmesh = add(new THREE.Mesh(this.terrainGeo(x0, z0, seg), mat));
-    tmesh.userData.ownMat = true; tmesh.receiveShadow = true; tmesh.layers.enable(1); tmesh.layers.enable(2);
+    const self = this;
+    const tgen = function* () {
+      const { albedo, mask, maskData } = yield* self.paintGen(i, j, res, lod);
+      c.waitOrtho = self._lastOrthoWait;
+      const ta = new THREE.CanvasTexture(albedo); ta.colorSpace = THREE.SRGBColorSpace; ta.anisotropy = self.maxAniso; ta.wrapS = ta.wrapT = THREE.ClampToEdgeWrapping;
+      const tm = new THREE.CanvasTexture(mask); tm.wrapS = tm.wrapT = THREE.ClampToEdgeWrapping;
+      const geo = yield* self.terrainGen(x0, z0, seg);
+      return { ta, tm, maskData, geo };
+    };
+    const finishTerrain = ({ ta, tm, maskData, geo }) => {
+      c.maskData = maskData; c.maskRes = res >> 1;
+      const tmesh = add(new THREE.Mesh(geo, groundMaterial(ta, tm)));
+      tmesh.userData.ownMat = true; tmesh.receiveShadow = true; tmesh.layers.enable(1); tmesh.layers.enable(2);
+      c.tmesh = tmesh;
+    };
+    if (old && old.tmesh && !old.tjob) {
+      const oldT = old.tmesh; c.shared.push(oldT); c.objs.push(oldT); c.tmesh = oldT; c.maskData = old.maskData; c.maskRes = old.maskRes;
+      const job = tgen();
+      c.tjob = () => {
+        if (c.disposed) return;
+        const t0 = performance.now(); let r;
+        while (!(r = job.next()).done) if (performance.now() - t0 > 3) { c.tasks.unshift(c.tjob); return; }
+        this.scene.remove(oldT); oldT.geometry.dispose(); oldT.material.map?.dispose(); oldT.material.userData.mask?.value?.dispose(); oldT.material.dispose();
+        c.objs.splice(c.objs.indexOf(oldT), 1); c.shared.splice(c.shared.indexOf(oldT), 1);
+        finishTerrain(r.value); c.tjob = null;
+      };
+    } else { const it = tgen(); let r; while (!(r = it.next()).done); finishTerrain(r.value); }
     // edificios (se reutilizan entre niveles 0 y 1)
     if (lod <= 1 || this.q.farBuildings) {
       if (old && old.bmesh && (old.lod <= 1) === (lod <= 1)) { c.bmesh = old.bmesh; c.shared.push(old.bmesh); c.objs.push(old.bmesh); }
@@ -456,16 +477,21 @@ export class World {
       c.tasks = T;
     } else if (lod === 1) c.tasks = [() => this.signage.panels(k, this.T, add), () => this.quays.build(k, this.T, add, 1), () => { c.portObs = this.marina.build(k, add); }];
     if (c.bjob) { c.tasks = c.tasks || []; c.tasks.unshift(c.bjob); }
+    if (c.tjob) { c.tasks = c.tasks || []; c.tasks.unshift(c.tjob); }
     return c;
   }
 
-  terrainGeo(x0, z0, seg) {
+  terrainGeo(x0, z0, seg) { const it = this.terrainGen(x0, z0, seg); let r; while (!(r = it.next()).done); return r.value; }
+  *terrainGen(x0, z0, seg) {
     const T = this.T, s = CHUNK / seg, n = seg + 1;
     const pos = [], nor = [], uv = [], idx = [];
     const N = new THREE.Vector3();
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const x = x0 + i * s, z = z0 + j * s;
-      pos.push(x, T.heightAt(x, z, true), z); T.normalAt(x, z, N); nor.push(N.x, N.y, N.z); uv.push(i / seg, 1 - j / seg);
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const x = x0 + i * s, z = z0 + j * s;
+        pos.push(x, T.heightAt(x, z, true), z); T.normalAt(x, z, N); nor.push(N.x, N.y, N.z); uv.push(i / seg, 1 - j / seg);
+      }
+      if (j % 16 === 15) yield;
     }
     for (let j = 0; j < seg; j++) for (let i = 0; i < seg; i++) {
       const a = j * n + i, b = a + 1, c2 = a + n, d2 = c2 + 1;
@@ -492,7 +518,8 @@ export class World {
   }
 
   // ---------------------------------------------------------------- pintado del suelo
-  paint(i, j, res, lod) {
+  paint(i, j, res, lod) { const it = this.paintGen(i, j, res, lod); let r; while (!(r = it.next()).done); return r.value; }
+  *paintGen(i, j, res, lod) {
     const d = this.d, k = d.key(i, j), x0 = d.X0 + i * CHUNK, z0 = d.Z0 + j * CHUNK, sc = res / CHUNK;
     const mk = (w) => { const c = document.createElement('canvas'); c.width = c.height = w; return c; };
     const A = mk(res), M = mk(res >> 1);
@@ -505,6 +532,7 @@ export class World {
     const hasOrtho = !!(ort && ort.img);
     a.fillStyle = '#a08c69'; a.fillRect(x0, z0, CHUNK, CHUNK);
     if (hasOrtho) { a.imageSmoothingQuality = 'high'; a.filter = 'brightness(0.74) saturate(1.15) contrast(1.08)'; a.drawImage(ort.img, ort.sx, ort.sy, ort.res, ort.res, x0, z0, CHUNK, CHUNK); a.filter = 'none'; }
+    yield;
     const rnd = mulberry(k * 7 + 3);
     if (lod <= 1 && !hasOrtho) {
       for (let q = 0; q < 60; q++) {
@@ -519,18 +547,24 @@ export class World {
     const areas = [...d.areasBy[k]].sort((p, q) => AREA_ORDER.indexOf(p.cls) - AREA_ORDER.indexOf(q.cls));
     // aparcamientos de tierra: casi ninguno lleva surface= en OSM, así que se mira el color de la ortofoto
     // dentro del polígono (gris → asfalto; ocre → tierra, que se deja tal cual con su detalle de suelo)
-    let oimg = null;
     const dirtPark = (ar) => {
+      // muestra la ortofoto original en un lienzo de 24×24 px (leer el lienzo grande obligaba a bajarlo de la GPU)
       if (!hasOrtho) return false;
-      if (!oimg) oimg = a.getImageData(0, 0, res, res).data;
-      let r = 0, g = 0, b = 0, n = 0; const [bx0, bz0, bx1, bz1] = ar.bbox;
-      for (let t = 0; t < 400 && n < 120; t++) {
-        const x = bx0 + rnd() * (bx1 - bx0), z = bz0 + rnd() * (bz1 - bz0);
-        if (x < x0 || z < z0 || x >= x0 + CHUNK || z >= z0 + CHUNK || !pointInPoly(x, z, ar.p)) continue;
-        const o = (Math.floor((z - z0) * sc) * res + Math.floor((x - x0) * sc)) * 4; r += oimg[o]; g += oimg[o + 1]; b += oimg[o + 2]; n++;
+      const [bx0, bz0, bx1, bz1] = ar.bbox, S = 24;
+      const cv = this._dpc || (this._dpc = Object.assign(document.createElement('canvas'), { width: S, height: S }));
+      const cx = cv.getContext('2d', { willReadFrequently: true });
+      const k2 = ort.res / CHUNK; // píxeles de la ortofoto por metro; (ort.sx, ort.sy) es la esquina de este trozo
+      cx.clearRect(0, 0, S, S);
+      cx.drawImage(ort.img, ort.sx + (bx0 - x0) * k2, ort.sy + (bz0 - z0) * k2, Math.max(1, (bx1 - bx0) * k2), Math.max(1, (bz1 - bz0) * k2), 0, 0, S, S);
+      const px = cx.getImageData(0, 0, S, S).data;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let q = 0; q < S * S; q++) {
+        const x = bx0 + ((q % S) + 0.5) / S * (bx1 - bx0), z = bz0 + (Math.floor(q / S) + 0.5) / S * (bz1 - bz0);
+        if (!pointInPoly(x, z, ar.p) || px[q * 4 + 3] < 200) continue;
+        r += px[q * 4]; g += px[q * 4 + 1]; b += px[q * 4 + 2]; n++;
       }
       if (n < 8) return false;
-      r /= n; g /= n; b /= n;
+      r = r / n * 0.8; g = g / n * 0.8; b = b / n * 0.8; // mismo ajuste de brillo que al pintar
       return r - b > 16 && r > 85;
     };
     for (const ar of areas) {
@@ -544,6 +578,7 @@ export class World {
       }
       if (ar.cls === 'beach' || ar.cls === 'sand' || ar.cls === 'bare') { m.beginPath(); pathPoly(m, ar.p); m.fillStyle = '#0000ff'; m.fill(); }
     }
+    yield;
     // calles
     const roads = d.roadsBy[k];
     const dens = d.buildingsBy[k].length;
@@ -578,6 +613,7 @@ export class World {
       a.stroke();
       if (!r.unpaved) { m.beginPath(); pathLine(m, r.p); m.lineWidth = r.width; m.strokeStyle = '#ff0000'; m.stroke(); }
     }
+    yield;
     // charcos de luz de las farolas (canal verde de la máscara)
     m.globalCompositeOperation = 'lighter';
     for (const [x, z] of d.lampsBy[k]) {
