@@ -142,12 +142,15 @@ export function groundMaterial(map, maskMap) {
       float rockM = max(cst.a*smoothstep(26.0, 6.0, csd), smoothstep(0.09, 0.22, slope)) * (1.0 - gAsph);
       if (rockM > 0.01) {
         float rn = fbm3(vWPos.xz*0.35 + vWPos.y*0.2), rc = vnoise(vWPos.xz*2.3 + vWPos.y*1.7);
-        vec3 rockCol = mix(vec3(0.30,0.28,0.25), vec3(0.55,0.48,0.38), rn) * (0.8 + rc*0.35);
+        // roca del cabo (referencias fotográficas, ver docs/REFERENCIAS_CABO_DE_PALOS.md): gris oscuro volcánico a ocre rojizo,
+        // con manchas de liquen naranja en las caras altas y secas
+        vec3 rockCol = mix(vec3(0.17,0.15,0.13), vec3(0.42,0.29,0.19), smoothstep(0.25, 0.8, rn)) * (0.8 + rc*0.35);
+        rockCol = mix(rockCol, vec3(0.52,0.28,0.09), smoothstep(0.6, 0.85, vnoise(vWPos.xz*2.6 + 3.1) * 0.6 + rc * 0.4) * smoothstep(0.3, 1.2, wy) * 0.45);
         rockCol *= 1.0 - smoothstep(0.62, 0.72, vnoise(vWPos.xz*0.9 + vWPos.y))*0.35; // grietas
         if (pFade > 0.01) { // fase 3: roca fotográfica (proyección en planta y en alzado según la pendiente)
           vec2 ur = mix(vWPos.xz, vec2(vWPos.x + vWPos.z, vWPos.y), smoothstep(0.3, 0.7, slope)) / 2.0;
           vec4 a = pbrLoA(ur, 2.0), n = pbrLoN(ur, 2.0);
-          rockCol = mix(rockCol, a.rgb * (0.17 / 0.0915) * (0.85 + rn*0.3), pFade*0.85);
+          rockCol *= mix(1.0, clamp(mix(pbrLum(a.rgb) / 0.0915, 1.0, 0.25), 0.45, 1.6), pFade); // la foto aporta grano y grietas; el color es el local
           vec2 d = n.rg*2.0 - 1.0; gPN += vec3(d.x, 0.0, d.y) * rockM * pFade; gPW = max(gPW, rockM*pFade); gPR = mix(gPR, n.b, rockM*pFade); gPRW = max(gPRW, rockM*pFade);
         }
         rockCol = mix(rockCol, vec3(0.16,0.2,0.14), smoothstep(0.4, -0.2, wy)*0.7); // algas bajo el agua
