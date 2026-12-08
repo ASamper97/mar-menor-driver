@@ -108,3 +108,23 @@ d39dd87 puerto 28.19 27.64 27.51 | paseo 29.77 30.54 29.78 | aerea 26.67 26.25 2
 070c0b9 puerto 33.33 32.83 32.93 | paseo 33.74 34.01 34.19 | aerea 30.72 29.86 29.54 | noche 29.97 30.73 29.95 | cartagena 33.18 33.33 33.53 | lamanga 28.49 29.02 29.31
 b317ba3 puerto 22.44 22.47 22.69 (control final 22.73 22.81 22.82) | paseo 22.57 22.96 22.74 | aerea 18.71 19.21 19.04 | noche 19.3 19.69 19.86 | cartagena 22.92 22.82 22.91 | lamanga 17.59 17.67 19.57
 d6fe8b0 puerto (1920x945) 22.89 22.18 22.68
+# === Continuación fase 2 (08/12 tarde). Ventana 1536x826, pxBudget=0. La pantalla del portátil parece apagada/bloqueada:
+# rAF a ~1,5 Hz, así que no se pueden medir fps. Tiempo de GPU por fotograma con fotogramas forzados (loop() manual) y
+# consultas de tiempo alrededor de todo el fotograma; 3 muestras de 90 fotogramas tras ~60 de calentamiento.
+6f13785 manual paseo 17.20 15.87 15.97 | puerto 19.92 17.49 16.35 | cartagena 18.10 18.18 18.06 | lamanga 17.97 14.87 14.37 | aerea 17.65 16.24 14.14 | noche 18.52 16.64 15.67
+# Memoria (SwiftShader, Chrome con --expose-gc, gc() antes de cada lectura), 777641c, «equilibrada», 2 ciclos de 3 teletransportes:
+# menú 337 MB | Cabo 352/359 | Cartagena 481/481 | La Manga 351/351 MB; geometrías 197-242, texturas 67-87. Sin crecimiento entre ciclos.
+# Instantánea tras los ciclos (356 MB): 163 MB datos de ArrayBuffer (tipados), 103 MB "array" (1,1 M arrays JS), 20 MB Object (450k), 14 MB Array (918k), 17 MB cabeceras Float32Array (290k).
+# Perfil de tirones (fotogramas forzados, Iris Xe): ver commits 496425b..777641c.
+# === Medidas finales, ventana 1536x770 (lienzo igual: 1,18 Mpx < tope), portátil CARGANDO (43 %). fps: 1 tanda de 20 s tras 2 s; GPU: 4 muestras de 80 fotogramas forzados, pxBudget=0
+55c6af9 GPU paseo 18.28 17.17 17.54 18.17 | puerto 18.21 16.72 17.95 17.41 | cartagena 24.17 23.37 25.99 25.84 | lamanga 14.80 14.97 14.97 14.57 | aerea 16.31 16.05 15.63 16.58 | noche 17.91 16.74 17.11 18.37
+55c6af9D paseo 30.8 24.9 57.1 75.9 442 1109317 506 | puerto 31.7 24.4 67 76.4 236 1387089 400 | cartagena 28.4 24.4 81.8 91.1 310 1920076 569 | lamanga 34.5 25.7 48.7 66.7 502 1070346 633 | aerea 33.1 26.3 55.9 70 453 907554 714 | noche 35.7 25.5 48 63.2 437 863484 409
+# (antes, en BATERÍA 63 %: 6f13785D paseo 24.4/24.0 puerto 23.7 cartagena 21.3 lamanga 26.7; 777641c paseo 21.4/21.8 puerto 22.7 lamanga 22.6; 5894798 lamanga 23.1 puerto 22.7)
+6f13785 GPU (cargando) paseo 15.10 15.22 15.22 15.07 | puerto 16.72 16.28 15.99 15.72 | cartagena 18.66 17.93 18.50 18.38 | lamanga 12.96 13.15 13.08 12.84 | aerea 13.20 13.24 13.09 13.34 | noche 13.33 13.64 13.70 13.62
+6f13785D (cargando) paseo 34.4 23.2 50.2 65 | puerto 34.4 19.1 77.1 84.9 | cartagena 29.8 20.8 82 89.3 | lamanga 37.9 21.9 47.3 58.4 | aerea 37.3 24.6 44 56.8 | noche 35.2 22.5 58.9 72.1
+# 55c6af9 Cartagena sin kit: 19.1 (kit ~4 ms: barandillas recortadas de los bloques) -> 2201eb2 antepechos: kit ~2 ms
+733fa21 GPU (cargando) paseo 16.84 17.93 17.97 19.71 | puerto 18.11 17.64 17.62 17.51 | cartagena 27.27 21.25 21.82 22.89 | lamanga 13.85 13.88 14.01 14.12 | aerea 14.55 14.37 14.53 14.66 | noche 16.16 15.41 14.94 14.96
+733fa21D (cargando) paseo 33.4 24.6 50.6 75.9 438 1090725 | puerto 32.3 22.6 65.1 88.8 240 1400516 | cartagena 27.7 24.4 80.8 90.5 309 1869072 | lamanga 35.2 25.2 53 64.4 488 1066651 | aerea 36.9 25.5 43.6 53.4 453 905896 | noche 36.7 25 46.7 60.3 433 870977
+# Choques reales contra fachada, 5b9af8e (Chrome, Iris Xe, 1536x770). Coche a 7 m de la fachada, de frente, acelerador a fondo 3,5 s:
+# Cartagena: mín. 2,03 m (paragolpes contra el muro, semilargo del coche ≈ 2,0 m), 22 km/h, daño +0,06 | otra fachada: 2,03 m, +0,05
+# Cabo de Palos: 2,02 m, 17 km/h, +0,05 | La Manga: 2,02 m, 20 km/h, +0,05. (El daño se acumula entre pruebas: 0,00→0,21.)

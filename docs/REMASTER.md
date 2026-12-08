@@ -255,7 +255,7 @@ La referencia pedida es un mundo abierto mediterráneo de acabado tipo GTA V. Es
 - **Reflejo a más resolución en «equilibrada»:** no se ha probado. A 1/4 con cuatro muestras ya no se ve escalera de día; de noche queda algo en los bordes de alto contraste.
 - **Bajar la calidad de los barcos:** se midió su coste, pero no se separó del de los coches aparcados (comparten el sombreador de la flota), así que no se tocó sin una medida limpia.
 
-## Limitaciones pendientes
+## Limitaciones pendientes (en `6f13785`)
 
 - Arquitectura mediterránea de cerca: balcones con vuelo, persianas, toldos en fachada, barandillas, aparatos de aire acondicionado en relieve y desgaste. Sin hacer.
 - Iglesia: bloqueada. Formaciones rocosas de las calas: solo por sombreador, sin geometría. Pantalanes con tablazón detallada: sin hacer.
@@ -266,7 +266,7 @@ La referencia pedida es un mundo abierto mediterráneo de acabado tipo GTA V. Es
 - Heap de JavaScript alto, de 0,5 a 0,8 GB, igual que en `main`.
 - Solo se ha medido en una máquina.
 
-## Recomendación sobre la publicación
+## Recomendación sobre la publicación (versión `6f13785`; superada por la sección «Fase 2: continuación y cierre»)
 
 **Argumentos a favor de publicar el estado actual como versión intermedia:**
 - En la Iris Xe la fase 2 es entre un 19 y un 31 % más barata en GPU que el `main` original, y entre un 31 y un 37 % más que la fase 1 publicada, a igual resolución.
@@ -280,3 +280,299 @@ La referencia pedida es un mundo abierto mediterráneo de acabado tipo GTA V. Es
 - La fase 2 no está terminada: falta el bloque de arquitectura, que es el más visible a pie de calle.
 
 **Mi recomendación:** la mejora de rendimiento justificaría publicarla como intermedia, pero **sin dar la fase 2 por cerrada**. Lo prudente es probarla antes en al menos otro equipo (gráfica dedicada o móvil). La decisión de fusionar y desplegar es tuya: no he fusionado ni desplegado nada.
+
+# Fase 2: continuación y cierre (08/12, tarde)
+
+Punto de partida: `6f13785`. Candidato: `5b9af8e` (rama `remaster/cabo-de-palos`). Las medidas de rendimiento son de `733fa21`: el único commit posterior (`5b9af8e`) solo quita alguna mata del monte bajo en plazas urbanas sin cartografiar. **No se ha fusionado con `main` ni desplegado nada.** No se han empezado las fases 3 a 8.
+
+Cómo leer los estados:
+- **Implementación completada:** el código está hecho y subido.
+- **Validado en el equipo disponible:** probado y medido en el portátil con Iris Xe (Chrome, Windows). Es el único equipo disponible.
+- **Pendiente en otros dispositivos:** gráfica dedicada, móviles, otros navegadores. Nada de esta tanda se ha probado fuera de la Iris Xe, salvo la memoria, medida con SwiftShader.
+
+| Bloque | Implementación | Validación en Iris Xe | Otros dispositivos |
+|---|---|---|---|
+| 1. Fachadas cercanas (2.3) | Completada para los elementos pedidos, salvo bajantes, cableado, rótulos reales y remates de cubierta inclinada | Capturas reales y coste de GPU medido | Pendiente |
+| 2. Vehículos (2.2) | Completada para el coche del jugador. Tráfico y aparcados sin cambios | Probados los 7 coches, conduciendo y con choques | Pendiente |
+| 3. Terreno y vegetación (2.5) | Parcial: monte bajo, piedras, borde del asfalto, arcén y aparcamientos de tierra hechos. Bordillos y caminos rurales sin cambios | Capturas y coste medido | Pendiente |
+| 4. Puerto (2.4) | Parcial: pantalanes de tablas hechos. Barcos y muelle sin cambios | Capturas | Pendiente |
+| 5. Tirones | Causas medidas y corregidas una a una | El objetivo de p95 ≈ 33 ms **no** se alcanza | Pendiente |
+| 6. Memoria | Analizada; sin cambios de código | Sin fugas en ciclos de teletransporte (SwiftShader) | Pendiente en GPU real |
+| 7. Rendimiento | Calidad adaptativa por radios | ≥ 30 fps de media en 5 de 6 escenas; Cartagena, 27,7 | Pendiente |
+| 8. Validación | Comparativa de 4 versiones, capturas, regresiones y choques | Hecha | Pendiente |
+
+## Cambios
+
+| Bloque | Commits | Archivos | Cambio |
+|---|---|---|---|
+| Fachadas | `ff339f1`, `1e47758`, `a97a081`, `2201eb2`, `4e54141` | `src/facades.js` (nuevo), `src/materials.js`, `src/world.js`, `src/sky.js` | Kit modular de fachadas (ver abajo). |
+| Vehículos | `01511fa` | `src/car.js` | Coches procedurales del jugador (ver abajo). |
+| Terreno | `7ff02ee`, `733fa21`, `5b9af8e` | `src/scatter.js` (nuevo), `src/materials.js`, `src/world.js` | Monte bajo, borde del asfalto y aparcamientos de tierra. |
+| Orillas | `d499204` | `tools/shores.py`, `data/shore.png`, `data/quays.json` | Revisión de la orilla en 15 localidades. |
+| Puerto | `3b88c3f` | `src/world.js` | Pantalanes de tablas sobre pilotes. |
+| Tirones | `496425b`, `17b2fd1`, `59281fb`, `9cea26c`, `6db045f`, `27b8aa1`, `42806aa`, `9bae36b`, `777641c`, `df38865` | `src/world.js`, `src/sidewalks.js`, `src/waterrefl.js` | Trabajo repartido entre fotogramas y en un hilo de trabajo (ver «Tirones»). |
+| Rendimiento | `5894798`, `55c6af9` | `src/main.js`, `src/facades.js`, `src/scatter.js` | Radios por perfil y calidad adaptativa. |
+
+### Kit de fachadas (`src/facades.js`)
+
+**Piezas en relieve:**
+- **Balcones:** losa, ménsulas, barandilla de barrotes y, a veces, toldo inclinado.
+- **Ventanas:** recercado y alféizar de piedra; contraventanas de lamas o persianas.
+- **Aire acondicionado:** aparatos sobre ménsula metálica.
+- **Puertas de casa:** marco, escalón y hoja de madera.
+- **Planta baja:** ventanas con reja; en los comercios, pilastras de azulejo o piedra e imposta.
+- **Remates:** cornisas o aleros.
+- **Bloques altos:** terrazas con antepecho de obra y pasamanos.
+
+**Cómo funciona:**
+- Las decisiones (qué hueco lleva balcón, color de la contraventana, si hay aire acondicionado…) salen de un *hash* entero idéntico en JavaScript y en GLSL. Así, las piezas 3D de cerca coinciden con las que el sombreador pinta más allá del radio del kit: no hay saltos al cambiar de una a otra.
+- Las paredes medianeras (el 45 % de las aristas) se detectan con una rejilla de vecinos y no reciben piezas. Antes aparecían piezas flotando dentro de los edificios contiguos.
+
+**Sombreador de fachadas:**
+- Las ventanas solo aparecen donde caben en la pared.
+- Puertas balconeras y profundidad de 16 cm por paralaje (el hueco se ve rehundido).
+- Sombras de contacto bajo alféizares y losas.
+- Zócalo de sillería, de azulejo o pintado.
+- Enfoscado, desconchones y churretes calculados solo de cerca.
+
+**Coste de dibujado:**
+- Todo va en tres lotes instanciados globales, con celdas de 50 m: con sombra, sin sombra, y recortado (barandillas y rejas, los únicos con `discard`).
+- Son 3 llamadas de dibujo más las de sombra, sea cual sea el número de piezas.
+- Las piezas se recortan por distancia en el vértice. Se dibujan antes que las fachadas para aprovechar el test de profundidad temprano.
+- La construcción va por partes (generador con pausas) para no causar tirones.
+
+**Radios del kit por perfil:** baja, sin kit; equilibrada, 100 m (piezas pequeñas hasta 60 m); media, 200 m; alta, 260 m.
+
+### Coches del jugador (`src/car.js`)
+
+- **Ruedas:** llantas según el estilo del coche (deportiva, familiar o utilitaria), con tuercas, disco y pinza de freno. Neumático con dibujo.
+- **Interior:** habitáculo visible (asientos, salpicadero, volante y consola) tras lunas tintadas transparentes.
+- **Materiales:** pintura metalizada salvo en los colores lisos. Lentes de faros y pilotos brillantes.
+- **Sombra de contacto:** bajo la carrocería y bajo cada rueda.
+- **Mistral GT (glTF):** sin cambios. Su pinza procedural se oculta porque el modelo trae la suya.
+- **Física:** no se ha tocado: suspensión, colisiones y abolladuras siguen igual.
+- **Tráfico y aparcados:** usan el modelo ligero instanciado y no han cambiado. No se ha incorporado ningún glTF nuevo: no encontré modelos de turismos de licencia compatible con un coste razonable para decenas de coches simultáneos.
+
+### Terreno, vegetación y orillas
+
+- **Monte bajo mediterráneo (`src/scatter.js`):** cuatro lotes instanciados (matas, esparto, pitas y piedras).
+  - La densidad depende del tipo de suelo de OSM, y en las laderas hay más piedra.
+  - Evita el asfalto, las aceras, la arena, el agua y los edificios.
+  - En los trozos urbanos solo aparece dentro de las zonas verdes cartografiadas.
+  - Radio: 130 m en «equilibrada».
+- **Borde del asfalto:** desconchado irregular con arcén de grava.
+- **Aparcamientos de tierra:** se detectan por el color ocre de la ortofoto y se dejan de tierra.
+- **Orillas:** el suelo industrial, militar o ferroviario ya no convierte en muelle la orilla del Mar Menor. Revisadas 15 localidades: 1.215 celdas pasan de muelle a arena (corregido sobre todo el tramo de Santiago de la Ribera).
+
+### Puerto
+
+- **Pantalanes:** los estrechos (anchura media < 5 m) son ahora pantalanes de tablas sobre pilotes. Tienen tablazón atravesada con juntas, vetas y tonos, canto de remate, y pilotes con franja mojada. El agua se ve por debajo.
+- **Reflejo:** usa dos destinos alternos para no esperar a la GPU. El coste no ha subido.
+- **Sin cambios:** posición y sombras de los barcos, y el muro del muelle.
+
+## Capturas comparativas (Iris Xe, Chrome, 1536 × 770, misma cámara y misma hora)
+
+**Calle de Cabo de Palos con la cámara de conducción en las cuatro versiones:** `main` original, fase 1, `6f13785` y candidato.
+
+![Cuatro versiones](img/f2c_cmp_4versiones.jpg)
+
+**`6f13785` frente al candidato.** El encuadre es casi idéntico. Los coches de tráfico cambian entre tomas.
+
+| Vista | Comparación |
+|---|---|
+| Cámara de conducción | ![Calle, conducción](img/f2c_cmp_calle_conduccion.jpg) |
+| Modo foto, a 1,6 m del suelo | ![Calle, modo foto](img/f2c_cmp_calle_foto.jpg) |
+| Puerto, 12:00 | ![Puerto](img/f2c_cmp_puerto.jpg) |
+| Calle de noche, 22:30 | ![Noche](img/f2c_cmp_noche.jpg) |
+
+Capturas sueltas en `docs/img/f2c_*.jpg`.
+
+## Rendimiento
+
+**Condiciones de medida:**
+- Portátil **cargando**, ventana de 1536 × 770 (1,18 Mpx, por debajo del tope de píxeles).
+- Perfil «equilibrada», mismas cámaras.
+- En batería los relojes de la GPU bajan a la mitad y las dos versiones caen a 21–27 fps. Por eso solo se comparan medidas tomadas en el mismo estado.
+
+### Tiempo de GPU por fotograma
+
+Mediana de 4 muestras de 80 fotogramas, sin tope de píxeles (pxBudget = 0), en ms.
+
+| Escena | 6f13785 | Candidato | Diferencia |
+|---|---|---|---|
+| Calle del paseo | 15,16 | 17,95 | +18 % |
+| Puerto | 16,14 | 17,63 | +9 % |
+| Cartagena | 18,44 | 22,36 | +21 % |
+| La Manga | 13,02 | 13,95 | +7 % |
+| Aérea al atardecer | 13,22 | 14,54 | +10 % |
+| Calle de noche | 13,63 | 15,19 | +11 % |
+
+**Reparto del aumento:**
+- El kit de fachadas cuesta 1,5–2,2 ms en la calle del paseo y unos 2 ms en Cartagena.
+- El resto sale de los sombreadores de fachada y suelo, ya recortados en `4e54141` y `733fa21`.
+- El monte bajo cuesta unos 0,2 ms.
+
+**Qué se descartó:**
+- La barandilla recortada de las terrazas de Cartagena costaba unos 4 ms; se sustituyó por un antepecho macizo.
+- El `discard` en todas las piezas del kit costaba unos 2 ms; ahora solo lo usan barandillas y rejas.
+
+### fps con la configuración por defecto
+
+1 tanda de 20 s por escena.
+
+| Escena | 6f13785: fps / p95 / p99 (ms) | Candidato: fps / p95 / p99 (ms) |
+|---|---|---|
+| Calle del paseo | 34,4 / 50,2 / 65,0 | 33,4 / 50,6 / 75,9 |
+| Puerto | 34,4 / 77,1 / 84,9 | 32,3 / 65,1 / 88,8 |
+| Cartagena | 29,8 / 82,0 / 89,3 | 27,7 / 80,8 / 90,5 |
+| La Manga | 37,9 / 47,3 / 58,4 | 35,2 / 53,0 / 64,4 |
+| Aérea al atardecer | 37,3 / 44,0 / 56,8 | 36,9 / 43,6 / 53,4 |
+| Calle de noche | 35,2 / 58,9 / 72,1 | 36,7 / 46,7 / 60,3 |
+
+**Valoración:**
+- El objetivo de **30 fps de media** se cumple en 5 de 6 escenas. **Cartagena se queda en 27,7 fps**, pero `6f13785` tampoco llegaba (29,8).
+- Con una sola tanda por escena, las diferencias de 1–3 fps están dentro del ruido entre tandas visto en sesiones anteriores.
+- Con GPU de 14–22 ms por fotograma, la tarjeta no es el límite de la media. Lo es el tiempo de CPU y la cadencia de presentación del navegador.
+- **Calidad adaptativa** (`55c6af9`): si la resolución dinámica ya está en su suelo (0,8) y el juego baja de 28 fps, el kit y el monte bajo acortan su alcance en pasos de 15 m, hasta la mitad. Lo recuperan por encima de 36 fps.
+
+## Tirones (p95)
+
+Se midió cada fotograma con un perfilador por subsistema (CPU) y consultas de tiempo de GPU. Cuando el navegador limitaba `requestAnimationFrame` se forzaron los fotogramas a mano.
+
+| Causa encontrada | Pico medido | Corrección | Commit |
+|---|---|---|---|
+| Malla de edificios de un trozo, hecha de golpe | 70 ms | Por partes, ≤ 3 ms por fotograma | `496425b` |
+| Pintado del terreno al cambiar de nivel de detalle | 50 ms | Por partes, conservando el terreno visible | `17b2fd1`, `9cea26c` |
+| Malla del terreno | 19 ms | Por partes | `17b2fd1` |
+| Trozos lejanos: filtro de lienzo y lectura de la máscara (`getImageData` sobre lienzo de GPU) | 13–46 ms | Sin filtro ni lectura en nivel 2; máscara en lienzo de CPU | `6db045f`, `27b8aa1` |
+| Filtro de color de la ortofoto | Variable | Una vez por hoja, en un hilo de trabajo (OffscreenCanvas) | `42806aa` |
+| Aceras | 61 ms | Por partes | `9bae36b` |
+| Marcas viales | 25 ms | Por partes | `59281fb`, `9bae36b` |
+| Lectura de la ortofoto para los aparcamientos de tierra | 68 ms | Copia pequeña preparada en el hilo de trabajo | `777641c` |
+| Construcción del kit de fachadas | Hasta 205 ms | Generador con pausas y empaquetado incremental | `ff339f1` |
+| Reflejo esperando a la GPU | 5–8 ms de CPU | Dos destinos alternos (sin cambio medible) | `df38865` |
+
+**Lo que queda:**
+- Picos de 50–70 ms en `World.update` en algunos puntos concretos.
+- Fotogramas de 96–176 ms con tiempos pequeños en todos los subsistemas. Coinciden con pausas del recolector de basura (ver «Memoria»).
+- **El p95 sigue en 47–81 ms. El objetivo de ≈ 33 ms no se alcanza.**
+- La siguiente palanca es estructural: pasar los datos estáticos del mapa (más de un millón de arrays JS pequeños) a arrays tipados, para abaratar el marcado del recolector. No se ha hecho en esta fase porque toca el formato de datos de todo el mapa.
+
+## Memoria
+
+**Montaje:**
+- SwiftShader, Chrome con `--expose-gc` y `gc()` antes de cada lectura.
+- Dos ciclos de teletransportes: Cabo, Cartagena y La Manga.
+
+**Lecturas:**
+
+| Momento | Heap de JS |
+|---|---|
+| Menú | 337 MB |
+| Cabo de Palos (ciclo 1 / ciclo 2) | 352 / 359 MB |
+| Cartagena (ciclo 1 / ciclo 2) | 481 / 481 MB |
+| La Manga (ciclo 1 / ciclo 2) | 351 / 351 MB |
+
+- Recursos de GPU: entre 197 y 242 geometrías y entre 67 y 87 texturas.
+- **No hay crecimiento entre ciclos.** Al descargar los trozos se liberan.
+
+**Qué ocupa la memoria** (instantánea del heap tras los ciclos, 356 MB):
+
+| Contenido | Tamaño |
+|---|---|
+| Datos de arrays tipados (malla, rejillas, terreno) | 163 MB |
+| 1,1 millones de arrays JS (polígonos y vías del mapa) | 103 MB |
+| 450.000 objetos | 20 MB |
+| Cabeceras de 290.000 Float32Array | 17 MB |
+
+**Clasificación:**
+- **Memoria temporal:** muy probablemente es la diferencia entre los 350–480 MB tras `gc()` y los picos de 0,5–0,8 GB vistos jugando sin forzarlo. Es basura de la construcción de trozos que el recolector acaba recogiendo, porque tras `gc()` desaparece.
+- **Cachés justificadas:** la ortofoto y las texturas de los trozos.
+- **Objetos retenidos:** los datos estáticos del mapa, unos 300 MB.
+- **Fugas:** ninguna detectada. La estabilidad de geometrías y texturas no se ha tomado como prueba: la prueba es el heap tras `gc()`.
+
+**Pendiente:** repetir con GPU real y sesiones de más de 30 minutos.
+
+## Pruebas de regresión
+
+Hechas en Chrome con la Iris Xe.
+
+**Conducción y sistemas, en `733fa21`:** 0 errores de consola.
+- Los 7 coches conducen.
+- El Mistral GT carga con sus 20 nodos de rueda.
+- GPS: 1.191 puntos.
+- Misiones: las 8 están disponibles; la primera arranca con una ruta de 108 puntos.
+- Tráfico: 55 coches, y los 5 de muestra se mueven.
+- El modo foto oculta el HUD y vuelve al juego.
+
+**Choques reales contra una fachada, en `5b9af8e`:**
+- Montaje: el coche se coloca a 7 m de la fachada, de frente, con un recorrido libre comprobado. Acelerador a fondo durante 3,5 s.
+- En todos los casos el coche se detiene a unos 2,0 m de su centro, con el paragolpes contra el muro, y el daño sube unas 0,05.
+- La prueba de Cartagena, que en la tanda anterior no produjo impacto (el coche no se movía), ahora sí lo produce.
+
+| Lugar | Velocidad | Parada | Daño |
+|---|---|---|---|
+| Cartagena | 22 km/h | 2,03 m | +0,06 |
+| Cartagena (otra fachada) | 22 km/h | 2,03 m | +0,05 |
+| Cabo de Palos | 17 km/h | 2,02 m | +0,05 |
+| La Manga | 20 km/h | 2,02 m | +0,05 |
+
+**No probado:**
+- Otros equipos y navegadores.
+- Los perfiles «media» y «alta» con medida formal.
+- Tráfico y peatones durante una sesión larga.
+
+## Licencias
+
+- No se ha añadido ningún recurso externo en esta tanda: todo es procedural.
+- Se mantienen el «Car Concept» (CC BY 4.0, atribuido en `ATTRIBUTION.md`) y los datos de OpenStreetMap (ODbL).
+- Ningún recurso procede de GTA ni de otros juegos comerciales.
+
+## Evaluación artística crítica
+
+Evaluada sobre las capturas de arriba.
+
+**Mejoras reales:**
+- **Puertas y ventanas:** a pie de calle, las puertas tienen marco y hoja de color (verde, azul…), y las ventanas tienen recercado, alféizar y hueco rehundido. En `6f13785` eran rectángulos oscuros o marrones planos, a veces de tamaño absurdo (la gran ventana negra en la planta baja del edificio de la derecha).
+- **Calle:** hay balcones con barandilla, contraventanas de colores y algún aparato de aire acondicionado. La calle gana la escala y la textura de un pueblo costero.
+- **Puerto:** el frente de casas pasa de huecos grises a puertas de colores enmarcadas.
+- **Noche:** los huecos ya no son manchas blancas saturadas.
+- **Coche del jugador:** se ve el interior y las llantas tienen detalle.
+
+**Lo que sigue delatando el juego:**
+- **Volumetría:** los edificios siguen siendo prismas de aristas limpias.
+  - Faltan bajantes, cableado, rótulos reales y remates de cubierta inclinada.
+  - Las paredes son planos grandes y uniformes entre hueco y hueco.
+  - Más allá de 100 m, las piezas vuelven a ser pintura (aunque coherente con la de cerca).
+- **Tráfico y aparcados:** son coches de pocos polígonos, mucho más simples que el del jugador. En la misma captura se nota la diferencia.
+- **Muelle:** sigue pareciendo el borde de una piscina.
+- **Calle:** le faltan elementos (contenedores, maceteros, señales de comercio).
+- **Fidelidad local:** no se ha hecho una comparación sistemática con fotos de calles concretas de Cabo de Palos. El kit reproduce rasgos genéricos del pueblo (casas bajas encaladas o en colores pastel, carpintería de color y bloques de apartamentos con balcones), no fachadas reales.
+- **Lejos de un acabado tipo GTA V:** aunque se haya quitado el aspecto de maqueta de cerca.
+
+## Pendientes y bloqueos
+
+- **Iglesia de Santa María del Mar:** **bloqueada**. Las fuentes consultadas se contradicen (iglesia moderna frente a barroca del siglo XIV) y no hay planos ni fotos utilizables. No se ha modelado para no inventar su arquitectura.
+- **Tirones:** el p95 sigue por encima del objetivo. Requiere migrar los datos del mapa a arrays tipados.
+- **Cartagena:** 27,7 fps de media en «equilibrada», por debajo de 30.
+- **Coches de tráfico y aparcados:** sin mejorar.
+- **Calle:** bordillos, caminos rurales con transición, bajantes, cableado y mobiliario urbano.
+- **Puerto:** integración de los barcos con el agua (sombras y estela) y desgaste del muelle.
+- **Validación:** otros equipos (gráfica dedicada, móviles), otros navegadores, perfiles «media» y «alta».
+
+## Recomendación sobre el cierre de la fase 2
+
+**No cerraría todavía la fase 2.** La implementación de las fachadas cercanas, que era la prioridad, está hecha y medida. Su coste en GPU (+7 % a +21 %) cabe en la Iris Xe sin bajar de los 30 fps salvo en Cartagena. Pero quedan requisitos esenciales del encargo sin cumplir:
+1. El p95 de unos 33 ms.
+2. Los 30 fps en Cartagena.
+3. La calidad coherente de todos los coches.
+4. La validación en otro dispositivo.
+
+A esto se suma la iglesia, bloqueada.
+
+**Propuesta para cerrarla:**
+- Una tanda corta centrada en la conversión de los datos del mapa a arrays tipados, que ataca tirones y memoria a la vez.
+- Una pasada a los coches de tráfico.
+- La prueba en un segundo equipo.
+
+La decisión de fusionar y desplegar sigue siendo tuya: no he fusionado ni desplegado nada.
