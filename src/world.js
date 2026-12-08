@@ -11,6 +11,7 @@ import { buildSeafront } from './seafront.js';
 import { buildMonuments } from './monuments.js';
 import { sidewalksGen, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
 import { PBR, PBR_GLSL } from './pbr.js';
+import { KIT, KitNear } from './kit.js';
 import { Signage } from './signage.js';
 import { Quays } from './harbour.js';
 import { Marina } from './marina.js';
@@ -62,6 +63,7 @@ export class World {
     this.bmat = buildingMaterial();
     this.treeGeos = makeTreeGeos(); this.treeMat = treeMaterial();
     this.lampGeos = makeLampGeos();
+    KIT.near = new KitNear(scene);
     this.street = new StreetProps();
     this.signage = new Signage(data.signage, data, CHUNK);
     this.street.skipDir = !!data.signage?.dirs;
@@ -258,6 +260,7 @@ export class World {
 
   // ---------------------------------------------------------------- trozos
   update(camPos, dt, budgetMs = 7) {
+    KIT.near?.update(camPos);
     this.center.copy(camPos);
     const d = this.d;
     // coches aparcados: solo los trozos cercanos (son muchos)

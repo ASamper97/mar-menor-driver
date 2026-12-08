@@ -1,6 +1,7 @@
 // Señales de tráfico y mobiliario urbano reales, situados con los objetos que Mapillary detecta en sus fotos
 // (CC BY-SA 4.0). Las caras de las señales se dibujan en un atlas de canvas; el orden coincide con tools/mapillary.py.
 import * as THREE from 'three';
+import { KIT } from './kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const SPEEDS = [20, 30, 40, 50, 60, 70, 80, 90, 100, 120];
@@ -179,7 +180,9 @@ export class StreetProps {
     }
     if (props?.length) {
       const counts = [0, 0, 0, 0]; for (const p of props) counts[p[2]]++;
-      const meshes = counts.map((c, k) => c ? new THREE.InstancedMesh(this.propGeos[k], this.propMats[k], c) : null);
+      // fase 3: el banco es el de listones de Poly Haven (CC0) cuando el mobiliario glTF está cargado
+      const kb = KIT.ready;
+      const meshes = counts.map((c, k) => c ? new THREE.InstancedMesh(kb && k === 2 ? KIT.geo.bench_lod1 : this.propGeos[k], kb && k === 2 ? KIT.mat : this.propMats[k], c) : null);
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
       for (const o of meshes) if (o) { o.count = 0; o.userData.sharedGeo = true; o.userData.smallCaster = true; o.castShadow = true; }
       for (const [x, z, k, a] of props) {
@@ -191,6 +194,7 @@ export class StreetProps {
         obs.push([x, z, R, k === 0 ? null : { type: 'prop', k, meshes: [o], i, x, z, y, a, alive: true, mass: [0, 15, 45, 60][k] }]);
       }
       for (const o of meshes) if (o) { o.computeBoundingSphere(); add(o); }
+      if (kb && meshes[2]) KIT.near?.register(meshes[2], 'bench');
     }
     return obs;
   }
@@ -212,7 +216,8 @@ export class StreetProps {
       const pole = new THREE.Mesh(this.poleGeo, this.poleMat); pole.scale.y = dir ? 1.2 : 1; pole.position.y = -0.05; pole.castShadow = true; inner.add(pole);
       com = 1.6;
     } else {
-      const mesh = new THREE.Mesh(this.propGeos[ref.k], this.propMats[ref.k]); mesh.quaternion.copy(q); mesh.castShadow = true; inner.add(mesh);
+      const kb = KIT.ready && ref.k === 2;
+      const mesh = new THREE.Mesh(kb ? KIT.geo.bench_lod0 : this.propGeos[ref.k], kb ? KIT.mat : this.propMats[ref.k]); mesh.quaternion.copy(q); mesh.castShadow = true; inner.add(mesh);
       com = [4, 0.5, 0.45, 0.35][ref.k];
     }
     inner.position.y = -com;
@@ -222,7 +227,7 @@ export class StreetProps {
   }
   hide(ref) {
     const z = new THREE.Matrix4().makeScale(0, 0, 0);
-    for (const o of ref.meshes) { o.setMatrixAt(ref.i, z); o.instanceMatrix.needsUpdate = true; }
+    for (const o of ref.meshes) { o.setMatrixAt(ref.i, z); o.instanceMatrix.needsUpdate = true; KIT.near?.kill(o, ref.i); }
     ref.alive = false;
   }
 }

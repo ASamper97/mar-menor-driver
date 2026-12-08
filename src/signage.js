@@ -4,6 +4,7 @@
 //   blanca genérica en los demás municipios;
 // - paneles azules de autovía con el número de salida, los destinos y las placas de carretera con su color.
 import * as THREE from 'three';
+import { KIT } from './kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G } from './sky.js';
 
@@ -316,7 +317,12 @@ export class Signage {
       if (colors) colors.forEach((c, i) => im.setColorAt(i, c));
       im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = true; im.userData.smallCaster = true; if (!attr) im.userData.sharedGeo = true; add(im);
     };
-    inst(this.tgeo.table, this.tmat, T_); inst(this.tgeo.chair, this.tmat, C_); inst(this.tgeo.canopy, this.cmat, P_, Pc); inst(this.tgeo.awning, this.amat, A_, Ac, Aw);
+    if (KIT.ready) { // fase 3: mesa y silla plegables de madera (Poly Haven, CC0), con detalle completo cerca de la cámara
+      const kinst = (kind, arr) => { if (!arr.length) return; const im = new THREE.InstancedMesh(KIT.geo[kind + '_lod1'], KIT.mat, arr.length);
+        arr.forEach((mm, i) => im.setMatrixAt(i, mm)); im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = true;
+        im.userData.smallCaster = true; im.userData.sharedGeo = true; add(im); KIT.near?.register(im, kind); };
+      kinst('table', T_); kinst('chair', C_);
+    } else { inst(this.tgeo.table, this.tmat, T_); inst(this.tgeo.chair, this.tmat, C_); } inst(this.tgeo.canopy, this.cmat, P_, Pc); inst(this.tgeo.awning, this.amat, A_, Ac, Aw);
   }
 
   // ------------------------------------------------------------ flechas de dirección (sobre los postes que detecta Mapillary)
