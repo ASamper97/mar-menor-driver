@@ -45,3 +45,7 @@ Generado por `tools/signage.py` a partir de OpenStreetMap (ODbL): nombres de cal
 
 - Antonio (Bold) — © The Antonio Project Authors, SIL Open Font License 1.1 (`vendor/fonts/OFL-antonio.txt`).
 - Overpass (Bold) — © The Overpass Project Authors, SIL Open Font License 1.1 (`vendor/fonts/OFL-overpass.txt`).
+
+## Modelo 3D del Mistral GT (`assets/models/concept-car.glb`)
+
+«Car Concept», de Eric Chadwick © 2024 Darmstadt Graphics Group GmbH, con licencia Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/). Procede de los modelos de ejemplo de Khronos (https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) y, a su vez, de un modelo de dominio público (CC0) de «Unity Fan». Cambios: soldado de vértices, simplificación al 50 % con bordes bloqueados y compresión Meshopt (gltf-transform). Los logotipos de Khronos no forman parte de la licencia.

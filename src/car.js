@@ -10,6 +10,7 @@ export const CARS = [
   { id: 'levante', name: 'Levante', desc: 'Deportivo de propulsión trasera: derrapa con estilo', color: '#1d4fa8', style: 'coupe', L: 4.45, W: 1.9, belt: 0.86, roof: 1.27, wb: 2.6, power: 1.55, top: 74, drive: 'rwd', mass: 1380 },
   { id: 'calblanque', name: 'Calblanque', desc: 'Todocamino para pistas y calas de tierra', color: '#4f6b3a', style: 'suv', L: 4.55, W: 1.9, belt: 1.15, roof: 1.72, wb: 2.7, power: 1.15, top: 56, drive: 'awd', mass: 1650 },
   { id: 'caldero', name: 'Caldero', desc: 'Furgoneta de reparto: lenta, pesada y muy útil', color: '#f1c232', style: 'van', L: 4.9, W: 1.95, belt: 1.15, roof: 2.0, wb: 3.0, power: 0.95, top: 46, drive: 'fwd', mass: 1850 },
+  { id: 'mistral', name: 'Mistral GT', desc: 'Prototipo eléctrico con interior completo (modelo 3D: Eric Chadwick, CC BY 4.0)', color: '#8e1020', style: 'coupe', gltf: 'assets/models/concept-car.glb', L: 4.36, W: 2.0, belt: 0.86, roof: 1.15, wb: 2.8, power: 1.7, top: 80, drive: 'rwd', mass: 1600 },
   { id: 'flamenco', name: 'Flamenco', desc: 'Descapotable rosa salinas para el paseo de La Manga', color: '#e77fa0', style: 'cabrio', L: 4.2, W: 1.8, belt: 0.88, roof: 1.25, wb: 2.5, power: 1.25, top: 64, drive: 'rwd', mass: 1200 },
 ];
 
@@ -235,7 +236,69 @@ export function buildCarMesh(spec, opts = {}) {
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(spec.W * 1.25, spec.L * 1.15), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.75 }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; sh.renderOrder = 2; g.add(sh);
   g.userData = { ...g.userData, wheels, head: hm, tail: tm, R, spec, shadow: sh };
+  // en calidad «baja» se queda el modelo procedural ligero
+  if (spec.gltf && !lite && window.__game?.qName !== 'baja') attachGltf(g, spec, color);
   return g;
+}
+
+// ---------------------------------------------------------------- modelo glTF (opcional)
+// Se dibuja primero el coche procedural; cuando llega el modelo, sustituye a la carrocería y sus ruedas se
+// montan en los mismos pivotes, así que la física, la suspensión y el giro no cambian. Si falla la carga,
+// se queda el procedural.
+const gltfCache = new Map();
+function loadGltf(url) {
+  if (!gltfCache.has(url)) gltfCache.set(url, Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')])
+    .then(([{ GLTFLoader }, { MeshoptDecoder }]) => new Promise((res, rej) => { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); l.load(url, res, undefined, rej); })));
+  return gltfCache.get(url);
+}
+function attachGltf(g, spec, color) {
+  loadGltf((window.__game?.d?.base || '') + spec.gltf).then(gl => {
+    if (g.userData.disposed) return;
+    const root = gl.scene.clone(true);
+    // los materiales se clonan para poder pintar cada coche de su color
+    root.traverse(o => { if (o.isMesh) o.material = o.material.clone(); });
+    const box = new THREE.Box3().setFromObject(root), sz = box.getSize(new THREE.Vector3());
+    const k = spec.L / sz.z;
+    root.scale.setScalar(k);
+    root.position.set(-(box.min.x + box.max.x) / 2 * k, -box.min.y * k, -(box.min.z + box.max.z) / 2 * k);
+    const holder = new THREE.Group(); holder.add(root); holder.updateMatrixWorld(true);
+    // ruedas: cada nodo Wheel* pasa al pivote procedural más cercano, conservando su orientación
+    const inv = new THREE.Matrix4().copy(holder.matrixWorld).invert();
+    const wheelNodes = []; root.traverse(o => { if (/^Wheel(Front|Rear)(L|R)$/.test(o.name)) wheelNodes.push(o); });
+    const tmpM = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+    let R = g.userData.R;
+    for (const wn of wheelNodes) {
+      tmpM.multiplyMatrices(inv, wn.matrixWorld); tmpM.decompose(p, q, sc);
+      const wb = new THREE.Box3().setFromObject(wn); R = (wb.max.y - wb.min.y) / 2 || R;
+      let best = null, bd = Infinity;
+      for (const w of g.userData.wheels) { const d = Math.sign(w.pivot.position.x) === Math.sign(p.x) && w.front === (p.z > 0) ? 0 : 1; if (d < bd) { bd = d; best = w; } }
+      if (!best) continue;
+      best.pivot.position.set(p.x, p.y, p.z);
+      for (const c of [...best.spin.children]) c.visible = false;
+      wn.parent.remove(wn); wn.position.set(0, 0, 0); wn.quaternion.copy(q); wn.scale.copy(sc); best.spin.add(wn);
+    }
+    g.userData.R = R;
+    // ocultar la carrocería procedural (no las ruedas ni la sombra)
+    const keep = new Set([g.userData.shadow, ...g.userData.wheels.map(w => w.pivot)]);
+    for (const c of g.children) if (!keep.has(c)) c.visible = false;
+    // materiales: pintura del color del coche, faros y pilotos controlables, todo proyecta sombra
+    const paint = new THREE.Color(color), dent = [];
+    let head = null, tail = null;
+    holder.traverse(o => {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true;
+      const m = o.material, n = (m.name || '').toLowerCase();
+      if (n.startsWith('paint 1')) { m.color.copy(paint); dent.push(o); }
+      else if (n.startsWith('paint 2')) { m.color.copy(paint).multiplyScalar(0.25); dent.push(o); }
+      if (n === 'headlight') { m.emissive = new THREE.Color(0xfff4e0); head = head || m; o.material = head; }
+      if (n === 'brakelight') { m.emissive = new THREE.Color(0xff1a10); tail = tail || m; o.material = tail; }
+    });
+    g.add(holder);
+    if (head) g.userData.head = head;
+    if (tail) g.userData.tail = tail;
+    g.userData.dentMeshes = dent; g.userData.gltf = holder;
+    window.__game?.applyReflections?.();
+  }).catch(e => console.warn('Modelo glTF no disponible, se usa el procedural:', e?.message || e));
 }
 
 let _blob;
@@ -282,6 +345,7 @@ export class Vehicle {
   }
   // abolladura: hunde la chapa alrededor del punto de choque (n apunta del obstáculo hacia el coche)
   dent(px, pz, nx, nz, s) {
+    if (this.mesh.userData.dentMeshes?.length) return this.dentGltf(px, pz, nx, nz, s);
     const body = this.mesh.userData.body; if (!body) return;
     const g = body.geometry, pos = g.attributes.position;
     if (!this._orig) this._orig = pos.array.slice();
@@ -307,6 +371,38 @@ export class Vehicle {
     if (s > 0.45 && Math.abs(lz) > this.spec.L * 0.35) { const m = lz > 0 ? this.mesh.userData.head : this.mesh.userData.tail; if (m) m.userData.broken = (m.userData.broken || 0) + 1; }
   }
   get speed() { return this.vel.length(); }
+  // abolladuras en un modelo glTF: el golpe se pasa al espacio local de cada pieza de chapa
+  dentGltf(px, pz, nx, nz, s) {
+    const car = this.mesh; car.updateMatrixWorld(true);
+    const hit = new THREE.Vector3(px, this.y + 0.65, pz), dir = new THREE.Vector3(-nx, 0, -nz);
+    const R = 0.55 + s * 0.5, depth = Math.min(0.18, 0.05 + s * 0.2);
+    for (const o of car.userData.dentMeshes) {
+      const inv = new THREE.Matrix4().copy(o.matrixWorld).invert();
+      const lp = hit.clone().applyMatrix4(inv), ld = dir.clone().transformDirection(inv);
+      const scale = new THREE.Vector3().setFromMatrixScale(o.matrixWorld).x || 1;
+      if (!o.geometry.attributes.position) continue;
+      if (!o.userData.orig) {
+        // el modelo viene cuantizado (enteros normalizados): se pasa a coma flotante para poder deformarlo
+        const gg = o.geometry.clone(), sp = gg.attributes.position, f = new Float32Array(sp.count * 3);
+        for (let i = 0; i < sp.count; i++) { f[i * 3] = sp.getX(i); f[i * 3 + 1] = sp.getY(i); f[i * 3 + 2] = sp.getZ(i); }
+        gg.setAttribute('position', new THREE.BufferAttribute(f, 3));
+        if (gg.attributes.normal) { const sn = gg.attributes.normal, fn = new Float32Array(sn.count * 3); for (let i = 0; i < sn.count; i++) { fn[i * 3] = sn.getX(i); fn[i * 3 + 1] = sn.getY(i); fn[i * 3 + 2] = sn.getZ(i); } gg.setAttribute('normal', new THREE.BufferAttribute(fn, 3)); }
+        o.geometry = gg; o.userData.orig = f.slice();
+      }
+      const A = o.geometry.attributes.position.array, O = o.userData.orig, Rl = R / scale, Dl = depth / scale, cap = 0.3 / scale;
+      let moved = false;
+      for (let i = 0; i < A.length; i += 3) {
+        const d = Math.hypot(A[i] - lp.x, A[i + 1] - lp.y, A[i + 2] - lp.z); if (d > Rl) continue;
+        const w = (1 - d / Rl) ** 2 * Dl;
+        let x = A[i] + ld.x * w, y = A[i + 1] + ld.y * w, z = A[i + 2] + ld.z * w;
+        const dd = Math.hypot(x - O[i], y - O[i + 1], z - O[i + 2]);
+        if (dd > cap) { const kk = cap / dd; x = O[i] + (x - O[i]) * kk; y = O[i + 1] + (y - O[i + 1]) * kk; z = O[i + 2] + (z - O[i + 2]) * kk; }
+        A[i] = x; A[i + 1] = y; A[i + 2] = z; moved = true;
+      }
+      if (moved) { o.geometry.attributes.position.needsUpdate = true; o.geometry.computeVertexNormals(); }
+    }
+  }
+
   get forward() { return new THREE.Vector2(Math.sin(this.heading), Math.cos(this.heading)); }
   get kmh() { return this.speed * 3.6; }
   place(x, z, heading) {
