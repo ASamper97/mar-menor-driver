@@ -159,11 +159,7 @@ export class World {
   buildWater() {
     const T = this.T;
     // R distancia a la costa, G Mar Menor, B muelle, A roca/canto (lo usan también el suelo y los muros de muelle)
-    const data = new Uint8Array(T.snx * T.snz * 4);
-    for (let i = 0; i < T.snx * T.snz; i++) {
-      const sh = T.shore[i];
-      data[i * 4] = T.sd[i] + 128; data[i * 4 + 1] = T.lagoon[i] * 255; data[i * 4 + 2] = sh === 1 ? 255 : 0; data[i * 4 + 3] = sh >= 2 ? 255 : 0;
-    }
+    const data = T.coast; // el mismo búfer que usa Terrain (data.js), sin copia
     const tex = new THREE.DataTexture(data, T.snx, T.snz, THREE.RGBAFormat, THREE.UnsignedByteType);
     tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
     G.uCoast.value = tex; G.uCoastO.value.set(T.ex0, T.ez0); G.uCoastS.value.set(T.snx * T.ss, T.snz * T.ss);

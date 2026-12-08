@@ -34,13 +34,16 @@ async function fetchBytes(url, onProgress) {
 
 function decodeFeatures(arr, counts) {
   // Cada entidad: primer punto absoluto (decímetros), el resto en diferencias.
-  const out = new Array(counts.length);
-  let i = 0;
+  // Todas las coordenadas de una categoría van en un único Float32Array y cada entidad es una vista
+  // (subarray) sobre él: ~180.000 búferes menos solo en edificios, con los mismos valores.
+  let tot = 0; for (let f = 0; f < counts.length; f++) tot += counts[f];
+  const all = new Float32Array(tot * 2), out = new Array(counts.length);
+  let i = 0, o = 0;
   for (let f = 0; f < counts.length; f++) {
-    const n = counts[f]; const pts = new Float32Array(n * 2);
+    const n = counts[f], s = o;
     let x = 0, z = 0;
-    for (let k = 0; k < n; k++) { x += arr[i++]; z += arr[i++]; pts[k * 2] = x / 10; pts[k * 2 + 1] = z / 10; }
-    out[f] = pts;
+    for (let k = 0; k < n; k++) { x += arr[i++]; z += arr[i++]; all[o++] = x / 10; all[o++] = z / 10; }
+    out[f] = all.subarray(s, o);
   }
   return out;
 }
@@ -84,12 +87,16 @@ function decodeTerrain(meta, E, C, S) {
   const em = meta.elevation, cm = meta.coast;
   const elev = new Int16Array(em.nx * em.nz);
   for (let i = 0; i < elev.length; i++) elev[i] = ((E.data[i * 4] << 8) | E.data[i * 4 + 1]) - 32768;
-  const sd = new Int8Array(cm.nx * cm.nz), lagoon = new Uint8Array(cm.nx * cm.nz);
-  for (let i = 0; i < sd.length; i++) { sd[i] = C.data[i * 4] - 128; lagoon[i] = C.data[i * 4 + 1] > 127 ? 1 : 0; }
-  // tipo de orilla (data/shore.png): 0 arena, 1 muelle, 2 roca, 3 canto rodado
-  const shore = new Uint8Array(cm.nx * cm.nz);
-  if (S && S.w === cm.nx && S.h === cm.nz) for (let i = 0; i < shore.length; i++) shore[i] = S.data[i * 4];
-  return { enx: em.nx, enz: em.nz, ex0: em.x0, ez0: em.z0, es: em.step, snx: cm.nx, snz: cm.nz, ss: cm.step, sq: cm.scale, elev, sd, lagoon, shore };
+  // Costa en un solo búfer RGBA, el mismo que sube a la GPU como textura (antes: tres arrays más una copia de 40 MB):
+  // R distancia con signo + 128, G Mar Menor (255), B muelle (255), A roca o canto rodado (255).
+  // Tipo de orilla (data/shore.png): 0 arena, 1 muelle, 2 roca, 3 canto rodado.
+  const nc = cm.nx * cm.nz, coast = new Uint8Array(nc * 4), hasS = S && S.w === cm.nx && S.h === cm.nz;
+  for (let i = 0; i < nc; i++) {
+    const sh = hasS ? S.data[i * 4] : 0;
+    coast[i * 4] = C.data[i * 4]; coast[i * 4 + 1] = C.data[i * 4 + 1] > 127 ? 255 : 0;
+    coast[i * 4 + 2] = sh === 1 ? 255 : 0; coast[i * 4 + 3] = sh >= 2 ? 255 : 0;
+  }
+  return { enx: em.nx, enz: em.nz, ex0: em.x0, ez0: em.z0, es: em.step, snx: cm.nx, snz: cm.nz, ss: cm.step, sq: cm.scale, elev, coast };
 }
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -108,22 +115,24 @@ export class Terrain {
   sdAt(x, z) {
     const fx = (x - this.ex0) / this.ss - 0.5, fz = (z - this.ez0) / this.ss - 0.5;
     if (fx < 0 || fz < 0 || fx >= this.snx - 1 || fz >= this.snz - 1) return -63.5;
-    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, s = this.sd, n = this.snx;
-    const a = s[j * n + i], b2 = s[j * n + i + 1], c = s[(j + 1) * n + i], d = s[(j + 1) * n + i + 1];
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, s = this.coast, n = this.snx, o = (j * n + i) * 4, o2 = o + n * 4;
+    const a = s[o] - 128, b2 = s[o + 4] - 128, c = s[o2] - 128, d = s[o2 + 4] - 128;
     return ((a * (1 - u) + b2 * u) * (1 - v) + (c * (1 - u) + d * u) * v) * this.sq;
   }
   lagoonAt(x, z) {
     const i = Math.floor((x - this.ex0) / this.ss), j = Math.floor((z - this.ez0) / this.ss);
     if (i < 0 || j < 0 || i >= this.snx || j >= this.snz) return 0;
-    return this.lagoon[j * this.snx + i];
+    return this.coast[(j * this.snx + i) * 4 + 1] ? 1 : 0;
   }
   // peso de muelle (q) y de roca (r) junto a la costa, interpolado entre celdas de 10 m
   shoreAt(x, z, out = this._sw || (this._sw = { q: 0, r: 0 })) {
     const fx = (x - this.ex0) / this.ss - 0.5, fz = (z - this.ez0) / this.ss - 0.5;
     out.q = out.r = 0;
     if (fx < 0 || fz < 0 || fx >= this.snx - 1 || fz >= this.snz - 1) return out;
-    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, s = this.shore, n = this.snx;
-    const c0 = s[j * n + i], c1 = s[j * n + i + 1], c2 = s[(j + 1) * n + i], c3 = s[(j + 1) * n + i + 1];
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, s = this.coast, n = this.snx, o = (j * n + i) * 4, o2 = o + n * 4;
+    // 1 muelle, 2 roca o canto rodado (canales B y A del búfer de costa)
+    const cl = (k) => s[k + 2] ? 1 : s[k + 3] ? 2 : 0;
+    const c0 = cl(o), c1 = cl(o + 4), c2 = cl(o2), c3 = cl(o2 + 4);
     if (!(c0 | c1 | c2 | c3)) return out;
     const add = (c, w) => { if (c === 1) out.q += w; else if (c >= 2) out.r += w; };
     add(c0, (1 - u) * (1 - v)); add(c1, u * (1 - v)); add(c2, (1 - u) * v); add(c3, u * v);
@@ -166,7 +175,7 @@ function buildWorld(W, T) {
   const buckets = () => Array.from({ length: nx * nz }, () => []);
 
   // calles
-  const R = W.roads;
+  let R = W.roads;
   const rpts = decodeFeatures(R.p, R.n);
   const roads = rpts.map((p, i) => ({
     i, p, kind: W.roadKinds[R.kind[i]], name: W.names[R.name[i]], lanes: R.lanes[i],
@@ -179,7 +188,7 @@ function buildWorld(W, T) {
   for (const r of roads) addByBox(roadsBy, r, r.bbox, 12);
 
   // edificios
-  const B = W.buildings;
+  let B = W.buildings;
   const bpts = decodeFeatures(B.p, B.n);
   const buildings = bpts.map((p, i) => ({
     i, p, kind: W.buildingKinds[B.kind[i]], h: B.h[i] / 10, roof: B.roof[i], color: W.names[B.col[i]],
@@ -210,7 +219,7 @@ function buildWorld(W, T) {
   }
 
   // zonas
-  const A = W.areas;
+  let A = W.areas;
   const apts = decodeFeatures(A.p, A.n);
   const areas = [];
   for (let i = 0; i < apts.length; i++) {
@@ -241,10 +250,14 @@ function buildWorld(W, T) {
   const places = W.places.map(([x, z, name, kind]) => ({ x, z, name, kind }));
   const pois = W.pois.map(([x, z, name, kind]) => ({ x, z, name, kind }));
 
+  // los arrays en bruto ya están decodificados: solo se conservan los diccionarios y datos pequeños
+  const walls = (W.walls || []).map(w => ({ p: decodeFeatures(w.p, [w.n])[0], h: w.h }));
+  for (const k of ['roads', 'buildings', 'areas', 'trees', 'lamps', 'rails', 'walls', 'mly']) W[k] = null;
+  R = B = A = null; // las funciones devueltas comparten este ámbito: sin esto seguirían reteniendo los arrays en bruto
   return {
     raw: W, terrain, X0, Z0, X1, Z1, nx, nz, key, chunkOf,
     roads, roadsBy, buildings, buildingsBy, colGrid, COL, cnx, areas, areasBy, treesBy, lampsBy, signsBy, propsBy, rails,
-    signals: W.signals, walls: (W.walls || []).map(w => ({ p: decodeFeatures(w.p, [w.n])[0], h: w.h })), lights: W.lights || [], crossings: W.crossings || [], windmills: W.windmills, lighthouses: W.lighthouses, places, pois, peaks: W.peaks,
+    signals: W.signals, walls, lights: W.lights || [], crossings: W.crossings || [], windmills: W.windmills, lighthouses: W.lighthouses, places, pois, peaks: W.peaks,
     origin: W.origin, ortho: W.ortho || null,
     buildingsNear(x, z) { return colGrid.get(Math.floor((z - Z0) / COL) * cnx + Math.floor((x - X0) / COL)) || []; },
     roadsNear(x, z) { const [i, j] = chunkOf(x, z); return (i >= 0 && j >= 0 && i < nx && j < nz) ? roadsBy[key(i, j)] : []; },
