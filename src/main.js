@@ -53,7 +53,7 @@ const $ = (id) => document.getElementById(id);
 const QUALITY = {
   baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, ao: 0, reflect: 0, farBuildings: false, wrefl: 0 },
   media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, parkDist: 280, ao: 0.5, reflect: 128, farBuildings: true, wrefl: 0.35, wreflEvery: 1 },
-  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 520, mid: 1200, far: 2050, texNear: 640, traffic: 55, people: 90, parkDist: 140, ao: 0.5, reflect: 0, shadowR: 75, roofDist: 160, farBuildings: true, wrefl: 0.25, wreflEvery: 2 },
+  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 520, mid: 1200, far: 2050, texNear: 640, traffic: 55, people: 90, parkDist: 140, ao: 0.33, reflect: 0, shadowR: 75, roofDist: 160, farBuildings: true, wrefl: 0.25, wreflEvery: 2, pxBudget: 1.45e6 },
   alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, parkDist: 450, ao: 0.75, reflect: 256, farBuildings: true, wrefl: 0.5, wreflEvery: 1 },
 };
 
@@ -190,9 +190,13 @@ class Game {
   }
   resize() {
     this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dyn);
+    // gráficas integradas: además del factor dinámico, un tope de píxeles dibujados (la Iris Xe va limitada
+    // por relleno: a 1920×945 da 24 fps y a ~1,45 Mpx unos 30, medido en el puerto de Cabo de Palos)
+    let pr = Math.min(devicePixelRatio, this.q.pr) * this.dyn;
+    if (this.q.pxBudget) pr = Math.min(pr, Math.sqrt(this.q.pxBudget / (innerWidth * innerHeight)));
+    this.renderer.setPixelRatio(pr);
     this.renderer.setSize(innerWidth, innerHeight);
-    this.composer?.setSize(innerWidth, innerHeight); this.composer?.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dyn);
+    this.composer?.setSize(innerWidth, innerHeight); this.composer?.setPixelRatio(pr);
     if (this.aa?.fxaa) { const sz = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.aa.uniforms.resolution.value.set(1 / sz.x, 1 / sz.y); }
     if (this.hud?.bigOpen) this.hud.drawBig();
     if (this.wrefl) { const sz = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.wrefl.setSize(sz.x, sz.y); }
@@ -496,8 +500,9 @@ class Game {
     if (this.fpsAcc > 2) {
       const fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0;
       const old = this.dyn;
-      if (fps < 30 && this.dyn > 0.7) this.dyn = Math.max(0.7, this.dyn - 0.1);
-      else if (fps > 50 && this.dyn < 1) this.dyn = Math.min(1, this.dyn + 0.05);
+      // pasos pequeños y suelo en 0,8 para que la imagen no se emborrone; vuelve a subir con margen
+      if (fps < 28 && this.dyn > 0.8) this.dyn = Math.max(0.8, this.dyn - 0.05);
+      else if (fps > 40 && this.dyn < 1) this.dyn = Math.min(1, this.dyn + 0.05);
       if (old !== this.dyn) this.resize();
       $('fps').textContent = `${Math.round(fps)} fps`;
     }
