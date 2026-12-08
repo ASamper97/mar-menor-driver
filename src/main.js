@@ -78,7 +78,7 @@ const $ = (id) => document.getElementById(id);
 const QUALITY = {
   baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, ao: 0, reflect: 0, farBuildings: false, wrefl: 0 },
   media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, parkDist: 280, ao: 0.5, reflect: 128, farBuildings: true, wrefl: 0.35, wreflEvery: 1 },
-  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 520, mid: 1200, far: 2050, texNear: 640, traffic: 55, people: 90, parkDist: 140, ao: 0.33, reflect: 0, shadowR: 75, roofDist: 160, farBuildings: true, wrefl: 0.25, wreflEvery: 2, pxBudget: 1.45e6 },
+  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 520, mid: 1200, far: 2050, texNear: 640, traffic: 55, people: 90, parkDist: 140, ao: 0.33, reflect: 0, shadowR: 75, roofDist: 160, farBuildings: true, wrefl: 0.25, wreflEvery: 2, shadowEvery: 2, pxBudget: 1.45e6 },
   alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, parkDist: 450, ao: 0.75, reflect: 256, farBuildings: true, wrefl: 0.5, wreflEvery: 1 },
 };
 
@@ -503,11 +503,18 @@ class Game {
     if (this.state === 'play') this.audio.update(p, { coast: Math.max(0, 1 - Math.abs(sd) / 120) * (env.night > 0.5 ? 0.8 : 1), rain: G.uRain.value, siren: this.sirenLevel });
     this.renderer.info.reset();
     this.updateReflections();
+    let reflDid = false;
     if (this.wrefl) {
       // solo cerca del agua y no desde muy alto
       const cp = this.camera.position, sd = this.d.terrain.sdAt(cp.x, cp.z);
       const want = (sd < 220 && cp.y < 140) ? 1 : 0;
-      this.world.water.visible = false; this.wrefl.update(this.scene, this.camera, want, this.q.wreflEvery); this.world.water.visible = true;
+      this.world.water.visible = false; reflDid = this.wrefl.update(this.scene, this.camera, want, this.q.wreflEvery); this.world.water.visible = true;
+    }
+    // «equilibrada»: el mapa de sombras (~4,2 ms de GPU en la Iris Xe) se rehace en fotogramas alternos, y nunca en el mismo
+    // fotograma que el reflejo del agua, para que los dos costes no coincidan
+    if (this.q.shadowEvery > 1) {
+      this._sf = (this._sf || 0) + 1;
+      this.renderer.shadowMap.autoUpdate = this.wrefl && this.wrefl.on.value >= 0.02 ? !reflDid : this._sf % this.q.shadowEvery === 0;
     }
     this.composer.render();
     if (this.photoShot) {

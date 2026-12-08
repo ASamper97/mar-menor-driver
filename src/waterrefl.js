@@ -23,10 +23,10 @@ export class WaterReflection {
   // want: 0..1 (se apaga lejos del agua o en las alturas); every: cada cuántos fotogramas se redibuja
   update(scene, camera, want, every = 2) {
     this.on.value += (want - this.on.value) * 0.15;
-    if (this.on.value < 0.02 || (this.frame++ % every)) return;
+    if (this.on.value < 0.02 || (this.frame++ % every)) return false;
     const cam = this.cam, N = this.normal;
     const cp = this._v.setFromMatrixPosition(camera.matrixWorld);
-    if (cp.y <= 0.05) return;
+    if (cp.y <= 0.05) return false;
     // posición y punto de mira reflejados en el plano y = 0
     this._rot.extractRotation(camera.matrixWorld);
     const look = this._l.set(0, 0, -1).applyMatrix4(this._rot).add(cp);
@@ -51,5 +51,6 @@ export class WaterReflection {
     r.setRenderTarget(this.rt); r.setClearColor(0x000000, 0); r.clear();
     r.render(scene, cam);
     r.setRenderTarget(prev); r.setClearColor(this._cc, alpha); r.shadowMap.autoUpdate = sh;
+    return true;
   }
 }
