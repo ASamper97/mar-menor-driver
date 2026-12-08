@@ -8,8 +8,11 @@ export const REFL_LAYER = 2;
 export class WaterReflection {
   constructor(renderer, scale = 0.25) {
     this.r = renderer; this.scale = scale;
-    this.rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, depthBuffer: true });
-    this.rt.texture.generateMipmaps = false;
+    // dos destinos alternos: se dibuja en uno mientras el agua aún puede estar leyendo el otro (con uno solo,
+    // Direct3D esperaba a que la GPU terminase el fotograma anterior: ~5–8 ms de CPU parada en la Iris Xe)
+    this.rts = [0, 1].map(() => { const t = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, depthBuffer: true }); t.texture.generateMipmaps = false; return t; });
+    this.rt = this.rts[0]; this.ri = 0;
+    this.texU = { value: this.rt.texture };
     this.cam = new THREE.PerspectiveCamera(); this.cam.layers.set(REFL_LAYER);
     this.texMat = new THREE.Matrix4();
     this.on = { value: 0 };
@@ -18,7 +21,7 @@ export class WaterReflection {
     this._plane = new THREE.Plane(); this._clip = new THREE.Vector4(); this._q = new THREE.Vector4(); this._cc = new THREE.Color();
     this.normal = new THREE.Vector3(0, 1, 0);
   }
-  setSize(w, h) { this.rt.setSize(Math.max(64, Math.round(w * this.scale)), Math.max(32, Math.round(h * this.scale))); }
+  setSize(w, h) { for (const t of this.rts) t.setSize(Math.max(64, Math.round(w * this.scale)), Math.max(32, Math.round(h * this.scale))); }
 
   // want: 0..1 (se apaga lejos del agua o en las alturas); every: cada cuántos fotogramas se redibuja
   update(scene, camera, want, every = 2) {
@@ -48,8 +51,10 @@ export class WaterReflection {
     const r = this.r, prev = r.getRenderTarget(), sh = r.shadowMap.autoUpdate, alpha = r.getClearAlpha();
     r.getClearColor(this._cc);
     r.shadowMap.autoUpdate = false;
+    this.ri = 1 - this.ri; this.rt = this.rts[this.ri];
     r.setRenderTarget(this.rt); r.setClearColor(0x000000, 0); r.clear();
     r.render(scene, cam);
+    this.texU.value = this.rt.texture;
     r.setRenderTarget(prev); r.setClearColor(this._cc, alpha); r.shadowMap.autoUpdate = sh;
     return true;
   }

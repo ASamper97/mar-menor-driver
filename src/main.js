@@ -150,7 +150,7 @@ class Game {
     this.setupReflections();
     if (this.q.wrefl) {
       this.wrefl = new WaterReflection(this.renderer, this.q.wrefl);
-      const wm = this.world.waterMat.uniforms; wm.uRefl.value = this.wrefl.rt.texture; wm.uReflMat.value = this.wrefl.texMat; wm.uReflOn = this.wrefl.on;
+      const wm = this.world.waterMat.uniforms; wm.uRefl.value = this.wrefl.rt.texture; this.wrefl.texU = wm.uRefl; wm.uReflMat.value = this.wrefl.texMat; wm.uReflOn = this.wrefl.on;
     }
     this.setCar(CARS.find(c => c.id === this.settings.car) || CARS[0]);
     // posición de partida para el menú: La Manga al atardecer
