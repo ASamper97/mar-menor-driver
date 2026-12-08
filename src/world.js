@@ -14,6 +14,7 @@ import { Signage } from './signage.js';
 import { Quays } from './harbour.js';
 import { Marina } from './marina.js';
 import { FacadeKit } from './facades.js';
+import { Scatter } from './scatter.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const URBAN = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified', 'primary_link', 'secondary_link', 'tertiary_link']);
@@ -53,6 +54,7 @@ export class World {
     this.quays = new Quays(data.quays, data, CHUNK, data.slipways);
     this.marina = new Marina(data, data.terrain, data.quays, CHUNK);
     this.facades = new FacadeKit(scene, data.terrain, data.raw.buildingKinds, quality);
+    this.scatter = new Scatter(scene, data, quality);
     this.parked = new ParkedCars();
     this.lampMetal = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.6 });
     this.lampHead = new THREE.MeshStandardMaterial({ color: 0xdedede, emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.4 });
@@ -319,6 +321,7 @@ export class World {
       this.pending += withTasks.reduce((a, c) => a + c.tasks.length, 0);
     }
     this.facades.update(camPos, this.chunks.values());
+    this.scatter.update(camPos, this.chunks.values());
     // el agua y el terreno lejano siguen a la cámara
     this.water.position.set(Math.round(camPos.x / 100) * 100, 0, Math.round(camPos.z / 100) * 100);
     // animaciones de elementos singulares
@@ -369,6 +372,7 @@ export class World {
   disposeChunk(c, keep) {
     c.disposed = true; c.tasks = null;
     if (c.kit) { c.kit = null; this.facades.dirty = true; }
+    if (c.scatter) { c.scatter = null; this.scatter.dirty = true; }
     for (const o of c.objs) {
       if (keep && keep.shared?.includes(o)) continue;
       this.scene.remove(o); o.userData.onDispose?.();
@@ -415,6 +419,11 @@ export class World {
       });
       const hAt = (x, z) => this.T.heightAt(x, z) + (c.swGrid && onSidewalk(c.swGrid, x, z) ? CURB : 0);
       T.push(() => this.vegetation(k, add));
+      T.push(() => {
+        const job = this.scatter.job(k, x0, z0, CHUNK, c);
+        const step = () => { if (c.disposed) return; const r = job.step(3); if (r === undefined) c.tasks.unshift(step); else c.scatter = r; };
+        step();
+      });
       T.push(() => this.lamps(k, add));
       T.push(() => { c.knock = this.street.build(this.d.signsBy[k], this.d.propsBy[k], { heightAt: hAt }, add); });
       T.push(() => { const pk = this.parked.build(d, k, x0, z0, CHUNK, hAt, add); c.parkedObs = pk.obs; c.parkedMeshes = pk.meshes; c._roofVis = undefined; });
@@ -497,8 +506,25 @@ export class World {
     m.fillStyle = '#000'; m.fillRect(x0, z0, CHUNK, CHUNK);
     // zonas
     const areas = [...d.areasBy[k]].sort((p, q) => AREA_ORDER.indexOf(p.cls) - AREA_ORDER.indexOf(q.cls));
+    // aparcamientos de tierra: casi ninguno lleva surface= en OSM, así que se mira el color de la ortofoto
+    // dentro del polígono (gris → asfalto; ocre → tierra, que se deja tal cual con su detalle de suelo)
+    let oimg = null;
+    const dirtPark = (ar) => {
+      if (!hasOrtho) return false;
+      if (!oimg) oimg = a.getImageData(0, 0, res, res).data;
+      let r = 0, g = 0, b = 0, n = 0; const [bx0, bz0, bx1, bz1] = ar.bbox;
+      for (let t = 0; t < 400 && n < 120; t++) {
+        const x = bx0 + rnd() * (bx1 - bx0), z = bz0 + rnd() * (bz1 - bz0);
+        if (x < x0 || z < z0 || x >= x0 + CHUNK || z >= z0 + CHUNK || !pointInPoly(x, z, ar.p)) continue;
+        const o = (Math.floor((z - z0) * sc) * res + Math.floor((x - x0) * sc)) * 4; r += oimg[o]; g += oimg[o + 1]; b += oimg[o + 2]; n++;
+      }
+      if (n < 8) return false;
+      r /= n; g /= n; b /= n;
+      return r - b > 16 && r > 85;
+    };
     for (const ar of areas) {
       const fill = AREA_FILL[ar.cls]; if (!fill) continue;
+      if (ar.cls === 'parking' && (ar._dirt ?? (ar._dirt = dirtPark(ar)))) continue;
       // con ortofoto solo se repintan las superficies pavimentadas de geometría conocida (nítidas de cerca)
       if (!hasOrtho || ar.cls === 'pier' || ar.cls === 'plaza' || ar.cls === 'parking' || ar.cls === 'pitch') {
         a.beginPath(); pathPoly(a, ar.p); for (const h of ar.holes) pathPoly(a, h);

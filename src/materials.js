@@ -26,7 +26,11 @@ export function groundMaterial(map, maskMap) {
       float gAsph; float gWetMix;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       vec3 mk = texture2D(uMask, vMapUv).rgb;
-      gAsph = mk.r;
+      // borde del asfalto irregular (desconchado) y arcén de grava y polvo donde la calzada da a la tierra
+      float aEdgeN = vnoise(vWPos.xz*1.7)*0.65 + hsh(floor(vWPos.xz*5.0))*0.35;
+      float swM = smoothstep(0.3,0.42,mk.b)*(1.0-smoothstep(0.6,0.72,mk.b));
+      gAsph = mix(smoothstep(0.32, 0.68, mk.r + (aEdgeN - 0.5)*0.55), mk.r, swM);
+      float shoulder = smoothstep(0.02, 0.35, mk.r) * (1.0 - gAsph) * (1.0 - swM);
       float dn = fbm3(vWPos.xz*0.9);
       float dn2 = vnoise(vWPos.xz*7.0);
       diffuseColor.rgb *= 0.86 + dn*0.22 + (dn2-0.5)*0.08*(1.0-gAsph*0.5);
@@ -55,6 +59,11 @@ export function groundMaterial(map, maskMap) {
         // marcas de frenada y de neumáticos
         float skid = smoothstep(0.78, 0.9, vnoise(vec2(ap.x*0.15, ap.y*0.15) + 11.0)) * smoothstep(0.45, 0.55, abs(fract(dot(ap, vec2(0.7071)) * 0.55) - 0.5)*2.0);
         diffuseColor.rgb *= 1.0 - skid*0.18*gAsph;
+      }
+      if (shoulder > 0.01) {
+        vec2 gq = vWPos.xz * 9.0;
+        vec3 grav = vec3(0.6, 0.56, 0.49) * (0.8 + 0.4*hsh(floor(gq))) * (0.9 + 0.2*vnoise(vWPos.xz*0.8));
+        diffuseColor.rgb = mix(diffuseColor.rgb, grav, shoulder*0.85);
       }
       // acera: baldosa de 40 cm con juntas (se desvanece a distancia)
       float side = smoothstep(0.3,0.42,mk.b)*(1.0-smoothstep(0.6,0.72,mk.b))*(1.0-gAsph);
@@ -122,7 +131,7 @@ export function groundMaterial(map, maskMap) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += vec3(1.0,0.66,0.34)*mk.g*mk.g*uNight*1.5;`);
   };
-  m.customProgramCacheKey = () => 'ground5';
+  m.customProgramCacheKey = () => 'ground6';
   return m;
 }
 
