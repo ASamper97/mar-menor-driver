@@ -279,6 +279,7 @@ export function waterMaterial(sdTex, terrain) {
     fog: true, transparent: true, depthWrite: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uSd: { value: sdTex }, uOrigin: { value: new THREE.Vector2(terrain.ex0, terrain.ez0) },
+      uRefl: { value: null }, uReflMat: { value: new THREE.Matrix4() }, uReflOn: { value: 0 },
       uSize: { value: new THREE.Vector2(terrain.snx * terrain.ss, terrain.snz * terrain.ss) },
     }]),
     vertexShader: `
@@ -289,7 +290,7 @@ export function waterMaterial(sdTex, terrain) {
       }`,
     fragmentShader: `
       #include <fog_pars_fragment>
-      uniform sampler2D uSd; uniform vec2 uOrigin, uSize;
+      uniform sampler2D uSd, uRefl; uniform vec2 uOrigin, uSize; uniform mat4 uReflMat; uniform float uReflOn;
       uniform float uTime, uNight, uRain; uniform vec3 uSunDir, uSunColor, uZenith, uHorizon, uCamPos;
       varying vec3 vW;
       ${NOISE}
@@ -328,9 +329,18 @@ export function waterMaterial(sdTex, terrain) {
         sky += uSunColor * pow(max(dot(R, uSunDir),0.), 12.0) * 0.25 * (1.0-uNight);
         // reflejo aproximado de la orilla: cerca de muelles y roca, lo que se refleja a ras de horizonte son
         // fachadas y peñas, no cielo (evita el aspecto de piscina en las dársenas)
-        float shoreRef = max(quay, rocky*0.6) * (1.0 - smoothstep(0.02, 0.3, ry)) * smoothstep(-60.0, -15.0, -abs(sd));
+        float shoreRef = (1.0 - uReflOn) * max(quay, rocky*0.6) * (1.0 - smoothstep(0.02, 0.3, ry)) * smoothstep(-60.0, -15.0, -abs(sd));
         sky = mix(sky, mix(uHorizon, vec3(0.3,0.29,0.26), 0.7) * 0.45, shoreRef*0.9);
         fres = min(fres, mix(1.0, 0.6, quay));
+        // reflejo real (cámara espejo a baja resolución), deformado por las olas
+        if (uReflOn > 0.01) {
+          vec4 rc = uReflMat * vec4(vW.x, 0.0, vW.z, 1.0);
+          vec2 ruv = rc.xy / rc.w + N.xz * 0.05 * (1.0 - smoothstep(200.0, 900.0, dist));
+          vec4 rf = texture2D(uRefl, clamp(ruv, vec2(0.002), vec2(0.998)));
+          float inside = step(0.0, ruv.x) * step(ruv.x, 1.0) * step(0.0, ruv.y) * step(ruv.y, 1.0);
+          sky = mix(sky, rf.rgb + uSunColor * pow(max(dot(R, uSunDir),0.), 12.0) * 0.15 * (1.0-uNight), uReflOn * inside * rf.a);
+          fres = mix(fres, max(fres, 0.2), uReflOn * quay);
+        }
         vec3 deepMed = vec3(0.02,0.16,0.27), deepLag = vec3(0.05,0.30,0.32);
         vec3 shallow = mix(vec3(0.16,0.55,0.55), vec3(0.28,0.7,0.62), lagoon);
         vec3 sand = vec3(0.55,0.62,0.5);

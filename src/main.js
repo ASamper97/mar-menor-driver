@@ -47,13 +47,14 @@ import { Audio } from './audio.js';
 import { HUD } from './hud.js';
 import { missionCatalog, MissionRunner } from './missions.js';
 import { loadSignFonts } from './signage.js';
+import { WaterReflection, REFL_LAYER } from './waterrefl.js';
 
 const $ = (id) => document.getElementById(id);
 const QUALITY = {
-  baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, ao: 0, reflect: 0, farBuildings: false },
-  media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, parkDist: 280, ao: 0.5, reflect: 128, farBuildings: true },
-  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 520, mid: 1200, far: 2050, texNear: 640, traffic: 55, people: 90, parkDist: 140, ao: 0.5, reflect: 0, shadowR: 75, roofDist: 160, farBuildings: true },
-  alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, parkDist: 450, ao: 0.75, reflect: 256, farBuildings: true },
+  baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, ao: 0, reflect: 0, farBuildings: false, wrefl: 0 },
+  media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, parkDist: 280, ao: 0.5, reflect: 128, farBuildings: true, wrefl: 0.35, wreflEvery: 1 },
+  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 520, mid: 1200, far: 2050, texNear: 640, traffic: 55, people: 90, parkDist: 140, ao: 0.5, reflect: 0, shadowR: 75, roofDist: 160, farBuildings: true, wrefl: 0.25, wreflEvery: 2 },
+  alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, parkDist: 450, ao: 0.75, reflect: 256, farBuildings: true, wrefl: 0.5, wreflEvery: 1 },
 };
 
 class Game {
@@ -87,7 +88,7 @@ class Game {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.3, 26000);
     this.sky = new SkySystem(r, this.scene);
-    for (const o of [this.sky.sky, this.sky.haze, this.sky.clouds]) o.layers.enable(1); // visibles en los reflejos del coche
+    for (const o of [this.sky.sky, this.sky.haze, this.sky.clouds]) { o.layers.enable(1); o.layers.enable(REFL_LAYER); } // visibles en los reflejos del coche y del agua
     this.sky.sun.shadow.mapSize.set(this.q.shadows || 512, this.q.shadows || 512);
     { const R = this.q.shadowR || 110, sc = this.sky.sun.shadow.camera; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.updateProjectionMatrix(); }
     this.sky.sun.castShadow = this.q.shadows > 0;
@@ -122,6 +123,10 @@ class Game {
     this.missions = new MissionRunner(this);
     this.catalog = missionCatalog(this.d);
     this.setupReflections();
+    if (this.q.wrefl) {
+      this.wrefl = new WaterReflection(this.renderer, this.q.wrefl);
+      const wm = this.world.waterMat.uniforms; wm.uRefl.value = this.wrefl.rt.texture; wm.uReflMat.value = this.wrefl.texMat; wm.uReflOn = this.wrefl.on;
+    }
     this.setCar(CARS.find(c => c.id === this.settings.car) || CARS[0]);
     // posición de partida para el menú: La Manga al atardecer
     const start = this.startPoints()[1];
@@ -190,6 +195,7 @@ class Game {
     this.composer?.setSize(innerWidth, innerHeight); this.composer?.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dyn);
     if (this.aa?.fxaa) { const sz = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.aa.uniforms.resolution.value.set(1 / sz.x, 1 / sz.y); }
     if (this.hud?.bigOpen) this.hud.drawBig();
+    if (this.wrefl) { const sz = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.wrefl.setSize(sz.x, sz.y); }
   }
 
   setCar(spec) {
@@ -424,6 +430,12 @@ class Game {
     if (this.state === 'play') this.audio.update(p, { coast: Math.max(0, 1 - Math.abs(sd) / 120) * (env.night > 0.5 ? 0.8 : 1), rain: G.uRain.value, siren: this.sirenLevel });
     this.renderer.info.reset();
     this.updateReflections();
+    if (this.wrefl) {
+      // solo cerca del agua y no desde muy alto
+      const cp = this.camera.position, sd = this.d.terrain.sdAt(cp.x, cp.z);
+      const want = (sd < 220 && cp.y < 140) ? 1 : 0;
+      this.world.water.visible = false; this.wrefl.update(this.scene, this.camera, want, this.q.wreflEvery); this.world.water.visible = true;
+    }
     this.composer.render();
     // resolución dinámica
     this.fpsAcc += dt; this.fpsN++;
