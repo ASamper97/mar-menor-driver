@@ -313,7 +313,7 @@ export class World {
     const withTasks = [...this.chunks.values()].filter(c => c.tasks && c.tasks.length && !c.disposed);
     if (withTasks.length) {
       withTasks.sort((a, b) => Math.hypot(a.x0 + CHUNK / 2 - camPos.x, a.z0 + CHUNK / 2 - camPos.z) - Math.hypot(b.x0 + CHUNK / 2 - camPos.x, b.z0 + CHUNK / 2 - camPos.z));
-      let ran = 0;
+      let ran = built > 0 ? 1 : 0; // si ya se ha construido un trozo en este fotograma, las tareas respetan el presupuesto
       for (const c of withTasks) {
         while (c.tasks.length && (ran === 0 || performance.now() - t0 < budgetMs)) { c.tasks.shift()(); ran++; }
         if (performance.now() - t0 >= budgetMs) break;
@@ -443,7 +443,7 @@ export class World {
     if (lod === 0) {
       // el detalle de cerca se construye por partes en fotogramas siguientes (evita tirones al conducir)
       const T = [];
-      T.push(() => { const mg = this.markingsGeo(x0, z0, k); if (mg) add(new THREE.Mesh(mg, this.markMat)).receiveShadow = true; });
+      { const job = this.markingsGen(x0, z0, k); const step = () => { if (c.disposed) return; const t0 = performance.now(); let r; while (!(r = job.next()).done) if (performance.now() - t0 > 3) { c.tasks.unshift(step); return; } if (r.value) add(new THREE.Mesh(r.value, this.markMat)).receiveShadow = true; }; T.push(step); }
       T.push(() => {
         const sw = d.sidewalks ? buildSidewalks(d.sidewalks[`${i},${j}`], this.T, x0, z0, CHUNK) : null;
         if (sw) { add(new THREE.Mesh(sw.mesh, sidewalkMaterials().top)).receiveShadow = true; c.swGrid = sw.grid; }
@@ -834,7 +834,8 @@ export class World {
   }
 
   // ---------------------------------------------------------------- marcas viales
-  markingsGeo(x0, z0, k) {
+  markingsGeo(x0, z0, k) { const it = this.markingsGen(x0, z0, k); let r; while (!(r = it.next()).done); return r.value; }
+  *markingsGen(x0, z0, k) {
     const d = this.d, P = [], C = [], I = [], NN = [];
     const white = [0.92, 0.92, 0.9], yellow = [0.95, 0.75, 0.2];
     const inChunk = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
@@ -868,7 +869,9 @@ export class World {
         acc += L;
       }
     };
+    let yc = 0;
     for (const r of d.roadsBy[k]) {
+      if (++yc % 12 === 0) yield;
       if (!DRIVABLE.has(r.kind) || r.unpaved || r.kind === 'service' || r.kind === 'track' || r.kind === 'living_street') continue;
       const w = r.width;
       const big = /motorway|trunk|primary/.test(r.kind);
@@ -879,8 +882,9 @@ export class World {
       if (big || r.kind === 'secondary') for (const s of [-1, 1]) line(r.p, s * (w / 2 - 0.35), 0.15, 1e9, 0, white);
     }
     // pasos de cebra: en los semáforos y en los pasos reales (OpenStreetMap y Mapillary)
-    for (const [sx, sz] of d.signals.concat(d.crossings)) {
+    for (const list of [d.signals, d.crossings]) for (const [sx, sz] of list) {
       if (!inChunk(sx, sz)) continue;
+      if (++yc % 12 === 0) yield;
       let best = null, bd = 18;
       for (const r of d.roadsBy[k]) {
         if (!DRIVABLE.has(r.kind)) continue;
