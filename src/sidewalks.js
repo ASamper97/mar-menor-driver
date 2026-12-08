@@ -1,6 +1,7 @@
 // Aceras en 3D: losa de baldosa a 15 cm sobre la calzada con su bordillo, y una rejilla de 0,5 m
 // para que la física sepa dónde está el escalón. Los polígonos salen de tools/sidewalks.py.
 import * as THREE from 'three';
+import { PBR, PBR_GLSL } from './pbr.js';
 
 export const CURB = 0.15;          // altura del bordillo
 const RAST = 0.5;                  // resolución de la rejilla de alturas (m)
@@ -25,6 +26,34 @@ export function sidewalkMaterials() {
   if (_mats) return _mats;
   // una sola malla y material para losa y bordillo: el bordillo usa el interior de una baldosa y su color de vértice
   _mats = { top: new THREE.MeshStandardMaterial({ map: paverTexture(), vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }) };
+  // fase 3: baldosa de cemento fotográfica (Poly Haven «Concrete Tiles», CC0) en la losa y hormigón en el bordillo,
+  // a escala real y con normales y rugosidad; a distancia se funde con la textura procedural
+  const m = _mats.top;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uPbrHiA: PBR.uPbrHiA, uPbrHiN: PBR.uPbrHiN, uPbrLoA: PBR.uPbrLoA, uPbrLoN: PBR.uPbrLoN, uPbrOn: PBR.uPbrOn });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSwP; varying vec3 vSwN;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSwP = (modelMatrix*vec4(transformed,1.)).xyz; vSwN = normalize(mat3(modelMatrix)*objectNormal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSwP; varying vec3 vSwN;\n' + PBR_GLSL + '\nvec3 swPN; float swPW, swPR;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        swPW = 0.0; swPN = vec3(0.0); swPR = 0.85;
+        float swF = uPbrOn * (1.0 - smoothstep(45.0, 100.0, length(vSwP - cameraPosition)));
+        if (swF > 0.01) {
+          if (vSwN.y > 0.5) { // losa: baldosas de 46 cm (la textura cubre 1,85 m)
+            vec2 u = vSwP.xz / 1.85; vec4 a = pbrHiA(u, 2.0), n = pbrHiN(u, 2.0);
+            vec3 det = vec3(pbrLum(a.rgb)) * (0.3 / 0.0955) * vec3(1.0, 0.98, 0.94); // baldosa de cemento gris claro
+            diffuseColor.rgb = mix(diffuseColor.rgb, det, swF);
+            vec2 d = n.rg*2.0 - 1.0; swPN = vec3(d.x, 0.0, d.y); swPW = swF; swPR = mix(0.85, n.b, swF);
+          } else { // bordillo: hormigón
+            vec2 u = vec2(vSwP.x + vSwP.z, vSwP.y) / 2.7; vec4 a = pbrLoA(u, 4.0), n = pbrLoN(u, 4.0);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(pbrLum(a.rgb)) * (0.45 / 0.224) * vec3(1.0, 0.99, 0.96), swF);
+            vec3 t = normalize(vec3(-vSwN.z, 0.0, vSwN.x)); vec2 d = n.rg*2.0 - 1.0; swPN = t*d.x + vec3(0.0, d.y, 0.0); swPW = swF; swPR = mix(0.85, n.b, swF);
+          }
+        }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, swPR, swPW);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (swPW > 0.01) { vec3 nw = normalize((vec4(normal, 0.0) * viewMatrix).xyz + swPN * 0.9 * swPW); normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); }`);
+  };
+  m.customProgramCacheKey = () => 'sidewalk-pbr1';
   return _mats;
 }
 

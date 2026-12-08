@@ -71,15 +71,16 @@ import { People } from './people.js';
 import { Audio } from './audio.js';
 import { HUD } from './hud.js';
 import { missionCatalog, MissionRunner } from './missions.js';
+import { loadPBR } from './pbr.js';
 import { loadSignFonts } from './signage.js';
 import { WaterReflection, REFL_LAYER } from './waterrefl.js';
 
 const $ = (id) => document.getElementById(id);
 const QUALITY = {
-  baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, ao: 0, reflect: 0, farBuildings: false, wrefl: 0, kitR: 0, scatterR: 0 },
-  media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, parkDist: 280, ao: 0.5, reflect: 128, farBuildings: true, wrefl: 0.35, wreflEvery: 1, kitR: 200, scatterR: 220 },
-  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 520, mid: 1200, far: 2050, texNear: 640, traffic: 55, people: 90, parkDist: 140, ao: 0.33, reflect: 0, shadowR: 75, roofDist: 160, farBuildings: true, wrefl: 0.25, wreflEvery: 2, shadowEvery: 2, pxBudget: 1.45e6, kitR: 100, scatterR: 130 },
-  alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, parkDist: 450, ao: 0.75, reflect: 256, farBuildings: true, wrefl: 0.5, wreflEvery: 1, kitR: 260, scatterR: 300 },
+  baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, ao: 0, reflect: 0, farBuildings: false, wrefl: 0, kitR: 0, scatterR: 0, pbr: 512 },
+  media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, parkDist: 280, ao: 0.5, reflect: 128, farBuildings: true, wrefl: 0.35, wreflEvery: 1, kitR: 200, scatterR: 220, pbr: 1024 },
+  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 520, mid: 1200, far: 2050, texNear: 640, traffic: 55, people: 90, parkDist: 140, ao: 0.33, reflect: 0, shadowR: 75, roofDist: 160, farBuildings: true, wrefl: 0.25, wreflEvery: 2, shadowEvery: 2, pxBudget: 1.45e6, kitR: 100, scatterR: 130, pbr: 1024 },
+  alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, parkDist: 450, ao: 0.75, reflect: 256, farBuildings: true, wrefl: 0.5, wreflEvery: 1, kitR: 260, scatterR: 300, pbr: 1024 },
 };
 
 class Game {
@@ -132,7 +133,10 @@ class Game {
     const bar = $('loadbar'), lab = $('loadlabel');
     const base = new URL('.', location.href).href;
     loadSignFonts(base);
+    // materiales PBR (fase 3) en paralelo con el mapa; si fallan, el juego sigue con los procedurales
+    const pbrP = this.q.pbr ? loadPBR(this.q.pbr, base).catch(e => { console.warn('Materiales PBR no disponibles:', e?.message || e); return 0; }) : Promise.resolve(0);
     this.d = await loadWorld(base, (f) => { bar.style.width = `${Math.round(f * 80)}%`; lab.textContent = `Descargando el mapa abierto de la comarca… ${Math.round(f * 100)} %`; });
+    this.pbrBytes = await pbrP;
     await loadSignFonts(base);
     lab.textContent = 'Levantando calles y edificios…'; bar.style.width = '84%';
     await frame();

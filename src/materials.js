@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G } from './sky.js';
 import { KIT_GLSL, SHUTTER_GLSL } from './facades.js';
+import { PBR, PBR_GLSL } from './pbr.js';
 
 export const NOISE = /* glsl */`
 float hsh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -9,6 +10,11 @@ float hsh3(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);
 float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(hsh(i),hsh(i+vec2(1,0)),f.x),mix(hsh(i+vec2(0,1)),hsh(i+1.),f.x),f.y); }
 float fbm3(vec2 p){ return vnoise(p)*.55+vnoise(p*2.13+7.)*.3+vnoise(p*4.7+3.)*.15; }
+// onda cuadrada filtrada (fase 3): valor medio de [fract(x) < d] en la huella del píxel; sustituye a step(d, fract(x))
+// en persianas, escaparates, celosías y barandillas, que de lejos hacían dientes de sierra y muaré
+float pulseI(float x, float d){ return floor(x)*d + min(fract(x), d); }
+float aaPulse(float x, float d){ float w = max(fwidth(x), 1e-4); return (pulseI(x + 0.5*w, d) - pulseI(x - 0.5*w, d)) / w; }
+float aaStepF(float d, float x){ return 1.0 - aaPulse(x, d); }
 `;
 
 // ---------------------------------------------------------------- suelo
@@ -19,11 +25,13 @@ export function groundMaterial(map, maskMap) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uMask = m.userData.mask; sh.uniforms.uWet = G.uWet; sh.uniforms.uNight = G.uNight; sh.uniforms.uTime = G.uTime;
     sh.uniforms.uCoast = G.uCoast; sh.uniforms.uCoastO = G.uCoastO; sh.uniforms.uCoastS = G.uCoastS;
+    Object.assign(sh.uniforms, { uPbrHiA: PBR.uPbrHiA, uPbrHiN: PBR.uPbrHiN, uPbrLoA: PBR.uPbrLoA, uPbrLoN: PBR.uPbrLoN, uPbrOn: PBR.uPbrOn });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vWPos; uniform sampler2D uMask, uCoast; uniform vec2 uCoastO, uCoastS; uniform float uWet,uNight,uTime; ${NOISE}
-      float gAsph; float gWetMix;`)
+      ${PBR_GLSL}
+      float gAsph; float gWetMix; vec3 gPN; float gPW, gPR, gPRW;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       vec3 mk = texture2D(uMask, vMapUv).rgb;
       // borde del asfalto irregular (desconchado) y arcén de grava y polvo donde la calzada da a la tierra
@@ -34,6 +42,25 @@ export function groundMaterial(map, maskMap) {
         gAsph = mix(smoothstep(0.32, 0.68, mk.r + (aEdgeN - 0.5)*0.55), mk.r, swM);
       }
       float shoulder = smoothstep(0.02, 0.35, mk.r) * (1.0 - gAsph) * (1.0 - swM);
+      // ---- fase 3: materiales fotográficos a escala real a menos de ~100 m. La ortofoto queda como color de gran
+      // escala y como dato geográfico; de cerca la calzada es asfalto de verdad (Poly Haven, CC0) con relieve y brillo
+      gPN = vec3(0.0); gPW = 0.0; gPR = 0.9; gPRW = 0.0;
+      float pFade = uPbrOn * (1.0 - smoothstep(45.0, 110.0, length(vWPos - cameraPosition)));
+      float pOL = pbrLum(diffuseColor.rgb);
+      if (pFade > 0.01 && gAsph > 0.01) {
+        vec2 wp = vWPos.xz;
+        float lay = step(0.72, hsh(floor(wp/45.0) + 3.0)); // tramos de firme renovado
+        // contra la repetición: dos muestras con escala y giro distintos mezcladas con ruido de baja frecuencia
+        float rb = smoothstep(0.3, 0.7, vnoise(wp*0.11 + 5.0)) * 0.6;
+        vec2 u1 = wp / 2.0, u2 = mat2(0.8, -0.6, 0.6, 0.8) * wp / 2.7 + 13.7;
+        vec4 a = mix(pbrHiA(u1, lay), pbrHiA(u2, lay), rb), n = mix(pbrHiN(u1, lay), pbrHiN(u2, lay), rb);
+        // albedo de asfalto envejecido ~0,075 lineal; la ortofoto modula ±25 % (parches, manchas de gran escala)
+        // casi gris: la foto del asfalto tira a pardo y, multiplicada, daba un tono morado bajo el cielo azul
+        vec3 det = mix(vec3(pbrLum(a.rgb)), a.rgb, 0.2) * vec3(0.98, 1.0, 1.03) * (0.075 / mix(0.0137, 0.0578, lay)) * clamp(0.75 + 0.5*pOL/0.09, 0.75, 1.25);
+        float w = gAsph * pFade;
+        diffuseColor.rgb = mix(diffuseColor.rgb, det, w);
+        vec2 d = n.rg*2.0 - 1.0; gPN += vec3(d.x, 0.0, d.y) * w; gPW = max(gPW, w); gPR = mix(gPR, n.b, w); gPRW = max(gPRW, w);
+      }
       float dn = fbm3(vWPos.xz*0.9);
       float dn2 = vnoise(vWPos.xz*7.0);
       diffuseColor.rgb *= 0.86 + dn*0.22 + (dn2-0.5)*0.08*(1.0-gAsph*0.5);
@@ -42,7 +69,7 @@ export function groundMaterial(map, maskMap) {
       if (gAsph > 0.5) {
         vec2 ap = vWPos.xz; float afw = length(fwidth(ap)); float anear = 1.0 - smoothstep(0.05, 0.4, afw);
         // árido: grano fino del aglomerado, solo de cerca
-        diffuseColor.rgb *= 1.0 + (hsh(floor(ap*22.0)) - 0.5)*0.12*anear;
+        diffuseColor.rgb *= 1.0 + (hsh(floor(ap*22.0)) - 0.5)*0.12*anear*(1.0 - pFade);
         // parches de reparación: rectángulos de asfalto más nuevo (oscuros) o más viejo (claros)
         vec2 pc = floor(ap/7.0); float pr = hsh(pc + 17.0);
         if (pr > 0.86) { vec2 pf = fract(ap/7.0); vec2 pb = vec2(0.15 + hsh(pc)*0.3, 0.2 + hsh(pc+3.0)*0.3);
@@ -50,7 +77,7 @@ export function groundMaterial(map, maskMap) {
           diffuseColor.rgb *= mix(1.0, pr > 0.93 ? 0.78 : 1.12, inP*gAsph); }
         // red de grietas finas
         float cr = abs(vnoise(ap*0.9) - 0.5) + abs(vnoise(ap*2.3 + 7.0) - 0.5)*0.5;
-        diffuseColor.rgb *= 1.0 - smoothstep(0.035, 0.0, cr)*0.35*anear*smoothstep(0.55, 0.7, vnoise(ap*0.08 + 3.0));
+        diffuseColor.rgb *= 1.0 - smoothstep(0.035, 0.0, cr)*0.35*anear*smoothstep(0.55, 0.7, vnoise(ap*0.08 + 3.0))*(1.0 - pFade*0.7);
         // tapas de alcantarilla en el centro de la calzada
         vec2 mc = floor(ap/23.0); vec2 mp = (mc + vec2(0.3 + hsh(mc)*0.4, 0.3 + hsh(mc+9.0)*0.4))*23.0;
         float md = length(ap - mp);
@@ -86,6 +113,25 @@ export function groundMaterial(map, maskMap) {
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*1.25 + 0.04, stones*soil*near*0.6);
         }
       }
+      // ---- fase 3: acera pintada en el suelo (donde no hay losa 3D): la misma baldosa que las aceras
+      float swW = swM * (1.0 - gAsph) * pFade;
+      if (swW > 0.01) {
+        vec2 us = vWPos.xz / 1.85; vec4 a = pbrHiA(us, 2.0), n = pbrHiN(us, 2.0);
+        vec3 det = vec3(pbrLum(a.rgb)) * (0.3 / 0.0955) * vec3(1.0, 0.98, 0.94);
+        diffuseColor.rgb = mix(diffuseColor.rgb, det, swW);
+        vec2 d = n.rg*2.0 - 1.0; gPN += vec3(d.x, 0.0, d.y) * swW; gPW = max(gPW, swW); gPR = mix(gPR, n.b, swW); gPRW = max(gPRW, swW);
+      }
+      // ---- fase 3: tierra con grava y arena de playa: se conserva el color de la ortofoto y se añade grano y relieve real
+      float natW = (1.0 - gAsph) * (1.0 - swM) * pFade * step(-0.3, vWPos.y);
+      if (natW > 0.01) {
+        float isSand = step(0.8, mk.b);
+        vec2 un = vWPos.xz / mix(2.0, 3.5, isSand) + 7.3;
+        vec4 a = pbrLoA(un, isSand), n = pbrLoN(un, isSand);
+        float l = pbrLum(a.rgb) / mix(0.1124, 0.039, isSand);
+        vec3 det = mix(vec3(l), a.rgb / mix(0.1124, 0.039, isSand), 0.25);
+        diffuseColor.rgb *= mix(vec3(1.0), clamp(det, 0.35, 2.2), natW*0.8);
+        vec2 d = n.rg*2.0 - 1.0; gPN += vec3(d.x, 0.0, d.y) * natW * 0.9; gPW = max(gPW, natW); gPR = mix(gPR, n.b, natW*0.6); gPRW = max(gPRW, natW*0.6);
+      }
       // tipo de orilla (muelle / roca) y pendiente del terreno
       vec4 cst = texture2D(uCoast, (vWPos.xz - uCoastO)/uCoastS);
       float csd = (cst.r*255.0 - 128.0)*0.5;
@@ -98,6 +144,12 @@ export function groundMaterial(map, maskMap) {
         float rn = fbm3(vWPos.xz*0.35 + vWPos.y*0.2), rc = vnoise(vWPos.xz*2.3 + vWPos.y*1.7);
         vec3 rockCol = mix(vec3(0.30,0.28,0.25), vec3(0.55,0.48,0.38), rn) * (0.8 + rc*0.35);
         rockCol *= 1.0 - smoothstep(0.62, 0.72, vnoise(vWPos.xz*0.9 + vWPos.y))*0.35; // grietas
+        if (pFade > 0.01) { // fase 3: roca fotográfica (proyección en planta y en alzado según la pendiente)
+          vec2 ur = mix(vWPos.xz, vec2(vWPos.x + vWPos.z, vWPos.y), smoothstep(0.3, 0.7, slope)) / 2.0;
+          vec4 a = pbrLoA(ur, 2.0), n = pbrLoN(ur, 2.0);
+          rockCol = mix(rockCol, a.rgb * (0.17 / 0.0915) * (0.85 + rn*0.3), pFade*0.85);
+          vec2 d = n.rg*2.0 - 1.0; gPN += vec3(d.x, 0.0, d.y) * rockM * pFade; gPW = max(gPW, rockM*pFade); gPR = mix(gPR, n.b, rockM*pFade); gPRW = max(gPRW, rockM*pFade);
+        }
         rockCol = mix(rockCol, vec3(0.16,0.2,0.14), smoothstep(0.4, -0.2, wy)*0.7); // algas bajo el agua
         diffuseColor.rgb = mix(diffuseColor.rgb, rockCol, rockM);
       }
@@ -115,6 +167,9 @@ export function groundMaterial(map, maskMap) {
       if (quayM > 0.01) {
         vec2 qq = vWPos.xz/3.0; float qj = max(step(0.96, fract(qq.x)), step(0.96, fract(qq.y)));
         vec3 conc = vec3(0.6,0.58,0.54)*(0.88 + hsh(floor(qq))*0.14 + (fbm3(vWPos.xz*0.5)-0.5)*0.12)*(1.0 - qj*0.18);
+        if (pFade > 0.01) { vec2 uq = vWPos.xz / 2.7; vec4 a = pbrLoA(uq, 4.0), n = pbrLoN(uq, 4.0);
+          conc = mix(conc, a.rgb * (0.42 / 0.224) * (1.0 - qj*0.25), pFade*0.8);
+          vec2 d = n.rg*2.0 - 1.0; gPN += vec3(d.x, 0.0, d.y) * quayM * pFade; gPW = max(gPW, quayM*pFade); gPR = mix(gPR, n.b, quayM*pFade); gPRW = max(gPRW, quayM*pFade); }
         diffuseColor.rgb = mix(diffuseColor.rgb, conc, quayM);
       }
       // fondo marino y arena mojada (solo en playas)
@@ -129,12 +184,16 @@ export function groundMaterial(map, maskMap) {
       diffuseColor.rgb *= 1.0 - gWetMix*0.35 - puddle*uWet*0.2;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = mix(0.97, 0.78, gAsph);
+      roughnessFactor = mix(roughnessFactor, clamp(gPR, 0.35, 1.0), gPRW);
       roughnessFactor = mix(roughnessFactor, 0.6, smoothstep(0.4, -0.1, vWPos.y)); // orilla mojada
       roughnessFactor = mix(roughnessFactor, mix(0.5, 0.08, gAsph*smoothstep(0.5,0.72,fbm3(vWPos.xz*0.12+3.))), gWetMix);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      totalEmissiveRadiance += vec3(1.0,0.66,0.34)*mk.g*mk.g*uNight*1.5;`);
+      totalEmissiveRadiance += vec3(1.0,0.66,0.34)*mk.g*mk.g*uNight*1.5;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      // relieve de los materiales de detalle: perturbación en espacio de mundo sobre la normal del terreno
+      if (gPW > 0.01) { vec3 nw = normalize((vec4(normal, 0.0) * viewMatrix).xyz + gPN * 0.85); normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); }`);
   };
-  m.customProgramCacheKey = () => 'ground6';
+  m.customProgramCacheKey = () => 'ground7-pbr';
   return m;
 }
 
@@ -144,6 +203,7 @@ export function buildingMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0, vertexColors: true });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNight = G.uNight; sh.uniforms.uWet = G.uWet; sh.uniforms.uTime = G.uTime; sh.uniforms.uKitR = G.uKitR;
+    Object.assign(sh.uniforms, { uPbrHiA: PBR.uPbrHiA, uPbrHiN: PBR.uPbrHiN, uPbrLoA: PBR.uPbrLoA, uPbrLoN: PBR.uPbrLoN, uPbrOn: PBR.uPbrOn });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 aB; attribute vec2 aUv; attribute vec2 aE; flat varying vec4 vB; flat varying vec2 vE; varying vec2 vF; varying vec3 vWPos; varying vec3 vWN;`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
@@ -152,9 +212,11 @@ export function buildingMaterial() {
       flat varying vec4 vB; flat varying vec2 vE; varying vec2 vF; varying vec3 vWPos; varying vec3 vWN; uniform float uNight,uWet,uTime,uKitR; ${NOISE}
       ${KIT_GLSL}
       ${SHUTTER_GLSL}
-      float fWin; float fGlass; float fMetal; vec3 fEmit; float wLocal; float fDoor;`)
+      ${PBR_GLSL}
+      float fWin; float fGlass; float fMetal; vec3 fEmit; float wLocal; float fDoor; vec3 bPN; float bPW, bPR;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      fWin = 0.; fGlass = 0.; fMetal = 0.; fEmit = vec3(0.); wLocal = -1.; fDoor = 0.;
+      fWin = 0.; fGlass = 0.; fMetal = 0.; fEmit = vec3(0.); wLocal = -1.; fDoor = 0.; bPN = vec3(0.); bPW = 0.; bPR = 0.85;
+      float bF = uPbrOn * (1.0 - smoothstep(35.0, 95.0, length(vWPos - cameraPosition)));
       float sdI = floor(vB.x*4096.+0.5);
       float seed = sdI/4096.; float kind = floor(vB.y+0.5); float H = vB.z; float rw = floor(vB.w+0.5); float roofTop = mod(rw, 2.0); bool realRoof = rw >= 2.0;
       vec3 wall = diffuseColor.rgb;
@@ -169,17 +231,26 @@ export function buildingMaterial() {
             diffuseColor.rgb = wall*mix(0.78+0.22*smoothstep(0.0,0.35,row), 0.9, smoothstep(0.05,0.2,fw2))*(0.92+0.16*hsh(floor(t)));
           } else {
             diffuseColor.rgb = wall*(0.9 + 0.12*fbm3(q*0.35+seed*9.));
+            if (bF > 0.01) { vec2 ur = q / 2.7 + seed*11.0; vec4 a = pbrLoA(ur, 4.0), n = pbrLoN(ur, 4.0);
+              diffuseColor.rgb *= mix(1.0, clamp(pbrLum(a.rgb)/0.224, 0.5, 1.6), bF*0.8);
+              vec2 d = n.rg*2.0-1.0; bPN = vec3(d.x, 0.0, d.y); bPW = bF; bPR = n.b; }
           }
         } else if (roofTop > 0.5) {
           // teja árabe
           vec2 q = vWPos.xz*vec2(4.0,1.6);
           float row = fract(q.y + step(0.5,fract(q.x*0.5))*0.5);
           diffuseColor.rgb = mix(vec3(0.62,0.28,0.17), vec3(0.74,0.38,0.24), hsh(floor(q)))*(0.78+0.22*smoothstep(0.0,0.35,row));
+          if (bF > 0.01) { vec2 ur = vWPos.xz / 4.0; vec4 a = pbrLoA(ur, 7.0), n = pbrLoN(ur, 7.0); // teja fotográfica (Poly Haven «Clay Roof Tiles»)
+            diffuseColor.rgb = mix(diffuseColor.rgb, a.rgb * (0.12 / 0.049), bF*0.85);
+            vec2 d = n.rg*2.0-1.0; bPN = vec3(d.x, 0.0, d.y); bPW = bF; bPR = n.b; }
         } else {
           // azotea: hormigón claro, manchas, juntas
           vec2 q = vWPos.xz;
           float tile = step(0.04, fract(q.x*0.5))*step(0.04, fract(q.y*0.5));
           diffuseColor.rgb = mix(vec3(0.62,0.6,0.56), vec3(0.78,0.75,0.7), fbm3(q*0.3+seed*9.))*(0.92+0.08*tile);
+          if (bF > 0.01) { vec2 ur = q / 2.7 + seed*11.0; vec4 a = pbrLoA(ur, 4.0), n = pbrLoN(ur, 4.0);
+            diffuseColor.rgb *= mix(1.0, clamp(pbrLum(a.rgb)/0.224, 0.5, 1.6), bF*0.8);
+            vec2 d = n.rg*2.0-1.0; bPN = vec3(d.x, 0.0, d.y); bPW = bF; bPR = n.b; }
         }
       } else {
         float u = vF.x, v = vF.y;
@@ -204,12 +275,25 @@ export function buildingMaterial() {
             diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.83,0.8,0.76), smoothstep(0.62, 0.66, pe)*hf);
           }
         }
+        // fase 3: revoco fotográfico a escala real (Poly Haven «White Stucco 02» y, en los edificios viejos, «Worn Plaster Wall»):
+        // se conserva el color de la pintura y se añaden grano, manchas y relieve
+        if (bF > 0.01 && kind != 7.) {
+          float oldW = step(0.8, kr(0.,0.,sdI,9.)); // ~20 % de fachadas envejecidas
+          vec2 uw = vec2(u, v) / 1.8 + seed*17.0;
+          vec4 a = oldW > 0.5 ? pbrLoA(uw, 6.0) : pbrHiA(uw, 3.0);
+          vec4 n = oldW > 0.5 ? pbrLoN(uw, 6.0) : pbrHiN(uw, 3.0);
+          float l = pbrLum(a.rgb) / (oldW > 0.5 ? 0.1546 : 0.3758);
+          // contraste contenido: la foto aporta grano y manchas suaves, no debe convertir la fachada en mármol
+          diffuseColor.rgb *= mix(1.0, clamp(mix(l, 1.0, oldW > 0.5 ? 0.68 : 0.45), 0.8, 1.18), bF);
+          vec3 bT = normalize(vec3(-vWN.z, 0.0, vWN.x)); vec2 d = n.rg*2.0-1.0;
+          bPN = bT*d.x + vec3(0.0, d.y, 0.0); bPW = bF * (oldW > 0.5 ? 0.6 : 0.85); bPR = n.b;
+        }
         diffuseColor.rgb *= 1.0 + 0.04*smoothstep(4.0, 12.0, v);
         // línea de forjado
         if (kind!=3. && kind!=7. && v>ground) diffuseColor.rgb *= 1.0 - 0.12*(1.0-smoothstep(0.0,0.06,fv))*step(v, H-0.3);
         if (kind==3.) {
           // nave industrial: chapa grecada
-          diffuseColor.rgb = mix(vec3(0.68,0.7,0.72), vec3(0.85,0.86,0.86), seed) * (0.85 + 0.15*step(0.5, fract(u*2.0)));
+          diffuseColor.rgb = mix(vec3(0.68,0.7,0.72), vec3(0.85,0.86,0.86), seed) * (0.85 + 0.15*aaStepF(0.5, u*2.0));
           fMetal = 0.5;
           if (v > H-2.2 && v < H-1.2 && bu > 0.1 && bu < 0.9) { fWin = 1.; }
         } else if (kind==7.) {
@@ -217,7 +301,7 @@ export function buildingMaterial() {
         } else if (kind==5.) {
           // iglesia: sillería y ventanas altas
           vec2 q = vec2(u*1.6, v*2.8);
-          diffuseColor.rgb = vec3(0.86,0.79,0.64)*(0.9+0.1*hsh(floor(vec2(q.x+floor(q.y)*0.5,q.y))))*(0.9+0.1*step(0.06,fract(q.y)));
+          diffuseColor.rgb = vec3(0.86,0.79,0.64)*(0.9+0.1*hsh(floor(vec2(q.x+floor(q.y)*0.5,q.y))))*(0.9+0.1*aaStepF(0.06, q.y));
           float wb = fract(u/6.0);
           if (wb>0.42 && wb<0.58 && v>4. && v<H-3. && length(vec2((wb-0.5)*6.0, max(0.,v-(H-4.))))<0.5) fWin=1.;
         } else if (v < ground) {
@@ -229,29 +313,29 @@ export function buildingMaterial() {
             float gx0 = (bi+0.3)*bay, gx1 = (bi+0.7)*bay;
             float o0 = (floor(gx0/7.0)+0.15)*7.0, o1 = (floor(gx0/7.0)+0.32)*7.0, o2 = (floor(gx1/7.0)+0.15)*7.0, o3 = (floor(gx1/7.0)+0.32)*7.0;
             bool gfit = gx0-0.2 >= vE.x && gx1+0.2 <= vE.y && !((gx1>o0 && gx0<o1) || (gx1>o2 && gx0<o3)) && ground <= H-0.6;
-            if (d>0.15 && d<0.32 && v<2.2 && dfit) { diffuseColor.rgb = kitShutCol(floor(kr(0.,0.,sdI,8.)*6.))*(0.8+0.2*step(0.1,fract(u/0.14))); fDoor = 1.; }
+            if (d>0.15 && d<0.32 && v<2.2 && dfit) { diffuseColor.rgb = kitShutCol(floor(kr(0.,0.,sdI,8.)*6.))*(0.8+0.2*aaStepF(0.1, u/0.14)); fDoor = 1.; }
             else if (bu>0.3 && bu<0.7 && v>0.9 && v<2.1 && gfit) fWin=1.;
           } else {
             float sh = fract(u/5.5); float shopR = hsh(vec2(floor(u/5.5), seed*7.));
             if (sh>0.06 && sh<0.94 && v<3.0) {
               if (shopR < 0.35 && uNight < 0.5) { // persiana metálica bajada
-                diffuseColor.rgb = vec3(0.6,0.61,0.6)*(0.8+0.2*step(0.5,fract(v*8.0))*hf); fMetal=0.6;
+                diffuseColor.rgb = vec3(0.6,0.61,0.6)*(0.8+0.2*aaStepF(0.5, v*8.0)*hf); fMetal=0.6;
               } else {
                 fWin = 1.; fGlass = 1.;
                 // escaparate: estanterías y género, más luz arriba
-                float shelf = step(0.5, fract(v*2.2)) * step(0.25, fract(u*1.3 + shopR));
+                float shelf = aaStepF(0.5, v*2.2) * aaStepF(0.25, u*1.3 + shopR);
                 vec3 sl = mix(vec3(1.0,0.86,0.66), vec3(0.9,0.95,1.0), step(0.6, shopR));
                 fEmit = sl*(0.3 + 0.35*smoothstep(0.3, 2.6, v) + shelf*0.25)*step(0.3,shopR)*(0.35+0.65*uNight);
               }
               if (v>3.05 && v<3.6 && shopR>0.15) { // rótulo del comercio
                 vec3 sc = 0.5 + 0.5*cos(6.2831*(shopR*3.7 + vec3(0.0,0.33,0.67)));
-                float letters = step(0.45, hsh(vec2(floor(u*3.2), floor(v*6.0)) + shopR))*step(0.22, fract(u/5.5))*step(fract(u/5.5), 0.78)*step(3.17, v)*step(v, 3.48);
+                float letters = (1.0 - smoothstep(0.1, 0.3, fwidth(u*3.2)))*step(0.45, hsh(vec2(floor(u*3.2), floor(v*6.0)) + shopR))*step(0.22, fract(u/5.5))*step(fract(u/5.5), 0.78)*step(3.17, v)*step(v, 3.48);
                 diffuseColor.rgb = mix(sc*0.85, vec3(0.97), letters); fWin = 0.; fGlass = 0.;
                 fEmit += mix(sc, vec3(1.0), letters) * 0.9 * uNight * step(0.4, shopR);
               }
               if (v>2.6 && v<3.05 && shopR>0.5) { // toldo
                 vec3 aw = shopR>0.8 ? vec3(0.1,0.35,0.25) : (shopR>0.65 ? vec3(0.55,0.1,0.1) : vec3(0.85,0.8,0.7));
-                diffuseColor.rgb = aw*(0.85+0.15*step(0.5,fract(u*1.5))); fWin = 0.; fGlass=0.;
+                diffuseColor.rgb = aw*(0.85+0.15*aaStepF(0.5, u*1.5)); fWin = 0.; fGlass=0.;
               }
             } else diffuseColor.rgb *= 0.75;
           }
@@ -259,7 +343,7 @@ export function buildingMaterial() {
           if (kind==10. || kind==8.) {
             // torres de La Manga: terrazas corridas
             float bal = smoothstep(0.0,0.05,fv)*(1.0-smoothstep(0.30,0.36,fv));
-            if (fv < 0.32) { diffuseColor.rgb = mix(wall, vec3(0.95), 0.6)*(0.8+0.2*step(0.5,fract(u*6.0))*hf); }
+            if (fv < 0.32) { diffuseColor.rgb = mix(wall, vec3(0.95), 0.6)*(0.8+0.2*aaStepF(0.5, u*6.0)*hf); }
             else if (bu>0.08 && bu<0.92) fWin = 1.;
           } else {
             // ventanas con las mismas reglas que el kit 3D (facades.js): solo donde caben en la pared,
@@ -299,11 +383,11 @@ export function buildingMaterial() {
               if (!kitNear) {
                 // de lejos, las piezas del kit pintadas en la pared
                 if (bal && abs(u-uc)<hw+0.45 && v>yb-0.1 && v<yb+1.05) {
-                  float bars = step(0.5, fract(u*9.0));
+                  float bars = aaStepF(0.5, u*9.0);
                   diffuseColor.rgb = (v<yb+0.05) ? vec3(0.85) : mix(diffuseColor.rgb, vec3(0.18), 0.55*mix(0.6, bars, hf)*step(fv,0.6)); fWin = (v>yb+0.05 && abs(u-uc)<hw && v>wy0) ? fWin : 0.;
                 }
                 if (shut && v>yb+0.22*fh && v<wy1 && ((u>uc-2.0*hw-0.12 && u<uc-hw-0.12) || (u>uc+hw+0.12 && u<uc+2.0*hw+0.12))) {
-                  diffuseColor.rgb = kitShutCol(floor(kr(0.,0.,sdI,8.)*6.))*(0.75+0.25*mix(0.6, step(0.4,fract(v/0.045)), hf)); fWin = 0.;
+                  diffuseColor.rgb = kitShutCol(floor(kr(0.,0.,sdI,8.)*6.))*(0.75+0.25*mix(0.6, aaStepF(0.4, v/0.045), hf)); fWin = 0.;
                 }
                 if (ac && abs(u-acx)<0.4 && v>yb+0.22*fh+0.15 && v<yb+0.22*fh+0.7) {
                   vec2 aq = vec2((u-acx+0.4)/0.8, (v-yb-0.22*fh-0.15)/0.55);
@@ -326,7 +410,10 @@ export function buildingMaterial() {
           float zs = kr(0.,0.,sdI,14.);
           if (zs < 0.22) {
             vec2 q = vec2(u/0.6 + step(0.5, fract(v/0.28))*0.5, v/0.28);
-            diffuseColor.rgb = vec3(0.74,0.69,0.6)*(0.85+0.15*hsh(floor(q)))*mix(1.0, 0.7 + 0.3*step(0.05, fract(q.x))*step(0.07, fract(q.y)), hf);
+            diffuseColor.rgb = vec3(0.74,0.69,0.6)*(0.85+0.15*hsh(floor(q)))*mix(1.0, 0.7 + 0.3*aaStepF(0.05, q.x)*aaStepF(0.07, q.y), hf);
+            if (bF > 0.01) { vec2 uz = vec2(u, v) / 2.0 + seed*5.0; vec4 a = pbrLoA(uz, 3.0), n = pbrLoN(uz, 3.0); // piedra (Poly Haven «Coral Stone Wall»)
+              diffuseColor.rgb = mix(diffuseColor.rgb, a.rgb * (0.38 / 0.2189), bF*0.8);
+              vec3 bT = normalize(vec3(-vWN.z, 0.0, vWN.x)); vec2 d = n.rg*2.0-1.0; bPN = bT*d.x + vec3(0.0, d.y, 0.0); bPW = bF; bPR = n.b; }
           } else if (zs < 0.4) {
             vec2 q = vec2(u, v)/0.15; vec2 f = fract(q);
             float mo = step(0.5, fract((floor(q.x)+floor(q.y))*0.5));
@@ -346,7 +433,7 @@ export function buildingMaterial() {
           if (wLocal >= 0.0) local = wLocal;
           if (local > 1.0 - pers && v>=ground) {
             // persiana enrollable
-            diffuseColor.rgb = mix(vec3(0.78,0.72,0.6), vec3(0.88,0.86,0.82), seed)*(0.85+0.15*step(0.5,fract(v*9.0))*hf);
+            diffuseColor.rgb = mix(vec3(0.78,0.72,0.6), vec3(0.88,0.86,0.82), seed)*(0.85+0.15*aaStepF(0.5, v*9.0)*hf);
             fWin = 0.;
           } else {
             vec3 inside = mix(vec3(0.08,0.1,0.12), vec3(0.18,0.16,0.14), rr);
@@ -376,14 +463,17 @@ export function buildingMaterial() {
         fEmit += diffuseColor.rgb * vec3(1.0,0.72,0.45) * 0.55 * uNight * (1.0 - smoothstep(1.5, 9.0, v)) * pool * (1.0 - fGlass*0.6);
       }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix(0.88, 0.06, fGlass); roughnessFactor = mix(roughnessFactor, 0.4, fMetal);
+      roughnessFactor = mix(mix(0.88, clamp(bPR, 0.45, 1.0), bPW), 0.06, fGlass); roughnessFactor = mix(roughnessFactor, 0.4, fMetal);
       roughnessFactor = mix(roughnessFactor, roughnessFactor*0.4, uWet*float(vWN.y>0.5));`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
       metalnessFactor = max(fGlass*0.45, fMetal);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      totalEmissiveRadiance += fEmit;`);
+      totalEmissiveRadiance += fEmit;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { float k = bPW * (1.0 - fGlass) * (1.0 - fMetal*0.7) * (1.0 - fDoor*0.5);
+        if (k > 0.01) { vec3 nw = normalize((vec4(normal, 0.0) * viewMatrix).xyz + bPN * 0.7 * k); normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); } }`);
   };
-  m.customProgramCacheKey = () => 'bld3';
+  m.customProgramCacheKey = () => 'bld4-pbr';
   return m;
 }
 
