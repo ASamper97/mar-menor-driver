@@ -21,7 +21,7 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 class FinalPass extends OutputPass {
   constructor(withAO) {
     super();
-    Object.assign(this.uniforms, { tAO: { value: null }, uAO: { value: 0 }, uSat: { value: 1.1 }, uCon: { value: 1.07 }, uTone: { value: 1 }, uVig: { value: 0.32 } });
+    Object.assign(this.uniforms, { tAO: { value: null }, uAO: { value: 0 }, uSat: { value: 1.04 }, uCon: { value: 1.04 }, uTone: { value: 1 }, uVig: { value: 0.28 } });
     let fs = this.material.fragmentShader;
     fs = fs.replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse, tAO; uniform float uAO, uSat, uCon, uTone, uVig;');
     fs = fs.replace('gl_FragColor = texture2D( tDiffuse, vUv );', `gl_FragColor = texture2D( tDiffuse, vUv );
@@ -33,7 +33,7 @@ class FinalPass extends OutputPass {
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c = mix(vec3(l), c, uSat);
         c = (c - 0.5) * uCon + 0.5;
-        c += (vec3(0.028, 0.012, -0.022) * smoothstep(0.45, 1.0, l) + vec3(-0.018, 0.0, 0.026) * (1.0 - smoothstep(0.0, 0.4, l))) * uTone;
+        c += vec3(0.018, 0.008, -0.012) * smoothstep(0.45, 1.0, l) * uTone; // luces algo cálidas (ya no se enfrían las sombras: las volvía azules)
         vec2 d = vUv - 0.5; c *= 1.0 - uVig * dot(d, d) * 1.7;
         c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
         gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }
@@ -107,7 +107,7 @@ class Game {
     });
     r.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dynScale());
     r.setSize(innerWidth, innerHeight);
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+    r.toneMapping = THREE.NeutralToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; // fase 3: Khronos PBR Neutral (ACES saturaba y quemaba el cielo; AgX lavaba)
     r.shadowMap.enabled = this.q.shadows > 0; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = false;
     $('app').prepend(r.domElement);
     this.scene = new THREE.Scene();

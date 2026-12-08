@@ -1,6 +1,12 @@
 // Cielo, sol, luna, estrellas, nubes, niebla, lluvia y ciclo de día y noche.
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+
+// Entorno fotográfico (HDRI CC0 de Poly Haven, «Blue Lagoon»: un muelle soleado). Da a reflejos y luz ambiental
+// el suelo cálido, el horizonte y las fachadas que el cielo procedural no tiene. Se gira para que su sol coincida
+// con el del juego y se mezcla con el cielo procedural según la hora y las nubes.
+export const HDRI_URL = 'assets/tex/blue_lagoon_1k.hdr';
 
 export const G = {            // uniformes compartidos por todos los materiales del juego
   uTime: { value: 0 },
@@ -117,16 +123,35 @@ export class SkySystem {
     // cielo simplificado para la iluminación ambiental (sin el disco solar, que saturaría los reflejos)
     this.envMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
-      uniforms: { uZ: { value: new THREE.Color() }, uH: { value: new THREE.Color() }, uG: { value: new THREE.Color() }, uS: { value: new THREE.Color() }, uD: { value: new THREE.Vector3(0, 1, 0) } },
+      uniforms: { uZ: { value: new THREE.Color() }, uH: { value: new THREE.Color() }, uG: { value: new THREE.Color() }, uS: { value: new THREE.Color() }, uD: { value: new THREE.Vector3(0, 1, 0) },
+        tHdr: { value: null }, uHdrMix: { value: 0 }, uHdrYaw: { value: 0 }, uHdrTint: { value: new THREE.Color(1, 1, 1) }, uHdrClamp: { value: 6 } },
       vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader: `varying vec3 vD; uniform vec3 uZ,uH,uG,uS,uD;
+      fragmentShader: `varying vec3 vD; uniform vec3 uZ,uH,uG,uS,uD,uHdrTint; uniform float uHdrMix,uHdrYaw,uHdrClamp; uniform sampler2D tHdr;
         void main(){ vec3 d = normalize(vD);
           vec3 c = d.y > 0. ? mix(uH, uZ, pow(d.y, 0.55)) : mix(uH*0.6, uG, smoothstep(0.,0.25,-d.y));
           c += uS * (pow(max(dot(d,uD),0.), 48.)*1.4 + pow(max(dot(d,uD),0.), 4.)*0.25);
+          if (uHdrMix > 0.001) {
+            float cy = cos(uHdrYaw), sy = sin(uHdrYaw); vec3 r = vec3(cy*d.x - sy*d.z, d.y, sy*d.x + cy*d.z);
+            vec2 uv = vec2(atan(r.z, r.x) / 6.28318531 + 0.5, asin(clamp(r.y, -1., 1.)) / 3.14159265 + 0.5);
+            vec3 h = min(texture2D(tHdr, uv).rgb, vec3(uHdrClamp)) * uHdrTint;
+            c = mix(c, h, uHdrMix);
+          }
           gl_FragColor = vec4(c,1.); }`,
     });
     this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), this.envMat));
     this.lastEnv = -99; this.envRT = null;
+    // HDRI: carga diferida; mientras tanto se usa solo el cielo procedural
+    this.hdrYaw0 = 0;
+    new RGBELoader().setDataType(THREE.HalfFloatType).load(HDRI_URL, (t) => {
+      t.mapping = THREE.EquirectangularReflectionMapping; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
+      // dirección del sol en la foto: el píxel más brillante (para girar la foto y alinear su sol con el del juego)
+      const { data, width: w, height: h } = t.image; let best = -1, bi = 0;
+      const f16 = (x) => THREE.DataUtils.fromHalfFloat(x);
+      for (let y = 0; y < h >> 1; y += 2) for (let x = 0; x < w; x += 2) { const i = (y * w + x) * 4, L = f16(data[i]) + f16(data[i + 1]) + f16(data[i + 2]); if (L > best) { best = L; bi = x; } }
+      // u = atan(z, x)/2π + 0.5 → acimut de la foto
+      this.hdrYaw0 = (bi / w - 0.5) * Math.PI * 2;
+      this.envMat.uniforms.tHdr.value = t; this.lastEnv = -99;
+    }, undefined, (e) => console.warn('HDRI no disponible:', e?.message || e));
   }
 
   setWeather(w) {
@@ -181,7 +206,10 @@ export class SkySystem {
     const ground = new THREE.Color().setRGB(lerp(0.45, 0.04, night), lerp(0.38, 0.04, night), lerp(0.3, 0.06, night));
     this.hemi.color.copy(sky).lerp(new THREE.Color(0.6, 0.63, 0.68), dark * (1 - night));
     this.hemi.groundColor.copy(ground);
-    this.hemi.intensity = lerp(0.27, 0.45, night) * lerp(1, 2.2, dark);
+    // con el entorno fotográfico la luz ambiental de día sale sobre todo del HDRI (cálido abajo, cielo arriba);
+    // la hemisférica queda como relleno suave (antes 0,27 con un cielo muy azul: sombras casi negras y azuladas)
+    const hdrOn = !!this.envMat.uniforms.tHdr.value;
+    this.hemi.intensity = (hdrOn ? lerp(0.1, 0.45, night) : lerp(0.27, 0.45, night)) * lerp(1, 2.2, dark);
 
     const hz = new THREE.Color().setRGB(lerp(0.78, 0.05, night), lerp(0.84, 0.07, night), lerp(0.92, 0.13, night));
     hz.lerp(new THREE.Color(0.98, 0.62, 0.42), warm * (1 - night) * 0.55 * (1 - dark));
@@ -210,10 +238,16 @@ export class SkySystem {
       eu.uZ.value.copy(G.uZenith.value); eu.uH.value.copy(G.uHorizon.value);
       eu.uG.value.setRGB(0.26, 0.24, 0.2).multiplyScalar(day * 0.8 + 0.04);
       eu.uS.value.copy(sunCol).multiplyScalar(day * (1 - dark * 0.8)); eu.uD.value.copy(sd);
+      // mezcla del HDRI: pleno de día y despejado, se apaga con el ocaso, la noche y las nubes
+      const hm = clamp01(elev / 0.18) * (1 - dark * 0.75) * (1 - night);
+      eu.uHdrMix.value = eu.tHdr.value ? hm * 0.85 : 0;
+      eu.uHdrTint.value.setRGB(1, lerp(0.86, 1, clamp01(elev / 0.4)), lerp(0.72, 1, clamp01(elev / 0.4))).multiplyScalar(lerp(0.35, 1, clamp01(elev / 0.3)));
+      // acimut del sol del juego (x este, z sur) frente al de la foto
+      eu.uHdrYaw.value = this.hdrYaw0 - Math.atan2(sd.z, sd.x);
       const old = this.envRT;
       this.envRT = this.pmrem.fromScene(this.envScene, 0.02);
       this.scene.environment = this.envRT.texture;
-      this.scene.environmentIntensity = lerp(0.34, 0.3, night) * lerp(1, 1.8, dark);
+      this.scene.environmentIntensity = (eu.tHdr.value ? lerp(lerp(0.34, 0.8, hm), 0.3, night) : lerp(0.34, 0.3, night)) * lerp(1, 1.8, dark);
       old?.dispose();
     }
     return { night, dark, elev };
