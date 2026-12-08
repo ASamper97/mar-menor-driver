@@ -128,3 +128,19 @@ d6fe8b0 puerto (1920x945) 22.89 22.18 22.68
 # Choques reales contra fachada, 5b9af8e (Chrome, Iris Xe, 1536x770). Coche a 7 m de la fachada, de frente, acelerador a fondo 3,5 s:
 # Cartagena: mín. 2,03 m (paragolpes contra el muro, semilargo del coche ≈ 2,0 m), 22 km/h, daño +0,06 | otra fachada: 2,03 m, +0,05
 # Cabo de Palos: 2,02 m, 17 km/h, +0,05 | La Manga: 2,02 m, 20 km/h, +0,05. (El daño se acumula entre pruebas: 0,00→0,21.)
+# === Consolidación fase 2 (08/12, 17:30-). Recorridos con piloto automático (__auto: ruta del GPS a 50 km/h, 60 s), Iris Xe, cargando, 1536x770
+# 04e2b4a cabo: fps 36.3 p50 33 p95 33.6 p99 50.2 >50ms 29 >100ms 6 | long tasks 6 (506 ms) | calls 276 tris 1267k | heap 406-478
+# 04e2b4a cartagena (1): fps 28.7 p50 33.3 p95 50 p99 116.3 >100ms 20 | lt 14 (1565 ms) | calls 281 tris 2147k | heap 677-737; fotogramas largos: world 66.5 ms de media
+# 04e2b4a cartagena (2): fps 25.4 p95 50.2 p99 133.3 >100ms 26; tarea más larga: paso de aceras/marcas 134 ms (29 veces, 1268 ms en total)
+# 04e2b4a cartagena + LASTRE de 1.000.000 objetos tipo edificio (heap 976-1139 MB): fps 31.3 p95 49.9 p99 100 >100ms 18 -> el tamaño del heap estático NO empeora los tirones
+# Memoria (SwiftShader, gc()): 04e2b4a menú 337 | Cabo 352/358 | Cartagena 479/480 | La Manga 350/350 ; f8 datos compactos: menú 269 | 284/290 | 412/412 | 282/282
+# Laptop, recorridos de Cartagena (60 s, 50 km/h), perfil por tareas del mundo:
+# 380ffe3 (cargando): fps 28.6 p95 50.1 p99 116.3 >100ms 19 lt 18 (1827 ms); heap 602-650; tarea más larga 148-181 ms (identificada después: cierre de la malla de edificios)
+# 7c0d52a (BATERÍA): 'edificios' (un paso de buildingsGen) hasta 271.7 ms; terreno 29.7; aceras 12.2
+# 5683377 (BATERÍA): tarea más larga del mundo 40.6 ms (azoteas); 'edificios' máx 23.6 ms; fps 17.4 (batería, no comparable)
+# 04e2b4a (cargando, 21:05): cartagena fps 22.2 p95 66.6 p99 316.6 lt 21 (2161 ms, máx 189) [con pausas de pantalla]; cabo fps 18.2 p99 533 [pantalla apagada a ratos]; lamanga fps 31.4 p95 33.6 p99 66.7
+# efa6e70 (cargando, 22:00): cartagena fps 26.3 p50 33.4 p95 50.2 p99 116.9 >100ms 17 (con huecos de 400 ms) lt 2 (276 ms, máx 147) world 0.72 ms/fotograma; cabo y lamanga NO VÁLIDOS (pantalla apagada: rAF a 1 Hz)
+# Prueba de rAF sin depurador adjunto: 51 fotogramas en 15 s (21:20) y 11 en 10 s (22:40) -> pantalla apagada o bloqueada
+# Heap tras gc() (SwiftShader): efa6e70 menú 275 | Cabo 289/295 | Cartagena 400/401 | La Manga 288/288 ; 380ffe3: 269 | 284/290 | 411/412 | 282/282
+# Triángulos por fotograma (SwiftShader, cámara fija en Cartagena): tráfico ~220k -> ~7k tras efa6e70 (16 coches completos, 14 ligeros, 39 descartados)
+# GC en recorrido de Cartagena (SwiftShader, traza CDP 45 s): GC en hilo principal ~250 ms en total; pausa máxima 35 ms (MajorGC), scavenges <= 5,6 ms

@@ -576,3 +576,281 @@ A esto se suma la iglesia, bloqueada.
 - La prueba en un segundo equipo.
 
 La decisión de fusionar y desplegar sigue siendo tuya: no he fusionado ni desplegado nada.
+
+# Fase 2: consolidación final (08/12, tarde y noche)
+
+Punto de partida: `04e2b4a`. Candidato: `efa6e70` en la rama `remaster/cabo-de-palos`.
+
+**Sin publicar.** No se ha fusionado con `main` ni desplegado. Las fases 3 a 8 no se han empezado.
+
+**Cómo leer los estados:**
+- **Desarrollo finalizado:** código subido a la rama.
+- **Validación técnica:** pruebas ejecutadas. Se indica en qué equipo se hicieron: el portátil con Iris Xe, o Chrome sin interfaz con SwiftShader en la nube.
+- **Autorización para publicar:** solo la puede dar el responsable del proyecto. Exige además una prueba en un segundo equipo, que sigue pendiente.
+
+**Limitación de esta sesión:** a partir de las 21:00 la pantalla del portátil se apagaba o bloqueaba. Chrome bajó a 1–3 fotogramas por segundo sin que la pestaña dejara de figurar como visible. Lo comprobé con una medición de `requestAnimationFrame` sin depurador: 51 fotogramas en 15 s, 11 en 10 s y 9 en 8 s.
+
+Por eso los recorridos de Cabo de Palos y La Manga del candidato en el portátil **no son válidos**. Además, no se pudieron medir en el portátil:
+- los tiempos de GPU por categoría;
+- la comparativa de rendimiento de las cinco versiones.
+
+Las comparativas visuales y las pruebas funcionales se hicieron en Chrome sin interfaz con SwiftShader. Es el juego real renderizado por software: idéntico para todas las versiones, pero no sirve para medir el rendimiento de la Iris Xe.
+
+## 1. Datos del mapa
+
+### Qué ocupa la memoria
+
+Instantánea del heap en el menú, en `04e2b4a`: 338 MB tras `gc()`.
+
+| Estructura | Tamaño | Observaciones |
+|---|---|---|
+| Edificios (179.604) | Unos 52 MB | Por cada uno: un `Float32Array` propio con su `ArrayBuffer`, un objeto, un array `bbox` y la altura como número en el heap. Solo unos 11 MB son coordenadas. |
+| Copia en CPU de la textura de costa | 40 MB | Retenida por three.js tras subirla a la GPU. |
+| `elev` (Int16) | 20 MB | Necesaria. |
+| `sd`, `lagoon` y `shore` (Uint8) | 10 MB cada uno | Repetían la información de la copia de la textura de costa. |
+| Arrays en bruto de `world.json` | Unos 22 MB | `buildings.p` (2,8 millones de números), calles, áreas, árboles… Seguían vivos después de decodificarlos, porque el ámbito de las funciones devueltas por `buildWorld` los retenía. |
+| Mallas de los trozos cargados (copias en CPU de los atributos) | Unos 25 MB | Dinámico, según los trozos cargados. |
+
+Las cadenas de texto ya iban en un diccionario compartido (`names`) y no pesaban.
+
+### ¿Tienen relación con los tirones?
+
+Lo comprobé antes de tocar nada, con dos pruebas:
+1. **Prueba causal en el portátil.** Añadí un millón de objetos con la forma de los edificios, que subieron el heap a 976–1.139 MB, y repetí el recorrido de Cartagena:
+
+   | Recorrido de Cartagena | fps | p95 | p99 | Fotogramas > 100 ms |
+   |---|---|---|---|---|
+   | Con el lastre | 31,3 | 49,9 ms | 100 ms | 18 |
+   | Sin el lastre (dos tandas) | 25,4–28,7 | 50 ms | 116–133 ms | 20–26 |
+
+   **Más datos estáticos no empeoran los tirones.**
+2. **Traza de V8** (SwiftShader, recorrido de 45 s por Cartagena): el recolector ocupó unos 250 ms del hilo principal en total. La pausa más larga fue de 35 ms (recolección completa) y las menores no pasaron de 5,6 ms.
+
+Conclusión: reducir los datos ahorra memoria, pero **no** resuelve los tirones. Los causaba otra cosa (punto 2).
+
+### Alternativas evaluadas
+
+| Alternativa | Decisión | Motivo |
+|---|---|---|
+| Arrays tipados para las coordenadas | **Hecho** | Un único `Float32Array` por categoría, con una vista (`subarray`) por entidad. |
+| Costa en un solo búfer | **Hecho** | Un único búfer RGBA compartido con la textura de la GPU. |
+| Liberar los arrays en bruto | **Hecho** | Ya estaban decodificados y no se usaban. |
+| Formato binario | No hecho | Abarataría la descarga y el análisis inicial, pero apenas el heap en juego. Sin relación medida con los tirones. |
+| Tablas de índices | No hecho | Ya existen: `buildingsBy`, `roadsBy`, rejilla de colisión. |
+| Diccionarios compartidos | No hecho | Ya existen para los nombres. |
+| Carga de datos por sectores | Propuesta para la fase 3 | Es la que más memoria ahorraría. Pero GPS, misiones, tráfico y minimapa usan la red de calles completa: obliga a reestructurar esos sistemas. |
+
+### Resultado
+
+Commit `380ffe3`. Heap tras `gc()` en SwiftShader:
+
+| Momento | Antes | Después | Diferencia |
+|---|---|---|---|
+| Menú | 337 MB | 269 MB | −20 % |
+| Cabo de Palos (ciclo 1 / ciclo 2) | 352 / 358 MB | 284 / 290 MB | |
+| Cartagena (ciclo 1 / ciclo 2) | 479 / 480 MB | 412 / 412 MB | −14 % |
+| La Manga (ciclo 1 / ciclo 2) | 350 / 350 MB | 282 / 282 MB | |
+
+**Comprobaciones:**
+- **Datos:** valores idénticos en 200.000 puntos aleatorios: altura, distancia a la costa, Mar Menor, tipo de orilla y suma ponderada de todas las coordenadas de edificios y calles.
+- **Originales:** `data/*.json` y los scripts de `tools/` no cambian. La compactación se hace al cargar.
+- **Sin servidor:** el juego sigue sin necesitar servidor propio.
+- **Candidato `efa6e70`:** 275, 289/295, 400/401 y 288/288 MB. Sin crecimiento entre ciclos.
+
+## 2. Estabilidad durante la conducción
+
+### Método
+
+**Recorridos reproducibles:**
+- Un piloto automático sigue la ruta del GPS a 50 km/h durante 60 s, en Cartagena, Cabo de Palos y La Manga.
+- Mide cada fotograma, las tareas largas (`PerformanceObserver`), las llamadas de dibujo y los triángulos.
+- Además, el tiempo de cada tarea por partes del mundo, envuelta una a una.
+
+**Perfilado opcional en el código** (`globalThis.__mmdProf`, desactivado por defecto): cronometra cada paso de los trabajos de terreno, edificios y aceras.
+
+### Causas encontradas y corregidas
+
+| Causa | Pico medido en el portátil | Corrección | Commit |
+|---|---|---|---|
+| Cierre de la malla de edificios de un trozo: conversión de arrays JS enormes a arrays tipados, inversión de normales, índice | 148–181 ms (cargando), 271 ms (batería) | Búferes tipados que crecen por duplicación y cierre repartido en cinco pasos. Geometría idéntica comprobada. | `5683377` |
+| Cierre de las aceras | Hasta 40 ms | Búferes tipados sin índice y rejilla leída por bandas | `39f7abd` |
+| Tráfico dibujado entero: sin descarte por vista y con el modelo completo, en la pasada principal y en la de sombras | Coste de GPU continuo | Descarte por vista a más de 28 m y modelo ligero a más de 60 m | `efa6e70` |
+
+### Recorrido de Cartagena en el portátil, cargando
+
+| Medida | `04e2b4a` / `380ffe3` | Candidato `efa6e70` |
+|---|---|---|
+| Tareas largas por minuto | 14–21 | **2** |
+| Tiempo total en tareas largas | 1,6–2,2 s | **0,28 s** |
+| Tarea larga más larga | 153–247 ms | 147 ms |
+| Tiempo medio de `world.update` | 1,4–2,1 ms | 0,72 ms |
+| p50 | 33,3 ms | 33,4 ms |
+| p95 | 50 ms | 50,2 ms |
+| p99 | 116–133 ms | 116,9 ms* |
+
+\* El recorrido del candidato tuvo huecos de 400 ms que coinciden con el apagado de la pantalla.
+
+**Dónde está el límite ahora:**
+- El p95 de Cartagena sigue en unos 50 ms. Ya no se debe a tirones del mundo: el 5 % más lento son fotogramas que ocupan tres refrescos de pantalla (50 ms), porque la tarjeta va al límite en esa escena.
+- En Cabo de Palos y La Manga, `04e2b4a` ya daba un p95 de 33,6 ms (36,3 y 31,4 fps).
+
+**Medido después de las correcciones:**
+- Paso más largo del mundo en Cartagena (en batería): 40 ms en las azoteas, frente a 270 ms antes.
+- Los pasos de edificios no pasan de 24 ms.
+- Peatones, tráfico y cielo suman menos de 2 ms de media.
+
+**Sin cambios:** no hice falta pasar nada más a un Web Worker. El único caso que lo justificaba, el filtro de la ortofoto, ya se movió en la tanda anterior.
+
+## 3. Cartagena
+
+### Comparación con Cabo y La Manga
+
+En el portátil, por fotograma: Cartagena dibuja 2,0–2,1 millones de triángulos; Cabo, 1,27–1,35 millones; La Manga, 1,16–1,18 millones. Las llamadas de dibujo son parecidas (unas 280).
+
+### Reparto de triángulos por fotograma
+
+SwiftShader, cámara fija; pasada principal y de sombras juntas.
+
+| Categoría | Cartagena | Cabo de Palos |
+|---|---|---|
+| Edificios | ~430.000 | ~54.000 |
+| Tráfico (antes de `efa6e70`) | ~220.000 | ~230.000 |
+| Kit de fachadas | ~165.000 | ~67.000 |
+| Árboles | ~145.000 | ~99.000 |
+| Azoteas | ~118.000 | — |
+| Aparcados | ~117.000 | — |
+| Terreno lejano (incluido el reflejo) | — | ~228.000 |
+
+**Primera optimización** (`efa6e70`): descarte por vista y modelo ligero para el tráfico. El tráfico de Cartagena pasa de ~220.000 a ~7.000 triángulos por fotograma. En la prueba se dibujan 16 coches con el modelo completo y 14 con el ligero, y se descartan 39 de 55.
+
+**Resultado en el portátil:** 26,3 fps de media en el recorrido, en una tanda con interferencias de la pantalla. Con `04e2b4a` fueron 25,4–28,7 fps en tandas limpias. **No he podido verificar que se alcancen los 30 fps:** la medición fiable con la pantalla encendida queda pendiente.
+
+**Siguiente palanca medida y no aplicada:** las mallas de edificios son de 500 m. En la pasada de sombras se dibuja el trozo entero aunque la sombra solo cubra 75 m. Partirlas en celdas más pequeñas (como el kit) reduciría ese coste. Es un cambio de estructura que queda propuesto.
+
+## 4. Coches del tráfico y aparcados
+
+Commits `53a8719` y `efa6e70`.
+
+**Carrocerías:**
+- Tres tipos nuevos: urbano pequeño (`mini`), familiar (`wagon`) y furgoneta pequeña (`combi`). Los perfiles de carrocería nuevos están en `carbody.js`.
+- En total: utilitario, urbano, berlina, familiar, SUV, furgoneta pequeña y grande, autobús, moto y bici.
+- El reparto en el tráfico y en los aparcados es nuevo.
+
+**Ruedas:** neumático con perfil y llanta según el tipo: cinco radios, multirradio o de chapa con tapacubos, con el tambor oscuro detrás. Antes los aparcados tenían cilindros de 8 lados.
+
+**Cristales:** casi espejo, con rugosidad 0,05.
+
+**Sombras de contacto:** una malla instanciada para todo el tráfico y una por trozo para los aparcados.
+
+**Luces:** pilotos de freno por coche en el tráfico, al frenar o parado. Los faros y pilotos nocturnos ya existían.
+
+**Colores:** reparto parecido al parque español, donde dominan blancos, grises y negros.
+
+**Coste:**
+
+| Modelo | Antes | Ahora |
+|---|---|---|
+| Coche de tráfico, cerca | 1.784 triángulos | ~2.650 |
+| Coche de tráfico a más de 60 m y aparcados | 896 triángulos | ~1.320 |
+
+Con el descarte por vista, el tráfico dibuja ahora muchos menos triángulos que antes (punto 3).
+
+**Física y comportamiento:** el tráfico, sus colisiones y la física no cambian. `collide.js` y `car.js` no se han tocado desde `5b9af8e`, cuyos choques reales se comprobaron en el portátil.
+
+**Licencias:** sin recursos nuevos. Todo es geometría procedural.
+
+**Comparativas:**
+
+| Vista | Captura |
+|---|---|
+| Aparcados (SwiftShader) | ![Aparcados](img/f2z_aparcados_antes_despues.jpg) |
+| Tráfico (SwiftShader) | ![Tráfico](img/f2z_trafico_antes_despues.jpg) |
+
+## 5. Cierre artístico
+
+- **Bloque 2.5:**
+  - **Caminos de tierra y calles sin asfaltar** (`6ed1e85`): borde difuso hacia el terreno y rodadas de cerca. ![Camino](img/f2z_camino_antes_despues.jpg)
+  - **Bordillos:** se mantienen los de las aceras: cara vertical con bloque de piedra y losa a 14 cm.
+  - **Costas:** se mantiene la revisión de 15 localidades de `d499204`.
+- **Iglesia de Santa María del Mar:** **trasladada a la fase 3.** Las referencias se contradicen:
+  - [mymurcia.com](https://mymurcia.com/en/cartagena/info/3806-christian-cartagena/church-of-saint-mary-of-the-sea) la describe como barroca, empezada en el siglo XIV y terminada en 1751. Parece confundir el templo con otro.
+  - [camposoltoday.com](https://camposoltoday.com/the-church-of-cabo-de-palos_26922-a.html) la presenta como una iglesia moderna en el Paseo del Puerto, al oeste del puerto deportivo, junto al centro de visitantes.
+  - No hay planos ni fotografías con licencia que permitan modelarla sin inventar. Se resolverá con fotos propias o con licencia en la fase 3.
+- **Sin sistemas gráficos nuevos:** todo lo añadido usa los materiales y lotes existentes.
+
+## 6. Validación
+
+### Capturas de las cinco versiones
+
+**Condiciones:**
+- Chrome sin interfaz con SwiftShader, 1600 × 900.
+- Perfil «equilibrada» (o el equivalente que cada versión elige para SwiftShader).
+- Misma cámara, misma hora, cielo despejado y coche Calima.
+
+Las cinco versiones son el `main` original `d39dd87`, la fase 1 `070c0b9`, `6f13785`, `04e2b4a` y el candidato.
+
+**Comparativas de las cinco versiones:**
+
+| Tema | Captura |
+|---|---|
+| Calle con la cámara de conducción | ![](img/f2z_cmp5_calle.jpg) |
+| Puerto de Cabo de Palos | ![](img/f2z_cmp5_puerto.jpg) |
+| Faro | ![](img/f2z_cmp5_faro.jpg) |
+| Coche del jugador | ![](img/f2z_cmp5_vehiculo.jpg) |
+| Aparcados y tráfico | ![](img/f2z_cmp5_aparcados.jpg) |
+| Cartagena | ![](img/f2z_cmp5_cartagena.jpg) |
+| La Manga | ![](img/f2z_cmp5_lamanga.jpg) |
+| Calle de noche | ![](img/f2z_cmp5_noche.jpg) |
+
+**Capturas del candidato a tamaño completo** (para material promocional): `docs/img/f2z_{calle,puerto,faro,vehiculo,aparcados,cartagena,lamanga,noche}.jpg`.
+
+### Pruebas de regresión del candidato `efa6e70`
+
+Hechas en SwiftShader.
+
+| Prueba | Resultado |
+|---|---|
+| Los 7 coches aceleran | Sí; el Mistral GT carga con 24 nodos de rueda y pinza |
+| Choque contra una fachada en Cabo de Palos | Se para a 2,02 m del muro, daño +0,038 |
+| Choque contra una fachada en La Manga | Se para a 2,09 m del muro, daño +0,033 |
+| Choque contra una fachada en Cartagena | El coche se para en el bordillo de una acera de unos 2,4 m, sin daño (tres fachadas distintas). Con SwiftShader el juego va a 5–6 fps y la física avanza a pasos cortos: el coche no sube el bordillo. En el portátil, con la misma física, sí hubo impacto (2,03 m, +0,06 en `5b9af8e`). |
+| GPS | Rutas de 39, 237 y 593 puntos en las tres localidades |
+| Misiones | Las 8 arrancan con su objetivo |
+| Tráfico | 55 coches; los 55 se mueven |
+| Modo foto | Oculta el HUD y vuelve al juego |
+| Teletransportes (2 ciclos) | Heap 303/412/299 → 306/412/299 MB; geometrías 535–577; texturas 84–88 |
+| Errores de consola y pérdidas de contexto WebGL | 0 |
+| Perfiles «baja», «equilibrada», «media» y «alta» | Cargan y dibujan Cartagena sin errores ni pérdidas de contexto |
+
+**Error introducido y corregido:** `8d8e862` rompió las marcas viales: la tarea pasó a ser una función normal y perdió `this`. Lo detecté en el portátil a los pocos minutos y lo corregí en `3302c16`. Desde entonces cada cambio pasa una prueba de humo en las tres localidades antes de subirse.
+
+## Estado de los bloques y recomendación
+
+| Bloque | Desarrollo | Validación técnica | Pendiente |
+|---|---|---|---|
+| 2.1 Optimización y memoria | Finalizado | Memoria −68 MB tras `gc()`. Tareas largas en Cartagena 14–21 → 2 (Iris Xe). | p95 de Cartagena en 50 ms (limitado por la GPU). Segundo equipo. |
+| 2.2 Vehículos | Finalizado | Capturas, triángulos y regresiones | Medir en la Iris Xe el coste de las sombras de contacto. Segundo equipo. |
+| 2.3 Arquitectura | Finalizado, salvo la iglesia | Capturas de cinco versiones | Iglesia trasladada a la fase 3 |
+| 2.4 Puerto | Finalizado en esta fase | Capturas | Integración de los barcos con el agua (fase 3) |
+| 2.5 Terreno y vegetación | Finalizado | Capturas | — |
+| 2.6 Agua, luz y reflejos | Sin cambios | Capturas de noche | — |
+| 2.7 Cámara | Sin cambios | Modo foto | — |
+| 2.8 Validación | Comparativas, regresiones y capturas hechas | Iris Xe: recorridos de Cartagena; resto en SwiftShader | Recorridos del candidato en Cabo y La Manga y 30 fps en Cartagena con la pantalla encendida. Segundo equipo. |
+
+### Recomendación
+
+**Considero la fase 2 técnicamente preparada para revisión, pero no para publicar.**
+
+**Lo conseguido:**
+- Los requisitos gráficos esenciales están implementados, salvo la iglesia, trasladada con motivo.
+- Los coches del jugador y del tráfico tienen ya una calidad coherente.
+- Los tirones del mundo están reducidos de forma verificable: de 14–21 a 2 tareas largas por minuto en Cartagena. La causa principal (270 ms) está identificada y corregida.
+- La memoria baja un 14–20 %.
+- No hay regresiones críticas en las pruebas ejecutadas, y todo lo usado tiene licencia compatible o es procedural.
+
+**Lo que falta:**
+1. Confirmar en la Iris Xe, con la pantalla encendida, si Cartagena llega a 30 fps tras el descarte del tráfico. Si no llega, la siguiente medida es partir las mallas de edificios para la pasada de sombras.
+2. Repetir los recorridos de Cabo y La Manga con el candidato.
+3. Probar en un segundo equipo.
+
+La decisión de fusionar y desplegar sigue siendo tuya.
