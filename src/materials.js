@@ -27,9 +27,12 @@ export function groundMaterial(map, maskMap) {
       .replace('#include <map_fragment>', `#include <map_fragment>
       vec3 mk = texture2D(uMask, vMapUv).rgb;
       // borde del asfalto irregular (desconchado) y arcén de grava y polvo donde la calzada da a la tierra
-      float aEdgeN = vnoise(vWPos.xz*1.7)*0.65 + hsh(floor(vWPos.xz*5.0))*0.35;
       float swM = smoothstep(0.3,0.42,mk.b)*(1.0-smoothstep(0.6,0.72,mk.b));
-      gAsph = mix(smoothstep(0.32, 0.68, mk.r + (aEdgeN - 0.5)*0.55), mk.r, swM);
+      gAsph = mk.r;
+      if (mk.r > 0.004 && mk.r < 0.996) { // solo en la franja del borde
+        float aEdgeN = vnoise(vWPos.xz*1.7)*0.65 + hsh(floor(vWPos.xz*5.0))*0.35;
+        gAsph = mix(smoothstep(0.32, 0.68, mk.r + (aEdgeN - 0.5)*0.55), mk.r, swM);
+      }
       float shoulder = smoothstep(0.02, 0.35, mk.r) * (1.0 - gAsph) * (1.0 - swM);
       float dn = fbm3(vWPos.xz*0.9);
       float dn2 = vnoise(vWPos.xz*7.0);
