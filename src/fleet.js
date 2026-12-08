@@ -262,27 +262,53 @@ export class Fleet {
       for (const [a, b] of GLASS_GLSL) sh.fragmentShader = sh.fragmentShader.replace(a, b);
     };
     this.restMat.customProgramCacheKey = () => 'fleet2';
-    for (const k of Object.keys(KINDS)) {
-      const m = buildModel(k), n = k === 'bus' ? 12 : max;
+    // por tipo: modelo cercano y, para los turismos, el modelo ligero de los aparcados a partir de LOD_D metros
+    const mkSet = (k, m, n) => {
       const a = new THREE.InstancedMesh(m.paint, KINDS[k].style in STYLED ? fleetPaint(KINDS[k].style) : this.paintMat, n), b = new THREE.InstancedMesh(m.rest, this.restMat, n);
       a.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       const brake = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); brake.setUsage(THREE.DynamicDrawUsage); b.geometry.setAttribute('aBrake', brake);
       for (const o of [a, b]) { o.count = 0; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; o.visible = false; scene.add(o); }
-      this.models[k] = { a, b, n, i: 0, brake, sx: KINDS[k].W * 1.18, sz: KINDS[k].L * 1.1, blob: k !== 'bike' };
+      return { a, b, n, i: 0, brake, sx: KINDS[k].W * 1.18, sz: KINDS[k].L * 1.1, blob: k !== 'bike' };
+    };
+    this.lo = {};
+    for (const k of Object.keys(KINDS)) {
+      const n = k === 'bus' ? 12 : max;
+      this.models[k] = mkSet(k, buildModel(k), n);
+      if (KINDS[k].style in STYLED) this.lo[k] = mkSet(k, buildModel(k, true), n);
     }
     const total = Object.values(this.models).reduce((t, m) => t + m.n, 0);
     this.blob = new THREE.InstancedMesh(blobGeo, blobMaterial(), total); this.blob.count = 0; this.blob.frustumCulled = false; this.blob.renderOrder = 1; scene.add(this.blob);
     this.bi = 0; this._m = new THREE.Matrix4(); this._s = new THREE.Matrix4();
+    // descarte por vista: cámara (la asigna main.js), frustum y esfera de prueba
+    this.camera = null; this._fr = new THREE.Frustum(); this._pm = new THREE.Matrix4(); this._sp = new THREE.Sphere(); this.stats = { drawn: 0, lo: 0, culled: 0 };
   }
-  begin() { for (const k in this.models) this.models[k].i = 0; this.bi = 0; }
+  begin() {
+    for (const k in this.models) this.models[k].i = 0;
+    for (const k in this.lo) this.lo[k].i = 0;
+    this.bi = 0; this.stats.drawn = this.stats.lo = this.stats.culled = 0;
+    const c = this.camera;
+    if (c) { this._pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this._fr.setFromProjectionMatrix(this._pm); }
+  }
+  // LOD_D: a partir de aquí el modelo ligero; NEAR: siempre se dibujan (sus sombras pueden caer en la vista)
   add(kind, matrix, color, brake = 0) {
-    const m = this.models[kind]; if (!m || m.i >= m.n) return;
-    m.a.setMatrixAt(m.i, matrix); m.b.setMatrixAt(m.i, matrix); m.a.setColorAt(m.i, color); m.brake.array[m.i] = brake; m.i++;
+    let m = this.models[kind]; if (!m) return;
+    const c = this.camera;
+    if (c) {
+      const e = matrix.elements, x = e[12], y = e[13], z = e[14], cp = c.position;
+      const d = Math.hypot(x - cp.x, z - cp.z);
+      if (d > 28) {
+        this._sp.center.set(x, y + 1, z); this._sp.radius = KINDS[kind].L * 0.5 + 4; // margen para la sombra
+        if (!this._fr.intersectsSphere(this._sp)) { this.stats.culled++; return; }
+      }
+      if (d > 60 && this.lo[kind]) { m = this.lo[kind]; this.stats.lo++; }
+    }
+    if (m.i >= m.n) return;
+    m.a.setMatrixAt(m.i, matrix); m.b.setMatrixAt(m.i, matrix); m.a.setColorAt(m.i, color); m.brake.array[m.i] = brake; m.i++; this.stats.drawn++;
     if (m.blob) this.blob.setMatrixAt(this.bi++, this._m.multiplyMatrices(matrix, this._s.makeScale(m.sx, 1, m.sz)));
   }
   end() {
-    for (const k in this.models) {
-      const m = this.models[k]; m.a.count = m.b.count = m.i; m.a.visible = m.b.visible = m.i > 0;
+    for (const set of [this.models, this.lo]) for (const k in set) {
+      const m = set[k]; m.a.count = m.b.count = m.i; m.a.visible = m.b.visible = m.i > 0;
       if (!m.i) continue;
       m.a.instanceMatrix.needsUpdate = m.b.instanceMatrix.needsUpdate = true; m.a.instanceColor.needsUpdate = true; m.brake.needsUpdate = true;
     }

@@ -142,6 +142,7 @@ class Game {
     await frame();
     this.signals = new Signals(this.graph, this.scene, this.world);
     this.traffic = new Traffic(this.graph, this.world, this.scene, this.signals, this.q.traffic);
+    this.traffic.fleet.camera = this.camera; // descarte por vista y modelo ligero a distancia
     this.people = new People(this.world, this.graph, this.scene, this.q.people);
     this.debris = new Debris(this.scene, this.world);
     this.hud = new HUD(this);
