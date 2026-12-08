@@ -10,6 +10,7 @@ import { ParkedCars, cullParked } from './parked.js';
 import { buildSeafront } from './seafront.js';
 import { buildMonuments } from './monuments.js';
 import { sidewalksGen, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
+import { PBR, PBR_GLSL } from './pbr.js';
 import { Signage } from './signage.js';
 import { Quays } from './harbour.js';
 import { Marina } from './marina.js';
@@ -1129,11 +1130,16 @@ export class World {
       // ancho medio ≈ 2·área / perímetro: los estrechos son pantalanes de tablas sobre pilotes; los anchos, muelles
       let area = 0, per = 0; for (let q = 0; q < n; q++) { const a = contour[q], b = contour[(q + 1) % n]; area += a.x * b.y - b.x * a.y; per += a.distanceTo(b); }
       const width = Math.abs(area) / per;
-      if (width < 5 && per > 12) {
+      // en el Mar Menor también los anchos (balnearios) son de tablas sobre pilotes
+      let lcx = 0, lcz = 0; for (const v of contour) { lcx += v.x; lcz += v.y; }
+      const inLagoon = this.T.lagoonAt(lcx / n, lcz / n) > 0.5;
+      if ((width < 5 || (inLagoon && width < 40)) && per > 12) {
         // eje largo: dirección del lado más largo; las tablas van atravesadas
         let best = 0, ax = 1, az = 0;
         for (let q = 0; q < n; q++) { const a = contour[q], b = contour[(q + 1) % n], L = a.distanceTo(b); if (L > best) { best = L; ax = (b.x - a.x) / L; az = (b.y - a.y) / L; } }
-        const uvOf = (x, z) => [x * ax + z * az, -x * az + z * ax];
+        // origen local: las coordenadas absolutas podían caer por debajo de -40 y el tablero entero se pintaba como canto liso
+        let u0 = Infinity, v0 = Infinity; for (const v of contour) { u0 = Math.min(u0, v.x * ax + v.y * az); v0 = Math.min(v0, -v.x * az + v.y * ax); }
+        const uvOf = (x, z) => [x * ax + z * az - u0, -x * az + z * ax - v0];
         const d0 = DP.length / 3, top = dk.top, th = 0.32;
         for (const v of contour) { DP.push(v.x, top, v.y); DU.push(...uvOf(v.x, v.y)); }
         for (const t of tris) DI.push(d0 + t[0], d0 + t[2], d0 + t[1]);
@@ -1280,26 +1286,45 @@ function orthoFilter(bm) {
 function plankMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPl; varying float vPy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPl = uv; vPy = position.y;');
+    Object.assign(sh.uniforms, { uPbrLoA: PBR.uPbrLoA, uPbrLoN: PBR.uPbrLoN, uPbrHiA: PBR.uPbrHiA, uPbrHiN: PBR.uPbrHiN, uPbrOn: PBR.uPbrOn });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPl; varying float vPy; varying vec3 vWPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPl = uv; vPy = position.y; vWPos = (modelMatrix * vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vPl; varying float vPy; ${NOISE}`)
+      varying vec2 vPl; varying float vPy; varying vec3 vWPos; ${NOISE} ${PBR_GLSL}
+      vec2 plN; float plW, plR;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      vec3 wood;
+      vec3 wood; plN = vec2(0.0); plW = 0.0; plR = 0.85;
       if (vPl.y < -55.0) { wood = vec3(0.24,0.19,0.14) * mix(0.55, 1.0, smoothstep(-0.2, 0.4, vPy)); }
       else if (vPl.y < -40.0) { wood = vec3(0.5,0.4,0.3); }
       else {
         float pi = floor(vPl.x / 0.14), pf = fract(vPl.x / 0.14);
         float tone = hsh(vec2(pi, floor(vPl.y / 2.4 + hsh(vec2(pi, 3.0)))));
-        wood = mix(vec3(0.52,0.41,0.3), vec3(0.66,0.56,0.44), tone);
-        wood *= 0.9 + 0.1 * vnoise(vec2(vPl.y * 3.0, pi * 7.0));                       // veta
-        wood *= 1.0 - 0.55 * (1.0 - smoothstep(0.0, 0.07, pf)) ;                        // junta
+        wood = mix(vec3(0.2,0.15,0.105), vec3(0.32,0.26,0.19), tone);   // madera curtida (lineal)
+        float fd = uPbrOn * (1.0 - smoothstep(30.0, 80.0, length(vWPos - cameraPosition)));
+        // fase 3: veta, nudos, clavos y relieve de la foto (Poly Haven «Weathered Planks»), una tabla de la foto por tabla
+        // del pantalán: u recorre el ancho (la foto tiene unas nueve tablas por repetición) y v el largo
+        if (fd > 0.01) {
+          vec2 uw = vec2(vPl.x / (0.14 * 9.0), vPl.y / 1.26 + hsh(vec2(pi, 7.0)));
+          vec4 a = pbrLoA(uw, 5.0), n = pbrLoN(uw, 5.0);
+          wood *= mix(1.0, clamp(mix(pbrLum(a.rgb) / 0.0605, 1.0, 0.35), 0.45, 1.5), fd);
+          plN = (n.rg * 2.0 - 1.0) * fd; plW = fd; plR = n.b;
+        } else wood *= 0.9 + 0.1 * vnoise(vec2(vPl.y * 3.0, pi * 7.0));                 // veta
+        wood *= 1.0 - 0.55 * (1.0 - smoothstep(0.0, 0.07, pf));                        // junta
         float cut = fract(vPl.y / 2.4 + hsh(vec2(pi, 3.0)));
         wood *= 1.0 - 0.4 * (1.0 - smoothstep(0.0, 0.012, cut));                        // testa de la tabla
         wood *= 0.85 + 0.15 * smoothstep(0.3, 0.7, vnoise(vPl * 0.4));                  // manchas de sol y agua
       }
-      diffuseColor.rgb = wood;`);
+      diffuseColor.rgb = wood;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = mix(roughnessFactor, clamp(plR, 0.5, 1.0), plW);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if (plW > 0.01) { vec3 nw = (vec4(normal, 0.0) * viewMatrix).xyz;
+        // tangentes a partir de las derivadas de posición y uv: la tablazón puede ir en cualquier dirección
+        vec3 p1 = dFdx(vWPos), p2 = dFdy(vWPos); vec2 t1 = dFdx(vPl), t2 = dFdy(vPl);
+        vec3 tT = p1 * t2.y - p2 * t1.y, tB = p2 * t1.x - p1 * t2.x;
+        if (dot(tT, tT) > 1e-12 && dot(tB, tB) > 1e-12) {
+          nw = normalize(nw + (normalize(tT) * plN.x + normalize(tB) * plN.y) * 0.6); normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); } }`);
   };
-  m.customProgramCacheKey = () => 'plank1';
+  m.customProgramCacheKey = () => 'plank2-pbr';
   return m;
 }
 function pathPoly(ctx, p) { ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.closePath(); }
