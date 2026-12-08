@@ -76,7 +76,10 @@ function kitMaterial(cut) {
       // fuera del radio del kit la pieza se colapsa (sin descartes en el fragmento: conserva el test de profundidad temprano)
       vec3 kc = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
       float kj = fract(sin(dot(kc.xz, vec2(12.9898, 78.233))) * 43758.5453);
-      if (distance(kc.xz, cameraPosition.xz) > uKitR - 14.0 * kj) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`)
+      float kdist = distance(kc.xz, cameraPosition.xz);
+      // piezas pequeñas (alféizares, ménsulas, aparatos, rejas) solo hasta 70 m; el resto hasta el radio del kit
+      float ksz = max(max(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz)), length(instanceMatrix[2].xyz));
+      if (kdist > uKitR - 14.0 * kj || (ksz < 1.0 && kdist > 70.0 + 10.0 * kj)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`)
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       flat varying float vPat; varying vec3 vObj; varying vec3 vObjN; flat varying vec3 vScl; varying vec3 vKW; uniform float uKitR, uNight;
       float khs(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -197,6 +200,7 @@ class Batch {
     m.frustumCulled = false; m.castShadow = this.cast; m.receiveShadow = true; m.count = 0;
     if (this.depthMat) m.customDepthMaterial = this.depthMat;
     m.layers.enable(2);
+    m.renderOrder = -1; // antes que las fachadas: lo que tapan no se sombrea dos veces
     m.userData.kit = true;
     this.scene.add(m); this.mesh = m; this.cap = cap;
   }
