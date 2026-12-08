@@ -636,9 +636,13 @@ export class World {
     for (const r of roads) {
       if (DRIVABLE.has(r.kind) && r.kind !== 'track') continue;
       if (hasOrtho && r.kind !== 'track' && r.kind !== 'pedestrian') continue; // en la foto ya se ven
-      a.beginPath(); pathLine(a, r.p); a.lineWidth = Math.max(r.width, lod ? 3 : 0);
-      a.strokeStyle = r.kind === 'cycleway' ? '#8c6a5f' : r.kind === 'track' || r.kind === 'path' ? '#b59d74' : r.kind === 'pedestrian' ? '#cfc0a5' : '#c4b597';
+      const w = Math.max(r.width, lod ? 3 : 0), dirt = r.kind === 'track' || r.kind === 'path';
+      // camino de tierra: borde difuso hacia el terreno y, de cerca, rodadas con la franja central más clara
+      if (dirt) { a.beginPath(); pathLine(a, r.p); a.lineWidth = w + 2.2; a.strokeStyle = 'rgba(160,138,100,0.35)'; a.stroke(); }
+      a.beginPath(); pathLine(a, r.p); a.lineWidth = w;
+      a.strokeStyle = r.kind === 'cycleway' ? '#8c6a5f' : dirt ? '#b59d74' : r.kind === 'pedestrian' ? '#cfc0a5' : '#c4b597';
       a.stroke();
+      if (dirt && lod === 0 && r.kind === 'track' && w >= 2.5) this.ruts(a, r.p, w);
     }
     // asfalto
     const kinds = ['service', 'unclassified', 'residential', 'living_street', 'road', 'tertiary_link', 'tertiary', 'secondary_link', 'secondary', 'primary_link', 'primary', 'trunk_link', 'trunk', 'motorway_link', 'motorway'];
@@ -649,6 +653,7 @@ export class World {
       a.beginPath(); pathLine(a, r.p); a.lineWidth = r.width;
       a.strokeStyle = r.unpaved ? (hasOrtho ? 'rgba(166,143,105,0.6)' : '#a68f69') : (ASPH[kd.replace('_link', '')] || '#444');
       a.stroke();
+      if (r.unpaved && lod === 0) this.ruts(a, r.p, r.width);
       if (!r.unpaved) { m.beginPath(); pathLine(m, r.p); m.lineWidth = r.width; m.strokeStyle = '#ff0000'; m.stroke(); }
     }
     yield;
@@ -663,6 +668,12 @@ export class World {
     // la lectura de la máscara (para la física y el monte bajo) solo hace falta cerca: leer un lienzo es caro
     const maskData = lod <= 1 ? m.getImageData(0, 0, M.width, M.height).data : null;
     return { albedo: A, mask: M, maskData };
+  }
+
+  // rodadas de un camino sin asfaltar: dos bandas más oscuras y compactadas con la franja central algo más clara
+  ruts(a, p, w) {
+    a.beginPath(); pathLine(a, p); a.lineWidth = w * 0.7; a.strokeStyle = 'rgba(118,96,68,0.45)'; a.stroke();
+    a.beginPath(); pathLine(a, p); a.lineWidth = w * 0.3; a.strokeStyle = 'rgba(176,160,112,0.75)'; a.stroke();
   }
 
   areaPattern(a, ar, rnd) {
