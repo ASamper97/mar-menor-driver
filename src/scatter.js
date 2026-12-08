@@ -22,7 +22,7 @@ function makeGeos() {
   // mata: varias bolas facetadas aplastadas, más oscuras abajo
   const blobs = [];
   for (let i = 0; i < 4; i++) {
-    const r = 0.35 + rnd() * 0.3, g = new THREE.IcosahedronGeometry(r, 1);
+    const r = 0.35 + rnd() * 0.3, g = new THREE.IcosahedronGeometry(r, 0);
     const p = g.attributes.position; for (let k = 0; k < p.count; k++) p.setXYZ(k, p.getX(k) * (1 + (rnd() - 0.5) * 0.25), p.getY(k) * 0.75, p.getZ(k) * (1 + (rnd() - 0.5) * 0.25));
     g.translate((rnd() - 0.5) * 0.6, r * 0.6, (rnd() - 0.5) * 0.6); blobs.push(g);
   }
@@ -60,7 +60,7 @@ class Batch {
       const m = new THREE.InstancedMesh(this.geo, this.mat, cap);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
-      m.frustumCulled = false; m.castShadow = this.cast; m.receiveShadow = true; m.layers.enable(2);
+      m.frustumCulled = false; m.castShadow = this.cast; m.receiveShadow = true; // sin reflejo: lejos de la orilla
       this.scene.add(m); this.mesh = m; this.cap = cap;
     }
     const M = this.mesh.instanceMatrix.array, C = this.mesh.instanceColor.array; let o = 0;
