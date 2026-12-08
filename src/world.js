@@ -1,7 +1,7 @@
 // Gestor del mundo por trozos: terreno pintado, edificios, marcas viales, árboles, farolas, agua y puentes.
 import * as THREE from 'three';
 import { CHUNK, DRIVABLE } from './data.js';
-import { groundMaterial, buildingMaterial, waterMaterial } from './materials.js';
+import { groundMaterial, buildingMaterial, waterMaterial, NOISE } from './materials.js';
 import { makeTreeGeos, treeMaterial } from './trees.js';
 import { makeLampGeos, makeWindmill, makeLighthouse, makeFaroCaboPalos, makeSailboat, makeMotorboat, makeParasolGeo } from './props.js';
 import { G, mulberry } from './sky.js';
@@ -1004,12 +1004,42 @@ export class World {
     // espigones y pantalanes con volumen
     const chunkX0 = d.X0 + (k % d.nx) * CHUNK, chunkZ0 = d.Z0 + Math.floor(k / d.nx) * CHUNK;
     const P = [], I = [];
+    const DP = [], DU = [], DI = []; // pantalanes de tablas (geometría aparte, con coordenadas de tablazón)
     for (const dk of this.decks) {
       if (dk.kind !== 'pier') continue;
       const p = dk.poly; const [ci, cj] = d.chunkOf(p[0], p[1]); if (d.key(ci, cj) !== k) continue;
       const n = p.length / 2 - (p[0] === p[p.length - 2] && p[1] === p[p.length - 1] ? 1 : 0);
       const contour = []; for (let q = 0; q < n; q++) contour.push(new THREE.Vector2(p[q * 2], p[q * 2 + 1]));
       let tris; try { tris = THREE.ShapeUtils.triangulateShape(contour, []); } catch { continue; }
+      // ancho medio ≈ 2·área / perímetro: los estrechos son pantalanes de tablas sobre pilotes; los anchos, muelles
+      let area = 0, per = 0; for (let q = 0; q < n; q++) { const a = contour[q], b = contour[(q + 1) % n]; area += a.x * b.y - b.x * a.y; per += a.distanceTo(b); }
+      const width = Math.abs(area) / per;
+      if (width < 5 && per > 12) {
+        // eje largo: dirección del lado más largo; las tablas van atravesadas
+        let best = 0, ax = 1, az = 0;
+        for (let q = 0; q < n; q++) { const a = contour[q], b = contour[(q + 1) % n], L = a.distanceTo(b); if (L > best) { best = L; ax = (b.x - a.x) / L; az = (b.y - a.y) / L; } }
+        const uvOf = (x, z) => [x * ax + z * az, -x * az + z * ax];
+        const d0 = DP.length / 3, top = dk.top, th = 0.32;
+        for (const v of contour) { DP.push(v.x, top, v.y); DU.push(...uvOf(v.x, v.y)); }
+        for (const t of tris) DI.push(d0 + t[0], d0 + t[2], d0 + t[1]);
+        for (let q = 0; q < n; q++) {
+          // canto del tablero (sin pared hasta el fondo: se ve el agua por debajo)
+          const a = contour[q], b = contour[(q + 1) % n], w0 = DP.length / 3, L = a.distanceTo(b);
+          DP.push(a.x, top, a.y, b.x, top, b.y, b.x, top - th, b.y, a.x, top - th, a.y);
+          DU.push(0, -50, L, -50, L, -50.3, 0, -50.3);
+          DI.push(w0, w0 + 1, w0 + 2, w0, w0 + 2, w0 + 3, w0, w0 + 2, w0 + 1, w0, w0 + 3, w0 + 2);
+          // pilotes cada ~5 m a lo largo del borde
+          for (let s = 2; s < L - 1; s += 5) {
+            const px = a.x + (b.x - a.x) * s / L, pz = a.y + (b.y - a.y) * s / L, r = 0.14, pv = DP.length / 3;
+            const cxp = px - (b.y - a.y) / L * 0.25, czp = pz + (b.x - a.x) / L * 0.25; // un poco hacia dentro
+            for (const [ox, oz] of [[-r, -r], [r, -r], [r, r], [-r, r]]) DP.push(cxp + ox, top - th, czp + oz);
+            for (const [ox, oz] of [[-r, -r], [r, -r], [r, r], [-r, r]]) DP.push(cxp + ox, -3, czp + oz);
+            for (let e = 0; e < 8; e++) DU.push(0, -60);
+            for (let e = 0; e < 4; e++) { const f = (e + 1) % 4; DI.push(pv + e, pv + f, pv + 4 + f, pv + e, pv + 4 + f, pv + 4 + e, pv + e, pv + 4 + f, pv + f, pv + e, pv + 4 + e, pv + 4 + f); }
+          }
+        }
+        continue;
+      }
       const v0 = P.length / 3;
       for (const v of contour) P.push(v.x, dk.top, v.y);
       for (const t of tris) I.push(v0 + t[0], v0 + t[2], v0 + t[1]);
@@ -1051,6 +1081,12 @@ export class World {
       const m = add(new THREE.Mesh(ng, this.slabMat)); m.castShadow = true; m.receiveShadow = true; out.push(m);
       // superficie del puente con asfalto: se pinta con un material oscuro encima
       g.dispose();
+    }
+    if (DI.length) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(DP, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(DU, 2)); g.setIndex(DI);
+      const ng = g.toNonIndexed(); ng.computeVertexNormals(); g.dispose();
+      if (!this.plankMat) this.plankMat = plankMaterial();
+      const m = add(new THREE.Mesh(ng, this.plankMat)); m.castShadow = true; m.receiveShadow = true; m.layers.enable(2); out.push(m);
     }
     return out;
   }
@@ -1105,6 +1141,33 @@ function beachPeopleGeos() {
 }
 
 // ---------------------------------------------------------------- utilidades geométricas
+// tablazón de pantalán: tablas de 14 cm atravesadas con juntas, vetas, clavos y tonos distintos; los cantos
+// (v < -40) son una tabla de remate y los pilotes (v < -55) madera oscura con la franja mojada
+function plankMaterial() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPl; varying float vPy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPl = uv; vPy = position.y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec2 vPl; varying float vPy; ${NOISE}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 wood;
+      if (vPl.y < -55.0) { wood = vec3(0.24,0.19,0.14) * mix(0.55, 1.0, smoothstep(-0.2, 0.4, vPy)); }
+      else if (vPl.y < -40.0) { wood = vec3(0.5,0.4,0.3); }
+      else {
+        float pi = floor(vPl.x / 0.14), pf = fract(vPl.x / 0.14);
+        float tone = hsh(vec2(pi, floor(vPl.y / 2.4 + hsh(vec2(pi, 3.0)))));
+        wood = mix(vec3(0.52,0.41,0.3), vec3(0.66,0.56,0.44), tone);
+        wood *= 0.9 + 0.1 * vnoise(vec2(vPl.y * 3.0, pi * 7.0));                       // veta
+        wood *= 1.0 - 0.55 * (1.0 - smoothstep(0.0, 0.07, pf)) ;                        // junta
+        float cut = fract(vPl.y / 2.4 + hsh(vec2(pi, 3.0)));
+        wood *= 1.0 - 0.4 * (1.0 - smoothstep(0.0, 0.012, cut));                        // testa de la tabla
+        wood *= 0.85 + 0.15 * smoothstep(0.3, 0.7, vnoise(vPl * 0.4));                  // manchas de sol y agua
+      }
+      diffuseColor.rgb = wood;`);
+  };
+  m.customProgramCacheKey = () => 'plank1';
+  return m;
+}
 function pathPoly(ctx, p) { ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.closePath(); }
 function pathLine(ctx, p) { ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); }
 function longAxis(p) {
