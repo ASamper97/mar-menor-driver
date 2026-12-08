@@ -406,7 +406,8 @@ export class World {
       tmesh.userData.ownMat = true; tmesh.receiveShadow = true; tmesh.layers.enable(1); tmesh.layers.enable(2);
       c.tmesh = tmesh;
     };
-    if (old && old.tmesh && !old.tjob) {
+    if (old && old.tmesh) {
+      // si el trozo anterior aún no había terminado su terreno, se sigue viendo el de antes y su trabajo se abandona
       const oldT = old.tmesh; c.shared.push(oldT); c.objs.push(oldT); c.tmesh = oldT; c.maskData = old.maskData; c.maskRes = old.maskRes;
       const job = tgen();
       c.tjob = () => {
