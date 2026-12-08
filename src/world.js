@@ -13,6 +13,7 @@ import { buildSidewalks, sidewalkMaterials, onSidewalk, CURB } from './sidewalks
 import { Signage } from './signage.js';
 import { Quays } from './harbour.js';
 import { Marina } from './marina.js';
+import { FacadeKit } from './facades.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const URBAN = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified', 'primary_link', 'secondary_link', 'tertiary_link']);
@@ -51,6 +52,7 @@ export class World {
     this.street.skipDir = !!data.signage?.dirs;
     this.quays = new Quays(data.quays, data, CHUNK, data.slipways);
     this.marina = new Marina(data, data.terrain, data.quays, CHUNK);
+    this.facades = new FacadeKit(scene, data.terrain, data.raw.buildingKinds, quality);
     this.parked = new ParkedCars();
     this.lampMetal = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.6 });
     this.lampHead = new THREE.MeshStandardMaterial({ color: 0xdedede, emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.4 });
@@ -316,6 +318,7 @@ export class World {
       }
       this.pending += withTasks.reduce((a, c) => a + c.tasks.length, 0);
     }
+    this.facades.update(camPos, this.chunks.values());
     // el agua y el terreno lejano siguen a la cámara
     this.water.position.set(Math.round(camPos.x / 100) * 100, 0, Math.round(camPos.z / 100) * 100);
     // animaciones de elementos singulares
@@ -365,6 +368,7 @@ export class World {
 
   disposeChunk(c, keep) {
     c.disposed = true; c.tasks = null;
+    if (c.kit) { c.kit = null; this.facades.dirty = true; }
     for (const o of c.objs) {
       if (keep && keep.shared?.includes(o)) continue;
       this.scene.remove(o); o.userData.onDispose?.();
@@ -415,6 +419,13 @@ export class World {
       T.push(() => { c.knock = this.street.build(this.d.signsBy[k], this.d.propsBy[k], { heightAt: hAt }, add); });
       T.push(() => { const pk = this.parked.build(d, k, x0, z0, CHUNK, hAt, add); c.parkedObs = pk.obs; c.parkedMeshes = pk.meshes; c._roofVis = undefined; });
       T.push(() => { this.roofProps(d.buildingsBy[k], k, add); c._roofVis = undefined; c._shadowNear = undefined; });
+      T.unshift(() => {
+        const around = []; for (let jj = j - 1; jj <= j + 1; jj++) for (let ii = i - 1; ii <= i + 1; ii++) if (ii >= 0 && jj >= 0 && ii < d.nx && jj < d.nz) around.push(...d.buildingsBy[d.key(ii, jj)]);
+        // por partes (unos 3 ms por fotograma): en Cartagena un trozo entero cuesta ~200 ms de una vez
+        const job = this.facades.job(d.buildingsBy[k], around);
+        const step = () => { if (c.disposed) return; const r = job.step(3); if (r === undefined) c.tasks.unshift(step); else c.kit = r; };
+        step();
+      });
       T.push(() => this.beachProps(x0, z0, k, add));
       T.push(() => buildSeafront(this, k, x0, z0, CHUNK, add));
       T.push(() => this.signage.plates(k, { heightAt: hAt }, add));
@@ -584,8 +595,9 @@ export class World {
   buildingsGeo(list, simple) {
     if (!list.length) return null;
     const T = this.T;
-    const P = [], N = [], C = [], UV = [], B = [], I = [];
+    const P = [], N = [], C = [], UV = [], B = [], I = [], E = [];
     const col = new THREE.Color();
+    const padE = () => { while (E.length < P.length / 3 * 2) E.push(0, 0); };
     for (const b of list) {
       if (b.hidden) continue;
       const p = b.p, n = p.length / 2;
@@ -620,6 +632,7 @@ export class World {
         P.push(ax, base - 0.6, az, bx, base - 0.6, bz, bx, wallTop, bz, ax, wallTop, az);
         for (let r = 0; r < 4; r++) { N.push(-nx, 0, -nz); C.push(col.r, col.g, col.b); B.push(seed, kindIdx, H, 0); }
         UV.push(u, -0.6, u + L, -0.6, u + L, H + par, u, H + par);
+        for (let r = 0; r < 4; r++) E.push(u, u + L); // tramo de la pared (para que las ventanas no doblen esquinas)
         I.push(v0, v0 + 2, v0 + 1, v0, v0 + 3, v0 + 2);
         if (par) {
           // cara interior del peto, un poco más oscura (se marca con normal y = 0.001 para no invertirla luego)
@@ -634,6 +647,7 @@ export class World {
           for (let r = 0; r < 4; r++) { N.push(0, 1, 0); C.push(0.8, 0.79, 0.76); B.push(seed, kindIdx, H, 4); }
           UV.push(u, H + par, u + L, H + par, u + L, H + par, u, H + par);
           I.push(v2, v2 + 1, v2 + 2, v2, v2 + 2, v2 + 3);
+          padE();
         }
         u += L;
       }
@@ -653,6 +667,7 @@ export class World {
           if ((az * bx - ax * bz) > 0) { const L = I.length; for (let q = L - tris.length * 3; q < L; q += 3) { const tmp = I[q + 1]; I[q + 1] = I[q + 2]; I[q + 2] = tmp; } }
         }
       }
+      padE();
     }
     // las normales de pared se escribieron hacia dentro: se invierten para todo el lote
     for (let q = 0; q < N.length; q += 3) { if (N[q + 1] === 0) { N[q] = -N[q]; N[q + 2] = -N[q + 2]; } else if (N[q + 1] === 0.001) N[q + 1] = 0; }
@@ -662,6 +677,7 @@ export class World {
     g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     g.setAttribute('aUv', new THREE.Float32BufferAttribute(UV, 2));
     g.setAttribute('aB', new THREE.Float32BufferAttribute(B, 4));
+    padE(); g.setAttribute('aE', new THREE.Float32BufferAttribute(E, 2));
     g.setIndex(I);
     g.computeBoundingSphere();
     return g;

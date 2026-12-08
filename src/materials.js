@@ -1,6 +1,7 @@
 // Materiales: suelo pintado por trozos, fachadas procedurales, agua del Mar Menor y del Mediterráneo.
 import * as THREE from 'three';
 import { G } from './sky.js';
+import { KIT_GLSL, SHUTTER_GLSL } from './facades.js';
 
 export const NOISE = /* glsl */`
 float hsh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -130,17 +131,20 @@ export function groundMaterial(map, maskMap) {
 export function buildingMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0, vertexColors: true });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNight = G.uNight; sh.uniforms.uWet = G.uWet; sh.uniforms.uTime = G.uTime;
+    sh.uniforms.uNight = G.uNight; sh.uniforms.uWet = G.uWet; sh.uniforms.uTime = G.uTime; sh.uniforms.uKitR = G.uKitR;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 aB; attribute vec2 aUv; flat varying vec4 vB; varying vec2 vF; varying vec3 vWPos; varying vec3 vWN;`)
+      attribute vec4 aB; attribute vec2 aUv; attribute vec2 aE; flat varying vec4 vB; flat varying vec2 vE; varying vec2 vF; varying vec3 vWPos; varying vec3 vWN;`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
-      vB = aB; vF = aUv; vWPos = (modelMatrix*vec4(transformed,1.)).xyz; vWN = normalize(mat3(modelMatrix)*objectNormal);`);
+      vB = aB; vE = aE; vF = aUv; vWPos = (modelMatrix*vec4(transformed,1.)).xyz; vWN = normalize(mat3(modelMatrix)*objectNormal);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      flat varying vec4 vB; varying vec2 vF; varying vec3 vWPos; varying vec3 vWN; uniform float uNight,uWet,uTime; ${NOISE}
-      float fWin; float fGlass; float fMetal; vec3 fEmit;`)
+      flat varying vec4 vB; flat varying vec2 vE; varying vec2 vF; varying vec3 vWPos; varying vec3 vWN; uniform float uNight,uWet,uTime,uKitR; ${NOISE}
+      ${KIT_GLSL}
+      ${SHUTTER_GLSL}
+      float fWin; float fGlass; float fMetal; vec3 fEmit; float wLocal; float fDoor;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      fWin = 0.; fGlass = 0.; fMetal = 0.; fEmit = vec3(0.);
-      float seed = floor(vB.x*4096.+0.5)/4096.; float kind = floor(vB.y+0.5); float H = vB.z; float rw = floor(vB.w+0.5); float roofTop = mod(rw, 2.0); bool realRoof = rw >= 2.0;
+      fWin = 0.; fGlass = 0.; fMetal = 0.; fEmit = vec3(0.); wLocal = -1.; fDoor = 0.;
+      float sdI = floor(vB.x*4096.+0.5);
+      float seed = sdI/4096.; float kind = floor(vB.y+0.5); float H = vB.z; float rw = floor(vB.w+0.5); float roofTop = mod(rw, 2.0); bool realRoof = rw >= 2.0;
       vec3 wall = diffuseColor.rgb;
       bool isRoof = vWN.y > 0.5;
       if (isRoof) {
@@ -178,6 +182,14 @@ export function buildingMaterial() {
         // suciedad en la base y bajantes
         diffuseColor.rgb *= 0.82 + 0.18*smoothstep(0.,2.5,v);
         diffuseColor.rgb *= 0.94 + 0.06*vnoise(vec2(u*0.7, v*0.15)+seed*10.);
+        // acabado y desgaste: enfoscado rugoso en unos, desconchones en los más viejos, sol en las plantas altas
+        float age = kr(0.,0.,sdI,9.);
+        diffuseColor.rgb *= 1.0 + (0.035 + 0.05*step(0.5, kr(0.,0.,sdI,15.))) * (vnoise(vec2(u, v)*7.0+seed*3.0)-0.5) * hf;
+        if (age > 0.62 && kind != 3. && kind != 7.) {
+          float pe = fbm3(vec2(u*0.9, v*1.3) + seed*20.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.83,0.8,0.76), smoothstep(0.62, 0.66, pe)*hf);
+        }
+        diffuseColor.rgb *= 1.0 + 0.04*smoothstep(4.0, 12.0, v);
         // línea de forjado
         if (kind!=3. && kind!=7. && v>ground) diffuseColor.rgb *= 1.0 - 0.12*(1.0-smoothstep(0.0,0.06,fv))*step(v, H-0.3);
         if (kind==3.) {
@@ -196,9 +208,14 @@ export function buildingMaterial() {
         } else if (v < ground) {
           // planta baja
           if (kind==1. || kind==6. || kind==0.) {
-            float d = fract(u/7.0);
-            if (d>0.15 && d<0.32 && v<2.2) { diffuseColor.rgb = mix(vec3(0.35,0.22,0.14), vec3(0.2,0.3,0.25), seed); }
-            else if (bu>0.3 && bu<0.7 && v>0.9 && v<2.1) fWin=1.;
+            // misma regla que el kit 3D: puerta cada 7 m y ventanas que no la pisen, solo si caben en la pared
+            float d = fract(u/7.0), dk = floor(u/7.0), dc = (dk+0.235)*7.0, dw = 0.17*7.0;
+            bool dfit = dc-dw*0.5-0.15 >= vE.x && dc+dw*0.5+0.15 <= vE.y && 2.2 <= H-0.2;
+            float gx0 = (bi+0.3)*bay, gx1 = (bi+0.7)*bay;
+            float o0 = (floor(gx0/7.0)+0.15)*7.0, o1 = (floor(gx0/7.0)+0.32)*7.0, o2 = (floor(gx1/7.0)+0.15)*7.0, o3 = (floor(gx1/7.0)+0.32)*7.0;
+            bool gfit = gx0-0.2 >= vE.x && gx1+0.2 <= vE.y && !((gx1>o0 && gx0<o1) || (gx1>o2 && gx0<o3)) && ground <= H-0.6;
+            if (d>0.15 && d<0.32 && v<2.2 && dfit) { diffuseColor.rgb = kitShutCol(floor(kr(0.,0.,sdI,8.)*6.))*(0.8+0.2*step(0.1,fract(u/0.14))); fDoor = 1.; }
+            else if (bu>0.3 && bu<0.7 && v>0.9 && v<2.1 && gfit) fWin=1.;
           } else {
             float sh = fract(u/5.5); float shopR = hsh(vec2(floor(u/5.5), seed*7.));
             if (sh>0.06 && sh<0.94 && v<3.0) {
@@ -230,24 +247,55 @@ export function buildingMaterial() {
             if (fv < 0.32) { diffuseColor.rgb = mix(wall, vec3(0.95), 0.6)*(0.8+0.2*step(0.5,fract(u*6.0))*hf); }
             else if (bu>0.08 && bu<0.92) fWin = 1.;
           } else {
+            // ventanas con las mismas reglas que el kit 3D (facades.js): solo donde caben en la pared,
+            // balconeras hasta el suelo, contraventanas y aparatos de aire acondicionado decididos por hash entero
             float ww = kind==1. ? 0.36 : 0.44;
-            if (abs(bu-0.5)<ww*0.5 && fv>0.22 && fv<0.8) fWin = 1.;
-            // balcón con barandilla
-            if ((kind==2.||kind==0.) && r>0.45 && abs(bu-0.5)<0.42 && fv<0.36 && fv>0.02) {
-              diffuseColor.rgb *= mix(0.78, 0.55 + 0.45*step(0.5, fract(u*7.0)), hf);
-              if (fv<0.06) diffuseColor.rgb = vec3(0.85);
-            }
-            // recercado de ventana y alféizar
-            if (fWin<0.5 && abs(bu-0.5)<ww*0.5+0.04 && fv>0.18 && fv<0.84) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93,0.91,0.86), 0.7);
-            if (abs(bu-0.5)<ww*0.5+0.07 && fv>0.17 && fv<0.215) { diffuseColor.rgb = vec3(0.86,0.85,0.82); fWin = 0.; }
-            if (abs(bu-0.5)<ww*0.5+0.07 && fv>0.14 && fv<0.17) diffuseColor.rgb *= 0.62; // sombra del alféizar
-            // aparato de aire acondicionado colgado junto a algunas ventanas
-            float acr = hsh(vec2(bi*1.3, flo*2.1) + seed*5.0);
-            if (kind!=1. && acr > 0.78 && bu > 0.08 && bu < 0.08 + 0.85/bay && fv > 0.05 && fv < 0.05 + 0.6/fh) {
-              vec2 aq = vec2((bu-0.08)*bay/0.85, (fv-0.05)*fh/0.6);
-              diffuseColor.rgb = vec3(0.84,0.85,0.86)*(0.9+0.1*aq.y); fWin = 0.;
-              if (length((aq-vec2(0.35,0.5))*vec2(1.0,0.7)) < 0.22) diffuseColor.rgb *= 0.35 + 0.15*step(0.5, fract(length(aq-vec2(0.35,0.5))*30.));
-              if (aq.y < 0.08) diffuseColor.rgb *= 0.5;
+            float hw = ww*0.5*bay, uc = (bi+0.5)*bay;
+            float yb = ground + flo*fh, wy1 = yb + 0.8*fh;
+            bool kitNear = distance(vWPos.xz, cameraPosition.xz) < uKitR - 14.0;
+            bool fits = uc-hw-0.2 >= vE.x && uc+hw+0.2 <= vE.y && wy1 <= H-0.6;
+            bool bal = fits && kr(bi,flo,sdI,1.) < kitBalP(kind) && uc-hw-0.5 >= vE.x && uc+hw+0.5 <= vE.y;
+            bool shutOn = kr(0.,0.,sdI,7.) < kitShutP(kind);
+            bool shut = fits && !bal && shutOn && kr(bi,flo,sdI,3.) < 0.85;
+            float acx = uc - hw - (shutOn && !bal ? hw + 0.65 : 0.7);
+            bool ac = fits && kind != 1. && kr(bi,flo,sdI,2.) < 0.16 && acx - 0.45 >= vE.x;
+            float wy0 = bal ? yb + 0.02*fh : yb + 0.22*fh;
+            vec3 trimC = vec3(0.93,0.91,0.86);
+            if (fits) {
+              // recercado y alféizar pintados (de cerca los tapa el kit)
+              if (abs(u-uc)<hw+0.12 && v>wy0-0.04 && v<wy1+0.14) diffuseColor.rgb = mix(diffuseColor.rgb, trimC, 0.7);
+              if (!bal && abs(u-uc)<hw+0.15 && v>wy0-0.07 && v<wy0) diffuseColor.rgb = vec3(0.86,0.85,0.82);
+              // sombra de contacto bajo el alféizar o la losa del balcón y churretes de suciedad
+              if (!bal && abs(u-uc)<hw+0.1 && v<wy0-0.07 && v>wy0-1.5) {
+                float st = (1.0 - smoothstep(0.0, 1.4, wy0-0.07-v)) * (0.5 + 0.5*vnoise(vec2(u*9.0, v*0.6)+seed*7.0));
+                diffuseColor.rgb *= 1.0 - 0.13*st*hf - 0.25*(1.0-smoothstep(0.0,0.12,wy0-0.07-v));
+              }
+              if (bal && abs(u-uc)<hw+0.48 && v<yb-0.1 && v>yb-0.9) diffuseColor.rgb *= 1.0 - 0.32*smoothstep(yb-0.9, yb-0.12, v);
+              // ventana con profundidad: el vidrio está 16 cm por detrás; el resto es el derrame del hueco
+              if (abs(u-uc)<hw && v>wy0 && v<wy1) {
+                vec3 Vv = normalize(cameraPosition - vWPos); vec3 tn = vec3(-vWN.z, 0.0, vWN.x);
+                float vn = max(dot(Vv, vWN), 0.12);
+                vec2 g = vec2(u, v) - vec2(dot(Vv, tn), Vv.y) * (0.16 / vn) * hf;
+                if (abs(g.x-uc) > hw || g.y < wy0 || g.y > wy1) {
+                  float side = abs(g.x-uc) > hw ? 0.62 : (g.y > wy1 ? 0.5 : 0.8);
+                  diffuseColor.rgb = wall * side; fWin = 0.;
+                } else { fWin = 1.; wLocal = (g.y-wy0)/(wy1-wy0); }
+              }
+              if (!kitNear) {
+                // de lejos, las piezas del kit pintadas en la pared
+                if (bal && abs(u-uc)<hw+0.45 && v>yb-0.1 && v<yb+1.05) {
+                  float bars = step(0.5, fract(u*9.0));
+                  diffuseColor.rgb = (v<yb+0.05) ? vec3(0.85) : mix(diffuseColor.rgb, vec3(0.18), 0.55*mix(0.6, bars, hf)*step(fv,0.6)); fWin = (v>yb+0.05 && abs(u-uc)<hw && v>wy0) ? fWin : 0.;
+                }
+                if (shut && v>yb+0.22*fh && v<wy1 && ((u>uc-2.0*hw-0.12 && u<uc-hw-0.12) || (u>uc+hw+0.12 && u<uc+2.0*hw+0.12))) {
+                  diffuseColor.rgb = kitShutCol(floor(kr(0.,0.,sdI,8.)*6.))*(0.75+0.25*mix(0.6, step(0.4,fract(v/0.045)), hf)); fWin = 0.;
+                }
+                if (ac && abs(u-acx)<0.4 && v>yb+0.22*fh+0.15 && v<yb+0.22*fh+0.7) {
+                  vec2 aq = vec2((u-acx+0.4)/0.8, (v-yb-0.22*fh-0.15)/0.55);
+                  diffuseColor.rgb = vec3(0.84,0.85,0.86)*(0.9+0.1*aq.y); fWin = 0.;
+                  if (length((aq-vec2(0.35,0.5))*vec2(1.0,0.7)) < 0.22) diffuseColor.rgb *= 0.4;
+                }
+              }
             }
           }
         } else if (v < H) {
@@ -258,11 +306,29 @@ export function buildingMaterial() {
           // peto de la azotea, con churretes bajo la albardilla
           diffuseColor.rgb = wall*(0.93 - 0.08*smoothstep(0.6,1.0,vnoise(vec2(u*1.7, 3.0)))*smoothstep(H+0.6, H, v));
         }
+        // zócalo: sillería, azulejo o banda pintada según el edificio (típico de la costa murciana)
+        if (v < 0.85 && fWin < 0.5 && fGlass < 0.5 && fMetal < 0.1 && fDoor < 0.5 && kind != 3. && kind != 7. && kind != 5. && !isRoof) {
+          float zs = kr(0.,0.,sdI,14.);
+          if (zs < 0.22) {
+            vec2 q = vec2(u/0.6 + step(0.5, fract(v/0.28))*0.5, v/0.28);
+            diffuseColor.rgb = vec3(0.74,0.69,0.6)*(0.85+0.15*hsh(floor(q)))*mix(1.0, 0.7 + 0.3*step(0.05, fract(q.x))*step(0.07, fract(q.y)), hf);
+          } else if (zs < 0.4) {
+            vec2 q = vec2(u, v)/0.15; vec2 f = fract(q);
+            float mo = step(0.5, fract((floor(q.x)+floor(q.y))*0.5));
+            vec3 az = mix(vec3(0.93,0.92,0.88), vec3(0.18,0.36,0.62), mo*(0.6+0.4*step(0.3, length(f-0.5))));
+            diffuseColor.rgb = mix(diffuseColor.rgb*0.8, mix(vec3(0.75), az, step(0.06,f.x)*step(0.06,f.y)), mix(0.6, 1.0, hf));
+            fGlass = 0.25;
+          } else if (zs < 0.7) {
+            diffuseColor.rgb *= vec3(0.78, 0.76, 0.74);
+          }
+          diffuseColor.rgb *= 1.0 - 0.25*(1.0-smoothstep(0.0, 0.05, 0.85-v))*step(zs, 0.7); // remate del zócalo
+        }
         if (fWin > 0.5) {
           float rr = hsh(vec2(bi, flo)*1.7 + seed*13.1);
           float pers = (kind==3.||kind==5.) ? 0. : step(0.25, rr) * (rr*0.9);
           float local = (v<ground) ? 0.5 : (fv-0.22)/0.58;
           if (kind==10.||kind==8.) local = (fv-0.32)/0.68;
+          if (wLocal >= 0.0) local = wLocal;
           if (local > 1.0 - pers && v>=ground) {
             // persiana enrollable
             diffuseColor.rgb = mix(vec3(0.78,0.72,0.6), vec3(0.88,0.86,0.82), seed)*(0.85+0.15*step(0.5,fract(v*9.0))*hf);
