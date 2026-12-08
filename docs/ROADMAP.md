@@ -57,3 +57,14 @@ A esto se suma la iglesia, bloqueada. Propuesta: una tanda de datos del mapa en 
   - iglesia trasladada a la fase 3;
   - capturas de cinco versiones y regresiones.
   Pendiente: verificar los 30 fps de Cartagena y los recorridos de Cabo y La Manga en la Iris Xe con la pantalla encendida, y probar en un segundo equipo. Detalle en REMASTER.md, en la sección «Fase 2: consolidación final».
+- **2026-12-08 (cierre técnico)** — Mediciones de la Iris Xe aplazadas: la pantalla estuvo apagada o bloqueada durante toda la sesión (ver REMASTER.md). Investigadas las sombras de Cartagena: partir los edificios ahorraría ~1 % de triángulos, así que no se aplica. Creado `docs/ART_DIRECTION.md`: diagnóstico, estándares, estrategia híbrida, recursos CC0/CC BY verificados y propuesta de vehículos glTF y PBR. **Fase 3 no iniciada.**
+
+## Fase 3 (propuesta, pendiente de aprobación)
+
+Orden propuesto, de mayor a menor impacto visual por coste:
+1. Iluminación: entorno HDRI CC0 mezclado con el cielo, ambiente con rebote cálido y relación sol/ambiente de unos 6:1.
+2. Suelo PBR: asfalto, acera y tierra repetibles en un `Texture2DArray`, con la ortofoto como tinte.
+3. Fachadas PBR: revoco, piedra y azulejo en un atlas y patrones filtrados.
+4. Vehículos glTF según el contrato de `ART_DIRECTION.md`: un protagonista de prueba y después el tráfico por tipos.
+5. Vegetación, mobiliario y barca: modelado propio con texturas CC0 o recursos CC BY verificados.
+6. Extensión de la calidad y de la fidelidad geográfica al resto del mapa.

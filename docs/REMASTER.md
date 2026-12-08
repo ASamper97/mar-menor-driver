@@ -854,3 +854,85 @@ Hechas en SwiftShader.
 3. Probar en un segundo equipo.
 
 La decisión de fusionar y desplegar sigue siendo tuya.
+
+# Fase 2: cierre técnico y revisión artística (08/12, noche)
+
+Referencia: `2183871`. **No se ha fusionado con `main` ni desplegado.** No se ha empezado la fase 3.
+
+## Mediciones en la Iris Xe: pendientes por estado del equipo
+
+Antes de cada tanda comprobé, **sin el depurador conectado**, a qué ritmo dibujaba Chrome. Resultados de esta sesión:
+
+| Hora (aprox.) | Fotogramas por segundo | Estado |
+|---|---|---|
+| 23:30 | ~1 | Limitado |
+| 23:45 | ~1,2 | Limitado |
+| 00:10 | ~10 | Limitado |
+| 00:25 | ~9 | Limitado |
+
+El portátil estaba cargando y la pestaña figuraba como «visible», pero la pantalla estaba apagada, bloqueada u ocultada. Con el depurador conectado el ritmo sube de forma artificial (36 fps). Por eso esas medidas tampoco valen.
+
+**No he tomado ninguna medición como válida en estas condiciones.**
+
+Siguen pendientes en la Iris Xe, con la pantalla encendida y sin bloqueo:
+- recorridos de Cartagena, Cabo de Palos y La Manga del candidato `2183871` (fps, p50, p95, p99, tareas largas);
+- tiempo de GPU por categoría (ablaciones);
+- memoria durante el juego;
+- choques reales;
+- estabilidad de WebGL.
+
+El procedimiento está listo:
+- **Ayudas en el navegador:** `localStorage.__h6` (piloto automático y perfil) y `work/h7.js` (GPU por categoría).
+- **Comprobación previa de `requestAnimationFrame` sin depurador:** solo se acepta una tanda si da ≥ 25 fotogramas/s en reposo.
+
+**Última medición válida en la Iris Xe:** candidato `efa6e70` en Cartagena, cargando. Tareas largas 2 por minuto (antes 14–21), 26,3 fps, p95 50 ms y p99 117 ms. Ese recorrido tuvo huecos de pantalla. Es la tanda de la sección anterior.
+
+## Sombras en Cartagena: ¿partir los edificios?
+
+Medido en SwiftShader con la cámara fija de Cartagena, contando triángulos por pasada:
+- **Pasada de sombras:** unos 372.000 triángulos.
+
+  | Categoría | Triángulos |
+  |---|---|
+  | Varios (incluye el coche del jugador) | ~136.000 |
+  | Aparcados | ~78.000 |
+  | Kit de fachadas | ~55.000 |
+  | Edificios | ~50.000 (un trozo) |
+  | Árboles | ~33.000 |
+  | Peatones | ~10.000 |
+  | Monte bajo | ~6.000 |
+  | Tráfico | ~4.500 |
+
+  El coche del jugador cuesta ~59.000 triángulos por pasada de sombras.
+- **Edificios:** solo un trozo proyecta sombra y, de sus 49.676 triángulos, **solo 2.601 (5 %) caen dentro de la caja de la cámara de sombras**. Partir las mallas en bloques ahorraría unos 47.000 triángulos por pasada de sombras. Como las sombras se rehacen en fotogramas alternos, son ~24.000 por fotograma: **~1 % de los ~2 millones de triángulos de Cartagena**. Esos triángulos ya se recortan antes de rasterizar, así que el ahorro sería solo de vértices.
+- **Decisión:** **no lo implemento.** La mejora estimada es pequeña y no verificable sin la Iris Xe, y exige reestructurar el kit y las colisiones por trozo, que el encargo pide evitar.
+
+  Si la medición de GPU en la Iris Xe lo justifica, hay medidas más baratas con un efecto parecido o mayor:
+  1. Un coche-sombra simplificado para el jugador (−57.000 triángulos por pasada).
+  2. Aparcados sin sombra a más de 30 m.
+
+## Revisión artística
+
+Está en `docs/ART_DIRECTION.md`. Incluye:
+- el diagnóstico de los diez problemas, con su causa en el código y su origen (modelo, materiales, texturas, iluminación o posprocesado), con capturas de prueba en `img/ad_causas.jpg` e `img/ad_diag_luz_*.jpg`;
+- los estándares mínimos de calidad;
+- la estrategia híbrida y el inventario de recursos CC0/CC BY verificados (Poly Haven, ambientCG, Sketchfab CC BY y Khronos);
+- la propuesta técnica para los vehículos glTF y los materiales PBR.
+
+**Hallazgos principales:**
+- **Asfalto:** es la ortofoto a ~0,78 m/px sin normales ni rugosidad.
+- **Coches:** carrocería extruida de 9 puntos por media sección.
+- **Sombras:** azuladas, porque el ambiente (0,27) es muy bajo frente al sol (4,4) y no hay rebote cálido.
+- **Reflejos:** salen de un degradado de cielo sin escena.
+- **Patrones de fachada:** sin antialias.
+
+**No se ha implementado ningún cambio artístico en esta tanda.** Las propuestas son para la fase 3 y esperan tu aprobación.
+
+## Recomendación
+
+- **Desarrollo de la fase 2:** finalizado.
+- **Validación técnica:** completa en SwiftShader (regresiones, memoria, capturas). En la Iris Xe, parcial: faltan los recorridos válidos del candidato.
+- **Publicación:** **no recomendada todavía.** Antes hace falta:
+  1. medir en la Iris Xe con la pantalla encendida;
+  2. probar en un segundo equipo.
+- **Calidad gráfica:** el juego **no** alcanza una calidad equivalente a GTA V. La fase 3 debe empezar por la base de materiales e iluminación (PBR repetibles en suelo y fachadas, entorno HDRI, rebote ambiental), que es lo que más cambia la imagen. Los modelos profesionales de vehículos van después.
