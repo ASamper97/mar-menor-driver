@@ -531,6 +531,12 @@ class Game {
       if (fps < 28 && this.dyn > 0.8) this.dyn = Math.max(0.8, this.dyn - 0.05);
       else if (fps > 40 && this.dyn < 1) this.dyn = Math.min(1, this.dyn + 0.05);
       if (old !== this.dyn) this.resize();
+      // con la resolución ya en el suelo, se acorta el alcance del detalle de cerca (kit de fachadas y monte
+      // bajo) en pasos de 15 m hasta la mitad; vuelve a su valor con margen (p. ej. con el portátil en batería)
+      const W = this.world, k0 = this.q.kitR || 0, s0 = this.q.scatterR || 0;
+      if (k0 && fps < 28 && this.dyn <= 0.8) { W.facades.R = Math.max(k0 * 0.5, W.facades.R - 15); W.scatter.R = Math.max(s0 * 0.5, W.scatter.R - 15); }
+      else if (k0 && fps > 36 && (W.facades.R < k0 || W.scatter.R < s0)) { W.facades.R = Math.min(k0, W.facades.R + 15); W.scatter.R = Math.min(s0, W.scatter.R + 15); }
+      if (k0) { G.uKitR.value = W.facades.R; W.facades.dirty = true; W.scatter.dirty = true; }
       $('fps').textContent = `${Math.round(fps)} fps`;
     }
   }
