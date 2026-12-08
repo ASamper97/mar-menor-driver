@@ -524,7 +524,7 @@ export class World {
     const d = this.d, k = d.key(i, j), x0 = d.X0 + i * CHUNK, z0 = d.Z0 + j * CHUNK, sc = res / CHUNK;
     const mk = (w) => { const c = document.createElement('canvas'); c.width = c.height = w; return c; };
     const A = mk(res), M = mk(res >> 1);
-    const a = A.getContext('2d'), m = M.getContext('2d');
+    const a = A.getContext('2d'), m = M.getContext('2d', { willReadFrequently: lod <= 1 }); // la máscara se lee: lienzo en CPU (leer uno en GPU espera a la tarjeta)
     a.setTransform(sc, 0, 0, sc, -x0 * sc, -z0 * sc);
     m.setTransform(sc / 2, 0, 0, sc / 2, -x0 * sc / 2, -z0 * sc / 2);
     // fondo: ortofoto PNOA si la hay; si no, tierra mediterránea pintada
