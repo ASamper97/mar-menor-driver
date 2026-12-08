@@ -31,6 +31,30 @@ export function groundMaterial(map, maskMap) {
       diffuseColor.rgb *= 0.86 + dn*0.22 + (dn2-0.5)*0.08*(1.0-gAsph*0.5);
       // grietas y manchas de aceite en el asfalto
       diffuseColor.rgb *= 1.0 - gAsph*smoothstep(0.62,0.7,vnoise(vWPos.xz*0.35))*0.18;
+      if (gAsph > 0.5) {
+        vec2 ap = vWPos.xz; float afw = length(fwidth(ap)); float anear = 1.0 - smoothstep(0.05, 0.4, afw);
+        // árido: grano fino del aglomerado, solo de cerca
+        diffuseColor.rgb *= 1.0 + (hsh(floor(ap*22.0)) - 0.5)*0.12*anear;
+        // parches de reparación: rectángulos de asfalto más nuevo (oscuros) o más viejo (claros)
+        vec2 pc = floor(ap/7.0); float pr = hsh(pc + 17.0);
+        if (pr > 0.86) { vec2 pf = fract(ap/7.0); vec2 pb = vec2(0.15 + hsh(pc)*0.3, 0.2 + hsh(pc+3.0)*0.3);
+          float inP = step(pb.x, pf.x)*step(pf.x, pb.x + 0.35 + hsh(pc+5.0)*0.25)*step(pb.y, pf.y)*step(pf.y, pb.y + 0.3);
+          diffuseColor.rgb *= mix(1.0, pr > 0.93 ? 0.78 : 1.12, inP*gAsph); }
+        // red de grietas finas
+        float cr = abs(vnoise(ap*0.9) - 0.5) + abs(vnoise(ap*2.3 + 7.0) - 0.5)*0.5;
+        diffuseColor.rgb *= 1.0 - smoothstep(0.035, 0.0, cr)*0.35*anear*smoothstep(0.55, 0.7, vnoise(ap*0.08 + 3.0));
+        // tapas de alcantarilla en el centro de la calzada
+        vec2 mc = floor(ap/23.0); vec2 mp = (mc + vec2(0.3 + hsh(mc)*0.4, 0.3 + hsh(mc+9.0)*0.4))*23.0;
+        float md = length(ap - mp);
+        if (md < 0.4 && gAsph > 0.95 && hsh(mc+1.7) > 0.4) {
+          float ring = smoothstep(0.36, 0.33, md)*smoothstep(0.3, 0.33, md), grid = step(0.5, fract((ap.x - mp.x)*6.0)) * step(md, 0.3);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16,0.16,0.17)*(0.85 + grid*0.25), smoothstep(0.37, 0.34, md));
+          diffuseColor.rgb *= 1.0 - ring*0.4;
+        }
+        // marcas de frenada y de neumáticos
+        float skid = smoothstep(0.78, 0.9, vnoise(vec2(ap.x*0.15, ap.y*0.15) + 11.0)) * smoothstep(0.45, 0.55, abs(fract(dot(ap, vec2(0.7071)) * 0.55) - 0.5)*2.0);
+        diffuseColor.rgb *= 1.0 - skid*0.18*gAsph;
+      }
       // acera: baldosa de 40 cm con juntas (se desvanece a distancia)
       float side = smoothstep(0.3,0.42,mk.b)*(1.0-smoothstep(0.6,0.72,mk.b))*(1.0-gAsph);
       vec2 tq = vWPos.xz/0.4; float tfw = length(fwidth(tq));
@@ -97,7 +121,7 @@ export function groundMaterial(map, maskMap) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += vec3(1.0,0.66,0.34)*mk.g*mk.g*uNight*1.5;`);
   };
-  m.customProgramCacheKey = () => 'ground4';
+  m.customProgramCacheKey = () => 'ground5';
   return m;
 }
 
