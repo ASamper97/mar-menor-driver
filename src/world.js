@@ -16,6 +16,8 @@ import { Marina } from './marina.js';
 import { FacadeKit } from './facades.js';
 import { Scatter } from './scatter.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+// perfilado opcional (globalThis.__mmdProf = (etiqueta, ms) => …): cronometra cada paso de un trabajo por partes
+const profNext = (job, tag) => { const PR = globalThis.__mmdProf; if (!PR) return job.next(); const t = performance.now(); const r = job.next(); PR(tag, performance.now() - t); return r; };
 
 const URBAN = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified', 'primary_link', 'secondary_link', 'tertiary_link']);
 const ASPH = { motorway: '#38393b', trunk: '#3a3b3d', primary: '#3c3d3f', secondary: '#3f4042', tertiary: '#424345', residential: '#47484a',
@@ -409,10 +411,12 @@ export class World {
       c.tjob = () => {
         if (c.disposed) return;
         const t0 = performance.now(); let r;
-        while (!(r = job.next()).done) if (performance.now() - t0 > 3) { c.tasks.unshift(c.tjob); return; }
+        while (!(r = profNext(job, 'terreno')).done) if (performance.now() - t0 > 3) { c.tasks.unshift(c.tjob); return; }
+        const t1 = performance.now();
         this.scene.remove(oldT); oldT.geometry.dispose(); oldT.material.map?.dispose(); oldT.material.userData.mask?.value?.dispose(); oldT.material.dispose();
         c.objs.splice(c.objs.indexOf(oldT), 1); c.shared.splice(c.shared.indexOf(oldT), 1);
         finishTerrain(r.value); c.tjob = null;
+        globalThis.__mmdProf?.('terreno: cierre', performance.now() - t1);
       };
     } else { const it = tgen(); let r; while (!(r = it.next()).done); finishTerrain(r.value); }
     // edificios (se reutilizan entre niveles 0 y 1)
@@ -426,7 +430,7 @@ export class World {
         c.bjob = () => {
           if (c.disposed) return;
           const t0 = performance.now(); let r;
-          while (!(r = job.next()).done) if (performance.now() - t0 > 3) { c.tasks.unshift(c.bjob); return; }
+          while (!(r = profNext(job, 'edificios')).done) if (performance.now() - t0 > 3) { c.tasks.unshift(c.bjob); return; }
           if (oldB) { this.scene.remove(oldB); oldB.geometry.dispose(); c.objs.splice(c.objs.indexOf(oldB), 1); c.shared.splice(c.shared.indexOf(oldB), 1); }
           const g = r.value;
           if (g) { c.bmesh = add(new THREE.Mesh(g, this.bmat)); c.bmesh.castShadow = lod <= 1; c.bmesh.userData.smallCaster = lod <= 1; c.bmesh.receiveShadow = true; c.bmesh.layers.enable(1); c.bmesh.layers.enable(2); c._shadowNear = undefined; }
