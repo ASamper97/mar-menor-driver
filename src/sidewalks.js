@@ -44,13 +44,17 @@ function densify(pts) {
 }
 
 // geometría (losa + bordillo) y rejilla de un trozo
-export function buildSidewalks(polys, T, x0, z0, size) {
+export function buildSidewalks(polys, T, x0, z0, size) { const it = sidewalksGen(polys, T, x0, z0, size); let r; while (!(r = it.next()).done); return r.value; }
+// por partes (en Cartagena un trozo de aceras costaba ~60 ms de una vez)
+export function* sidewalksGen(polys, T, x0, z0, size) {
   if (!polys || !polys.length) return null;
+  let pc = 0;
   const top = { p: [], n: [], uv: [], idx: [] }, side = { p: [], n: [] };
   const NN = Math.round(size / RAST);
   const cv = document.createElement('canvas'); cv.width = cv.height = NN;
   const cx = cv.getContext('2d', { willReadFrequently: true }); cx.fillStyle = '#fff';
   for (const poly of polys) {
+    if (++pc % 6 === 0) yield;
     const rings = poly.map(r => densify(decodeRing(r)));
     if (rings[0].length < 3) continue;
     // losa

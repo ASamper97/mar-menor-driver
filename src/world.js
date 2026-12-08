@@ -9,7 +9,7 @@ import { StreetProps } from './streetprops.js';
 import { ParkedCars, cullParked } from './parked.js';
 import { buildSeafront } from './seafront.js';
 import { buildMonuments } from './monuments.js';
-import { buildSidewalks, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
+import { sidewalksGen, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
 import { Signage } from './signage.js';
 import { Quays } from './harbour.js';
 import { Marina } from './marina.js';
@@ -445,10 +445,11 @@ export class World {
       // el detalle de cerca se construye por partes en fotogramas siguientes (evita tirones al conducir)
       const T = [];
       { const job = this.markingsGen(x0, z0, k); const step = () => { if (c.disposed) return; const t0 = performance.now(); let r; while (!(r = job.next()).done) if (performance.now() - t0 > 3) { c.tasks.unshift(step); return; } if (r.value) add(new THREE.Mesh(r.value, this.markMat)).receiveShadow = true; }; T.push(step); }
-      T.push(() => {
-        const sw = d.sidewalks ? buildSidewalks(d.sidewalks[`${i},${j}`], this.T, x0, z0, CHUNK) : null;
-        if (sw) { add(new THREE.Mesh(sw.mesh, sidewalkMaterials().top)).receiveShadow = true; c.swGrid = sw.grid; }
-      });
+      if (d.sidewalks) {
+        const job = sidewalksGen(d.sidewalks[`${i},${j}`], this.T, x0, z0, CHUNK);
+        const step = () => { if (c.disposed) return; const t0 = performance.now(); let r; while (!(r = job.next()).done) if (performance.now() - t0 > 3) { c.tasks.unshift(step); return; } const sw = r.value; if (sw) { add(new THREE.Mesh(sw.mesh, sidewalkMaterials().top)).receiveShadow = true; c.swGrid = sw.grid; } };
+        T.push(step);
+      }
       const hAt = (x, z) => this.T.heightAt(x, z) + (c.swGrid && onSidewalk(c.swGrid, x, z) ? CURB : 0);
       T.push(() => this.vegetation(k, add));
       T.push(() => {
@@ -492,7 +493,7 @@ export class World {
         const x = x0 + i * s, z = z0 + j * s;
         pos.push(x, T.heightAt(x, z, true), z); T.normalAt(x, z, N); nor.push(N.x, N.y, N.z); uv.push(i / seg, 1 - j / seg);
       }
-      if (j % 16 === 15) yield;
+      if (j % 4 === 3) yield;
     }
     for (let j = 0; j < seg; j++) for (let i = 0; i < seg; i++) {
       const a = j * n + i, b = a + 1, c2 = a + n, d2 = c2 + 1;
@@ -575,7 +576,9 @@ export class World {
       const kb = ort.filtered ? 1 : 0.8; r = r / n * kb; g = g / n * kb; b = b / n * kb; // mismo ajuste de brillo que al pintar
       return r - b > 16 && r > 85;
     };
+    let pa = 0;
     for (const ar of areas) {
+      if (++pa % 10 === 0) yield;
       const fill = AREA_FILL[ar.cls]; if (!fill) continue;
       if (ar.cls === 'parking' && (ar._dirt ?? (ar._dirt = dirtPark(ar)))) continue;
       // con ortofoto solo se repintan las superficies pavimentadas de geometría conocida (nítidas de cerca)
@@ -614,8 +617,10 @@ export class World {
     }
     // asfalto
     const kinds = ['service', 'unclassified', 'residential', 'living_street', 'road', 'tertiary_link', 'tertiary', 'secondary_link', 'secondary', 'primary_link', 'primary', 'trunk_link', 'trunk', 'motorway_link', 'motorway'];
+    let pr = 0;
     for (const kd of kinds) for (const r of roads) {
       if (r.kind !== kd) continue;
+      if (++pr % 40 === 0) yield;
       a.beginPath(); pathLine(a, r.p); a.lineWidth = r.width;
       a.strokeStyle = r.unpaved ? (hasOrtho ? 'rgba(166,143,105,0.6)' : '#a68f69') : (ASPH[kd.replace('_link', '')] || '#444');
       a.stroke();
@@ -684,7 +689,7 @@ export class World {
     const padE = () => { while (E.length < P.length / 3 * 2) E.push(0, 0); };
     let bc = 0;
     for (const b of list) {
-      if (++bc % 48 === 0) yield;
+      if (++bc % 16 === 0) yield;
       if (b.hidden) continue;
       const p = b.p, n = p.length / 2;
       if (n < 3) continue;
@@ -880,7 +885,7 @@ export class World {
     };
     let yc = 0;
     for (const r of d.roadsBy[k]) {
-      if (++yc % 12 === 0) yield;
+      if (++yc % 4 === 0) yield;
       if (!DRIVABLE.has(r.kind) || r.unpaved || r.kind === 'service' || r.kind === 'track' || r.kind === 'living_street') continue;
       const w = r.width;
       const big = /motorway|trunk|primary/.test(r.kind);
