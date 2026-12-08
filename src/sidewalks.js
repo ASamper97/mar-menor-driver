@@ -46,10 +46,20 @@ function densify(pts) {
 // geometría (losa + bordillo) y rejilla de un trozo
 export function buildSidewalks(polys, T, x0, z0, size) { const it = sidewalksGen(polys, T, x0, z0, size); let r; while (!(r = it.next()).done); return r.value; }
 // por partes (en Cartagena un trozo de aceras costaba ~60 ms de una vez)
+// Búfer de floats que crece por duplicación: evita arrays JS enormes y la conversión final de golpe.
+class FBuf {
+  constructor(n = 4096) { this.a = new Float32Array(n); this.n = 0; }
+  need(k) { if (this.n + k > this.a.length) { const b = new Float32Array(Math.max(this.a.length * 2, this.n + k)); b.set(this.a.subarray(0, this.n)); this.a = b; } }
+  push3(x, y, z) { this.need(3); const a = this.a, n = this.n; a[n] = x; a[n + 1] = y; a[n + 2] = z; this.n = n + 3; }
+  push2(x, y) { this.need(2); this.a[this.n] = x; this.a[this.n + 1] = y; this.n += 2; }
+  out() { return this.a.slice(0, this.n); }
+}
+// por partes (en Cartagena un trozo de aceras costaba ~60 ms de una vez, y luego ~40 ms solo el cierre):
+// la losa y el bordillo se escriben ya sin índice en búferes tipados, y la rejilla se lee por bandas
 export function* sidewalksGen(polys, T, x0, z0, size) {
   if (!polys || !polys.length) return null;
   let pc = 0;
-  const top = { p: [], n: [], uv: [], idx: [] }, side = { p: [], n: [] };
+  const P = new FBuf(), N = new FBuf(), UV = new FBuf(), C = new FBuf();
   const NN = Math.round(size / RAST);
   const cv = document.createElement('canvas'); cv.width = cv.height = NN;
   const cx = cv.getContext('2d', { willReadFrequently: true }); cx.fillStyle = '#fff';
@@ -61,13 +71,14 @@ export function* sidewalksGen(polys, T, x0, z0, size) {
     const contour = rings[0], holes = rings.slice(1);
     let tris;
     try { tris = THREE.ShapeUtils.triangulateShape(contour, holes); } catch (e) { continue; }
-    const all = contour.concat(...holes), base = top.p.length / 3;
-    for (const v of all) { top.p.push(v.x, T.heightAt(v.x, v.y) + CURB, v.y); top.n.push(0, 1, 0); top.uv.push(v.x / 2, v.y / 2); }
+    const all = contour.concat(...holes), hs = new Float32Array(all.length);
+    for (let q = 0; q < all.length; q++) hs[q] = T.heightAt(all[q].x, all[q].y) + CURB;
+    const vert = (q) => { const v = all[q]; P.push3(v.x, hs[q], v.y); N.push3(0, 1, 0); UV.push2(v.x / 2, v.y / 2); C.push3(1, 1, 1); };
     for (const [a, b, c] of tris) {
       // que la cara mire hacia arriba
-      const A = all[a], B = all[b], C = all[c];
-      const cross = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x);
-      if (cross < 0) top.idx.push(base + a, base + b, base + c); else top.idx.push(base + a, base + c, base + b);
+      const A = all[a], B = all[b], D = all[c];
+      const cross = (B.x - A.x) * (D.y - A.y) - (B.y - A.y) * (D.x - A.x);
+      if (cross < 0) { vert(a); vert(b); vert(c); } else { vert(a); vert(c); vert(b); }
     }
     // bordillo: cara vertical en cada lado (se ve por los dos lados)
     for (const r of rings) {
@@ -75,8 +86,9 @@ export function* sidewalksGen(polys, T, x0, z0, size) {
         const a = r[i], b = r[(i + 1) % r.length];
         const ha = T.heightAt(a.x, a.y), hb = T.heightAt(b.x, b.y);
         const dx = b.x - a.x, dz = b.y - a.y, l = Math.hypot(dx, dz) || 1, nx = dz / l, nz = -dx / l;
-        side.p.push(a.x, ha - 0.25, a.y, b.x, hb - 0.25, b.y, b.x, hb + CURB, b.y, a.x, ha - 0.25, a.y, b.x, hb + CURB, b.y, a.x, ha + CURB, a.y);
-        for (let k = 0; k < 6; k++) side.n.push(nx, 0, nz);
+        P.push3(a.x, ha - 0.25, a.y); P.push3(b.x, hb - 0.25, b.y); P.push3(b.x, hb + CURB, b.y);
+        P.push3(a.x, ha - 0.25, a.y); P.push3(b.x, hb + CURB, b.y); P.push3(a.x, ha + CURB, a.y);
+        for (let k = 0; k < 6; k++) { N.push3(nx, 0, nz); UV.push2(0.06, 0.06); C.push3(1.22, 1.2, 1.18); }
       }
     }
     // rejilla
@@ -84,25 +96,17 @@ export function* sidewalksGen(polys, T, x0, z0, size) {
     for (const r of rings) { r.forEach((v, q) => { const px = (v.x - x0) / RAST, pz = (v.y - z0) / RAST; q ? cx.lineTo(px, pz) : cx.moveTo(px, pz); }); cx.closePath(); }
     cx.fill('evenodd');
   }
-  if (!top.idx.length) return null;
-  const gt = new THREE.BufferGeometry();
-  gt.setAttribute('position', new THREE.Float32BufferAttribute(top.p, 3));
-  gt.setAttribute('normal', new THREE.Float32BufferAttribute(top.n, 3));
-  gt.setAttribute('uv', new THREE.Float32BufferAttribute(top.uv, 2));
-  gt.setIndex(top.idx);
-  // losa y bordillo en una geometría (sin índice)
-  const gt2 = gt.toNonIndexed(); gt.dispose();
-  const nt = gt2.attributes.position.count, ns = side.p.length / 3;
-  const P = new Float32Array((nt + ns) * 3), N = new Float32Array((nt + ns) * 3), UV = new Float32Array((nt + ns) * 2), C = new Float32Array((nt + ns) * 3);
-  P.set(gt2.attributes.position.array); N.set(gt2.attributes.normal.array); UV.set(gt2.attributes.uv.array); C.fill(1, 0, nt * 3);
-  P.set(side.p, nt * 3); N.set(side.n, nt * 3);
-  for (let i = nt; i < nt + ns; i++) { UV[i * 2] = 0.06; UV[i * 2 + 1] = 0.06; C[i * 3] = 1.22; C[i * 3 + 1] = 1.2; C[i * 3 + 2] = 1.18; }
-  gt2.dispose();
+  if (!P.n) return null;
+  yield;
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(UV, 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 3));
-  const px = cx.getImageData(0, 0, NN, NN).data, grid = new Uint8Array(NN * NN);
-  for (let i = 0; i < NN * NN; i++) grid[i] = px[i * 4 + 3] > 127 ? 1 : 0;
+  g.setAttribute('position', new THREE.BufferAttribute(P.out(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(N.out(), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(UV.out(), 2)); g.setAttribute('color', new THREE.BufferAttribute(C.out(), 3));
+  const grid = new Uint8Array(NN * NN), BAND = 125;
+  for (let y0 = 0; y0 < NN; y0 += BAND) {
+    yield;
+    const h = Math.min(BAND, NN - y0), px = cx.getImageData(0, y0, NN, h).data, o = y0 * NN;
+    for (let i = 0; i < NN * h; i++) grid[o + i] = px[i * 4 + 3] > 127 ? 1 : 0;
+  }
   return { mesh: g, grid: { data: grid, n: NN, x0, z0 } };
 }
 
