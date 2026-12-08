@@ -284,7 +284,7 @@ export function buildingMaterial() {
           vec4 n = oldW > 0.5 ? pbrLoN(uw, 6.0) : pbrHiN(uw, 3.0);
           float l = pbrLum(a.rgb) / (oldW > 0.5 ? 0.1546 : 0.3758);
           // contraste contenido: la foto aporta grano y manchas suaves, no debe convertir la fachada en mármol
-          diffuseColor.rgb *= mix(1.0, clamp(mix(l, 1.0, oldW > 0.5 ? 0.68 : 0.45), 0.8, 1.18), bF);
+          diffuseColor.rgb *= mix(1.0, clamp(mix(l, 1.0, oldW > 0.5 ? 0.68 : 0.6), 0.82, 1.15), bF);
           vec3 bT = normalize(vec3(-vWN.z, 0.0, vWN.x)); vec2 d = n.rg*2.0-1.0;
           bPN = bT*d.x + vec3(0.0, d.y, 0.0); bPW = bF * (oldW > 0.5 ? 0.6 : 0.85); bPR = n.b;
         }

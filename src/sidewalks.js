@@ -37,23 +37,27 @@ export function sidewalkMaterials() {
       .replace('#include <map_fragment>', `#include <map_fragment>
         swPW = 0.0; swPN = vec3(0.0); swPR = 0.85;
         float swF = uPbrOn * (1.0 - smoothstep(45.0, 100.0, length(vSwP - cameraPosition)));
+        // normal geométrica de la cara (la interpolada se suaviza en la arista y hacía tratar la cara del bordillo como losa)
+        vec3 gN = normalize(cross(dFdx(vSwP), dFdy(vSwP))); if (dot(gN, vSwN) < 0.0) gN = -gN;
         if (swF > 0.01) {
-          if (vSwN.y > 0.5) { // losa: baldosas de 46 cm (la textura cubre 1,85 m)
+          if (gN.y > 0.6) { // losa: baldosas de 46 cm (la textura cubre 1,85 m)
             vec2 u = vSwP.xz / 1.85; vec4 a = pbrHiA(u, 2.0), n = pbrHiN(u, 2.0);
             vec3 det = vec3(pbrLum(a.rgb)) * (0.3 / 0.0955) * vec3(1.0, 0.98, 0.94); // baldosa de cemento gris claro
             diffuseColor.rgb = mix(diffuseColor.rgb, det, swF);
             vec2 d = n.rg*2.0 - 1.0; swPN = vec3(d.x, 0.0, d.y); swPW = swF; swPR = mix(0.85, n.b, swF);
           } else { // bordillo: hormigón
-            vec2 u = vec2(vSwP.x + vSwP.z, vSwP.y) / 2.7; vec4 a = pbrLoA(u, 4.0), n = pbrLoN(u, 4.0);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(pbrLum(a.rgb)) * (0.45 / 0.224) * vec3(1.0, 0.99, 0.96), swF);
-            vec3 t = normalize(vec3(-vSwN.z, 0.0, vSwN.x)); vec2 d = n.rg*2.0 - 1.0; swPN = t*d.x + vec3(0.0, d.y, 0.0); swPW = swF; swPR = mix(0.85, n.b, swF);
+            // coordenada horizontal a lo largo del bordillo (con x+z la textura quedaba fija en los tramos a 45° y salían rayas)
+            vec3 t = normalize(vec3(-gN.z, 0.0, gN.x) + vec3(1e-4, 0.0, 0.0));
+            vec2 u = vec2(dot(vSwP.xz, t.xz), vSwP.y) / 2.7; vec4 a = pbrLoA(u, 4.0), n = pbrLoN(u, 4.0);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(mix(pbrLum(a.rgb) / 0.224, 1.0, 0.4)) * 0.45 * vec3(1.0, 0.99, 0.96), swF);
+            vec2 d = n.rg*2.0 - 1.0; swPN = t*d.x + vec3(0.0, d.y, 0.0); swPW = swF * 0.55; swPR = mix(0.85, n.b, swF);
           }
         }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, swPR, swPW);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if (swPW > 0.01) { vec3 nw = normalize((vec4(normal, 0.0) * viewMatrix).xyz + swPN * 0.9 * swPW); normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); }`);
   };
-  m.customProgramCacheKey = () => 'sidewalk-pbr1';
+  m.customProgramCacheKey = () => 'sidewalk-pbr3';
   return _mats;
 }
 

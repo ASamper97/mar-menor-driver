@@ -39,6 +39,8 @@ async function buildArray(names, size, suffix, srgb, base) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
   t.anisotropy = 8; t.needsUpdate = true;
+  // tras subirla a la GPU no hace falta la copia en memoria de JavaScript (≈48 MB en equilibrada)
+  t.onUpdate = () => { t.image.data = null; t.onUpdate = null; };
   PBR.bytes += size * size * 4 * names.length * 4 / 3; // con mipmaps
   return t;
 }
