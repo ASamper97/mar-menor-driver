@@ -204,6 +204,8 @@ Ejecutadas en Chrome con la Iris Xe sobre `b317ba3`, salvo indicación. No hubo 
 - Los perfiles «baja», «media» y «alta» en la Iris Xe (solo se compilaron en el banco sin gráfica).
 - Sesiones de más de 45 minutos.
 
+Datos en bruto: [bench/irisxe_fase2.txt](bench/irisxe_fase2.txt).
+
 ## Capturas (Iris Xe, Chrome)
 
 | | |
