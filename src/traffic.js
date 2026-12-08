@@ -217,7 +217,9 @@ export class Signals {
 }
 
 // ---------------------------------------------------------------- tráfico
-const AI_COLORS = ['#f4f4f2', '#1c1c1e', '#8e9399', '#c9ccd0', '#7a1f1f', '#1e3a6b', '#2b4d3a', '#b7a58a', '#d9d4c8', '#3f3f44', '#a23a2a', '#e2e2dd'];
+// reparto de colores parecido al parque español: blancos, grises y negros dominan; algún color vivo
+const AI_COLORS = ['#f4f4f2', '#f1f1ee', '#ebebe8', '#1c1c1e', '#222326', '#8e9399', '#a3a7ac', '#c9ccd0', '#5d6166', '#3f3f44', '#7a1f1f', '#a23a2a',
+  '#1e3a6b', '#2f5d8a', '#2b4d3a', '#b7a58a', '#d9d4c8', '#e2e2dd', '#c7c1b2', '#6b4a33', '#d6b23a', '#4a6c8f'];
 
 export class Traffic {
   constructor(graph, world, scene, signals, max = 34) {
@@ -234,10 +236,13 @@ export class Traffic {
     const big = /primary|secondary|trunk/.test(k);
     if (big && r < 0.05) return 'bus';
     if (urban && r < 0.07) return 'bike';
-    if (r < 0.17) return 'moto';
-    if (r < 0.26) return 'van';
-    if (r < 0.42) return 'suv';
-    if (r < 0.68) return 'sedan';
+    if (r < 0.15) return 'moto';
+    if (r < 0.2) return 'van';
+    if (r < 0.27) return 'combi';
+    if (r < 0.41) return 'suv';
+    if (r < 0.55) return 'sedan';
+    if (r < 0.63) return 'wagon';
+    if (r < 0.73) return 'mini';
     return 'hatch';
   }
   spawnAround(px, pz) {
@@ -384,7 +389,9 @@ export class Traffic {
     if (!c.mesh) {
       this.q.setFromAxisAngle(this.up, c.heading);
       this.mtx.compose(this.v.set(c.pos.x, y, c.pos.z), this.q, this.one);
-      this.fleet.add(c.kind, this.mtx, c.color);
+      // pilotos de freno: al frenar o parado (pie en el freno)
+      const brake = c.speed < 0.4 || c.speed < (c._ps ?? c.speed) - 0.02 ? 1 : 0; c._ps = c.speed;
+      this.fleet.add(c.kind, this.mtx, c.color, brake);
       return;
     }
     c.mesh.position.set(c.pos.x, y, c.pos.z);

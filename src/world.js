@@ -267,7 +267,7 @@ export class World {
       const dx = Math.max(c.x0 - camPos.x, 0, camPos.x - c.x0 - CHUNK), dz = Math.max(c.z0 - camPos.z, 0, camPos.z - c.z0 - CHUNK);
       const vis = Math.hypot(dx, dz) < pd, sh = Math.hypot(dx, dz) < 60;
       for (const m of c.parkedMeshes) {
-        m.visible = vis; m.castShadow = sh;
+        m.visible = vis; m.castShadow = sh && !m.userData.blob;
         // por coche: solo los que están a menos de la distancia de aparcados
         if (vis && (moved || m.userData.culled === undefined)) { cullParked(m, camPos.x, camPos.z, pd); m.userData.culled = true; }
       }

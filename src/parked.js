@@ -2,14 +2,14 @@
 // (y en las de doble sentido muy anchas). Son estáticos, se dibujan por trozo con mallas instanciadas
 // y chocan como obstáculos.
 import * as THREE from 'three';
-import { buildModel, KINDS as FK } from './fleet.js';
+import { buildModel, KINDS as FK, blobGeo, blobMaterial, GLASS_GLSL } from './fleet.js';
 import { carTexture, WHITE_UV, paintMask } from './carbody.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DRIVABLE } from './data.js';
 import { mulberry } from './sky.js';
 
-const KINDS = ['hatch', 'hatch', 'hatch', 'sedan', 'sedan', 'suv', 'suv'];
-const LEN = { hatch: 4.05, sedan: 4.7, suv: 4.55, van: 4.9 };
+const KINDS = ['hatch', 'hatch', 'hatch', 'mini', 'mini', 'sedan', 'sedan', 'wagon', 'suv', 'suv', 'combi'];
+const LEN = { hatch: 4.05, sedan: 4.7, suv: 4.55, van: 4.9, mini: 3.62, wagon: 4.65, combi: 4.38 };
 const PALETTE = ['#f2f2f0', '#f2f2f0', '#d9dadc', '#1c1c1e', '#1c1c1e', '#7d8084', '#a7a9ad', '#8a1c1c', '#1f3d6b', '#3c4d5e',
   '#2f4a36', '#c9b48a', '#5a3b2a', '#b53a1d', '#e0c341', '#4a6c8f'];
 export class ParkedCars {
@@ -17,10 +17,12 @@ export class ParkedCars {
     this.models = {};
     // una sola malla por modelo: la pintura toma el color de la instancia, el resto (cristales, ruedas) su propio color
     this.mats = {};
-    const mk = (style) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: carTexture(style).map, roughness: 0.42, metalness: 0.1 }); m.onBeforeCompile = onb; m.customProgramCacheKey = () => 'parked3'; return m; };
+    const mk = (style) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: carTexture(style).map, roughness: 0.42, metalness: 0.1 }); m.onBeforeCompile = onb; m.customProgramCacheKey = () => 'parked4'; return m; };
     const onb = (sh) => {
       paintMask(sh);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPaint;')
+      // aEmit < -0.5: cristal (brillo y reflejo, igual que en el tráfico)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPaint; attribute float aEmit; varying float vEmit;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmit = aEmit;')
         .replace('#include <color_vertex>', `#if defined( USE_COLOR_ALPHA )
             vColor = vec4( 1.0 );
           #elif defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR ) || defined( USE_BATCHING_COLOR )
@@ -32,6 +34,8 @@ export class ParkedCars {
           #ifdef USE_INSTANCING_COLOR
             vColor.xyz = mix(vColor.xyz, vColor.xyz * instanceColor.xyz, aPaint);
           #endif`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vEmit;');
+      for (const [a, b] of GLASS_GLSL) sh.fragmentShader = sh.fragmentShader.replace(a, b);
     };
     for (const k of new Set(KINDS)) {
       const m = buildModel(k, true);
@@ -39,7 +43,8 @@ export class ParkedCars {
       const n0 = paint.attributes.position.count, n1 = m.rest.attributes.position.count;
       paint.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n0 * 3).fill(1), 3));
       paint.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(n0).fill(1), 1));
-      const rest = m.rest.clone(); rest.deleteAttribute('aEmit');
+      paint.setAttribute('aEmit', new THREE.BufferAttribute(new Float32Array(n0), 1));
+      const rest = m.rest.clone(); { const e = rest.attributes.aEmit.array; for (let i = 0; i < e.length; i++) if (e[i] > 0) e[i] = 0; } // luces apagadas
       rest.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(n1), 1));
       { const a = new Float32Array(n1 * 2); for (let i = 0; i < n1; i++) { a[i * 2] = WHITE_UV[0]; a[i * 2 + 1] = WHITE_UV[1]; } rest.setAttribute('uv', new THREE.BufferAttribute(a, 2)); }
       this.models[k] = mergeGeometries([paint, rest]);
@@ -139,6 +144,13 @@ export class ParkedCars {
       a.userData.all = { m: a.instanceMatrix.array.slice(), c: a.instanceColor.array.slice(), xz: arr.map(([x, z]) => [x, z]) };
       a.userData.sharedGeo = true; a.castShadow = true; a.receiveShadow = true; a.computeBoundingSphere(); add(a); meshes.push(a);
     }
+    // sombras de contacto: una malla instanciada por trozo
+    {
+      const b = new THREE.InstancedMesh(blobGeo, blobMaterial(), list.length), sc = new THREE.Vector3();
+      list.forEach(([x, z, h, kind], i) => { q.setFromAxisAngle(up, h); m.compose(v.set(x, hAt(x, z), z), q, sc.set(FK[kind].W * 1.18, 1, FK[kind].L * 1.1)); b.setMatrixAt(i, m); });
+      b.userData.all = { m: b.instanceMatrix.array.slice(), c: null, xz: list.map(([x, z]) => [x, z]) };
+      b.userData.sharedGeo = true; b.userData.blob = true; b.castShadow = false; b.renderOrder = 1; b.computeBoundingSphere(); add(b); meshes.push(b);
+    }
     // obstáculos: tres círculos por coche
     const obs = [];
     for (const [x, z, h, kind] of list) {
@@ -152,15 +164,15 @@ export class ParkedCars {
 // deja al principio del búfer solo los coches a menos de D metros y dibuja solo esos
 export function cullParked(mesh, cx, cz, D) {
   const A = mesh.userData.all; if (!A) return;
-  const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array, D2 = D * D;
+  const M = mesh.instanceMatrix.array, D2 = D * D;
   let k = 0;
   for (let i = 0; i < A.xz.length; i++) {
     const dx = A.xz[i][0] - cx, dz = A.xz[i][1] - cz;
     if (dx * dx + dz * dz > D2) continue;
-    if (k !== i) { M.set(A.m.subarray(i * 16, i * 16 + 16), k * 16); C.set(A.c.subarray(i * 3, i * 3 + 3), k * 3); }
+    if (k !== i) { M.set(A.m.subarray(i * 16, i * 16 + 16), k * 16); if (A.c) mesh.instanceColor.array.set(A.c.subarray(i * 3, i * 3 + 3), k * 3); }
     k++;
   }
-  if (k !== mesh.count || k) { mesh.count = k; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; }
+  if (k !== mesh.count || k) { mesh.count = k; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
 }
 
 function inPoly(x, z, p) {

@@ -9,8 +9,11 @@ import { carBody, splitGroups, carTexture, WHITE_UV, paintMask } from './carbody
 import { G } from './sky.js';
 
 export const KINDS = {
+  mini: { L: 3.62, W: 1.66, belt: 0.96, roof: 1.5, wb: 2.37, style: 'hatch', mass: 950, speed: 0.95 },
   hatch: { L: 4.05, W: 1.78, belt: 0.98, roof: 1.48, wb: 2.55, style: 'hatch', mass: 1150, speed: 1 },
   sedan: { L: 4.7, W: 1.84, belt: 1.0, roof: 1.45, wb: 2.8, style: 'sedan', mass: 1420, speed: 1 },
+  wagon: { L: 4.65, W: 1.82, belt: 1.0, roof: 1.47, wb: 2.75, style: 'wagon', mass: 1450, speed: 1 },
+  combi: { L: 4.38, W: 1.8, belt: 1.07, roof: 1.82, wb: 2.75, style: 'combi', mass: 1500, speed: 0.95 },
   suv: { L: 4.55, W: 1.9, belt: 1.15, roof: 1.72, wb: 2.7, style: 'suv', mass: 1650, speed: 1 },
   van: { L: 4.9, W: 1.95, belt: 1.15, roof: 2.0, wb: 3.0, style: 'van', mass: 1850, speed: 0.9 },
   bus: { L: 12, W: 2.55, belt: 1.2, roof: 3.1, wb: 6.2, style: 'bus', mass: 12000, speed: 0.75 },
@@ -28,6 +31,15 @@ function colored(geo, color, emit = 0) {
   geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
   geo.setAttribute('aEmit', new THREE.BufferAttribute(e, 1));
   return geo;
+}
+// invierte el orden de los vértices tras un escalado negativo (si no, las caras quedarían hacia dentro)
+function flipWinding(geo) {
+  geo = geo.index ? geo.toNonIndexed() : geo;
+  for (const name of Object.keys(geo.attributes)) {
+    const a = geo.attributes[name], it = a.itemSize, arr = a.array;
+    for (let i = 0; i < a.count; i += 3) for (let k = 0; k < it; k++) { const t = arr[(i + 1) * it + k]; arr[(i + 1) * it + k] = arr[(i + 2) * it + k]; arr[(i + 2) * it + k] = t; }
+  }
+  return geo; // las normales ya las corrige scale() con su matriz normal
 }
 const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 const cyl = (r, h, x, y, z, seg = 10) => new THREE.CylinderGeometry(r, r, h, seg).rotateZ(Math.PI / 2).translate(x, y, z);
@@ -60,6 +72,35 @@ function wheel(rest, z, R, tw, rimCol = '#8d9196', spokes = 0) {
     for (let i = 0; i < spokes; i++) { const a = i / spokes * Math.PI * 2; rest.push(colored(tube(V3(0, R, z), V3(0, R + Math.sin(a) * (R - tw), z + Math.cos(a) * (R - tw)), 0.004, 3), '#b8bcc0')); }
   } else rest.push(colored(new THREE.CylinderGeometry(R - tw * 0.9, R - tw * 0.9, 0.07, 14).rotateZ(Math.PI / 2).translate(0, R, z), rimCol));
 }
+// rueda de los coches del entorno: neumático con perfil, llanta con radios o de chapa con tapacubos, buje y tambor
+// oscuro detrás (unos 400 triángulos; la del jugador tiene unos 1.700). x: cara exterior hacia +x
+const WK = { hatch: 'family', wagon: 'family', sedan: 'spoke', suv: 'steel', van: 'steel', combi: 'steel' };
+const WGEO = new Map();
+function envWheel(R, w, style, lo) {
+  const key = `${R}|${w}|${style}|${lo}`; if (WGEO.has(key)) return WGEO.get(key);
+  const kind = WK[style] || 'family', seg = lo ? 10 : 16, r0 = R * (kind === 'steel' ? 0.6 : 0.66), out = w / 2;
+  const pts = [new THREE.Vector2(r0, -out)];
+  const np = lo ? 3 : 5;
+  for (let i = 0; i <= np; i++) { const a = -Math.PI / 2 + i / np * Math.PI; pts.push(new THREE.Vector2(R - 0.045 + Math.cos(a) * 0.045, Math.sin(a) * (out - 0.015))); }
+  pts.push(new THREE.Vector2(r0, out));
+  const tire = new THREE.LatheGeometry(pts, seg).rotateZ(Math.PI / 2);
+  const rim = [], rimDark = [];
+  const face = out - 0.03;
+  rimDark.push((lo ? new THREE.CircleGeometry(r0 - 0.005, seg).rotateY(Math.PI / 2) : new THREE.CylinderGeometry(r0 - 0.005, r0 - 0.005, 0.02, seg).rotateZ(Math.PI / 2)).translate(face - 0.05, 0, 0)); // fondo (tambor)
+  rim.push(new THREE.RingGeometry(r0 - 0.035, r0, seg, 1).rotateY(Math.PI / 2).translate(face, 0, 0)); // pestaña
+  if (lo) rim.push(new THREE.CircleGeometry(r0 * 0.5, 8).rotateY(Math.PI / 2).translate(face - 0.01, 0, 0));
+  else if (kind === 'steel') {
+    rim.push(new THREE.RingGeometry(r0 * 0.55, r0 - 0.035, seg, 1).rotateY(Math.PI / 2).translate(face - 0.025, 0, 0));
+    rim.push(new THREE.CylinderGeometry(r0 * 0.42, r0 * 0.5, 0.04, 12).rotateZ(Math.PI / 2).translate(face - 0.005, 0, 0)); // tapacubos
+  } else {
+    const n = kind === 'spoke' ? 10 : 5, wid = kind === 'spoke' ? 0.03 : 0.06;
+    for (let i = 0; i < n; i++) { const sp = new THREE.BoxGeometry(0.03, r0 - 0.07, wid).translate(0, (r0 - 0.07) / 2 + 0.06, 0); sp.rotateX(i / n * Math.PI * 2); rim.push(sp.translate(face - 0.012, 0, 0)); }
+    rim.push(new THREE.CylinderGeometry(0.07, 0.08, 0.05, 10).rotateZ(Math.PI / 2).translate(face, 0, 0));
+  }
+  const g = { tire, rim: mergeGeometries(rim.map(q => { q = q.index ? q.toNonIndexed() : q; q.deleteAttribute('uv'); return q; })), dark: mergeGeometries(rimDark.map(q => { q = q.index ? q.toNonIndexed() : q; q.deleteAttribute('uv'); return q; })) };
+  WGEO.set(key, g); return g;
+}
+
 // piloto sentado: cadera, rodillas, pies, hombros y manos en el manillar
 function rider(rest, o) {
   const { hip, knee, foot, sh, hand, helmet, jacket = '#2d3138', pants = '#1f2836', skin = '#d9b08c' } = o;
@@ -150,20 +191,15 @@ export function buildModel(kind, lo = false) {
   } else {
     const cb = carBody(s, lo ? 18 : 24), [pb, gb, tb] = splitGroups(cb.geo);
     pb.userData.keepUv = true; paint.push(pb);
-    if (gb) rest.push(colored(gb, '#0c1216'));
+    if (gb) rest.push(colored(gb, '#0c1216', -1)); // aEmit -1: cristal (brillo y reflejo en el sombreador)
     if (tb) rest.push(colored(tb, '#16181b'));
     const zA = -s.L / 2 + cb.cabinT[1] * s.L;
     if (!lo) for (const x of [-1, 1]) paint.push(box(0.16, 0.11, 0.08, x * (s.W / 2 + 0.02), cb.frontH + 0.1, zA - 0.18));
-    const R = cb.R;
-    if (lo) {
-      for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) rest.push(colored(cyl(R, 0.22, sx * (s.W / 2 - 0.13), R, sz > 0 ? cb.axles[0] : cb.axles[1], 8), '#1b1b1b'));
-    } else {
-      const wg = wheelGeo(R, 0.24, 10);
-      for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-        const az = sz > 0 ? cb.axles[0] : cb.axles[1];
-        rest.push(colored(wg.tire.clone().translate(sx * (s.W / 2 - 0.13), R, az), '#1b1b1b'));
-        const d = wg.disc.clone(); if (sx < 0) d.scale(-1, 1, 1); rest.push(colored(d.translate(sx * (s.W / 2 - 0.13), R, az), '#9a9da1'));
-      }
+    const R = cb.R, wg = envWheel(R, 0.22, s.style, lo), rimCol = s.style === 'van' || s.style === 'combi' ? '#7d8288' : '#a9adb2';
+    for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+      const az = sz > 0 ? cb.axles[0] : cb.axles[1], x = sx * (s.W / 2 - 0.13);
+      const side = (geo) => { geo = geo.clone(); if (sx < 0) { geo.scale(-1, 1, 1); geo = flipWinding(geo); } return geo.translate(x, R, az); };
+      rest.push(colored(side(wg.tire), '#191919'), colored(side(wg.dark), '#202224'), colored(side(wg.rim), rimCol));
     }
   }
   // la pintura conserva las coordenadas de la textura de detalle; las piezas sueltas usan su parche blanco
@@ -177,7 +213,24 @@ export function buildModel(kind, lo = false) {
   return { paint: pg, rest: rg };
 }
 
-const STYLED = { hatch: 1, sedan: 1, suv: 1, van: 1 };
+const STYLED = { hatch: 1, sedan: 1, suv: 1, van: 1, wagon: 1, combi: 1 };
+// sombra de contacto: mancha suave bajo la carrocería (una sola malla instanciada para todos los coches)
+let BLOB = null;
+export function blobMaterial() {
+  if (BLOB) return BLOB;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const gr = x.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.62)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.42)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  BLOB = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  return BLOB;
+}
+export const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0.035, 0);
+// cristales (aEmit < -0.5): casi espejo; el resto conserva su rugosidad
+export const GLASS_GLSL = [
+  ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  if (vEmit < -0.5) roughnessFactor = 0.05;'],
+  ['#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  if (vEmit < -0.5) metalnessFactor = 0.55;'],
+];
 const FP = {};
 function fleetPaint(style) {
   if (FP[style]) return FP[style];
@@ -200,30 +253,39 @@ export class Fleet {
     this.restMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1 });
     this.restMat.onBeforeCompile = (sh) => {
       sh.uniforms.uNight = G.uNight;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aEmit; varying float vEmit;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmit = aEmit;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vEmit; uniform float uNight;')
+      // aBrake (por instancia): pilotos de freno encendidos
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aEmit; attribute float aBrake; varying float vEmit; varying float vBrake;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmit = aEmit; vBrake = aBrake;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vEmit; varying float vBrake; uniform float uNight;')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          if (vEmit > 0.5) totalEmissiveRadiance += (vEmit < 1.5 ? vec3(1.0,0.95,0.85)*(0.3+uNight*5.0) : vec3(1.0,0.08,0.05)*(0.6+uNight*1.8));`);
+          if (vEmit > 0.5) totalEmissiveRadiance += (vEmit < 1.5 ? vec3(1.0,0.95,0.85)*(0.3+uNight*5.0) : vec3(1.0,0.08,0.05)*(0.6+uNight*1.8+vBrake*3.0));`);
+      for (const [a, b] of GLASS_GLSL) sh.fragmentShader = sh.fragmentShader.replace(a, b);
     };
-    this.restMat.customProgramCacheKey = () => 'fleet1';
+    this.restMat.customProgramCacheKey = () => 'fleet2';
     for (const k of Object.keys(KINDS)) {
       const m = buildModel(k), n = k === 'bus' ? 12 : max;
       const a = new THREE.InstancedMesh(m.paint, KINDS[k].style in STYLED ? fleetPaint(KINDS[k].style) : this.paintMat, n), b = new THREE.InstancedMesh(m.rest, this.restMat, n);
       a.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-      for (const o of [a, b]) { o.count = 0; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; scene.add(o); }
-      this.models[k] = { a, b, n, i: 0 };
+      const brake = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); brake.setUsage(THREE.DynamicDrawUsage); b.geometry.setAttribute('aBrake', brake);
+      for (const o of [a, b]) { o.count = 0; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; o.visible = false; scene.add(o); }
+      this.models[k] = { a, b, n, i: 0, brake, sx: KINDS[k].W * 1.18, sz: KINDS[k].L * 1.1, blob: k !== 'bike' };
     }
+    const total = Object.values(this.models).reduce((t, m) => t + m.n, 0);
+    this.blob = new THREE.InstancedMesh(blobGeo, blobMaterial(), total); this.blob.count = 0; this.blob.frustumCulled = false; this.blob.renderOrder = 1; scene.add(this.blob);
+    this.bi = 0; this._m = new THREE.Matrix4(); this._s = new THREE.Matrix4();
   }
-  begin() { for (const k in this.models) this.models[k].i = 0; }
-  add(kind, matrix, color) {
+  begin() { for (const k in this.models) this.models[k].i = 0; this.bi = 0; }
+  add(kind, matrix, color, brake = 0) {
     const m = this.models[kind]; if (!m || m.i >= m.n) return;
-    m.a.setMatrixAt(m.i, matrix); m.b.setMatrixAt(m.i, matrix); m.a.setColorAt(m.i, color); m.i++;
+    m.a.setMatrixAt(m.i, matrix); m.b.setMatrixAt(m.i, matrix); m.a.setColorAt(m.i, color); m.brake.array[m.i] = brake; m.i++;
+    if (m.blob) this.blob.setMatrixAt(this.bi++, this._m.multiplyMatrices(matrix, this._s.makeScale(m.sx, 1, m.sz)));
   }
   end() {
     for (const k in this.models) {
-      const m = this.models[k]; m.a.count = m.b.count = m.i;
-      m.a.instanceMatrix.needsUpdate = m.b.instanceMatrix.needsUpdate = true; m.a.instanceColor.needsUpdate = true;
+      const m = this.models[k]; m.a.count = m.b.count = m.i; m.a.visible = m.b.visible = m.i > 0;
+      if (!m.i) continue;
+      m.a.instanceMatrix.needsUpdate = m.b.instanceMatrix.needsUpdate = true; m.a.instanceColor.needsUpdate = true; m.brake.needsUpdate = true;
     }
+    this.blob.count = this.bi; this.blob.visible = this.bi > 0; if (this.bi) this.blob.instanceMatrix.needsUpdate = true;
   }
 }
