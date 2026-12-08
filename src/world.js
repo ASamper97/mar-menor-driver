@@ -422,9 +422,9 @@ export class World {
       T.push(() => this.signage.shops(k, { heightAt: hAt }, add));
       T.push(() => this.signage.panels(k, this.T, add));
       if (this.quays.has(k)) T.unshift(() => this.quays.build(k, this.T, add, 0));
-      if (this.marina.has(k)) T.unshift(() => this.marina.build(k, add));
+      if (this.marina.has(k)) T.unshift(() => { c.portObs = this.marina.build(k, add); });
       c.tasks = T;
-    } else if (lod === 1) c.tasks = [() => this.signage.panels(k, this.T, add), () => this.quays.build(k, this.T, add, 1), () => this.marina.build(k, add)];
+    } else if (lod === 1) c.tasks = [() => this.signage.panels(k, this.T, add), () => this.quays.build(k, this.T, add, 1), () => { c.portObs = this.marina.build(k, add); }];
     return c;
   }
 
