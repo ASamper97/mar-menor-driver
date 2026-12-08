@@ -17,15 +17,27 @@ export const CARS = [
 // pintura con la textura de detalle del modelo; los faros (R) y pilotos (G) del mapa de luces se encienden aparte
 export function paintMat(color, style, opts = {}) {
   const tx = carTexture(style);
-  const m = new THREE.MeshPhysicalMaterial({ color, map: tx.map, emissiveMap: tx.emi, emissive: 0xffffff, metalness: 0.0, roughness: 0.38, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 1.0 });
+  // pintura metalizada salvo los colores lisos (blanco, amarillo); con interior, la chapa es de doble cara y
+  // sus caras interiores hacen de guarnecido oscuro (se ven a través de las lunas tintadas)
+  const solid = /^#(e|f|d)[0-9a-f]{5}$/i.test(String(color)) && !/^#e7/i.test(String(color));
+  const inner = !!opts.inner;
+  const m = new THREE.MeshPhysicalMaterial({ color, map: tx.map, emissiveMap: tx.emi, emissive: 0xffffff, metalness: solid ? 0.0 : 0.32, roughness: solid ? 0.36 : 0.3, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 1.0, side: inner ? THREE.DoubleSide : THREE.FrontSide, shadowSide: THREE.BackSide });
   const uH = { value: new THREE.Color(0, 0, 0) }, uT = { value: new THREE.Color(0, 0, 0) };
   m.onBeforeCompile = (sh) => {
     paintMask(sh);
     sh.uniforms.uHeadC = uH; sh.uniforms.uTailC = uT;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHeadC, uTailC;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      ${inner ? 'if (!gl_FrontFacing) diffuseColor.rgb = vec3(0.07, 0.065, 0.06);' : ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      // faros y pilotos: lente lisa sobre reflector (brillo de vidrio aunque estén apagados)
+      vec4 emL0 = texture2D( emissiveMap, vEmissiveMapUv );
+      roughnessFactor = mix( roughnessFactor, 0.04, max( emL0.r, emL0.g ) );`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+      metalnessFactor = mix( metalnessFactor, 0.6, emL0.r );`)
       .replace('#include <emissivemap_fragment>', `vec4 emL = texture2D( emissiveMap, vEmissiveMapUv ); totalEmissiveRadiance = emL.r * uHeadC + emL.g * uTailC;`);
   };
-  m.customProgramCacheKey = () => 'carpaint2m';
+  m.customProgramCacheKey = () => 'carpaint3m' + (inner ? 'i' : '') + (solid ? 's' : '');
   // objetos con la misma interfaz que los materiales antiguos de faros y pilotos
   const head = { set emissiveIntensity(v) { uH.value.setRGB(1.0, 0.95, 0.85).multiplyScalar(v * 0.6); }, userData: {} };
   const tail = { set emissiveIntensity(v) { uT.value.setRGB(1.0, 0.06, 0.04).multiplyScalar(v * 0.8); }, userData: {} };
@@ -146,6 +158,90 @@ export function wheelGeo(R, w, seg = 24) {
   return { tire, rim: mergeGeometries([hub, ...spokes]), disc };
 }
 
+// Rueda de los coches del jugador: neumático de perfil bajo con dibujo, llanta según el estilo (multirradio,
+// cinco radios dobles o chapa con embellecedor), tuercas, disco de freno ventilado y pinza (que no gira)
+export function wheelGeo2(R, w, kind) {
+  const r0 = R * (kind === 'utility' ? 0.64 : 0.7), out = w / 2;
+  const pts = [new THREE.Vector2(r0 - 0.01, -out + 0.02)];
+  for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + i / 10 * Math.PI; pts.push(new THREE.Vector2(R - 0.035 + Math.cos(a) * 0.035, Math.sin(a) * (out - 0.01))); }
+  pts.push(new THREE.Vector2(r0 - 0.01, out - 0.02));
+  const tire = new THREE.LatheGeometry(pts, 40).rotateZ(Math.PI / 2);
+  const P = [];
+  const tx = (g, x) => { g.deleteAttribute('uv'); return g.translate(x, 0, 0); };
+  // barril y pestaña de la llanta
+  P.push(tx(new THREE.CylinderGeometry(r0, r0, w * 0.86, 32, 1, true).rotateZ(Math.PI / 2), 0));
+  P.push(tx(new THREE.TorusGeometry(r0 - 0.012, 0.014, 6, 32).rotateY(Math.PI / 2), out - 0.04));
+  const face = out - 0.05;
+  if (kind === 'utility') {
+    // llanta de chapa con agujeros y embellecedor central
+    const disc = new THREE.RingGeometry(0.07, r0 - 0.02, 32, 1).rotateY(Math.PI / 2);
+    P.push(tx(disc, face - 0.02));
+    P.push(tx(new THREE.CylinderGeometry(r0 * 0.45, r0 * 0.5, 0.05, 24).rotateZ(Math.PI / 2), face));
+  } else {
+    const n = kind === 'sport' ? 10 : 5, wid = kind === 'sport' ? 0.028 : 0.05;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2;
+      for (const off of kind === 'sport' ? [0] : [-0.03, 0.03]) {
+        const sp = new THREE.BoxGeometry(0.035, r0 - 0.06, wid).translate(0, (r0 - 0.06) / 2 + 0.05, off);
+        sp.rotateZ(0); sp.rotateX(a); P.push(tx(sp, face - 0.015));
+      }
+    }
+    P.push(tx(new THREE.CylinderGeometry(0.075, 0.085, 0.05, 20).rotateZ(Math.PI / 2), face));
+  }
+  // tuercas
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; P.push(tx(new THREE.CylinderGeometry(0.011, 0.011, 0.03, 6).rotateZ(Math.PI / 2).translate(0, Math.cos(a) * 0.05, Math.sin(a) * 0.05), face + 0.025)); }
+  const rim = mergeGeometries(P.map(g => g.index ? g.toNonIndexed() : g));
+  const brake = new THREE.CylinderGeometry(r0 * 0.82, r0 * 0.82, 0.028, 28).rotateZ(Math.PI / 2).translate(out - 0.12, 0, 0);
+  brake.deleteAttribute('uv');
+  const caliper = new THREE.BoxGeometry(0.06, 0.1, 0.16).translate(out - 0.1, r0 * 0.62, -0.05);
+  return { tire, rim, brake, caliper };
+}
+const WHEEL_KIND = { coupe: 'sport', cabrio: 'sport', hatch: 'family', sedan: 'family', suv: 'utility', van: 'utility' };
+// neumático con dibujo (surcos en la banda de rodadura) y flanco algo más brillante
+const tireMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.92 });
+tireMat.onBeforeCompile = (sh) => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTp; varying vec3 vTn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTp = position; vTn = normal;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTp; varying vec3 vTn;')
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      float ang = atan(vTp.z, vTp.y);
+      float tread = 1.0 - smoothstep(0.35, 0.6, abs(vTn.x));
+      float grooves = step(0.82, fract(ang * 24.0 + abs(vTp.x) * 6.0)) + step(0.9, fract(vTp.x * 14.0 + 0.5));
+      diffuseColor.rgb *= mix(1.0, 0.45, min(1.0, grooves) * tread);
+      diffuseColor.rgb *= mix(1.25, 1.0, tread);`);
+};
+tireMat.customProgramCacheKey = () => 'tire2';
+const brakeMat = new THREE.MeshStandardMaterial({ color: 0x5a5c60, metalness: 0.8, roughness: 0.45 });
+const caliperMats = { sport: new THREE.MeshStandardMaterial({ color: 0xb81d1d, roughness: 0.4 }), family: new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.6 }), utility: new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.7 }) };
+const rimMats = { sport: new THREE.MeshStandardMaterial({ color: 0x3d4045, metalness: 0.85, roughness: 0.3 }), family: new THREE.MeshStandardMaterial({ color: 0xc4c8cc, metalness: 0.9, roughness: 0.22 }), utility: new THREE.MeshStandardMaterial({ color: 0x9a9ea3, metalness: 0.7, roughness: 0.4 }) };
+
+// habitáculo sencillo: asientos con respaldo y reposacabezas, salpicadero, volante y consola
+function interiorGeo(spec, cb) {
+  const { L, W } = spec, P = [], C = [];
+  const zF = -L / 2 + cb.cabinT[1] * L, zR = -L / 2 + cb.cabinT[0] * L;
+  const roofY = Math.min(cb.frontH, cb.rearH) + (spec.roof - Math.max(cb.frontH, cb.rearH)) * 0.85;
+  const low = spec.style === 'coupe' || spec.style === 'cabrio';
+  const seat = (x, z, w, col) => {
+    const cush = new THREE.BoxGeometry(w, 0.14, 0.5).translate(x, 0.42, z);
+    const back = new THREE.BoxGeometry(w, low ? 0.5 : 0.6, 0.12).rotateX(-0.22).translate(x, low ? 0.72 : 0.77, z - 0.27);
+    const head = new THREE.BoxGeometry(w * 0.55, 0.16, 0.1).translate(x, low ? 1.03 : 1.13, z - 0.36);
+    for (const g of [cush, back, head]) { P.push(g); C.push(col); }
+  };
+  const seatC = ['#2b2a29', '#4a3b2e', '#6d6252'][Math.abs(spec.id.charCodeAt(1)) % 3];
+  const zS = zF - 0.75;
+  seat(W * 0.22, zS, 0.5, seatC); seat(-W * 0.22, zS, 0.5, seatC);
+  if (spec.style !== 'van' && zR < zS - 0.85) seat(0, zS - 0.85, W * 0.72, seatC);
+  // salpicadero y consola
+  P.push(new THREE.BoxGeometry(W * 0.86, 0.22, 0.42).translate(0, Math.min(cb.frontH + 0.04, roofY - 0.25), zF - 0.1)); C.push('#1d1d1e');
+  P.push(new THREE.BoxGeometry(0.2, 0.26, 0.55).translate(0, 0.45, zS + 0.05)); C.push('#202021');
+  // volante (conducción por la izquierda: lado +x mirando hacia +z)
+  const sw = new THREE.TorusGeometry(0.17, 0.022, 6, 20).rotateX(Math.PI / 2 - 0.45).translate(W * 0.22, Math.min(cb.frontH + 0.12, roofY - 0.2), zF - 0.38);
+  P.push(sw); C.push('#141414');
+  const parts = P.map((g, i) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const c = new THREE.Color(C[i]), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let k = 0; k < n; k++) { a[k * 3] = c.r; a[k * 3 + 1] = c.g; a[k * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; });
+  return mergeGeometries(parts);
+}
+const interiorMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+const glassTint = new THREE.MeshPhysicalMaterial({ color: 0x0b1218, metalness: 0.1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: 0.62 });
+
 // Coche ligero para el tráfico: pocas llamadas de dibujo (carrocería, ruedas y luces compartidas)
 const LITE = {};
 function liteMats() {
@@ -197,10 +293,12 @@ export function buildCarMesh(spec, opts = {}) {
   const xform = (geo, x, y, z, ry = 0) => { geo = geo.index ? geo.toNonIndexed() : geo; if (geo.attributes.uv) geo.deleteAttribute('uv'); if (ry) geo.rotateY(ry); geo.translate(x, y, z); return geo; };
   // carrocería de una pieza con lunas opacas, textura de detalle y luces en la chapa
   const cb = carBody(spec);
-  const pm = paintMat(color, spec.style);
-  const body = new THREE.Mesh(cb.geo, [pm.m, MAT.glass, MAT.trim]);
+  const full = !lite;
+  const pm = paintMat(color, spec.style, { inner: full });
+  const body = new THREE.Mesh(cb.geo, [pm.m, full ? glassTint : MAT.glass, MAT.trim]);
   body.castShadow = true; body.receiveShadow = true; g.add(body);
   g.userData.body = body;
+  if (full) { const it = new THREE.Mesh(interiorGeo(spec, cb), interiorMat); it.receiveShadow = true; g.add(it); }
   const zA = -spec.L / 2 + cb.cabinT[1] * spec.L;
   // retrovisores en la base del pilar A
   const mir = [];
@@ -218,16 +316,17 @@ export function buildCarMesh(spec, opts = {}) {
   }
   // ruedas
   const R = cb.R;
-  const wg = wheelGeo(R, 0.24);
+  const wg = wheelGeo(R, 0.24), wk = WHEEL_KIND[spec.style] || 'family', wg2 = lite ? null : wheelGeo2(R, 0.24, wk);
   const wheels = [];
   for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
     const pivot = new THREE.Group(); pivot.position.set(sx * (spec.W / 2 - 0.13), R, sz > 0 ? cb.axles[0] : cb.axles[1]);
     const spin = new THREE.Group(); pivot.add(spin);
-    const t = new THREE.Mesh(wg.tire, MAT.tire); t.castShadow = !lite; spin.add(t);
+    const t = new THREE.Mesh(lite ? wg.tire : wg2.tire, lite ? MAT.tire : tireMat); t.castShadow = !lite; spin.add(t);
     if (!lite) {
-      const rim = new THREE.Mesh(wg.rim, MAT.rim), disc = new THREE.Mesh(wg.disc, MAT.rim);
-      if (sx < 0) { rim.scale.x = -1; disc.scale.x = -1; }
-      spin.add(rim, disc);
+      const rim = new THREE.Mesh(wg2.rim, rimMats[wk]), disc = new THREE.Mesh(wg2.brake, brakeMat);
+      const cal = new THREE.Mesh(wg2.caliper, caliperMats[wk]); cal.name = 'caliper';
+      if (sx < 0) { rim.scale.x = -1; disc.scale.x = -1; cal.scale.x = -1; }
+      spin.add(rim, disc); pivot.add(cal);
     } else {
       const disc = new THREE.Mesh(wg.disc, MAT.rim); if (sx < 0) disc.scale.x = -1; spin.add(disc);
     }
@@ -235,6 +334,12 @@ export function buildCarMesh(spec, opts = {}) {
   }
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(spec.W * 1.25, spec.L * 1.15), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.75 }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; sh.renderOrder = 2; g.add(sh);
+  if (!lite) {
+    // sombra de contacto: núcleo oscuro bajo la carrocería y una mancha bajo cada rueda
+    const core = new THREE.Mesh(new THREE.PlaneGeometry(spec.W * 0.95, spec.L * 0.92), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.6 }));
+    core.position.z = 0.0; sh.add(core); core.position.set(0, 0, 0.002);
+    for (const w of wheels) { const b = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.7), core.material); b.position.set(w.pivot.position.x, -w.pivot.position.z, 0.004); sh.add(b); }
+  }
   g.userData = { ...g.userData, wheels, head: hm, tail: tm, R, spec, shadow: sh };
   // en calidad «baja» se queda el modelo procedural ligero
   if (spec.gltf && !lite && window.__game?.qName !== 'baja') attachGltf(g, spec, color);
@@ -274,7 +379,7 @@ function attachGltf(g, spec, color) {
       for (const w of g.userData.wheels) { const d = Math.sign(w.pivot.position.x) === Math.sign(p.x) && w.front === (p.z > 0) ? 0 : 1; if (d < bd) { bd = d; best = w; } }
       if (!best) continue;
       best.pivot.position.set(p.x, p.y, p.z);
-      for (const c of [...best.spin.children]) c.visible = false;
+      for (const c of [...best.spin.children, ...best.pivot.children.filter(c => c.name === 'caliper')]) c.visible = false;
       wn.parent.remove(wn); wn.position.set(0, 0, 0); wn.quaternion.copy(q); wn.scale.copy(sc); best.spin.add(wn);
     }
     g.userData.R = R;
