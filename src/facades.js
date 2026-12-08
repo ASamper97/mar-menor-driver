@@ -63,27 +63,28 @@ function pip(x, z, p) {
 }
 
 // ---------------------------------------------------------------- material del kit
-function kitMaterial() {
+function kitMaterial(cut) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uKitR = G.uKitR; sh.uniforms.uNight = G.uNight;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      attribute float aPat; flat varying float vPat; varying vec3 vObj; varying vec3 vObjN; flat varying vec3 vScl; varying vec3 vKW;`)
+      attribute float aPat; flat varying float vPat; varying vec3 vObj; varying vec3 vObjN; flat varying vec3 vScl; varying vec3 vKW; uniform float uKitR;`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
       vPat = aPat; vObj = position; vObjN = normal;
       vScl = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
-      vKW = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;`);
+      vKW = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
+      // fuera del radio del kit la pieza se colapsa (sin descartes en el fragmento: conserva el test de profundidad temprano)
+      vec3 kc = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      float kj = fract(sin(dot(kc.xz, vec2(12.9898, 78.233))) * 43758.5453);
+      if (distance(kc.xz, cameraPosition.xz) > uKitR - 14.0 * kj) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`)
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       flat varying float vPat; varying vec3 vObj; varying vec3 vObjN; flat varying vec3 vScl; varying vec3 vKW; uniform float uKitR, uNight;
       float khs(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float kMetal; float kRough; vec3 kEmit;`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      // fundido por distancia con tramado: más allá del radio del kit la fachada lo pinta
-      float kd = distance(vKW.xz, cameraPosition.xz);
-      if (kd > uKitR - 14.0 * khs(gl_FragCoord.xy)) discard;
       vec3 lp = vObj * vScl; // coordenadas locales en metros (centro de la caja)
       bool front = vObjN.z > 0.5;
-      if (vPat > 6.5 && vPat < 7.5) {
+      ${cut ? `if (vPat > 6.5 && vPat < 7.5) {
         // barandilla de barrotes: pasamanos, zócalo y barrotes cada 11 cm; el resto es hueco
         float y = vObj.y + 0.5;
         float bw = fwidth(lp.x / 0.11);
@@ -96,7 +97,7 @@ function kitMaterial() {
         float y = vObj.y + 0.5;
         bool solid = abs(y - 0.08) < 0.03 || abs(y - 0.92) < 0.03 || abs(fract(lp.x / 0.12) - 0.5) > 0.4 || abs(vObjN.y) > 0.5;
         if (!solid) discard;
-      }`)
+      }` : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       kMetal = 0.0; kRough = 0.8; kEmit = vec3(0.0);
       vec3 base = diffuseColor.rgb;
@@ -153,17 +154,20 @@ function kitMaterial() {
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
       metalnessFactor = kMetal;`);
   };
-  m.customProgramCacheKey = () => 'kit2';
+  m.customProgramCacheKey = () => cut ? 'kit3c' : 'kit3';
   return m;
 }
 function kitDepthMaterial() {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uKitR = G.uKitR;
+    sh.uniforms.uCamXZ = G.uKitCam;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      attribute float aPat; flat varying float vPat; varying vec3 vObj; varying vec3 vObjN; flat varying vec3 vScl;`)
+      attribute float aPat; flat varying float vPat; varying vec3 vObj; varying vec3 vObjN; flat varying vec3 vScl; uniform float uKitR; uniform vec2 uCamXZ;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vPat = aPat; vObj = position; vObjN = normal; vScl = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));`);
+      vPat = aPat; vObj = position; vObjN = normal; vScl = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+      { vec3 kc = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; if (distance(kc.xz, uCamXZ) > uKitR) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       flat varying float vPat; varying vec3 vObj; varying vec3 vObjN; flat varying vec3 vScl;`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -171,7 +175,7 @@ function kitDepthMaterial() {
       if (vPat > 6.5 && vPat < 7.5) { float y = vObj.y + 0.5; if (!(y > 0.93 || y < 0.07 || abs(fract(lp.x / 0.11) - 0.5) > 0.38 || abs(vObjN.y) > 0.5)) discard; }
       else if (vPat > 7.5 && vPat < 8.5) { float y = vObj.y + 0.5; if (!(abs(y - 0.08) < 0.03 || abs(y - 0.92) < 0.03 || abs(fract(lp.x / 0.12) - 0.5) > 0.4 || abs(vObjN.y) > 0.5)) discard; }`);
   };
-  m.customProgramCacheKey = () => 'kitdepth2';
+  m.customProgramCacheKey = () => 'kitdepth3';
   return m;
 }
 
@@ -224,18 +228,18 @@ class Emitter {
   constructor() { this.cells = new Map(); }
   cell(x, z) {
     const k = Math.floor(x / CELL) * 100003 + Math.floor(z / CELL);
-    let c = this.cells.get(k); if (!c) this.cells.set(k, c = { x: (Math.floor(x / CELL) + 0.5) * CELL, z: (Math.floor(z / CELL) + 0.5) * CELL, cast: [], nc: [] });
+    let c = this.cells.get(k); if (!c) this.cells.set(k, c = { x: (Math.floor(x / CELL) + 0.5) * CELL, z: (Math.floor(z / CELL) + 0.5) * CELL, cast: [], nc: [], cut: [] });
     return c;
   }
   // caja de w × h × d con la base centrada en (px, py, pz), alineada con la pared (t: tangente, n: normal exterior)
   box(cast, px, py, pz, tx, tz, w, h, d, col, pat, tilt = 0) {
     const c = this.cell(px, pz), cc = colOf(col);
-    (cast ? c.cast : c.nc).push(px, py, pz, tx, tz, w, h, d, cc[0], cc[1], cc[2], pat, tilt);
+    (pat === PAT.rail || pat === PAT.grille ? c.cut : cast ? c.cast : c.nc).push(px, py, pz, tx, tz, w, h, d, cc[0], cc[1], cc[2], pat, tilt);
   }
   *pack() {
     // por tipo (sombra / sin sombra), las celdas contiguas en un solo array; cede el paso cada 1.500 cajas
     const out = {};
-    for (const kind of ['cast', 'nc']) {
+    for (const kind of ['cast', 'nc', 'cut']) {
       let n = 0; for (const c of this.cells.values()) n += c[kind].length / STRIDE;
       const m = new Float32Array(n * 16), col = new Float32Array(n * 3), p = new Float32Array(n), cells = [];
       let o = 0;
@@ -273,9 +277,11 @@ export class FacadeKit {
     G.uKitR.value = this.R;
     this.enabled = this.R > 0;
     if (!this.enabled) return;
-    const mat = kitMaterial(), dmat = kitDepthMaterial();
+    const mat = kitMaterial(false), cmat = kitMaterial(true), dmat = kitDepthMaterial();
+    // macizas con sombra, macizas sin sombra y recortadas (barandillas y rejas, las únicas con discard)
     this.cast = new Batch(scene, mat, true, dmat);
     this.nc = new Batch(scene, mat, false, null);
+    this.cut = new Batch(scene, cmat, true, dmat);
     this.dirty = true; this.last = null;
   }
 
@@ -449,16 +455,17 @@ export class FacadeKit {
   // sube a la GPU solo las celdas dentro del radio del kit
   update(camPos, chunks) {
     if (!this.enabled) return;
+    G.uKitCam.value.set(camPos.x, camPos.z); // la cámara de sombras no es la del jugador
     if (!this.dirty && this.last && Math.hypot(camPos.x - this.last.x, camPos.z - this.last.z) < 10) return;
     this.dirty = false; this.last = { x: camPos.x, z: camPos.z };
-    const r2 = (this.R + CELL * 0.75) ** 2, bc = [], bn = [];
+    const r2 = (this.R + CELL * 0.75) ** 2, bc = [], bn = [], bx = [];
     for (const c of chunks) {
       const k = c.kit; if (!k || c.disposed) continue;
-      for (const [arr, out] of [[k.cast, bc], [k.nc, bn]]) for (const cl of arr.cells) {
+      for (const [arr, out] of [[k.cast, bc], [k.nc, bn], [k.cut, bx]]) for (const cl of arr.cells) {
         const dx = cl.x - camPos.x, dz = cl.z - camPos.z;
         if (dx * dx + dz * dz < r2) out.push({ m: arr.m, c: arr.c, p: arr.p, s: cl.s, n: cl.n });
       }
     }
-    this.cast.fill(bc); this.nc.fill(bn);
+    this.cast.fill(bc); this.nc.fill(bn); this.cut.fill(bx);
   }
 }

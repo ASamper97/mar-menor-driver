@@ -12,7 +12,8 @@ export const G = {            // uniformes compartidos por todos los materiales 
   uZenith: { value: new THREE.Color(0.2, 0.4, 0.8) },
   uHorizon: { value: new THREE.Color(0.7, 0.8, 0.9) },
   uCamPos: { value: new THREE.Vector3() },
-  uKitR: { value: 0 },         // radio del kit 3D de fachadas (facades.js); más allá las piezas se pintan
+  uKitR: { value: 0 },
+  uKitCam: { value: new THREE.Vector2() },         // radio del kit 3D de fachadas (facades.js); más allá las piezas se pintan
   uCoast: { value: null }, uCoastO: { value: new THREE.Vector2() }, uCoastS: { value: new THREE.Vector2(1, 1) }, // costa (ver World.buildWater)
 };
 
