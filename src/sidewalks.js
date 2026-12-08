@@ -63,8 +63,10 @@ export function* sidewalksGen(polys, T, x0, z0, size) {
   const NN = Math.round(size / RAST);
   const cv = document.createElement('canvas'); cv.width = cv.height = NN;
   const cx = cv.getContext('2d', { willReadFrequently: true }); cx.fillStyle = '#fff';
+  const PR = globalThis.__mmdProf, now = () => performance.now(); // perfilado opcional (desactivado por defecto)
+  let tA = now();
   for (const poly of polys) {
-    if (++pc % 6 === 0) yield;
+    if (++pc % 6 === 0) { if (PR) PR('aceras: 6 polígonos', now() - tA); yield; tA = now(); }
     const rings = poly.map(r => densify(decodeRing(r)));
     if (rings[0].length < 3) continue;
     // losa
@@ -96,16 +98,21 @@ export function* sidewalksGen(polys, T, x0, z0, size) {
     for (const r of rings) { r.forEach((v, q) => { const px = (v.x - x0) / RAST, pz = (v.y - z0) / RAST; q ? cx.lineTo(px, pz) : cx.moveTo(px, pz); }); cx.closePath(); }
     cx.fill('evenodd');
   }
+  if (PR) PR('aceras: último grupo', now() - tA);
   if (!P.n) return null;
   yield;
+  tA = now();
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(P.out(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(N.out(), 3));
   g.setAttribute('uv', new THREE.BufferAttribute(UV.out(), 2)); g.setAttribute('color', new THREE.BufferAttribute(C.out(), 3));
+  if (PR) PR('aceras: geometría', now() - tA);
   const grid = new Uint8Array(NN * NN), BAND = 125;
   for (let y0 = 0; y0 < NN; y0 += BAND) {
     yield;
+    tA = now();
     const h = Math.min(BAND, NN - y0), px = cx.getImageData(0, y0, NN, h).data, o = y0 * NN;
     for (let i = 0; i < NN * h; i++) grid[o + i] = px[i * 4 + 3] > 127 ? 1 : 0;
+    if (PR) PR('aceras: banda de rejilla', now() - tA);
   }
   return { mesh: g, grid: { data: grid, n: NN, x0, z0 } };
 }

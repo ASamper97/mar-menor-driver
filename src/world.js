@@ -440,10 +440,10 @@ export class World {
     if (lod === 0) {
       // el detalle de cerca se construye por partes en fotogramas siguientes (evita tirones al conducir)
       const T = [];
-      { const job = this.markingsGen(x0, z0, k); const step = () => { if (c.disposed) return; const t0 = performance.now(); let r; while (!(r = job.next()).done) if (performance.now() - t0 > 3) { c.tasks.unshift(step); return; } if (r.value) add(new THREE.Mesh(r.value, this.markMat)).receiveShadow = true; }; T.push(step); }
+      { const job = this.markingsGen(x0, z0, k); const step = function markingsStep() { if (c.disposed) return; const t0 = performance.now(); let r; while (!(r = job.next()).done) if (performance.now() - t0 > 3) { c.tasks.unshift(step); return; } if (r.value) add(new THREE.Mesh(r.value, this.markMat)).receiveShadow = true; }; T.push(step); }
       if (d.sidewalks) {
         const job = sidewalksGen(d.sidewalks[`${i},${j}`], this.T, x0, z0, CHUNK);
-        const step = () => { if (c.disposed) return; const t0 = performance.now(); let r; while (!(r = job.next()).done) if (performance.now() - t0 > 3) { c.tasks.unshift(step); return; } const sw = r.value; if (sw) { add(new THREE.Mesh(sw.mesh, sidewalkMaterials().top)).receiveShadow = true; c.swGrid = sw.grid; } };
+        const step = function sidewalksStep() { if (c.disposed) return; const t0 = performance.now(); let r; while (!(r = job.next()).done) if (performance.now() - t0 > 3) { c.tasks.unshift(step); return; } const sw = r.value; if (sw) { add(new THREE.Mesh(sw.mesh, sidewalkMaterials().top)).receiveShadow = true; c.swGrid = sw.grid; } };
         T.push(step);
       }
       const hAt = (x, z) => this.T.heightAt(x, z) + (c.swGrid && onSidewalk(c.swGrid, x, z) ? CURB : 0);
