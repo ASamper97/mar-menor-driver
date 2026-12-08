@@ -89,14 +89,14 @@ export class World {
     if (!e) {
       e = { key, img: null, used: performance.now() };
       this.orthoCache.set(key, e);
-      fetch(this.d.base + `data/ortho/${key}.jpg`).then(r => r.blob()).then(b => createImageBitmap(b)).then(bm => { e.img = bm; this.orthoReady = true; }).catch(() => { this.orthoSet.delete(key); });
+      fetch(this.d.base + `data/ortho/${key}.jpg`).then(r => r.blob()).then(b => createImageBitmap(b)).then(bm => orthoFilter(bm)).then(([bm, filtered]) => { e.img = bm; e.filtered = filtered; this.orthoReady = true; }).catch(() => { this.orthoSet.delete(key); });
       if (this.orthoCache.size > 9) {
         let old = null; for (const v of this.orthoCache.values()) if (v.img && v !== e && (!old || v.used < old.used)) old = v;
         if (old) { old.img.close?.(); this.orthoCache.delete(old.key); }
       }
     }
     e.used = performance.now();
-    return { key, img: e.img, sx: (i % o.per) * o.res, sy: (j % o.per) * o.res, res: o.res };
+    return { key, img: e.img, filtered: e.filtered, sx: (i % o.per) * o.res, sy: (j % o.per) * o.res, res: o.res };
   }
 
   // ---------------------------------------------------------------- altura del suelo transitable
@@ -533,7 +533,8 @@ export class World {
     const hasOrtho = !!(ort && ort.img);
     a.fillStyle = '#a08c69'; a.fillRect(x0, z0, CHUNK, CHUNK);
     if (hasOrtho) {
-      if (lod >= 2) {
+      if (ort.filtered) a.drawImage(ort.img, ort.sx, ort.sy, ort.res, ort.res, x0, z0, CHUNK, CHUNK); // ya ajustada en el hilo de trabajo
+      else if (lod >= 2) {
         // lejos: sin filtro de lienzo (caro), solo el oscurecido equivalente con un producto
         a.drawImage(ort.img, ort.sx, ort.sy, ort.res, ort.res, x0, z0, CHUNK, CHUNK);
         a.globalCompositeOperation = 'multiply'; a.fillStyle = 'rgb(189,189,189)'; a.fillRect(x0, z0, CHUNK, CHUNK); a.globalCompositeOperation = 'source-over';
@@ -571,7 +572,7 @@ export class World {
         r += px[q * 4]; g += px[q * 4 + 1]; b += px[q * 4 + 2]; n++;
       }
       if (n < 8) return false;
-      r = r / n * 0.8; g = g / n * 0.8; b = b / n * 0.8; // mismo ajuste de brillo que al pintar
+      const kb = ort.filtered ? 1 : 0.8; r = r / n * kb; g = g / n * kb; b = b / n * kb; // mismo ajuste de brillo que al pintar
       return r - b > 16 && r > 85;
     };
     for (const ar of areas) {
@@ -1204,6 +1205,23 @@ function beachPeopleGeos() {
 }
 
 // ---------------------------------------------------------------- utilidades geométricas
+// Ajuste de color de la ortofoto (brillo, saturación y contraste) una sola vez por hoja de 2.048 px y en un hilo
+// de trabajo: hacerlo con el filtro del lienzo en cada trozo costaba decenas de ms en el hilo principal.
+let _ofw = null, _ofq = new Map(), _ofn = 0;
+function orthoFilter(bm) {
+  try {
+    if (!_ofw) {
+      const src = `onmessage = (e) => { const { id, bm } = e.data; try { const c = new OffscreenCanvas(bm.width, bm.height); const x = c.getContext('2d');
+        x.filter = 'brightness(0.74) saturate(1.15) contrast(1.08)'; x.drawImage(bm, 0, 0); bm.close(); const out = c.transferToImageBitmap(); postMessage({ id, out }, [out]); }
+        catch (err) { postMessage({ id, out: bm, raw: true }, [bm]); } };`;
+      _ofw = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      _ofw.onmessage = (e) => { const r = _ofq.get(e.data.id); _ofq.delete(e.data.id); r?.(e.data.out, e.data.raw); };
+    }
+    const id = ++_ofn;
+    return new Promise((res) => { _ofq.set(id, (out, raw) => res([out, !raw])); _ofw.postMessage({ id, bm }, [bm]); });
+  } catch { return Promise.resolve([bm, false]); }
+}
+
 // tablazón de pantalán: tablas de 14 cm atravesadas con juntas, vetas, clavos y tonos distintos; los cantos
 // (v < -40) son una tabla de remate y los pilotes (v < -55) madera oscura con la franja mojada
 function plankMaterial() {
