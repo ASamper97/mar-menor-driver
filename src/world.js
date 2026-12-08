@@ -532,7 +532,13 @@ export class World {
     this._lastOrthoWait = ort && !ort.img ? ort.key : null;
     const hasOrtho = !!(ort && ort.img);
     a.fillStyle = '#a08c69'; a.fillRect(x0, z0, CHUNK, CHUNK);
-    if (hasOrtho) { a.imageSmoothingQuality = 'high'; a.filter = 'brightness(0.74) saturate(1.15) contrast(1.08)'; a.drawImage(ort.img, ort.sx, ort.sy, ort.res, ort.res, x0, z0, CHUNK, CHUNK); a.filter = 'none'; }
+    if (hasOrtho) {
+      if (lod >= 2) {
+        // lejos: sin filtro de lienzo (caro), solo el oscurecido equivalente con un producto
+        a.drawImage(ort.img, ort.sx, ort.sy, ort.res, ort.res, x0, z0, CHUNK, CHUNK);
+        a.globalCompositeOperation = 'multiply'; a.fillStyle = 'rgb(189,189,189)'; a.fillRect(x0, z0, CHUNK, CHUNK); a.globalCompositeOperation = 'source-over';
+      } else { a.imageSmoothingQuality = 'high'; a.filter = 'brightness(0.74) saturate(1.15) contrast(1.08)'; a.drawImage(ort.img, ort.sx, ort.sy, ort.res, ort.res, x0, z0, CHUNK, CHUNK); a.filter = 'none'; }
+    }
     yield;
     const rnd = mulberry(k * 7 + 3);
     if (lod <= 1 && !hasOrtho) {
@@ -623,7 +629,8 @@ export class World {
       m.fillStyle = g; m.fillRect(x - 11, z - 11, 22, 22);
     }
     m.globalCompositeOperation = 'source-over';
-    const maskData = m.getImageData(0, 0, M.width, M.height).data;
+    // la lectura de la máscara (para la física y el monte bajo) solo hace falta cerca: leer un lienzo es caro
+    const maskData = lod <= 1 ? m.getImageData(0, 0, M.width, M.height).data : null;
     return { albedo: A, mask: M, maskData };
   }
 
