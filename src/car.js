@@ -5,13 +5,13 @@ import { G } from './sky.js';
 import { carBody, splitGroups, carTexture, WHITE_UV, paintMask } from './carbody.js';
 
 export const CARS = [
-  { id: 'calima', name: 'Calima', desc: 'Compacto ágil, ideal para el casco de Cartagena (modelo 3D: Daniel Zhabotinsky, CC BY 4.0)', color: '#a8140f', style: 'hatch', gltf: 'assets/models/car_milano95.glb', L: 4.05, W: 1.78, belt: 0.98, roof: 1.48, wb: 2.55, power: 0.9, top: 52, drive: 'fwd', mass: 1150 },
-  { id: 'salitre', name: 'Salitre', desc: 'Berlina tranquila para la autovía del Mar Menor', color: '#e9e8e3', style: 'sedan', L: 4.7, W: 1.84, belt: 1.0, roof: 1.45, wb: 2.8, power: 1.05, top: 60, drive: 'fwd', mass: 1420 },
-  { id: 'levante', name: 'Levante', desc: 'Deportivo de propulsión trasera: derrapa con estilo', color: '#1d4fa8', style: 'coupe', L: 4.45, W: 1.9, belt: 0.86, roof: 1.27, wb: 2.6, power: 1.55, top: 74, drive: 'rwd', mass: 1380 },
-  { id: 'calblanque', name: 'Calblanque', desc: 'Todocamino para pistas y calas de tierra', color: '#4f6b3a', style: 'suv', L: 4.55, W: 1.9, belt: 1.15, roof: 1.72, wb: 2.7, power: 1.15, top: 56, drive: 'awd', mass: 1650 },
-  { id: 'caldero', name: 'Caldero', desc: 'Furgoneta de reparto: lenta, pesada y muy útil', color: '#f1c232', style: 'van', L: 4.9, W: 1.95, belt: 1.15, roof: 2.0, wb: 3.0, power: 0.95, top: 46, drive: 'fwd', mass: 1850 },
+  { id: 'calima', name: 'Calima', desc: 'Compacto ágil, ideal para el casco de Cartagena (modelo 3D: Daniel Zhabotinsky, CC BY 4.0)', color: '#a8140f', style: 'hatch', gltf: 'assets/models/car_milano95.glb', L: 3.95, W: 1.78, belt: 0.98, roof: 1.48, wb: 2.55, power: 0.9, top: 52, drive: 'fwd', mass: 1150 },
+  { id: 'salitre', name: 'Salitre', desc: 'Berlina tranquila para la autovía del Mar Menor (modelo 3D: Daniel Zhabotinsky, CC BY 4.0)', color: '#e9e8e3', style: 'sedan', gltf: 'assets/models/car_kiri94.glb', L: 4.6, W: 1.84, belt: 1.0, roof: 1.45, wb: 2.8, power: 1.05, top: 60, drive: 'fwd', mass: 1420 },
+  { id: 'levante', name: 'Levante', desc: 'Deportivo de propulsión trasera: derrapa con estilo (modelo 3D: Daniel Zhabotinsky, CC BY 4.0)', color: '#1d4fa8', style: 'coupe', gltf: 'assets/models/car_libeccio91.glb', L: 4.1, W: 1.86, belt: 0.86, roof: 1.27, wb: 2.6, power: 1.55, top: 74, drive: 'rwd', mass: 1380 },
+  { id: 'calblanque', name: 'Calblanque', desc: 'Todocamino para pistas y calas de tierra (modelo 3D: Daniel Zhabotinsky, CC BY 4.0)', color: '#4f6b3a', style: 'suv', gltf: 'assets/models/car_urban10.glb', L: 4.4, W: 1.9, belt: 1.15, roof: 1.72, wb: 2.7, power: 1.15, top: 56, drive: 'awd', mass: 1650 },
+  { id: 'caldero', name: 'Caldero', desc: 'Furgoneta de reparto: lenta, pesada y muy útil (modelo 3D: Daniel Zhabotinsky, CC BY 4.0)', color: '#f1c232', style: 'van', gltf: 'assets/models/car_frenchvan.glb', L: 4.4, W: 1.95, belt: 1.15, roof: 2.0, wb: 3.0, power: 0.95, top: 46, drive: 'fwd', mass: 1850 },
   { id: 'mistral', name: 'Mistral GT', desc: 'Prototipo eléctrico con interior completo (modelo 3D: Eric Chadwick, CC BY 4.0)', color: '#8e1020', style: 'coupe', gltf: 'assets/models/concept-car.glb', L: 4.36, W: 2.0, belt: 0.86, roof: 1.15, wb: 2.8, power: 1.7, top: 80, drive: 'rwd', mass: 1600 },
-  { id: 'flamenco', name: 'Flamenco', desc: 'Descapotable rosa salinas para el paseo de La Manga', color: '#e77fa0', style: 'cabrio', L: 4.2, W: 1.8, belt: 0.88, roof: 1.25, wb: 2.5, power: 1.25, top: 64, drive: 'rwd', mass: 1200 },
+  { id: 'flamenco', name: 'Flamenco', desc: 'Biplaza rosa salinas para el paseo de La Manga (modelo 3D: Daniel Zhabotinsky, CC BY 4.0)', color: '#e77fa0', style: 'cabrio', gltf: 'assets/models/car_lolita91.glb', L: 4.05, W: 1.8, belt: 0.88, roof: 1.25, wb: 2.5, power: 1.25, top: 64, drive: 'rwd', mass: 1200 },
 ];
 
 // pintura con la textura de detalle del modelo; los faros (R) y pilotos (G) del mapa de luces se encienden aparte
@@ -312,7 +312,7 @@ export function buildCarMesh(spec, opts = {}) {
   const hm = pm.head, tm = pm.tail;
   if (spec.style === 'van' && !lite) {
     const t = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.5), new THREE.MeshStandardMaterial({ map: textTexture('CALDEROS DEL MAR MENOR', '#1a3b6b'), transparent: true }));
-    for (const s of [-1, 1]) { const m = t.clone(); m.position.set(s * (spec.W / 2 + 0.01), 0.8, -0.3); m.rotation.y = s * Math.PI / 2; g.add(m); }
+    for (const s of [-1, 1]) { const m = t.clone(); m.name = 'decal'; m.userData.side = s; m.position.set(s * (spec.W / 2 + 0.01), 0.8, -0.3); m.rotation.y = s * Math.PI / 2; g.add(m); }
   }
   // ruedas
   const R = cb.R;
@@ -386,7 +386,9 @@ function attachGltf(g, spec, color) {
     // ocultar la carrocería procedural (no las ruedas ni la sombra)
     const keep = new Set([g.userData.shadow, ...g.userData.wheels.map(w => w.pivot)]);
     // (los focos del vehículo y su objetivo se añaden al grupo antes de que llegue el modelo: no se ocultan)
-    for (const c of g.children) if (!keep.has(c) && !c.isLight && c.name !== 'lightTarget') c.visible = false;
+    for (const c of g.children) if (!keep.has(c) && !c.isLight && c.name !== 'lightTarget' && c.name !== 'decal') c.visible = false;
+    // rótulos laterales del juego (furgoneta): sobre el costado del modelo, a media altura de la caja
+    { const hb = new THREE.Box3().setFromObject(holder); for (const c of g.children) if (c.name === 'decal') { c.position.x = c.userData.side * (hb.max.x + 0.012); c.position.y = hb.min.y + (hb.max.y - hb.min.y) * 0.62; c.position.z = (hb.min.z + hb.max.z) / 2 - 0.35; } }
     // materiales: pintura del color del coche, faros y pilotos controlables, todo proyecta sombra
     const paint = new THREE.Color(color), dent = [];
     let head = null, tail = null;

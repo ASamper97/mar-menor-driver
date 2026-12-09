@@ -2,12 +2,14 @@
 // (y en las de doble sentido muy anchas). Son estáticos, se dibujan por trozo con mallas instanciadas
 // y chocan como obstáculos.
 import * as THREE from 'three';
-import { buildModel, KINDS as FK, blobGeo, blobMaterial, GLASS_GLSL } from './fleet.js';
+import { buildModel, KINDS as FK, blobGeo, blobMaterial, GLASS_GLSL, GLTF_FLEET, FLEETG } from './fleet.js';
 import { carTexture, WHITE_UV, paintMask } from './carbody.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { KIT } from './kit.js';
 import { DRIVABLE } from './data.js';
 import { mulberry } from './sky.js';
 
+const NEAR_R = 45; // radio del modelo glTF de los aparcados
 const KINDS = ['hatch', 'hatch', 'hatch', 'mini', 'mini', 'sedan', 'sedan', 'wagon', 'suv', 'suv', 'combi'];
 const LEN = { hatch: 4.05, sedan: 4.7, suv: 4.55, van: 4.9, mini: 3.62, wagon: 4.65, combi: 4.38 };
 const PALETTE = ['#f2f2f0', '#f2f2f0', '#d9dadc', '#1c1c1e', '#1c1c1e', '#7d8084', '#a7a9ad', '#8a1c1c', '#1f3d6b', '#3c4d5e',
@@ -50,6 +52,30 @@ export class ParkedCars {
       this.models[k] = mergeGeometries([paint, rest]);
       this.mats[k] = mk(FK[k].style);
     }
+    this.vgeo = {}; this._mk = mk;
+  }
+  // fase 3: tipo cercano para el gestor de detalle: modelo glTF (tools/buildfleet.mjs) de la variante, con la
+  // pintura del color del coche y las luces apagadas
+  nearKind(kind, variant) {
+    const names = FLEETG.ready && GLTF_FLEET[kind]?.filter(n => FLEETG.geo[n]);
+    if (!names?.length || !KIT.near) return null;
+    const n = names[variant % names.length], key = 'park:' + n;
+    if (!KIT.near.defs[key]) {
+      const g = FLEETG.geo[n].hi, rest = g.rest.clone();
+      { const e = rest.attributes.aEmit.array; for (let i = 0; i < e.length; i++) if (e[i] > 0) e[i] = 0; }
+      this.nearPaint ||= new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.15 });
+      if (!this.nearRest) {
+        const m = this.nearRest = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1 });
+        m.onBeforeCompile = (sh) => {
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aEmit; varying float vEmit;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmit = aEmit;');
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vEmit;');
+          for (const [a, b] of GLASS_GLSL) sh.fragmentShader = sh.fragmentShader.replace(a, b);
+        };
+        m.customProgramCacheKey = () => 'parknear1';
+      }
+      KIT.near.defs[key] = [{ geo: g.paint, mat: this.nearPaint, color: true }, { geo: rest, mat: this.nearRest }];
+    }
+    return key;
   }
 
   // huecos de un trozo: [x, z, rumbo, tipo]
@@ -129,11 +155,12 @@ export class ParkedCars {
     if (!list.length) return { obs: [], meshes: [] };
     const meshes = [];
     const by = {};
-    for (const s of list) (by[s[3]] ||= []).push(s);
+    // variante por hueco (estable: depende de la posición)
+    for (const s of list) { const vr = Math.floor(Math.abs(Math.sin(s[0] * 12.9898 + s[1] * 78.233)) * 1000); (by[s[3] + '|' + vr % 6] ||= []).push(s); }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     const rnd = mulberry(k * 31 + 5);
-    for (const kind in by) {
-      const arr = by[kind];
+    for (const key in by) {
+      const arr = by[key], [kind, vr] = key.split('|');
       const a = new THREE.InstancedMesh(this.models[kind], this.mats[kind], arr.length);
       a.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(arr.length * 3), 3);
       arr.forEach(([x, z, h], i) => {
@@ -143,6 +170,8 @@ export class ParkedCars {
       // copia de todas las instancias: cada poco se dejan delante solo las cercanas a la cámara (ver cull)
       a.userData.all = { m: a.instanceMatrix.array.slice(), c: a.instanceColor.array.slice(), xz: arr.map(([x, z]) => [x, z]) };
       a.userData.sharedGeo = true; a.castShadow = true; a.receiveShadow = true; a.computeBoundingSphere(); add(a); meshes.push(a);
+      // fase 3: a menos de 45 m, el modelo glTF de la variante (ver kit.js, KitNear)
+      const nk = this.nearKind(kind, +vr); if (nk) { KIT.near?.register(a, nk, NEAR_R, true); a.userData.nearR = NEAR_R; }
     }
     // sombras de contacto: una malla instanciada por trozo
     {
@@ -164,11 +193,11 @@ export class ParkedCars {
 // deja al principio del búfer solo los coches a menos de D metros y dibuja solo esos
 export function cullParked(mesh, cx, cz, D) {
   const A = mesh.userData.all; if (!A) return;
-  const M = mesh.instanceMatrix.array, D2 = D * D;
+  const M = mesh.instanceMatrix.array, D2 = D * D, N2 = (mesh.userData.nearR || 0) ** 2; mesh.userData.nearC = [cx, cz];
   let k = 0;
   for (let i = 0; i < A.xz.length; i++) {
     const dx = A.xz[i][0] - cx, dz = A.xz[i][1] - cz;
-    if (dx * dx + dz * dz > D2) continue;
+    const d2 = dx * dx + dz * dz; if (d2 > D2 || d2 < N2) continue; // cerca dibuja el modelo glTF (KitNear)
     if (k !== i) { M.set(A.m.subarray(i * 16, i * 16 + 16), k * 16); if (A.c) mesh.instanceColor.array.set(A.c.subarray(i * 3, i * 3 + 3), k * 3); }
     k++;
   }

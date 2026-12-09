@@ -8,6 +8,29 @@ import { wheelGeo } from './car.js';
 import { carBody, splitGroups, carTexture, WHITE_UV, paintMask } from './carbody.js';
 import { G } from './sky.js';
 
+// ---- fase 3: modelos glTF (Daniel Zhabotinsky, CC BY 4.0) para el tráfico y los aparcados, generados por
+// tools/buildfleet.mjs: por modelo, «paint» y «rest» (color horneado y luces) en LOD hi (~4.000 tri) y lo (~700).
+// Cada tipo de vehículo puede tener varias variantes; las que no tienen modelo siguen siendo procedurales.
+export const GLTF_FLEET = { mini: ['milano95', 'compact07'], hatch: ['ace11', 'sigil07'], sedan: ['kiri10', 'kiri94', 'olympic95'], wagon: ['sialia68'], suv: ['urban10'] };
+export const FLEETG = { ready: false, geo: {} };
+export async function loadFleetGltf(base = '') {
+  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
+  const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder);
+  const gl = await l.loadAsync(`${base}assets/models/fleet_cars.glb`);
+  gl.scene.updateMatrixWorld(true);
+  gl.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const [name, lod, part] = o.name.split('_'); const g = o.geometry.clone();
+    if (g.attributes._aemit) { g.setAttribute('aEmit', g.attributes._aemit); g.deleteAttribute('_aemit'); }
+    // la cuantización deja posiciones y normales en enteros normalizados: se pasan a coma flotante (con su escala)
+    // ANTES de aplicar la transformación del nodo, que si no se recortaría a [-1, 1]
+    for (const k of ['position', 'normal', 'color', 'aEmit']) { const a = g.attributes[k]; if (a && !(a.array instanceof Float32Array)) { const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) { f[i * a.itemSize + c] = a.getComponent(i, c); } g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } }
+    g.applyMatrix4(o.matrixWorld);
+    ((FLEETG.geo[name] ||= {})[lod] ||= {})[part] = g;
+  });
+  FLEETG.ready = true;
+}
+
 export const KINDS = {
   mini: { L: 3.62, W: 1.66, belt: 0.96, roof: 1.5, wb: 2.37, style: 'hatch', mass: 950, speed: 0.95 },
   hatch: { L: 4.05, W: 1.78, belt: 0.98, roof: 1.48, wb: 2.55, style: 'hatch', mass: 1150, speed: 1 },
@@ -276,22 +299,37 @@ export class Fleet {
       this.models[k] = mkSet(k, buildModel(k), n);
       if (KINDS[k].style in STYLED) this.lo[k] = mkSet(k, buildModel(k, true), n);
     }
+    this._mkSet = mkSet; this._max = max; this.vmodels = null;
     const total = Object.values(this.models).reduce((t, m) => t + m.n, 0);
     this.blob = new THREE.InstancedMesh(blobGeo, blobMaterial(), total); this.blob.count = 0; this.blob.frustumCulled = false; this.blob.renderOrder = 1; scene.add(this.blob);
     this.bi = 0; this._m = new THREE.Matrix4(); this._s = new THREE.Matrix4();
     // descarte por vista: cámara (la asigna main.js), frustum y esfera de prueba
     this.camera = null; this._fr = new THREE.Frustum(); this._pm = new THREE.Matrix4(); this._sp = new THREE.Sphere(); this.stats = { drawn: 0, lo: 0, culled: 0 };
   }
+  // variantes glTF: se crean al cargar el modelo (una pareja de mallas instanciadas por modelo y LOD)
+  buildVariants() {
+    this.vmodels = {};
+    for (const k in GLTF_FLEET) {
+      this.vmodels[k] = GLTF_FLEET[k].filter(n => FLEETG.geo[n]).map(n => {
+        const g = FLEETG.geo[n].hi; const set = this._mkSet(k, { paint: g.paint, rest: g.rest.clone() }, this._max); set.a.material = this.paintMat;
+        return { hi: set, lo: this.lo[k] || this.models[k] };   // lejos, el modelo procedural ligero
+      });
+      if (!this.vmodels[k].length) delete this.vmodels[k];
+    }
+  }
   begin() {
+    if (FLEETG.ready && !this.vmodels) this.buildVariants();
     for (const k in this.models) this.models[k].i = 0;
+    if (this.vmodels) for (const k in this.vmodels) for (const v of this.vmodels[k]) v.hi.i = 0;
     for (const k in this.lo) this.lo[k].i = 0;
     this.bi = 0; this.stats.drawn = this.stats.lo = this.stats.culled = 0;
     const c = this.camera;
     if (c) { this._pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this._fr.setFromProjectionMatrix(this._pm); }
   }
   // LOD_D: a partir de aquí el modelo ligero; NEAR: siempre se dibujan (sus sombras pueden caer en la vista)
-  add(kind, matrix, color, brake = 0) {
-    let m = this.models[kind]; if (!m) return;
+  add(kind, matrix, color, brake = 0, variant = 0) {
+    const vs = this.vmodels && this.vmodels[kind], vv = vs && vs[variant % vs.length];
+    let m = vv ? vv.hi : this.models[kind]; if (!m) return;
     const c = this.camera;
     if (c) {
       const e = matrix.elements, x = e[12], y = e[13], z = e[14], cp = c.position;
@@ -300,14 +338,16 @@ export class Fleet {
         this._sp.center.set(x, y + 1, z); this._sp.radius = KINDS[kind].L * 0.5 + 4; // margen para la sombra
         if (!this._fr.intersectsSphere(this._sp)) { this.stats.culled++; return; }
       }
-      if (d > 60 && this.lo[kind]) { m = this.lo[kind]; this.stats.lo++; }
+      if (d > 60 && (vv || this.lo[kind])) { m = vv ? vv.lo : this.lo[kind]; this.stats.lo++; }
     }
     if (m.i >= m.n) return;
     m.a.setMatrixAt(m.i, matrix); m.b.setMatrixAt(m.i, matrix); m.a.setColorAt(m.i, color); m.brake.array[m.i] = brake; m.i++; this.stats.drawn++;
     if (m.blob) this.blob.setMatrixAt(this.bi++, this._m.multiplyMatrices(matrix, this._s.makeScale(m.sx, 1, m.sz)));
   }
   end() {
-    for (const set of [this.models, this.lo]) for (const k in set) {
+    const sets = [this.models, this.lo];
+    if (this.vmodels) for (const k in this.vmodels) this.vmodels[k].forEach((v, i) => { sets.push({ [k + i + 'h']: v.hi }); });
+    for (const set of sets) for (const k in set) {
       const m = set[k]; m.a.count = m.b.count = m.i; m.a.visible = m.b.visible = m.i > 0;
       if (!m.i) continue;
       m.a.instanceMatrix.needsUpdate = m.b.instanceMatrix.needsUpdate = true; m.a.instanceColor.needsUpdate = true; m.brake.needsUpdate = true;

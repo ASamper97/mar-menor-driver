@@ -44,22 +44,30 @@ export async function loadKit(base = '') {
 export class KitNear {
   constructor(scene) {
     this.scene = scene; this.sets = new Set(); this.frame = 0;
-    this.near = {}; this._m = new THREE.Matrix4(); this._z = new THREE.Matrix4().makeScale(0, 0, 0); this._v = new THREE.Vector3();
+    this.near = {}; this._m = new THREE.Matrix4(); this._z = new THREE.Matrix4().makeScale(0, 0, 0); this._v = new THREE.Vector3(); this._c = new THREE.Color();
     this.stats = { lod0: 0, lod1Meshes: 0 };
+    this.defs = {};    // tipo → [{ geo, mat, color }] (si no hay, el mobiliario del kit)
   }
+  // las mallas cercanas de un tipo (una por material; las de pintura llevan color por instancia)
   nearMesh(kind) {
-    let im = this.near[kind];
-    if (!im) {
-      im = new THREE.InstancedMesh(KIT.geo[kind + '_lod0'], KIT.mat, 256); im.count = 0; im.frustumCulled = false;
-      im.castShadow = true; im.receiveShadow = true; im.layers.enable(2); this.scene.add(im); this.near[kind] = im;
+    let ims = this.near[kind];
+    if (!ims) {
+      const defs = this.defs[kind] || [{ geo: KIT.geo[kind + '_lod0'], mat: KIT.mat }];
+      ims = this.near[kind] = defs.map((d) => {
+        const im = new THREE.InstancedMesh(d.geo, d.mat, 256); im.count = 0; im.frustumCulled = false;
+        if (d.color) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(256 * 3).fill(1), 3);
+        im.castShadow = true; im.receiveShadow = true; im.layers.enable(2); this.scene.add(im); return im;
+      });
     }
-    return im;
+    return ims;
   }
   // mesh: InstancedMesh LOD1 de un trozo; kind: 'chair' | 'table' | 'bench' | 'lifebuoy'
-  register(mesh, kind) {
+  // noHide: el propietario ya quita de su malla las instancias cercanas (aparcados: cullParked)
+  register(mesh, kind, R = 0, noHide = false) {
     const n = mesh.count, mats = new Float32Array(n * 16);
     for (let i = 0; i < n; i++) { mesh.getMatrixAt(i, this._m); this._m.toArray(mats, i * 16); }
-    const set = { mesh, kind, mats, hidden: new Uint8Array(n), alive: new Uint8Array(n).fill(1) };
+    const cols = mesh.instanceColor ? mesh.instanceColor.array.slice() : null;
+    const set = { mesh, kind, mats, cols, R, noHide, hidden: new Uint8Array(n), alive: new Uint8Array(n).fill(1) };
     this.sets.add(set); mesh.userData.kitSet = set;
     const prev = mesh.userData.onDispose; mesh.userData.onDispose = () => { this.sets.delete(set); prev?.(); };
     return set;
@@ -67,32 +75,35 @@ export class KitNear {
   // un objeto derribado deja de existir para el gestor
   kill(mesh, i) { const s = mesh.userData.kitSet; if (s) s.alive[i] = 0; }
   update(cp) {
-    if (!KIT.ready || (this.frame++ % 6)) return;
+    if (!this.sets.size || (this.frame++ % 6)) return;
     const R2 = NEAR * NEAR, counts = {};
     for (const k in this.near) counts[k] = 0;
     let vis = 0;
     for (const s of this.sets) {
       const mesh = s.mesh, bs = mesh.boundingSphere;
-      if (bs) { this._v.copy(bs.center).applyMatrix4(mesh.matrixWorld); mesh.visible = this._v.distanceTo(cp) - bs.radius < FAR; }
+      if (bs) { this._v.copy(bs.center).applyMatrix4(mesh.matrixWorld); if (!s.R) mesh.visible = this._v.distanceTo(cp) - bs.radius < FAR; }
       if (!mesh.visible) continue; vis++;
-      if (bs && this._v.distanceTo(cp) - bs.radius > NEAR) { // nada cerca: restaura lo oculto
+      if (bs && this._v.distanceTo(cp) - bs.radius > (s.R || NEAR)) {
+        if (s.noHide) continue; // nada cerca: restaura lo oculto
         let ch = false; for (let i = 0; i < s.hidden.length; i++) if (s.hidden[i]) { s.hidden[i] = 0; this._m.fromArray(s.mats, i * 16); mesh.setMatrixAt(i, this._m); ch = true; }
         if (ch) mesh.instanceMatrix.needsUpdate = true; continue;
       }
-      const near = this.nearMesh(s.kind); let ch = false;
+      const near = this.nearMesh(s.kind); let ch = false; const R2k = (s.R || NEAR) * (s.R || NEAR);
       for (let i = 0; i < s.hidden.length; i++) {
         if (!s.alive[i]) continue;
-        const o = i * 16, dx = s.mats[o + 12] - cp.x, dz = s.mats[o + 14] - cp.z, close = dx * dx + dz * dz < R2;
+        // los aparcados usan el mismo centro que su último descarte (cullParked) para no duplicar ni perder coches
+        const nc = s.noHide && mesh.userData.nearC, ox = nc ? nc[0] : cp.x, oz = nc ? nc[1] : cp.z;
+        const o = i * 16, dx = s.mats[o + 12] - ox, dz = s.mats[o + 14] - oz, close = dx * dx + dz * dz < R2k;
         const c = counts[s.kind] ?? 0;
         if (close && c < 256) {
-          this._m.fromArray(s.mats, o); near.setMatrixAt(c, this._m); counts[s.kind] = c + 1;
-          if (!s.hidden[i]) { s.hidden[i] = 1; mesh.setMatrixAt(i, this._z); ch = true; }
-        } else if (s.hidden[i]) { s.hidden[i] = 0; this._m.fromArray(s.mats, o); mesh.setMatrixAt(i, this._m); ch = true; }
+          this._m.fromArray(s.mats, o); for (const im of near) { im.setMatrixAt(c, this._m); if (im.instanceColor && s.cols) im.setColorAt(c, this._c.fromArray(s.cols, i * 3)); } counts[s.kind] = c + 1;
+          if (!s.hidden[i] && !s.noHide) { s.hidden[i] = 1; mesh.setMatrixAt(i, this._z); ch = true; }
+        } else if (s.hidden[i] && !s.noHide) { s.hidden[i] = 0; this._m.fromArray(s.mats, o); mesh.setMatrixAt(i, this._m); ch = true; }
       }
       if (ch) mesh.instanceMatrix.needsUpdate = true;
     }
     let tot = 0;
-    for (const k in this.near) { const im = this.near[k]; im.count = counts[k] ?? 0; im.instanceMatrix.needsUpdate = true; tot += im.count; }
+    for (const k in this.near) for (const im of this.near[k]) { im.count = counts[k] ?? 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; tot += im.count; }
     this.stats.lod0 = tot; this.stats.lod1Meshes = vis;
   }
 }
