@@ -1000,3 +1000,83 @@ Cerca: ![terraza](img/f3_terraza.jpg) ![pantalán antes y después](img/f3_panta
 3. Palmeras y vegetación propias; boyas, salvavidas y farolas del puerto; fachada de la iglesia (falta una foto libre).
 4. KTX2/Basis para bajar la memoria de GPU de las texturas a la cuarta parte.
 5. Tras aprobar el piloto: 3.7 Cartagena y 3.8 resto del mapa.
+
+# Fase 3: finalización del piloto de Cabo de Palos (09/12, tarde)
+
+Rama `remaster/cabo-de-palos`, de `fdea6f2` a `f853ab6`. Referencia estable de la fase 2: `245e8d1`. Nada fusionado con `main` ni desplegado. Sin gastos. Los bloques 3.7 y 3.8 y las fases 4 a 8 no se han empezado.
+
+## Cambios
+
+| Tema | Commit | Qué cambia |
+|---|---|---|
+| Vehículos del jugador | `dc0fb51`, `55744a8`, `c8c4cdd` | Los seis coches del garaje pasan a modelos glTF de un mismo autor (Daniel Zhabotinsky, CC BY 4.0): Calima (Milano '95), Salitre (Kiri '94), Levante (Libeccio V6 '91), Calblanque (Urban '10), Caldero (furgoneta de reparto) y Flamenco (Lolita '91). Se mantienen la física, la suspensión, las colisiones, los daños, los mandos y las características de cada coche; solo cambia la carrocería visible. Matrículas españolas, metalizado contenido, ruedas separadas y adhesivos retirados (`tools/buildcar.mjs`). |
+| Tráfico y aparcados | `c8c4cdd` | Nueve modelos del mismo autor, simplificados a 5.000 triángulos con el color horneado en los vértices (`tools/buildfleet.mjs`, 382 KB): instanciados a menos de 60 m (tráfico) y 45 m (aparcados); de lejos sigue el modelo procedural ligero. |
+| Materiales | `0f208fd` | Fachadas en tres estados (nueva, antigua y deteriorada); el revoco envejecido deja de verse manchado; los desconchones solo en zócalo y bajo cornisa de las deterioradas. Arena a escala real (`coast_sand_05` mide 25 m); los cantos solo en una franja de ~10 m de la orilla; la roca no invade la playa; borde del asfalto irregular. |
+| Noche | `7d72041` | El coche glTF vuelve a encender sus faros (el foco quedaba oculto al montar el modelo); pilotos ×2,6; charcos de luz de farola en el suelo de 1,5 a 2,6 y en las fachadas de 0,55 a 0,95, hasta 10 m de altura; ambiente nocturno 0,3 → 0,4. |
+| Memoria de texturas | `e6f80cd` | PBR en KTX2 (UASTC + Zstandard): **16 MB medidos** frente a 64 MB. Comprobado en la Iris Xe: se transcodifica a BC7 (formato 36492). Los JPG quedan como reserva. |
+| Vegetación | `d248b16` | Palmera canaria, datilera y washingtonia, pino piñonero, chumbera y palmito (PlantCatalog y rhcreations, CC BY 4.0) como detalle cercano instanciado a 50–80 m; estípites adultos generados; matas de lentisco con lóbulos suavizados y tono variable. |
+| Barcos y agua | `ab1440e` | Velero, lancha y llaüt detallados en los trozos cercanos (casco liso, franjas, regala, cabinas con ventanas, candeleros, aparejo, bimini, radar, red, neumáticos). Agua: rizado sin cuadrícula y espuma por series de olas, sin rompiente en las dársenas. |
+| Arquitectura | `f853ab6` | Puertas de cuarterones de dos hojas, de una hoja con montante y reja, o de tablas; la misma elección en el kit 3D cercano y en el sombreador lejano. Carpintería de ventanas: marco y montante central de dos hojas en aluminio, madera o lacado. |
+
+## Por qué la estimación de 12–16 MB se convirtió en 64 MB
+
+La estimación de `ART_DIRECTION.md` suponía texturas comprimidas en GPU (BC7 o ASTC, 1 byte por píxel). La implementación de `f8dddcd` subió JPG descomprimidos a RGBA8 (4 bytes por píxel) con mipmaps (+33 %): 4 capas de 1024² y 8 de 512², color y normal. Son 64 MB. Con KTX2 transcodificado a BC7 se vuelve a 1 byte por píxel: **16 MB medidos**. Lo demás quedó evaluado y descartado por ahora:
+- **Empaquetado de canales:** ya se hace (normal XY + rugosidad en una textura; AO multiplicado en el color).
+- **Atlas:** las matrices de texturas ya hacen de atlas sin problemas de sangrado.
+- **Resolución por perfil:** «baja» usa 512 en todo (8 MB medidos en la Iris Xe).
+- **Carga progresiva:** no compensa con 16 MB.
+No se ha bajado la resolución de ninguna textura.
+
+## Capturas (SwiftShader, mismas cámaras y hora)
+
+Fase 2 (`245e8d1`) a la izquierda y candidato (`f853ab6`) a la derecha:
+
+![puerto](img/f3b_cmp_puerto.jpg)
+![faro](img/f3b_cmp_faro.jpg)
+![atardecer](img/f3b_cmp_atardecer.jpg)
+![noche](img/f3b_cmp_noche.jpg)
+![noche en el puerto](img/f3b_cmp_nochepuerto.jpg)
+
+Candidato:
+
+![calle](img/f3b_calle.jpg) ![coche](img/f3b_vehiculo.jpg) ![coche de cerca](img/f3b_coche.jpg) ![aparcados](img/f3b_aparcados.jpg)
+![barcos](img/f3b_barcos.jpg) ![velero](img/f3b_barcos2.jpg) ![llaüt](img/f3b_llaut.jpg) ![orilla](img/f3b_rocas.jpg) ![coche de noche](img/f3b_cochenoche.jpg)
+
+Recorrido representativo del puerto al faro (`13700,8110` → `14440,7850`, 905 m por la red viaria del juego) con la cámara de conducción habitual, a las 11:00, en seis puntos (60, 220, 400, 580, 760 y 880 m):
+
+![recorrido del puerto al faro](img/f3b_ruta_puerto_faro.jpg)
+
+Grabación corta: 22,5 s a 12 fotogramas por segundo y 960×540. Son 270 fotogramas reales renderizados por el juego en SwiftShader, con la cámara de conducción y el coche avanzando 1,2 m por fotograma (unos 52 km/h). Cubre los primeros 400 m del recorrido. Se entregó aparte y no está en el repositorio, por su tamaño (4,8 MB). SwiftShader no renderiza a tiempo real, así que no se pudo grabar en directo.
+
+Todas son capturas reales del juego (Chrome sin interfaz con SwiftShader); ninguna imagen es generada.
+
+## Mediciones
+
+**SwiftShader, Cabo de Palos, mismo encuadre (función y memoria, no rendimiento):**
+
+| | Fase 2 `245e8d1` | `c8c4cdd` (coches) | Candidato `f853ab6` |
+|---|---|---|---|
+| Llamadas de dibujo (fotogramas alternos) | 151 / 163 | 166 / 195 | 182 / 213 |
+| Triángulos | 813k / 977k | 847k / 1.079k | 871k / 1.152k |
+| Heap tras recolectar basura | 289 MB | 302 MB | 306 MB |
+| Texturas / geometrías vivas | 69 / 164 | 87 / 189 | 90 / 196 |
+
+**Regresiones del candidato (SwiftShader):** 8/8 misiones; choques que se detienen en Cabo (2,99 m), Cartagena (5,62 m, el bordillo) y La Manga (3,47 m); GPS; modo foto; seis teletransportes sin crecimiento de memoria; 0 pérdidas de contexto; 0 errores. Los cuatro perfiles de calidad arrancan sin errores.
+
+**Iris Xe: pendiente, sin resultados válidos.** La pestaña del juego pasó a segundo plano a los pocos segundos de cada intento. Chrome la congelaba o la descartaba, y al volver la recargaba. Un recorrido se descartó por ocultación: 1,2 fps, 16 huecos de más de 1 s y la pestaña oculta. En otro momento hubo una pérdida de contexto WebGL de causa desconocida. El juego bajó solo la calidad a «baja». Por eso esta tanda **no aporta fps, p95, p99 ni tiempo de GPU válidos de la Iris Xe**, ni de la fase 2 ni del candidato. No se presentan estimaciones como medidas.
+- Sí se comprobó en la Iris Xe que KTX2 se carga y se transcodifica a BC7.
+- Procedimiento preparado: recorrido de 40 s con piloto automático a 50 km/h; resolución dinámica bloqueada; tiempo de GPU con consultas de temporizador; registro de visibilidad, huecos de más de 1 s y pérdidas de contexto. Los resultados se guardan en `localStorage` del origen de githack. Una ejecución solo vale si la pestaña está visible todo el tiempo y no hay huecos de más de 1 s. No se exige un mínimo de fps.
+
+## Evaluación crítica
+
+- **Mejora clara:** los coches del jugador y de la calle dejan de ser cajas procedurales; las palmeras cercanas, el puerto y las puertas tienen ahora forma y detalle creíbles; el agua del puerto pierde la cuadrícula; las playas ya no parecen empedrado gris.
+- **No es «calidad GTA»** ni se afirma.
+- **Saltos de detalle:** las palmeras y los coches cambian de modelo a 45–80 m; desde la cámara de conducción se ve en algunos encuadres (palmeras procedurales de fondo).
+- **Pendientes visibles:** la furgoneta Caldero no lleva matrícula; los faros escamoteables del Flamenco se ven levantados; los barcos lejanos y la vegetación lejana siguen siendo sencillos.
+- **Coste:** en el encuadre de Cabo, frente a `c8c4cdd`, +3–7 % de triángulos, +16–18 llamadas y +4 MB de heap. Frente a la fase 2, +7–18 % de triángulos, +31–50 llamadas y +17 MB de heap. Sin medida válida en la Iris Xe.
+
+## Pendiente
+
+1. Repetir en la Iris Xe, con la pestaña delante, el portátil enchufado y la pantalla encendida, los recorridos de Cabo, Cartagena y La Manga de la fase 2 y del candidato, por separado.
+2. Revisar el piloto: si se aprueba, 3.7 (Cartagena) y 3.8 (resto del mapa).
+3. Iglesia de Santa María del Mar: sigue sin modelar. Una búsqueda adicional el 09/12 no encontró ninguna foto libre del exterior ni planos. Una ficha turística la describe como barroca del siglo XIV, lo que contradice a las demás fuentes, que hablan de una iglesia moderna en el Paseo del Puerto. No se inventa su arquitectura.

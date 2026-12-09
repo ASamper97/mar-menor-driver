@@ -60,6 +60,8 @@ A esto se suma la iglesia, bloqueada. Propuesta: una tanda de datos del mapa en 
 - **2026-12-08 (cierre técnico)** — Mediciones de la Iris Xe aplazadas: la pantalla estuvo apagada o bloqueada durante toda la sesión (ver REMASTER.md). Investigadas las sombras de Cartagena: partir los edificios ahorraría ~1 % de triángulos, así que no se aplica. Creado `docs/ART_DIRECTION.md`: diagnóstico, estándares, estrategia híbrida, recursos CC0/CC BY verificados y propuesta de vehículos glTF y PBR. **Fase 3 no iniciada.**
 - **2026-12-09** — Fase 3 (bloques 3.1–3.6) sobre `remaster/cabo-de-palos`, de `b185711` a `d81ea89`: iluminación con HDRI, materiales PBR, pantalanes, mobiliario glTF, referencias de Cabo de Palos y roca del cabo. Vehículos glTF bloqueados (Sketchfab exige sesión). Nada fusionado ni desplegado; fases 4 a 8 sin empezar.
 
+- **2026-12-09 (tarde)** — Finalización del piloto de Cabo de Palos, de `fdea6f2` a `f853ab6`: coches del jugador, tráfico y aparcados en glTF CC BY; materiales de fachada, playa y transiciones; noche; KTX2 (64 → 16 MB); palmeras, pino, chumbera y palmito; barcos detallados y agua; puertas y carpintería. Las mediciones en la Iris Xe no pudieron completarse: la pestaña pasaba a segundo plano. Nada fusionado ni desplegado; 3.7, 3.8 y fases 4 a 8 sin empezar. Detalle en REMASTER.md, «Fase 3: finalización del piloto».
+
 ## Fase 3: bloques
 
 Referencia estable de la fase 2: commit `245e8d1` (se mide por su hash en `rawcdn.githack.com`; las pruebas de cada fase van por separado). Estados: pendiente, en curso, completado, parcialmente completado, bloqueado.
@@ -68,12 +70,12 @@ Referencia estable de la fase 2: commit `245e8d1` (se mide por su hash en `rawcd
 |---|---|---|
 | 3.1 Referencias | Completado para Cabo de Palos | `docs/REFERENCIAS_CABO_DE_PALOS.md`: 49 fotos de Commons con licencia y autor verificados uno a uno; solo referencia. Cartagena y La Manga, con 3.7 y 3.8. |
 | 3.2 Iluminación | Completado (día); noche revisada | `b185711`: HDRI CC0 alineado con el sol, ambiente desde el entorno (sin el ×2,4), tono neutro, gradación contenida. Ciclo de día, noche y tiempo intacto. Comparativas en REMASTER.md. |
-| 3.3 Materiales PBR | Completado en suelo, aceras, fachadas, cubiertas y pantalanes | `f8dddcd`, `3ae29c7`, `20afac8`: 12 materiales CC0 en dos `Texture2DArray`, mismas llamadas de dibujo; antialias de persianas, escaparates y celosías; pantalanes con tablazón (corregido un fallo que los pintaba lisos). Memoria: 64 MB de GPU calculados, +3,6 MB de heap medidos. Sin compresión KTX2 todavía. |
-| 3.4 Vehículos glTF | **Bloqueado** | Los candidatos CC BY están en Sketchfab, que exige iniciar sesión. No se ha procesado ningún modelo nuevo. El Mistral GT (fase 2) sigue en glTF. |
-| 3.5 Vegetación y mobiliario | Parcialmente completado | `64b73f7`: terrazas (mesa y silla) y bancos con modelos CC0, LOD0/LOD1 e instanciado. Pendiente: palmeras, pinos, agaves, farolas, boyas y salvavidas en el puerto. |
-| 3.6 Cabo de Palos piloto | En curso | Roca del cabo según las referencias (`d81ea89`); iglesia sin modelar por falta de foto libre del exterior. Capturas del piloto en REMASTER.md. |
+| 3.3 Materiales PBR | Completado en suelo, aceras, fachadas, cubiertas y pantalanes; KTX2 (16 MB) en `e6f80cd` y correcciones en `0f208fd` | `f8dddcd`, `3ae29c7`, `20afac8`: 12 materiales CC0 en dos `Texture2DArray`, mismas llamadas de dibujo; antialias de persianas, escaparates y celosías; pantalanes con tablazón (corregido un fallo que los pintaba lisos). Memoria: 64 MB de GPU calculados, +3,6 MB de heap medidos. Sin compresión KTX2 todavía. |
+| 3.4 Vehículos glTF | Completado (pendiente de revisión) | `dc0fb51`, `c8c4cdd`: seis coches del jugador y nueve de tráfico y aparcados, de un mismo autor (CC BY 4.0), con LOD procedural de lejos. Física, daños y mandos sin cambios. Pendientes menores: matrícula de la furgoneta y faros escamoteables del Flamenco. |
+| 3.5 Vegetación y mobiliario | Completado en Cabo de Palos (pendiente de revisión) | `64b73f7`, `d248b16`: terrazas y bancos CC0; palmeras canaria, datilera y washingtonia, pino piñonero, chumbera y palmito CC BY 4.0 como detalle cercano. Barcos, cabos, defensas y boyas generados por código (`ab1440e`). |
+| 3.6 Cabo de Palos piloto | Listo para revisión; **no aprobado** | Materiales, noche, KTX2, vegetación, barcos, agua y arquitectura cercana (`0f208fd`…`f853ab6`). Iglesia sin modelar: sigue sin foto libre del exterior. |
 | 3.7 Cartagena · 3.8 resto del mapa | Pendiente (requiere aprobación del piloto) | Los materiales y la luz ya se aplican en todo el mapa; la fidelidad local no. |
-| 3.9 Validación | En curso | Comparativas `main` / fase 2 / candidato y mediciones en Iris Xe: ver REMASTER.md, «Fase 3». |
+| 3.9 Validación | Parcialmente completado | SwiftShader: regresiones, perfiles, memoria y capturas de fase 2 frente al candidato. **Iris Xe sin medidas válidas**: la pestaña pasaba a segundo plano (ver REMASTER.md). |
 
 ## Fase 3: propuesta original (aprobada el 08/12)
 

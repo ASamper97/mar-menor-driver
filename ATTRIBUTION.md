@@ -59,3 +59,39 @@ Recursos de Poly Haven (https://polyhaven.com) con licencia **CC0 1.0** (dominio
 - Modelos: Outdoor Table Chair Set 01 (James Ray Cock), Modular Street Seating (GurJas Studios), Lifebuoy (Hank Kaamura). Reprocesados con `tools/buildkit.mjs` (selección de piezas, simplificación y atlas). Detalle en `assets/models/README.md`.
 
 Las fotografías de referencia de `docs/REFERENCIAS_CABO_DE_PALOS.md` no forman parte del juego: solo se enlazan, con su licencia y su autor.
+
+## Coches glTF de la fase 3 (`assets/models/car_*.glb`, `assets/models/fleet_cars.glb`)
+
+Modelos de **Daniel Zhabotinsky** (https://sketchfab.com/DanielZhabotinsky), con licencia **Creative Commons Attribution 4.0 International** (https://creativecommons.org/licenses/by/4.0/). Descargados de Sketchfab con la sesión del propietario del proyecto; licencia, autor y origen comprobados en la ficha y en los metadatos `asset.extras` de cada archivo.
+
+| Uso en el juego | Modelo original |
+|---|---|
+| Calima (jugador), tráfico y aparcados | Milano '95 — https://sketchfab.com/3d-models/milano-95-low-poly-model-122a22d210234596ad23623588d0d166 |
+| Salitre (jugador), tráfico y aparcados | Kiri '94 — https://sketchfab.com/3d-models/kiri-94-low-poly-model-b92072c8cd9d4ee6b3c0be45de48223c |
+| Levante (jugador) | Libeccio V6 '91 — https://sketchfab.com/3d-models/libeccio-v6-91-low-poly-model-2e14302c06b546b0821af441da718b68 |
+| Calblanque (jugador), tráfico y aparcados | Urban '10 — https://sketchfab.com/3d-models/urban-10-low-poly-model-2866efdfa943484391ef8313768e074d |
+| Caldero (jugador) | French delivery van — https://sketchfab.com/3d-models/french-delivery-van-low-poly-model-a350a422d200485ea57778dc42139edc |
+| Flamenco (jugador) | Lolita '91 — https://sketchfab.com/3d-models/lolita-91-low-poly-model-128691a403ec4dd5af28c2e7c9037a3a |
+| Tráfico y aparcados | Compact '07 — https://sketchfab.com/3d-models/compact-07-low-poly-model-25c6874d173a4f6ca63e150bbd505686 |
+| Tráfico y aparcados | Ace '11 — https://sketchfab.com/3d-models/ace-11-low-poly-model-055ff8a21b8d4d279debca089e2fafcd |
+| Tráfico y aparcados | Sigil '07 — https://sketchfab.com/3d-models/sigil-07-low-poly-model-22abe5284d4c4b55920b8462eb24a8c1 |
+| Tráfico y aparcados | Kiri '10 — https://sketchfab.com/3d-models/kiri-10-low-poly-model-7fd6e15785fa4aa9bfd6e31eb7c97ba6 |
+| Tráfico y aparcados | Olympic '95 — https://sketchfab.com/3d-models/olympic-95-low-poly-model-4809a093a0f341409757298a9e7e0003 |
+| Tráfico y aparcados | Sialia SW '68 — https://sketchfab.com/3d-models/sialia-sw-68-low-poly-model-eea2291a90f04a4b860c9e74be14f2d6 |
+
+Cambios (`tools/buildcar.mjs`, `tools/buildfleet.mjs`): orientación y escala, ruedas separadas y renombradas, insignias y adhesivos retirados, matrículas sustituidas por placas españolas, texturas reducidas a WebP de 1024 px y compresión Meshopt; para el tráfico, interior y bajos eliminados, color horneado en los vértices y simplificación a 5.000 triángulos. Los nombres de los coches del juego son propios.
+
+## Vegetación glTF de la fase 3 (`assets/models/veg_kit.glb`)
+
+Licencia **Creative Commons Attribution 4.0 International** (https://creativecommons.org/licenses/by/4.0/), comprobada en la ficha y en los metadatos de cada archivo:
+
+| Uso en el juego | Modelo original | Autor |
+|---|---|---|
+| Palmera canaria | Realistic HD Canary Island date palm (31/40) — https://sketchfab.com/3d-models/realistic-hd-canary-island-date-palm-3140-622ffb9dc2904166a1b6f58de6cee854 | PlantCatalog (https://sketchfab.com/PlantCatalog) |
+| Palmera datilera | Realistic HD Date palm (17/78) — https://sketchfab.com/3d-models/realistic-hd-date-palm-1778-9a6e53a3c4a94c3c8144492709fca607 | PlantCatalog |
+| Washingtonia | Realistic HD California fan palm (1/25) — https://sketchfab.com/3d-models/realistic-hd-california-fan-palm-125-043b0134ef134978aff9fa44067f5715 | PlantCatalog |
+| Palmito | Realistic HD Mediterranean fan palm (1/30) — https://sketchfab.com/3d-models/realistic-hd-mediterranean-fan-palm-130-093ea16cae024efa828b00b472061864 | PlantCatalog |
+| Chumbera | Realistic HD Barbary fig (13/54) — https://sketchfab.com/3d-models/realistic-hd-barbary-fig-1354-d672d67572e9419ebc2317a3016e8612 | PlantCatalog |
+| Pino piñonero | Umbrella Pine — https://sketchfab.com/3d-models/umbrella-pine-0de584cdb07a408c8e411d892cb2c9a7 | rhcreations (https://sketchfab.com/rhcreations) |
+
+Cambios (`tools/buildveg.mjs`): color de las hojas horneado en los vértices y follaje simplificado; las palmeras, que en el original son ejemplares jóvenes, llevan un estípite adulto generado con la textura de tronco del propio modelo; texturas a WebP y compresión Meshopt.

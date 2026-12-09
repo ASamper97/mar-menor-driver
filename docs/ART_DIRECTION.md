@@ -253,3 +253,20 @@ El modelo físico (`Vehicle`), la suspensión, las colisiones y el daño (salud 
 | Iglesia | No se modela | Referencias contradictorias, sin foto libre del exterior | Foto propia o libre |
 
 Inventario de recursos: `docs/ASSETS.md`. Referencias: `docs/REFERENCIAS_CABO_DE_PALOS.md`.
+
+## 10. Estado tras la finalización del piloto (09/12, tarde)
+
+| Tema | Implementado | Commit | Pendiente o riesgo |
+|---|---|---|---|
+| Coches del jugador | Seis modelos glTF de un mismo autor (Daniel Zhabotinsky, CC BY 4.0), estilo coherente de turismos europeos de los noventa y dos mil; matrículas españolas; física, daños y fichas de cada coche intactos | `dc0fb51`, `c8c4cdd` | Faros escamoteables del Flamenco siempre levantados; la furgoneta no lleva matrícula |
+| Tráfico y aparcados | Nueve modelos del mismo autor, simplificados e instanciados; detalle glTF cerca y modelo procedural de lejos | `c8c4cdd` | El salto de modelo a 45–60 m se nota en algunos encuadres |
+| Vegetación | Palmera canaria, datilera y washingtonia, pino piñonero, chumbera y palmito (CC BY 4.0) con detalle cercano instanciado; matas con lóbulos suavizados | `d248b16` | De lejos siguen las palmeras procedurales; los cocos de la palmera lejana no existen en la canaria |
+| Barcos y puerto | Velero, lancha y llaüt detallados en los trozos cercanos (casco liso, cabinas con ventanas, candeleros, aparejo, neumáticos, red, radar); cabos, defensas y boyas ya existían | `ab1440e` | Sin nombres ni matrículas en los cascos; barcos lejanos sencillos |
+| Agua | Rizado sin cuadrícula, rompiente por series y espuma en encaje; sin rompiente en las dársenas | `ab1440e` | La transparencia en la orilla sigue siendo uniforme |
+| Fachadas | Estados nueva, vieja y deteriorada; revoco menos manchado; puertas de cuarterones o montante; carpintería de ventanas | `0f208fd`, `f853ab6` | Volúmenes de edificio todavía simples; sin rótulos reales de comercios |
+| Suelo | Arena a escala real, cantos solo en la franja de orilla, roca fuera de la playa, borde de asfalto irregular | `0f208fd` | — |
+| Noche | Faros del coche glTF recuperados, farolas más intensas en suelo y fachada | `7d72041` | Validar en la Iris Xe |
+| Memoria de texturas | KTX2 (UASTC) 16 MB frente a 64 MB | `e6f80cd` | Validar visualmente en la Iris Xe |
+| Iglesia | No se modela | — | Sigue sin foto libre del exterior |
+
+El objetivo de esta tanda era que Cabo de Palos dejara de parecer una maqueta geográfica. No se afirma una calidad equivalente a GTA.
