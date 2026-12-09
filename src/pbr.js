@@ -17,7 +17,7 @@ export const AVG = {
 
 export const PBR = {
   uPbrHiA: { value: null }, uPbrHiN: { value: null }, uPbrLoA: { value: null }, uPbrLoN: { value: null }, uPbrOn: { value: 0 },
-  bytes: 0,
+  bytes: 0, ktx: false, format: 0,
 };
 
 // crossOrigin: algunos alojamientos (p. ej. githack) sirven los archivos desde otro dominio y, sin CORS, el lienzo
@@ -48,8 +48,53 @@ async function buildArray(names, size, suffix, srgb, base) {
 }
 
 // hi: tamaño de la matriz cercana (1024 en equilibrada y superiores, 512 en baja)
-export async function loadPBR(hi = 1024, base = '') {
+// ---- KTX2 (UASTC + Zstandard): la GPU guarda las capas comprimidas (BC7 en Intel/NVIDIA/AMD de escritorio, ASTC o
+// ETC2 en móviles): 1 byte por píxel frente a 4 sin comprimir. Las capas se transcodifican por separado y se
+// apilan en una CompressedArrayTexture por nivel de mipmap. Si el equipo no admite ningún formato comprimido útil,
+// o algo falla, se usa la ruta JPG de siempre.
+let ktxLoader = null;
+async function ktxArray(names, size, suffix, srgb, base) {
+  const texs = await Promise.all(names.map((n) => ktxLoader.loadAsync(`${base}assets/tex/ktx/${n}_${suffix}_${size}.ktx2`)));
+  const f0 = texs[0].format;
+  if (texs.some((t) => t.format !== f0 || !t.isCompressedTexture)) throw new Error('formatos KTX2 distintos entre capas');
+  const levels = texs[0].mipmaps.length, mips = [];
+  let bytes = 0;
+  for (let l = 0; l < levels; l++) {
+    const m0 = texs[0].mipmaps[l], per = m0.data.byteLength, data = new Uint8Array(per * texs.length);
+    texs.forEach((t, i) => data.set(t.mipmaps[l].data, i * per));
+    mips.push({ data, width: m0.width, height: m0.height }); bytes += data.byteLength;
+  }
+  const t = new THREE.CompressedArrayTexture(mips, size, size, names.length, f0, texs[0].type);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = false;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true;
+  t.onUpdate = () => { for (const m of t.mipmaps) m.data = null; t.onUpdate = null; };
+  texs.forEach((x) => x.dispose());
+  PBR.bytes += bytes; PBR.format = f0;
+  return t;
+}
+
+export async function loadPBR(hi = 1024, base = '', renderer = null) {
   const lo = Math.min(512, hi);
+  // SwiftShader (render por software, solo en pruebas automáticas) descomprime BC7 en CPU y se vuelve inutilizable
+  const gl = renderer?.getContext(), dbg = gl?.getExtension('WEBGL_debug_renderer_info');
+  const soft = dbg && /swiftshader|llvmpipe/i.test(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL));
+  if (renderer && !soft && !/[?&]pbrjpg/.test(location.search)) {
+    try {
+      const { KTX2Loader } = await import('three/addons/loaders/KTX2Loader.js');
+      ktxLoader = new KTX2Loader().setTranscoderPath(`${base}vendor/three/examples/jsm/libs/basis/`).detectSupport(renderer);
+      const cfg = ktxLoader.workerConfig;
+      if (cfg.bptcSupported || cfg.astcSupported || cfg.etc2Supported || cfg.dxtSupported) {
+        const [hA, hN, lA, lN] = await Promise.all([
+          ktxArray(PBR_HI, hi, 'a', true, base), ktxArray(PBR_HI, hi, 'n', false, base),
+          ktxArray(PBR_LO, lo, 'a', true, base), ktxArray(PBR_LO, lo, 'n', false, base),
+        ]);
+        PBR.uPbrHiA.value = hA; PBR.uPbrHiN.value = hN; PBR.uPbrLoA.value = lA; PBR.uPbrLoN.value = lN; PBR.uPbrOn.value = 1;
+        PBR.ktx = true; ktxLoader.dispose();
+        return PBR.bytes;
+      }
+    } catch (e) { console.warn('KTX2 no disponible, se usan las texturas JPG:', e?.message || e); PBR.bytes = 0; }
+  }
   const [hA, hN, lA, lN] = await Promise.all([
     buildArray(PBR_HI, hi, 'a', true, base), buildArray(PBR_HI, hi, 'n', false, base),
     buildArray(PBR_LO, lo, 'a', true, base), buildArray(PBR_LO, lo, 'n', false, base),
