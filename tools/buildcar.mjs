@@ -32,9 +32,27 @@ for (const n of top(/(Numberplates?|NP)_(Front|Rear)/i)) { const f = /front/i.te
 // materiales
 for (const mat of root.listMaterials()) if (/(bodymat|_body)$/i.test(mat.getName()) || mat.getName() === 'body') { log.push('pintura: ' + mat.getName()); mat.setName('paint 1'); }
 const meshesUnder = (n) => { const out = []; n.traverse(c => { if (c.getMesh()) out.push(c.getMesh()); }); return out; };
+// el factor emisivo distinto evita que dedup() funda faros y pilotos en un solo material (lo hacía: los pilotos
+// acababan con el material «headlight» y se encendían en blanco)
 const split = (ns, name) => { for (const n of ns) for (const mesh of meshesUnder(n)) for (const p of mesh.listPrimitives()) {
-  const c = p.getMaterial().clone().setName(name); c.setEmissiveTexture(c.getBaseColorTexture()); c.setEmissiveFactor([0, 0, 0]); p.setMaterial(c); log.push(`${n.getName()}: material ${name}`); } };
+  const c = p.getMaterial().clone().setName(name); c.setEmissiveTexture(c.getBaseColorTexture()); c.setEmissiveFactor(name === 'brakelight' ? [0.01, 0, 0] : [0, 0, 0.001]); p.setMaterial(c); log.push(`${n.getName()}: material ${name}`); } };
 split(heads, 'headlight'); split(brakes, 'brakelight');
+// modelos con todas las luces en una sola malla (furgoneta): se parte por la posición de cada triángulo,
+// mitad delantera faros y trasera pilotos
+if (!heads.length && !brakes.length) for (const n of root.listNodes()) {
+  const mesh = n.getMesh(); if (!mesh) continue; const wm = n.getWorldMatrix();
+  for (const p of mesh.listPrimitives()) {
+    if (!/^lights?$/i.test(p.getMaterial()?.getName() || '')) continue;
+    const pos = p.getAttribute('POSITION'), idx = p.getIndices(); if (!idx) continue;
+    const w = (i) => { const v = pos.getElement(i, []); return rot([wm[0] * v[0] + wm[4] * v[1] + wm[8] * v[2] + wm[12], wm[1] * v[0] + wm[5] * v[1] + wm[9] * v[2] + wm[13], wm[2] * v[0] + wm[6] * v[1] + wm[10] * v[2] + wm[14]]); };
+    const ia = idx.getArray(), F = [], B = [];
+    for (let t = 0; t < ia.length; t += 3) { const z = (w(ia[t])[2] + w(ia[t + 1])[2] + w(ia[t + 2])[2]) / 3; (z > 0 ? F : B).push(ia[t], ia[t + 1], ia[t + 2]); }
+    const mk = (list, name) => { const q = p.clone(); q.setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(list)).setBuffer(idx.getBuffer()));
+      const c = p.getMaterial().clone().setName(name); c.setEmissiveTexture(c.getBaseColorTexture()); c.setEmissiveFactor(name === 'brakelight' ? [0.01, 0, 0] : [0, 0, 0.001]); q.setMaterial(c); mesh.addPrimitive(q); };
+    mk(F, 'headlight'); mk(B, 'brakelight'); mesh.removePrimitive(p);
+    log.push(`${n.getName()}: luces partidas, ${F.length / 3} triángulos de faros y ${B.length / 3} de pilotos`);
+  }
+}
 const pivot = doc.createNode('mmd_axis').setRotation([0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)]);
 for (const c of scene.listChildren()) { scene.removeChild(c); pivot.addChild(c); } scene.addChild(pivot);
 const b = getBounds(scene); log.push(`giro ${(yaw * 180 / Math.PI).toFixed(0)}°, caja ${b.min.map((v, i) => (b.max[i] - v).toFixed(2)).join(' × ')}`);

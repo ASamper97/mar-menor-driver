@@ -256,7 +256,7 @@ class Game {
     this.player.mesh.traverse(o => {
       if (!o.isMesh) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-        if (!m.isMeshStandardMaterial || m.userData.own || m.map) continue;
+        if (!m.isMeshStandardMaterial || m.userData.own || (m.map && !m.userData.gltfEnv)) continue;
         m.envMap = this.cube.rt.texture; m.needsUpdate = true;
       }
     });

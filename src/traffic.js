@@ -391,7 +391,7 @@ export class Traffic {
       this.mtx.compose(this.v.set(c.pos.x, y, c.pos.z), this.q, this.one);
       // pilotos de freno: al frenar o parado (pie en el freno)
       const brake = c.speed < 0.4 || c.speed < (c._ps ?? c.speed) - 0.02 ? 1 : 0; c._ps = c.speed;
-      this.fleet.add(c.kind, this.mtx, c.color, brake, c.variant ??= Math.floor(this.rnd() * 1000));
+      this.fleet.add(c.kind, this.mtx, c.color, brake, c.variant ??= Math.floor(this.rnd() * 1000), c);
       return;
     }
     c.mesh.position.set(c.pos.x, y, c.pos.z);

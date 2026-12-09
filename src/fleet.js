@@ -327,7 +327,8 @@ export class Fleet {
     if (c) { this._pm.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this._fr.setFromProjectionMatrix(this._pm); }
   }
   // LOD_D: a partir de aquí el modelo ligero; NEAR: siempre se dibujan (sus sombras pueden caer en la vista)
-  add(kind, matrix, color, brake = 0, variant = 0) {
+  // st (opcional): objeto del coche, guarda si va en modelo detallado para aplicar histéresis (entra a 70 m, sale a 82 m)
+  add(kind, matrix, color, brake = 0, variant = 0, st = null) {
     const vs = this.vmodels && this.vmodels[kind], vv = vs && vs[variant % vs.length];
     let m = vv ? vv.hi : this.models[kind]; if (!m) return;
     const c = this.camera;
@@ -338,7 +339,8 @@ export class Fleet {
         this._sp.center.set(x, y + 1, z); this._sp.radius = KINDS[kind].L * 0.5 + 4; // margen para la sombra
         if (!this._fr.intersectsSphere(this._sp)) { this.stats.culled++; return; }
       }
-      if (d > 60 && (vv || this.lo[kind])) { m = vv ? vv.lo : this.lo[kind]; this.stats.lo++; }
+      const hiNow = st ? (st._hi ? d < 82 : d < 70) : d <= 60; if (st) st._hi = hiNow;
+      if (!hiNow && (vv || this.lo[kind])) { m = vv ? vv.lo : this.lo[kind]; this.stats.lo++; }
     }
     if (m.i >= m.n) return;
     m.a.setMatrixAt(m.i, matrix); m.b.setMatrixAt(m.i, matrix); m.a.setColorAt(m.i, color); m.brake.array[m.i] = brake; m.i++; this.stats.drawn++;

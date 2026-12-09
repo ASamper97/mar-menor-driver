@@ -187,6 +187,13 @@ export function groundMaterial(map, maskMap) {
         if (pFade > 0.01) { vec2 uq = vWPos.xz / 2.7; vec4 a = pbrLoA(uq, 4.0), n = pbrLoN(uq, 4.0);
           conc = mix(conc, a.rgb * (0.42 / 0.224) * (1.0 - qj*0.25), pFade*0.8);
           vec2 d = n.rg*2.0 - 1.0; gPN += vec3(d.x, 0.0, d.y) * quayM * pFade; gPW = max(gPW, quayM*pFade); gPR = mix(gPR, n.b, quayM*pFade); gPRW = max(gPRW, quayM*pFade); }
+        // uso del muelle (fase 3): losas reparadas más claras, manchas de aceite y óxido, franja de salitre y humedad
+        // junto al borde; antes era una losa uniforme
+        float qs = hsh(floor(qq) + 7.3), oil = smoothstep(0.62, 0.78, fbm3(vWPos.xz*0.35 + 3.1)) * smoothstep(0.55, 0.75, vnoise(vWPos.xz*1.7));
+        conc *= mix(1.0, 1.12, step(0.9, qs)) * (1.0 - oil*0.45);
+        conc = mix(conc, vec3(0.36,0.25,0.16), smoothstep(0.82, 0.9, fbm3(vWPos.xz*0.8 + 9.0))*0.35);
+        float edgeB = smoothstep(9.5, 7.0, csd);
+        conc = mix(conc, conc*vec3(0.82,0.84,0.86) + vec3(0.06)*smoothstep(0.5, 0.8, vnoise(vWPos.xz*2.3)), edgeB*0.7);
         diffuseColor.rgb = mix(diffuseColor.rgb, conc, quayM);
       }
       // fondo marino y arena mojada (solo en playas)

@@ -41,6 +41,20 @@ export async function loadKit(base = '') {
 
 // Gestor de detalle cercano: cada malla LOD1 registrada guarda sus matrices; las instancias a menos de NEAR
 // metros se ocultan en ella y se dibujan con la malla completa en una InstancedMesh global por tipo.
+// aparición gradual del detalle cercano: tramado en pantalla según aFade por instancia (0 → 1 en ~0,4 s), mientras
+// el modelo lejano sigue visible debajo; evita el salto brusco de modelo. Material propio para no afectar a los lejanos.
+const _fadeCache = new Map();
+function fadeMat(m) {
+  if (_fadeCache.has(m)) return _fadeCache.get(m);
+  const f = m.clone(), prev = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m);
+  f.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFade; varying float vFade;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = aFade;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade;').replace('void main() {', 'void main() {\n  if (vFade < 0.999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > vFade) discard;');
+  };
+  f.customProgramCacheKey = () => (key ? key() : '') + '|fade';
+  _fadeCache.set(m, f); return f;
+}
 export class KitNear {
   constructor(scene) {
     this.scene = scene; this.sets = new Set(); this.frame = 0;
@@ -54,7 +68,9 @@ export class KitNear {
     if (!ims) {
       const defs = this.defs[kind] || [{ geo: KIT.geo[kind + '_lod0'], mat: KIT.mat }];
       ims = this.near[kind] = defs.map((d) => {
-        const im = new THREE.InstancedMesh(d.geo, d.mat, 256); im.count = 0; im.frustumCulled = false;
+        const im = new THREE.InstancedMesh(d.geo, fadeMat(d.mat), 256); im.count = 0; im.frustumCulled = false;
+        if (im.geometry.attributes.aFade) im.geometry = d.geo.clone(); // geometría compartida por otro tipo: copia propia
+        im.geometry.setAttribute('aFade', new THREE.InstancedBufferAttribute(new Float32Array(256).fill(1), 1));
         if (d.color) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(256 * 3).fill(1), 3);
         im.castShadow = true; im.receiveShadow = true; im.layers.enable(2); this.scene.add(im); return im;
       });
@@ -67,7 +83,7 @@ export class KitNear {
     const n = mesh.count, mats = new Float32Array(n * 16);
     for (let i = 0; i < n; i++) { mesh.getMatrixAt(i, this._m); this._m.toArray(mats, i * 16); }
     const cols = mesh.instanceColor ? mesh.instanceColor.array.slice() : null;
-    const set = { mesh, kind, mats, cols, R, noHide, hidden: new Uint8Array(n), alive: new Uint8Array(n).fill(1) };
+    const set = { mesh, kind, mats, cols, R, noHide, hidden: new Uint8Array(n), fade: new Float32Array(n), alive: new Uint8Array(n).fill(1) };
     this.sets.add(set); mesh.userData.kitSet = set;
     const prev = mesh.userData.onDispose; mesh.userData.onDispose = () => { this.sets.delete(set); prev?.(); };
     return set;
@@ -86,7 +102,7 @@ export class KitNear {
       if (!this.defs[s.kind] && !KIT.geo[s.kind + '_lod0']) continue; // su modelo aún no ha llegado
       if (bs && this._v.distanceTo(cp) - bs.radius > (s.R || NEAR)) {
         if (s.noHide) continue; // nada cerca: restaura lo oculto
-        let ch = false; for (let i = 0; i < s.hidden.length; i++) if (s.hidden[i]) { s.hidden[i] = 0; this._m.fromArray(s.mats, i * 16); mesh.setMatrixAt(i, this._m); ch = true; }
+        let ch = false; s.fade.fill(0); for (let i = 0; i < s.hidden.length; i++) if (s.hidden[i]) { s.hidden[i] = 0; this._m.fromArray(s.mats, i * 16); mesh.setMatrixAt(i, this._m); ch = true; }
         if (ch) mesh.instanceMatrix.needsUpdate = true; continue;
       }
       const near = this.nearMesh(s.kind); let ch = false; const R2k = (s.R || NEAR) * (s.R || NEAR);
@@ -94,17 +110,19 @@ export class KitNear {
         if (!s.alive[i]) continue;
         // los aparcados usan el mismo centro que su último descarte (cullParked) para no duplicar ni perder coches
         const nc = s.noHide && mesh.userData.nearC, ox = nc ? nc[0] : cp.x, oz = nc ? nc[1] : cp.z;
-        const o = i * 16, dx = s.mats[o + 12] - ox, dz = s.mats[o + 14] - oz, close = dx * dx + dz * dz < R2k;
+        // histéresis: entra en el radio R y sale a 1,12 R, para que no parpadee en el borde
+        const o = i * 16, dx = s.mats[o + 12] - ox, dz = s.mats[o + 14] - oz, d2 = dx * dx + dz * dz, close = s.fade[i] > 0 ? d2 < R2k * 1.2544 : d2 < R2k;
         const c = counts[s.kind] ?? 0;
         if (close && c < 256) {
-          this._m.fromArray(s.mats, o); for (const im of near) { im.setMatrixAt(c, this._m); if (im.instanceColor && s.cols) im.setColorAt(c, this._c.fromArray(s.cols, i * 3)); } counts[s.kind] = c + 1;
-          if (!s.hidden[i] && !s.noHide) { s.hidden[i] = 1; mesh.setMatrixAt(i, this._z); ch = true; }
-        } else if (s.hidden[i] && !s.noHide) { s.hidden[i] = 0; this._m.fromArray(s.mats, o); mesh.setMatrixAt(i, this._m); ch = true; }
+          const fd = s.fade[i] = s.noHide ? 1 : Math.min(1, s.fade[i] + 0.34);
+          this._m.fromArray(s.mats, o); for (const im of near) { im.setMatrixAt(c, this._m); im.geometry.attributes.aFade.array[c] = fd; if (im.instanceColor && s.cols) im.setColorAt(c, this._c.fromArray(s.cols, i * 3)); } counts[s.kind] = c + 1;
+          if (fd >= 1 && !s.hidden[i] && !s.noHide) { s.hidden[i] = 1; mesh.setMatrixAt(i, this._z); ch = true; }
+        } else { s.fade[i] = 0; if (s.hidden[i] && !s.noHide) { s.hidden[i] = 0; this._m.fromArray(s.mats, o); mesh.setMatrixAt(i, this._m); ch = true; } }
       }
       if (ch) mesh.instanceMatrix.needsUpdate = true;
     }
     let tot = 0;
-    for (const k in this.near) for (const im of this.near[k]) { im.count = counts[k] ?? 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; tot += im.count; }
+    for (const k in this.near) for (const im of this.near[k]) { im.count = counts[k] ?? 0; im.instanceMatrix.needsUpdate = true; im.geometry.attributes.aFade.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; tot += im.count; }
     this.stats.lod0 = tot; this.stats.lod1Meshes = vis;
   }
 }

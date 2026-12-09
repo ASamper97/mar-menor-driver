@@ -167,7 +167,9 @@ export class People {
     const near = [1, -1].map(sd => ({ sd, x: pt.x - pt.tz * off * sd, z: pt.z + pt.tx * off * sd }))
       .map(c => ({ ...c, d: Math.hypot(c.x - p.x, c.z - p.z) })).sort((a, b) => a.d - b.d);
     // a veces se cruza al otro lado (por la esquina, como en un paso de cebra)
-    const cross = this.rnd() < 0.4 && near[1].d < 30;
+    // solo cruces cortos y casi perpendiculares (como en un paso de cebra): los cruces en diagonal por el centro del
+    // cruce dejaban peatones andando por la calzada
+    const cross = this.rnd() < 0.25 && near[1].d < e2.road.width + 5 && near[1].d < near[0].d + e2.road.width + 3;
     const tgt = cross ? near[1] : near[0];
     if (insideBuilding(this.w.d, tgt.x, tgt.z)) { p.dir = -p.dir; return; }
     p.e = e2; p.dir = dir2; p.s = s2 + dir2 * 0.5; p.side = tgt.sd; p.off = off;

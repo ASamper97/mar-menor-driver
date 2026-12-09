@@ -396,13 +396,25 @@ function attachGltf(g, spec, color) {
       if (!o.isMesh) return;
       o.castShadow = true; o.receiveShadow = true;
       const m = o.material, n = (m.name || '').toLowerCase();
-      if (n.startsWith('paint 1')) { m.color.copy(paint); if (m.metalness > 0.9) { m.metalness = 0.35; m.roughness = Math.max(m.roughness, 0.28); } dent.push(o); }
+      if (n.startsWith('paint 1')) {
+        // pintura con barniz (clearcoat): de noche refleja farolas y fachadas iluminadas en vez de verse mate
+        if (!m.userData.cc) { const pm = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(pm, m); pm.clearcoat = 1; pm.clearcoatRoughness = 0.06; pm.userData.cc = true; pm.userData.gltfEnv = true; o.material = pm; }
+        const pm = o.material; pm.color.copy(paint); if (pm.metalness > 0.9) { pm.metalness = 0.35; pm.roughness = Math.max(pm.roughness, 0.28); } dent.push(o);
+      }
       else if (n.startsWith('paint 2')) { m.color.copy(paint).multiplyScalar(0.25); dent.push(o); }
-      if (n === 'headlight') { m.emissive = new THREE.Color(0xfff4e0); head = head || m; o.material = head; }
-      if (n === 'brakelight') { m.emissive = new THREE.Color(0xff1a10); m.emissiveMap = null; tail = tail || m; o.material = tail; }
+      else if (/glass/i.test(n)) { m.roughness = Math.min(m.roughness, 0.06); m.metalness = 0; m.envMapIntensity = 1.4; m.userData.gltfEnv = true; }
+      // faros y pilotos: emisión uniforme (la textura del modelo dejaba la lente casi apagada de noche)
+      if (n === 'headlight') { m.emissive = new THREE.Color(0xfff4e0); m.emissiveMap = null; head = head || m; o.material = head; }
+      if (n === 'brakelight') { m.emissive = new THREE.Color(0xff1a10); m.emissiveMap = null; m.color.multiply(new THREE.Color(1, 0.35, 0.3)); tail = tail || m; o.material = tail; }
     });
     // matrículas: las del modelo se sustituyen por las españolas del juego, en la misma posición
     const plates = []; holder.traverse(o => { if (o.name === 'PlateFront' || o.name === 'PlateRear') plates.push(o); });
+    // modelos sin matrícula (furgoneta): placas en los paragolpes, a 0,45 m del suelo y centradas
+    if (!plates.length) {
+      const hb = new THREE.Box3().setFromObject(holder); holder.updateMatrixWorld(true); const hInv = new THREE.Matrix4().copy(holder.matrixWorld).invert(); hb.applyMatrix4(hInv);
+      const plM = new THREE.MeshStandardMaterial({ map: plateTexture(g.userData.plate || randomPlate()), roughness: 0.4 });
+      for (const front of [true, false]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.11), plM); pl.position.set((hb.min.x + hb.max.x) / 2, hb.min.y + 0.45, front ? hb.max.z + 0.01 : hb.min.z - 0.01); if (!front) pl.rotation.y = Math.PI; holder.add(pl); }
+    }
     if (plates.length) {
       holder.updateMatrixWorld(true); const hInv = new THREE.Matrix4().copy(holder.matrixWorld).invert();
       const plM = new THREE.MeshStandardMaterial({ map: plateTexture(g.userData.plate || randomPlate()), roughness: 0.4 });
@@ -411,6 +423,28 @@ function attachGltf(g, spec, color) {
         const front = pn.name === 'PlateFront', pl = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.11), plM);
         pl.position.set(c.x, c.y, front ? b.max.z + 0.004 : b.min.z - 0.004); if (!front) pl.rotation.y = Math.PI; holder.add(pl);
       }
+    }
+    // faros escamoteables (Flamenco): plegados de día, levantados cuando hacen falta las luces
+    const isPop = (o) => /popup|_headlights$/i.test(o.name) && !/glass/i.test(o.name), pop = [];
+    holder.traverse(o => { if (!isPop(o)) return; for (let p = o.parent; p; p = p.parent) if (isPop(p)) return; pop.push(o); });
+    if (pop.some(o => /popup/i.test(o.name))) {
+      // plegados, se ocultan y una tapa de carrocería cubre cada hueco del capó, a ras de su superficie (rayo vertical
+      // contra la carrocería); al encender las luces se muestran levantados, tal como viene el modelo
+      holder.updateMatrixWorld(true); const popSet = new Set(); for (const o of pop) o.traverse(c => popSet.add(c));
+      const body = []; holder.traverse(o => { if (o.isMesh && !popSet.has(o)) body.push(o); });
+      const lids = [], paintM = dent[0]?.material, rc = new THREE.Raycaster(), hInv = new THREE.Matrix4().copy(holder.matrixWorld).invert();
+      for (const sd of [-1, 1]) {
+        const b = new THREE.Box3(), v = new THREE.Vector3();
+        for (const o of pop) o.traverse(c => { if (!c.isMesh || !/panels/i.test(c.name + (c.parent?.name || ''))) return; const P = c.geometry.attributes.position;
+          for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(c.matrixWorld).applyMatrix4(hInv); if (Math.sign(v.x) === sd) b.expandByPoint(v); } });
+        if (b.isEmpty()) continue;
+        const c = b.getCenter(new THREE.Vector3()), from = c.clone().setY(b.max.y + 1).applyMatrix4(holder.matrixWorld);
+        rc.set(from, new THREE.Vector3(0, -1, 0)); const hit = rc.intersectObjects(body, false)[0]; if (!hit || !paintM) continue;
+        const pt = hit.point.clone().applyMatrix4(hInv), nrm = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).transformDirection(hInv);
+        const lid = new THREE.Mesh(new THREE.BoxGeometry(b.max.x - b.min.x, 0.012, (b.max.z - b.min.z) * 0.92), paintM);
+        lid.position.copy(pt); lid.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), nrm.y > 0 ? nrm : nrm.negate()); lid.castShadow = true; holder.add(lid); lids.push(lid);
+      }
+      if (lids.length) g.userData.popup = { nodes: pop, lids, closed: null };
     }
     g.add(holder);
     if (head) g.userData.head = head;
@@ -704,6 +738,8 @@ export class Vehicle {
     }
     const night = G.uNight.value;
     m.userData.head.emissiveIntensity = 0.3 + night * 6;
+    const pu = m.userData.popup;
+    if (pu) { const cl = night <= 0.25; if (cl !== pu.closed) { pu.closed = cl; for (const o of pu.nodes) o.visible = !cl; for (const l of pu.lids) l.visible = cl; } }
     // en los modelos glTF los pilotos son lentes pequeñas: necesitan más intensidad para leerse igual de noche
     m.userData.tail.emissiveIntensity = ((this.brake > 0.1 ? 4 : 0.4) + night * 1.5) * (m.userData.gltf ? 2.6 : 1);
     this.light.intensity = this.inWater ? 0 : night * 90;
