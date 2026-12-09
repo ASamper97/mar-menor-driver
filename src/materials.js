@@ -248,7 +248,14 @@ export function buildingMaterial() {
       float seed = sdI/4096.; float kind = floor(vB.y+0.5); float famC = floor(kind/16.0 + 0.001); kind -= famC*16.0; float H = vB.z; float rw = floor(vB.w+0.5); float roofTop = mod(rw, 2.0); bool realRoof = rw >= 2.0;
       vec3 wall = diffuseColor.rgb;
       bool isRoof = vWN.y > 0.5;
-      if (isRoof) {
+      if (isRoof && kind == 7.) {
+        // cubierta de invernadero multicapilla: naves de 8 m con caballete y canalón, brillo del plástico
+        vec2 q = vWPos.xz; float sp = fract(dot(q, vec2(0.7071, 0.7071))/8.0 + seed);
+        float arch = sin(sp*3.14159);
+        diffuseColor.rgb = mix(vec3(0.62,0.64,0.6), vec3(0.9,0.91,0.88), 0.35 + 0.65*arch) * (0.92 + 0.08*vnoise(q*0.2 + seed*3.0));
+        diffuseColor.rgb *= 1.0 - 0.35*(1.0 - smoothstep(0.0, 0.04, min(sp, 1.0 - sp)));
+        fGlass = 0.35;
+      } else if (isRoof) {
         if (realRoof) {
           // color real de la cubierta (ortofoto PNOA) con algo de textura
           vec2 q = vWPos.xz;
@@ -378,7 +385,10 @@ export function buildingMaterial() {
           fMetal = 0.5;
           if (v > H-2.2 && v < H-1.2 && bu > 0.1 && bu < 0.9) { fWin = 1.; }
         } else if (kind==7.) {
-          diffuseColor.rgb = vec3(0.92,0.93,0.92); fGlass = 0.4;
+          // invernadero (fase 3): plástico translúcido lechoso con montantes cada 2 m, tirantes y polvo abajo
+          float rib = 1.0 - step(0.06, min(fract(u/2.0), 1.0 - fract(u/2.0))*2.0), tie = 1.0 - step(0.04, abs(fract(v/1.6) - 0.5)*1.6 - 0.76);
+          diffuseColor.rgb = mix(vec3(0.86,0.88,0.84), vec3(0.74,0.76,0.7), vnoise(vec2(u*0.4, v*0.8) + seed*7.0)) * (1.0 - 0.18*smoothstep(1.4, 0.0, v));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55,0.57,0.58), max(rib, tie)*hf*0.8); fGlass = 0.25;
         } else if (kind==5.) {
           // iglesia: sillería y ventanas altas
           vec2 q = vec2(u*1.6, v*2.8);

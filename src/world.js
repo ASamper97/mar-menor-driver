@@ -20,7 +20,7 @@ import { Quays } from './harbour.js';
 import { Marina } from './marina.js';
 import { FacadeKit } from './facades.js';
 import { Scatter } from './scatter.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 // perfilado opcional (globalThis.__mmdProf = (etiqueta, ms) => …): cronometra cada paso de un trabajo por partes
 // array tipado que crece por duplicación, con push(...) y length como un Array
 class TBuf {
@@ -471,6 +471,7 @@ export class World {
       }
       const hAt = (x, z) => this.T.heightAt(x, z) + (c.swGrid && onSidewalk(c.swGrid, x, z) ? CURB : 0);
       T.push(() => this.vegetation(k, add));
+      T.push(() => this.orchards(k, x0, z0, add));
       T.push(() => {
         const job = this.scatter.job(k, x0, z0, CHUNK, c);
         const step = () => { if (c.disposed) return; const r = job.step(3); if (r === undefined) c.tasks.unshift(step); else c.scatter = r; };
@@ -620,6 +621,9 @@ export class World {
         a.beginPath(); pathPoly(a, ar.p); for (const h of ar.holes) pathPoly(a, h);
         a.fillStyle = fill; a.fill('evenodd');
         if (lod <= 1) this.areaPattern(a, ar, rnd);
+      } else if (lod === 0 && (ar.cls === 'farmland' || ar.cls === 'orchard')) {
+        // fase 3: sobre la ortofoto, solo la textura de surcos y caballones multiplicada y suave (conserva su color)
+        a.save(); a.globalCompositeOperation = 'multiply'; a.globalAlpha = 0.4; this.areaPattern(a, ar, rnd); a.restore();
       }
       if (ar.cls === 'beach' || ar.cls === 'sand' || ar.cls === 'bare') { m.beginPath(); pathPoly(m, ar.p); m.fillStyle = '#0000ff'; m.fill(); }
     }
@@ -1009,6 +1013,39 @@ export class World {
     meshes.forEach((m, slot) => {
       if (!m) return; m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); add(m);
       if (slot >= 1) KIT.near?.register(m, 'veg:' + (slot === 4 ? 'pine' : PALMS[slot - 1]), slot === 4 ? 60 : 50);
+    });
+  }
+
+  // fase 3: frutales (cítricos y almendros) en hileras dentro de los huertos cartografiados (landuse=orchard de OSM),
+  // orientados según el eje largo de la parcela; solo en los trozos cercanos y sin sombra propia (coste)
+  orchards(k, x0, z0, add) {
+    const list = this.d.areasBy[k].filter(a => a.cls === 'orchard'); if (!list.length) return;
+    if (!this.orchGeo) {
+      const crown = mergeVertices(new THREE.IcosahedronGeometry(1.5, 1).deleteAttribute('normal').deleteAttribute('uv')), trunk = new THREE.CylinderGeometry(0.1, 0.13, 1.1, 5);
+      const p = crown.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), j = 1 + 0.12 * Math.sin(p.getX(i) * 4.1 + p.getZ(i) * 3.3); p.setXYZ(i, p.getX(i) * j, y * 0.82 * j, p.getZ(i) * j); }
+      crown.translate(0, 2.0, 0); crown.computeVertexNormals(); trunk.translate(0, 0.55, 0);
+      const col = (g, c) => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 3); const cc = new THREE.Color(c); for (let i = 0; i < n; i++) { const yy = g.attributes.position.getY(i), k2 = 0.7 + 0.35 * Math.min(1, Math.max(0, (yy - 1.2) / 2)); a[i * 3] = cc.r * k2; a[i * 3 + 1] = cc.g * k2; a[i * 3 + 2] = cc.b * k2; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+      this.orchGeo = mergeGeometries([col(crown, '#2f5a26'), col(trunk, '#5a4632')]);
+      this.orchGeoB = mergeGeometries([col(crown.clone().scale(1.05, 0.8, 1.05), '#6b7f44'), col(trunk, '#4e3d2c')]); // almendro / olivo, más gris
+      this.orchMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+    }
+    const P = [[], []], x1 = x0 + CHUNK, z1 = z0 + CHUNK;
+    for (const ar of list) {
+      const h = hashPts(ar.p), sp = 5.5 + (h % 3) * 0.5, ang = longAxis(ar.p), ca = Math.cos(ang), sa = Math.sin(ang), type = h % 4 === 0 ? 1 : 0;
+      const [bx0, bz0, bx1, bz1] = ar.bbox, cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, R = Math.hypot(bx1 - bx0, bz1 - bz0) / 2;
+      for (let u = -R; u <= R; u += sp) for (let w = -R; w <= R; w += sp * 0.9) {
+        const x = cx + u * ca - w * sa, z = cz + u * sa + w * ca;
+        if (x < x0 || x >= x1 || z < z0 || z >= z1 || !pointInPoly(x, z, ar.p)) continue;
+        if (ar.holes.some(hh => pointInPoly(x, z, hh))) continue;
+        P[type].push([x, z]); if (P[0].length + P[1].length > 3000) break;
+      }
+    }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    P.forEach((pts, t) => {
+      if (!pts.length) return;
+      const im = new THREE.InstancedMesh(t ? this.orchGeoB : this.orchGeo, this.orchMat, pts.length);
+      pts.forEach(([x, z], i) => { const r = Math.abs(Math.sin(x * 12.9898 + z * 78.233)) % 1, sc = 0.8 + r * 0.4; q.setFromAxisAngle(up, r * 6.28); m4.compose(v.set(x, this.T.heightAt(x, z) - 0.05, z), q, s.set(sc, sc * (0.9 + r * 0.2), sc)); im.setMatrixAt(i, m4); });
+      im.computeBoundingSphere(); im.receiveShadow = true; im.castShadow = false; im.userData.sharedGeo = true; add(im);
     });
   }
 
