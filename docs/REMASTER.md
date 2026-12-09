@@ -1159,7 +1159,14 @@ Llamadas de dibujo y triángulos en dos fotogramas alternos del mismo encuadre; 
 - **Coste acumulado frente a la fase 2:** en Cartagena, +90 llamadas (de 308–330 a 400–419). Procede sobre todo de la flota glTF por modelo, del detalle cercano y de la vegetación. Es el principal riesgo para los 30 fps de la Iris Xe.
 - **Optimización candidata, medible cuando haya acceso al portátil:** fundir las parejas pintura y resto de la flota en una sola malla por modelo, con el color por instancia.
 
-**Iris Xe: no hay medidas válidas en esta tanda.** No se presentan estimaciones como medidas. Las regresiones del candidato están en el apartado siguiente.
+**Iris Xe: no hay medidas válidas en esta tanda.** No se presentan estimaciones como medidas.
+
+Segundo intento, al final de la tanda:
+- La pestaña estuvo visible 20 s seguidos y el portátil, enchufado al 100 %.
+- La fase 2 (`245e8d1`) tardó unos 4,5 minutos en cargar desde githack.
+- En el primer recorrido (Cabo de Palos), la pestaña pasó a segundo plano: 1 cambio de visibilidad y 4 huecos de más de 1 s. Se descartó por esa condición externa, no por sus fps.
+- No hubo pérdida de contexto.
+- Se interrumpió la tanda y se restauraron los ajustes del usuario («baja», volumen 0,6). Las regresiones del candidato están en el apartado siguiente.
 
 ## Capturas (reales, SwiftShader, misma cámara y hora en ambas versiones)
 
