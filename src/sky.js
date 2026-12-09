@@ -247,7 +247,7 @@ export class SkySystem {
       const old = this.envRT;
       this.envRT = this.pmrem.fromScene(this.envScene, 0.02);
       this.scene.environment = this.envRT.texture;
-      this.scene.environmentIntensity = (eu.tHdr.value ? lerp(lerp(0.34, 0.8, hm), 0.3, night) : lerp(0.34, 0.3, night)) * lerp(1, 1.8, dark);
+      this.scene.environmentIntensity = (eu.tHdr.value ? lerp(lerp(0.34, 0.8, hm), 0.4, night) : lerp(0.34, 0.4, night)) * lerp(1, 1.8, dark);
       old?.dispose();
     }
     return { night, dark, elev };

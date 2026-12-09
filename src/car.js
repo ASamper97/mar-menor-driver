@@ -385,7 +385,8 @@ function attachGltf(g, spec, color) {
     g.userData.R = R;
     // ocultar la carrocería procedural (no las ruedas ni la sombra)
     const keep = new Set([g.userData.shadow, ...g.userData.wheels.map(w => w.pivot)]);
-    for (const c of g.children) if (!keep.has(c)) c.visible = false;
+    // (los focos del vehículo y su objetivo se añaden al grupo antes de que llegue el modelo: no se ocultan)
+    for (const c of g.children) if (!keep.has(c) && !c.isLight && c.name !== 'lightTarget') c.visible = false;
     // materiales: pintura del color del coche, faros y pilotos controlables, todo proyecta sombra
     const paint = new THREE.Color(color), dent = [];
     let head = null, tail = null;
@@ -396,7 +397,7 @@ function attachGltf(g, spec, color) {
       if (n.startsWith('paint 1')) { m.color.copy(paint); if (m.metalness > 0.9) { m.metalness = 0.35; m.roughness = Math.max(m.roughness, 0.28); } dent.push(o); }
       else if (n.startsWith('paint 2')) { m.color.copy(paint).multiplyScalar(0.25); dent.push(o); }
       if (n === 'headlight') { m.emissive = new THREE.Color(0xfff4e0); head = head || m; o.material = head; }
-      if (n === 'brakelight') { m.emissive = new THREE.Color(0xff1a10); tail = tail || m; o.material = tail; }
+      if (n === 'brakelight') { m.emissive = new THREE.Color(0xff1a10); m.emissiveMap = null; tail = tail || m; o.material = tail; }
     });
     // matrículas: las del modelo se sustituyen por las españolas del juego, en la misma posición
     const plates = []; holder.traverse(o => { if (o.name === 'PlateFront' || o.name === 'PlateRear') plates.push(o); });
@@ -455,7 +456,7 @@ export class Vehicle {
     this.Iz = this.m * (spec.L * spec.L + spec.W * spec.W) / 12 * 1.15;
     this.mesh = buildCarMesh(spec, {}); this.mesh.userData.vehicle = this;
     this.light = new THREE.SpotLight(0xfff2dc, 0, 70, 0.55, 0.5, 1.6);
-    this.light.position.set(0, 0.8, spec.L / 2); this.light.target.position.set(0, -1.5, spec.L / 2 + 18);
+    this.light.position.set(0, 0.8, spec.L / 2); this.light.target.position.set(0, -1.5, spec.L / 2 + 18); this.light.target.name = 'lightTarget';
     this.mesh.add(this.light, this.light.target);
     this.lastSafe = null;
   }
@@ -701,7 +702,8 @@ export class Vehicle {
     }
     const night = G.uNight.value;
     m.userData.head.emissiveIntensity = 0.3 + night * 6;
-    m.userData.tail.emissiveIntensity = (this.brake > 0.1 ? 4 : 0.4) + night * 1.5;
+    // en los modelos glTF los pilotos son lentes pequeñas: necesitan más intensidad para leerse igual de noche
+    m.userData.tail.emissiveIntensity = ((this.brake > 0.1 ? 4 : 0.4) + night * 1.5) * (m.userData.gltf ? 2.6 : 1);
     this.light.intensity = this.inWater ? 0 : night * 90;
     m.userData.shadow.material.opacity = 0.35 + night * 0.4;
   }

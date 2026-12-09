@@ -205,7 +205,8 @@ export function groundMaterial(map, maskMap) {
       roughnessFactor = mix(roughnessFactor, 0.6, smoothstep(0.4, -0.1, vWPos.y)); // orilla mojada
       roughnessFactor = mix(roughnessFactor, mix(0.5, 0.08, gAsph*smoothstep(0.5,0.72,fbm3(vWPos.xz*0.12+3.))), gWetMix);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      totalEmissiveRadiance += vec3(1.0,0.66,0.34)*mk.g*mk.g*uNight*1.5;`)
+      // fase 3: con el tono neutro las manchas de las farolas perdían fuerza respecto a la fase 2 (ACES); se compensan
+      totalEmissiveRadiance += vec3(1.0,0.68,0.36)*mk.g*mk.g*uNight*2.6;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       // relieve de los materiales de detalle: perturbación en espacio de mundo sobre la normal del terreno
       if (gPW > 0.01) { vec3 nw = normalize((vec4(normal, 0.0) * viewMatrix).xyz + gPN * 0.85); normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); }`);
@@ -488,7 +489,7 @@ export function buildingMaterial() {
         fEmit = mix(fEmit, vec3(1.0,0.8,0.55)*0.5*uNight*step(0.5, float(kind!=3.&&kind!=7.)), lod);
         // de noche las farolas bañan las plantas bajas con luz cálida, en manchas cada ~25 m
         float pool = 0.35 + 0.65*pow(0.5 + 0.5*cos(u*0.2513 + seed*6.28), 2.0);
-        fEmit += diffuseColor.rgb * vec3(1.0,0.72,0.45) * 0.55 * uNight * (1.0 - smoothstep(1.5, 9.0, v)) * pool * (1.0 - fGlass*0.6);
+        fEmit += diffuseColor.rgb * vec3(1.0,0.72,0.45) * 0.95 * uNight * (1.0 - smoothstep(1.5, 10.0, v)) * pool * (1.0 - fGlass*0.6);
       }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = mix(mix(0.88, clamp(bPR, 0.45, 1.0), bPW), 0.06, fGlass); roughnessFactor = mix(roughnessFactor, 0.4, fMetal);
