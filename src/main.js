@@ -99,8 +99,28 @@ class Game {
     }
     this.q = QUALITY[qn]; this.qName = qn;
     // si la gráfica se reinicia (memoria agotada, controlador colgado), se baja un nivel la calidad para la próxima vez
+    // fase 3: con la pestaña oculta (o recién vuelta a primer plano) el navegador puede retirar el contexto de una pestaña
+    // en segundo plano sin que la gráfica falle: entonces no se baja la calidad. Cada pérdida queda registrada en
+    // localStorage («mmd-gllog», las 10 últimas) con el estado del juego para poder diagnosticarla.
+    let lastHidden = document.visibilityState === 'hidden' ? performance.now() : -1e9;
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') lastHidden = performance.now(); });
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
+      const bg = document.visibilityState === 'hidden' || performance.now() - lastHidden < 5000;
+      try {
+        const log = JSON.parse(localStorage.getItem('mmd-gllog') || '[]'), mi = this.renderer.info.memory, p = this.player?.pos;
+        log.push({ t: new Date().toISOString(), vis: document.visibilityState, bg, q: this.qName, state: this.state, up: Math.round(performance.now() / 1000),
+          heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, tex: mi.textures, geo: mi.geometries,
+          pos: p ? [Math.round(p.x), Math.round(p.z)] : null, chunks: this.world?.chunks?.size ?? null, pend: this.world?.pending ?? null });
+        localStorage.setItem('mmd-gllog', JSON.stringify(log.slice(-10)));
+      } catch { }
+      if (bg) {
+        this.state = 'paused';
+        const n = document.createElement('div'); n.className = 'glnote';
+        n.textContent = 'Con la pestaña en segundo plano, el navegador ha liberado la tarjeta gráfica. Recarga la página para seguir (la calidad no se ha cambiado).';
+        n.style.cssText = 'position:fixed;inset:auto 0 40% 0;margin:auto;max-width:520px;padding:16px 20px;background:#0d1b26ee;color:#fff;font:600 16px system-ui;border-radius:10px;text-align:center;z-index:99';
+        document.body.appendChild(n); return;
+      }
       const order = ['alta', 'media', 'equilibrada', 'baja'], k = Math.max(0, order.indexOf(this.qName));
       this.settings.quality = order[Math.min(3, k + 1)]; saveSettings(this.settings);
       this.state = 'paused';
