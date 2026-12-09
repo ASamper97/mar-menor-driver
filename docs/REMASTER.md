@@ -1080,3 +1080,154 @@ Todas son capturas reales del juego (Chrome sin interfaz con SwiftShader); ningu
 1. Repetir en la Iris Xe, con la pestaña delante, el portátil enchufado y la pantalla encendida, los recorridos de Cabo, Cartagena y La Manga de la fase 2 y del candidato, por separado.
 2. Revisar el piloto: si se aprueba, 3.7 (Cartagena) y 3.8 (resto del mapa).
 3. Iglesia de Santa María del Mar: sigue sin modelar. Una búsqueda adicional el 09/12 no encontró ninguna foto libre del exterior ni planos. Una ficha turística la describe como barroca del siglo XIV, lo que contradice a las demás fuentes, que hablan de una iglesia moderna en el Paseo del Puerto. No se inventa su arquitectura.
+
+# Fase 3: correcciones del piloto y extensión al territorio (09/12, noche)
+
+Rama `remaster/cabo-de-palos`, de `3172aed` (piloto aprobado provisionalmente) a la punta actual. Nada fusionado con `main` ni desplegado. Sin gastos. Las fases 4 a 8 no se han empezado.
+
+## Correcciones del piloto (`71db058`)
+
+| Defecto | Causa encontrada | Corrección |
+|---|---|---|
+| Pilotos traseros poco visibles de noche | **Fallo real:** `dedup()` de `tools/buildcar.mjs` fundía los materiales de faros y pilotos, idénticos salvo el nombre. Los pilotos de los seis coches del jugador y de los nueve de tráfico y aparcados se encendían en blanco, como faros, y en `fleet_cars.glb` no había ningún vértice de piloto (`_AEMIT = 2`) | Factor emisivo distinto para que no se fundan. Coches y flota reconstruidos: ahora la flota tiene 16–100 vértices de piloto por modelo, y de noche se ven rojos |
+| Furgoneta Caldero sin matrícula ni luces | El modelo tiene todas las luces en una sola malla y no trae placas | Las luces se parten por la posición de cada triángulo (72 de faros y 48 de pilotos); se añaden placas en los paragolpes a los modelos que no las traen |
+| Faros escamoteables del Flamenco siempre levantados | El modelo viene con los faros abiertos | De día se ocultan y una tapa de carrocería, colocada con un rayo sobre el capó, cubre cada hueco. De noche se ven levantados y encendidos |
+| Carrocería y lunas mates de noche | Las pinturas del glTF llevan textura y quedaban fuera del reflejo cúbico del coche | Pintura con barniz (clearcoat) y lunas pulidas que reciben ese reflejo |
+| Cambios bruscos de nivel de detalle | Un único umbral sin margen | Histéresis: el detalle cercano entra en el radio R y sale a 1,12 R; en el tráfico entra a 70 m y sale a 82 m. El detalle cercano aparece tramado en unos 0,4 s mientras el lejano sigue debajo. Coste: un atributo por instancia y una prueba de descarte, solo en las mallas cercanas |
+| Muelle uniforme | Losa de un solo tono | Losas reparadas, manchas de aceite y óxido, y franja de salitre junto al borde |
+| Peatones por la calzada | Al llegar a un cruce cambiaban de acera en diagonal por el centro (40 %) | Solo cruces cortos y perpendiculares (25 %). El comportamiento completo (semáforos y pasos de cebra para todos) queda para la fase 5 |
+
+Revisadas y sin cambios:
+- **Escala y posición de los modelos nuevos:** la flota se reconstruyó con las mismas longitudes que antes (2,68–4,60 m).
+- **Proximidad entre coches de tráfico:** no se reprodujo un fallo concreto en las capturas. Las mejoras de comportamiento (distancias de seguridad y adelantamientos) quedan para la fase 5.
+- **Peatones:** su modelo y su animación se renuevan en las fases 4 y 5.
+
+## Inventario territorial
+
+Está en `docs/TERRITORIAL_PLAN.md`:
+- municipios con los límites de OSM y el porcentaje de cada uno dentro del mapa;
+- localidades de la lista inicial que quedan fuera;
+- 44 fichas de localidades y 6 espacios naturales;
+- tabla de estados;
+- apéndice con los 449 lugares con nombre.
+
+## Sistema de identidad territorial (`5baaf7d`)
+
+- `src/territory.js` define seis familias (pueblo costero, casco histórico y modernista, barrio urbano, urbanización turística, pueblo del campo y pueblo minero). Cada edificio toma la de su zona.
+- La familia viaja en el atributo del tipo de edificio (tipo + 16 × familia), sin atributos nuevos en la GPU.
+- Diferencias por familia: paletas de muro y de carpintería, el tratamiento de la fachada en el sombreador y miradores en el kit 3D.
+- Escaparates nuevos en todo el mapa: de día ya no se ve la cuadrícula clara de las estanterías, que parecía una textura pixelada en todas las plantas bajas comerciales.
+- Elementos reales de OSM (`data/territory.json`):
+  - 19 chimeneas y 379 pozos de la Sierra Minera;
+  - el castillete minero cartografiado;
+  - marquesinas en las paradas de autobús;
+  - 208 puntos de reciclaje;
+  - 133 carteles S-500 de entrada a población.
+
+## Campo de Cartagena (`8eb055b`)
+
+- Huertos en hileras sobre las parcelas `landuse=orchard`.
+- Surcos multiplicados sobre la ortofoto, que conserva su color.
+- Invernaderos con plástico translúcido, montantes y cubierta multicapilla.
+
+## Estabilidad: pérdida de contexto WebGL (`09052f7`)
+
+La pérdida de contexto que se vio en el portátil coincidió con la pestaña en segundo plano. Chrome la congelaba o la descartaba y la recargaba al volver. **No se presupone la causa**, pero el juego bajaba la calidad guardada cada vez, aunque la gráfica no hubiera fallado. Ahora:
+- con la pestaña oculta, o vuelta hace menos de 5 s, no se baja la calidad y se avisa de que hay que recargar;
+- cada pérdida queda registrada en `localStorage` («mmd-gllog»), con visibilidad, perfil, memoria, texturas, posición y trozos pendientes, para diagnosticar la siguiente.
+
+Comprobado en SwiftShader, sin ninguna pérdida de contexto:
+- carga simultánea de modelos;
+- cambio de perfil (cuatro perfiles);
+- teletransportes (seis, sin crecimiento de memoria);
+- generación de trozos en Cabo de Palos, Cartagena, La Manga y Torre-Pacheco.
+
+Sin comprobar en la Iris Xe: KTX2 frente a JPG durante mucho rato, y la presión de memoria de la GPU con la pestaña oculta.
+
+## Mediciones (SwiftShader: función y memoria, no rendimiento)
+
+Llamadas de dibujo y triángulos en dos fotogramas alternos del mismo encuadre; heap tras recolectar basura.
+
+| Zona | Fase 2 `245e8d1` | Piloto `3172aed` | Actual |
+|---|---|---|---|
+| Cabo de Palos | 151–163 llamadas, 0,81–0,98 M tri., 289 MB | 182–213, 0,87–1,15 M, 306 MB | 183–215, 0,87–1,15 M, 307 MB |
+| Cartagena | 308–330, 1,53–1,95 M, 400 MB | 395–413, 1,73–2,08 M, 417 MB | 400–419, 1,74–2,08 M, 418 MB |
+| La Manga | 226–245, 0,95–1,01 M, 277 MB | — | 251–283, 1,03–1,07 M, 295 MB |
+| Torre-Pacheco | 243–259, 1,25–1,32 M, 332 MB | 304–350, 1,39–1,46 M, 347 MB | 307–355, 1,40–1,46 M, 348 MB |
+
+- **Extensión territorial frente al piloto:** +3 a +6 llamadas y +1 MB. Los elementos de OSM suponen unas 10 llamadas en Cartagena.
+- **Coste acumulado frente a la fase 2:** en Cartagena, +90 llamadas (de 308–330 a 400–419). Procede sobre todo de la flota glTF por modelo, del detalle cercano y de la vegetación. Es el principal riesgo para los 30 fps de la Iris Xe.
+- **Optimización candidata, medible cuando haya acceso al portátil:** fundir las parejas pintura y resto de la flota en una sola malla por modelo, con el color por instancia.
+
+**Iris Xe: no hay medidas válidas en esta tanda.** No se presentan estimaciones como medidas. Las regresiones del candidato están en el apartado siguiente.
+
+## Capturas (reales, SwiftShader, misma cámara y hora en ambas versiones)
+
+Fase 2 (`245e8d1`) a la izquierda y fase 3 actual a la derecha, con la cámara de conducción habitual:
+
+![Cartagena, casco](img/f3c_cartagena_casco.jpg)
+![Cartagena, barrio](img/f3c_cartagena_barrio.jpg)
+![Cartagena al atardecer](img/f3c_cartagena_tarde.jpg)
+![Cartagena de noche](img/f3c_cartagena_noche.jpg)
+![La Manga](img/f3c_lamanga.jpg)
+![La Manga al atardecer](img/f3c_lamanga_tarde.jpg)
+![La Manga de noche](img/f3c_lamanga_noche.jpg)
+![La Unión](img/f3c_launion.jpg)
+![Torre-Pacheco](img/f3c_torrepacheco.jpg)
+![Pozo Estrecho](img/f3c_pozoestrecho.jpg)
+![Los Alcázares](img/f3c_alcazares.jpg)
+![Los Nietos](img/f3c_nietos.jpg)
+![San Javier](img/f3c_sanjavier.jpg)
+
+Elementos nuevos y paisajes (solo la versión actual):
+
+![Flamenco de día y de noche](img/f3c_flamenco.jpg) ![Caldero con matrícula y pilotos rojos en los aparcados](img/f3c_caldero_pilotos.jpg)
+![Chimenea minera](img/f3c_chimenea.jpg) ![Castillete](img/f3c_castillete.jpg) ![Entrada a La Unión](img/f3c_entrada.jpg)
+![Huerto en hileras](img/f3c_huerto.jpg) ![Invernaderos](img/f3c_invernaderos.jpg) ![Calblanque](img/f3c_calblanque.jpg)
+![Los dos mares desde La Manga](img/f3c_dosmares.jpg) ![Salinas de San Pedro](img/f3c_salinas.jpg) ![Sierra Minera](img/f3c_sierraminera.jpg)
+
+Ninguna imagen es generada.
+
+## Valoración crítica
+
+- **Diferenciación entre localidades:**
+  - Ya es perceptible: Cartagena (sillería, miradores, ladrillo), La Unión (tierras, zócalos), Torre-Pacheco (ladrillo visto) y las pedanías (zócalos de color) dejan de ser la misma fachada encalada.
+  - La Manga se reconoce por sus torres y los dos mares.
+  - Sigue siendo una diferenciación de familia, no de lugar. Ninguna plaza ni ningún monumento nuevo es reconocible como tal, salvo los que ya estaban modelados.
+- **Lo más visible desde la cámara de conducción:**
+  - los escaparates: antes, cuadrícula clara en todas las plantas bajas comerciales;
+  - el ladrillo de los barrios;
+  - los miradores del casco;
+  - los pilotos rojos de noche.
+- **Paisaje rural:**
+  - los huertos en hileras y los invernaderos dan carácter;
+  - las parcelas de secano sin cultivo cartografiado siguen pareciendo un páramo beige;
+  - las piedras del monte se ven claras y angulosas.
+- **No es calidad GTA V:**
+  - volúmenes de edificio simples, sin rótulos reales;
+  - peatones de la fase 1;
+  - sin densidad de detalle de mundo abierto comercial.
+- **Rendimiento:** la extensión apenas cuesta (unas 10 llamadas). El riesgo es el acumulado de la fase 3 en Cartagena, sin medir en la Iris Xe.
+
+## Recomendación sobre el cierre de la fase 3
+
+**No se recomienda cerrarla todavía.** Desarrollo:
+- ya hay inventario completo, familias aplicadas a todo el territorio y correcciones del piloto;
+- faltan los lugares emblemáticos de cada municipio (Balneario de La Encarnación, Mercado Público de La Unión, puente del Estacio, plazas mayores de las pedanías), que necesitan referencias y modelos propios;
+- faltan las terreras de la Sierra Minera.
+
+Validación:
+- falta la artística por parte del usuario de las familias y de cada localidad;
+- falta la técnica en la Iris Xe (30 fps de media en «equilibrada»), que es la que decide si el coste acumulado en Cartagena es aceptable.
+
+Propuesta: una tanda con el portátil disponible para las medidas y, si Cartagena no llega, fundir las mallas de la flota; después, los emblemas municipales con referencias.
+
+## Regresiones (SwiftShader)
+
+- 8/8 misiones.
+- Choques que se detienen en Cabo de Palos, Cartagena y La Manga.
+- GPS.
+- Modo foto.
+- Seis teletransportes con el heap estable (327–413 MB).
+- 0 pérdidas de contexto y 0 errores.
+- Los cuatro perfiles arrancan sin errores.

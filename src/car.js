@@ -741,7 +741,7 @@ export class Vehicle {
     const pu = m.userData.popup;
     if (pu) { const cl = night <= 0.25; if (cl !== pu.closed) { pu.closed = cl; for (const o of pu.nodes) o.visible = !cl; for (const l of pu.lids) l.visible = cl; } }
     // en los modelos glTF los pilotos son lentes pequeñas: necesitan más intensidad para leerse igual de noche
-    m.userData.tail.emissiveIntensity = ((this.brake > 0.1 ? 4 : 0.4) + night * 1.5) * (m.userData.gltf ? 2.6 : 1);
+    m.userData.tail.emissiveIntensity = ((this.brake > 0.1 ? 4 : 0.4) + night * 1.5) * (m.userData.gltf ? 4.5 : 1);
     this.light.intensity = this.inWater ? 0 : night * 90;
     m.userData.shadow.material.opacity = 0.35 + night * 0.4;
   }

@@ -270,3 +270,28 @@ Inventario de recursos: `docs/ASSETS.md`. Referencias: `docs/REFERENCIAS_CABO_DE
 | Iglesia | No se modela | — | Sigue sin foto libre del exterior |
 
 El objetivo de esta tanda era que Cabo de Palos dejara de parecer una maqueta geográfica. No se afirma una calidad equivalente a GTA.
+
+## 11. Identidad territorial (fase 3, del 3.7 al 3.11)
+
+Fuera de Cabo de Palos, el criterio no es rehacer cada pueblo a mano. Hay un **nivel mínimo común** para todo el mapa y un **nivel superior** para los lugares emblemáticos. Dentro del nivel común, una **familia de arquitectura** distingue cada tipo de localidad. El sistema está en `src/territory.js`, con las zonas del inventario de `docs/TERRITORIAL_PLAN.md`.
+
+| Familia | Referencia real | Decisiones |
+|---|---|---|
+| Pueblo costero | Cabo de Palos, Los Nietos, Los Urrutias, Lo Pagán | Cal y crema, carpintería azul y verde, persianas de lamas y rejas. Es la del piloto |
+| Casco histórico y modernista | Casco de Cartagena (Calle Mayor, Puertas de Murcia) | Almagra, ocres, rosas y gris azulado. Planta baja de sillería almohadillada, imposta clara en cada forjado, pilastras entre huecos y esquinas de piedra. Miradores acristalados, forja negra, carpintería verde o marrón |
+| Barrio urbano | Ensanche de Cartagena, San Javier, Torre-Pacheco, San Pedro | Bloques de los sesenta a los ochenta: ladrillo visto en casi la mitad, con cantos de forjado. Persianas de aluminio, aire acondicionado |
+| Urbanización turística | La Manga, Playa Honda, Mar de Cristal, Los Narejos, Santiago de la Ribera | Blancos y salmón, canto de terraza blanco, franja de color por promoción, barandillas claras, toldos de colores. Torres con terrazas corridas |
+| Pueblo del campo | Pedanías del Campo de Cartagena | Cal blanca con zócalo pintado (ocre, azul, gris o verde) y recercados de color; pocas plantas |
+| Pueblo minero | La Unión, Portmán, El Llano del Beal, El Estrecho | Tierras, almagra y mostaza; zócalo oscuro, esquinas de sillar y algún mirador |
+
+**Paisaje:**
+- **Agrícola:** huertos en hileras sobre las parcelas de OSM, surcos sobre la ortofoto sin cambiar su color e invernaderos de plástico multicapilla.
+- **Minero:** chimeneas, pozos y el castillete cartografiado, en su posición real.
+- **Urbano:** marquesinas, contenedores de reciclaje y la señal S-500 de entrada a población, también en posición real.
+
+**Lo que no se hace:**
+- inventar monumentos o fachadas singulares sin referencias;
+- saturar las calles de objetos: solo se añade lo que está cartografiado;
+- usar las mismas paletas y piezas en todo el territorio.
+
+**Riesgo pendiente:** las zonas son círculos alrededor de cada núcleo. En los bordes entre familias, un edificio puede tomar la de su vecino. Se corrige con zonas más pequeñas o, más adelante, con polígonos de barrio.

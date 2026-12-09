@@ -95,3 +95,7 @@ Licencia **Creative Commons Attribution 4.0 International** (https://creativecom
 | Pino piñonero | Umbrella Pine — https://sketchfab.com/3d-models/umbrella-pine-0de584cdb07a408c8e411d892cb2c9a7 | rhcreations (https://sketchfab.com/rhcreations) |
 
 Cambios (`tools/buildveg.mjs`): color de las hojas horneado en los vértices y follaje simplificado; las palmeras, que en el original son ejemplares jóvenes, llevan un estípite adulto generado con la textura de tronco del propio modelo; texturas a WebP y compresión Meshopt.
+
+## Elementos del territorio (`data/territory.json`)
+
+Posiciones de chimeneas, pozos mineros, castillete, paradas de autobús y puntos de reciclaje, y trazado de las carreteras para los carteles de entrada a población: © OpenStreetMap contributors, con licencia Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/). Extraídos con `tools/territory.py` del extracto regional de Geofabrik. Los límites municipales usados en `docs/TERRITORIAL_PLAN.md` tienen la misma procedencia.

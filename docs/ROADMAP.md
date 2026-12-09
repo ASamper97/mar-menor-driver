@@ -8,7 +8,7 @@ Planificación general, estado de cada fase y registro de progreso. Este documen
 |---|---|---|
 | 1 | Auditoría técnica y primeras mejoras | Completada: fusionada en `main` y publicada con autorización (commit `070c0b9`) |
 | 2 | Remasterización gráfica (zona piloto: Cabo de Palos) | Cerrada en desarrollo (`245e8d1`, referencia estable); validación en Iris Xe parcial (ver bloque 2.8) |
-| 3 | Transformación visual (dirección artística aprobada, estrategia híbrida) | **En curso** en `remaster/cabo-de-palos`: bloques 3.1–3.6 sobre la zona piloto de Cabo de Palos. 3.7 y 3.8 esperan a la aprobación del piloto |
+| 3 | Fidelidad geográfica y transformación artística | **En curso** en `remaster/cabo-de-palos`. Dirección artística y estrategia híbrida aprobadas provisionalmente el 09/12; extensión al territorio autorizada (bloques 3.7–3.12) |
 | 4 | Mundo abierto y libertad de movimiento | Pendiente (no empezar sin autorización) |
 | 5 | Mundo vivo: tráfico, peatones y eventos dinámicos | Pendiente (no empezar sin autorización) |
 | 6 | Misiones, economía y progresión | Pendiente (no empezar sin autorización) |
@@ -62,20 +62,30 @@ A esto se suma la iglesia, bloqueada. Propuesta: una tanda de datos del mapa en 
 
 - **2026-12-09 (tarde)** — Finalización del piloto de Cabo de Palos, de `fdea6f2` a `f853ab6`: coches del jugador, tráfico y aparcados en glTF CC BY; materiales de fachada, playa y transiciones; noche; KTX2 (64 → 16 MB); palmeras, pino, chumbera y palmito; barcos detallados y agua; puertas y carpintería. Las mediciones en la Iris Xe no pudieron completarse: la pestaña pasaba a segundo plano. Nada fusionado ni desplegado; 3.7, 3.8 y fases 4 a 8 sin empezar. Detalle en REMASTER.md, «Fase 3: finalización del piloto».
 
+- **2026-12-09 (noche)** — Correcciones del piloto (`71db058`). Inventario territorial en `docs/TERRITORIAL_PLAN.md`. Familias territoriales, escaparates y elementos reales de OSM (`5baaf7d`). Campo de Cartagena (`8eb055b`). Bloques de la fase 3 reorganizados en 3.1–3.12. Nada fusionado ni desplegado.
+
 ## Fase 3: bloques
 
-Referencia estable de la fase 2: commit `245e8d1` (se mide por su hash en `rawcdn.githack.com`; las pruebas de cada fase van por separado). Estados: pendiente, en curso, completado, parcialmente completado, bloqueado.
+Reorganización del 09/12 por la tarde, a petición del usuario. El historial y las evidencias anteriores se conservan: los bloques 3.1 a 3.6 son los mismos y el antiguo «3.7 Cartagena · 3.8 resto del mapa» se reparte entre 3.7 y 3.11. El antiguo «3.9 Validación» pasa a ser el 3.12.
 
-| Bloque | Estado | Evidencias / notas |
+Referencia estable de la fase 2: `245e8d1`. Piloto aprobado provisionalmente: `3172aed`.
+
+Estados posibles: pendiente, en curso, completado, parcialmente completado y bloqueado. El estado de cada localidad está en [TERRITORIAL_PLAN.md](TERRITORIAL_PLAN.md).
+
+| Bloque | Estado | Evidencias y notas |
 |---|---|---|
-| 3.1 Referencias | Completado para Cabo de Palos | `docs/REFERENCIAS_CABO_DE_PALOS.md`: 49 fotos de Commons con licencia y autor verificados uno a uno; solo referencia. Cartagena y La Manga, con 3.7 y 3.8. |
-| 3.2 Iluminación | Completado (día); noche revisada | `b185711`: HDRI CC0 alineado con el sol, ambiente desde el entorno (sin el ×2,4), tono neutro, gradación contenida. Ciclo de día, noche y tiempo intacto. Comparativas en REMASTER.md. |
-| 3.3 Materiales PBR | Completado en suelo, aceras, fachadas, cubiertas y pantalanes; KTX2 (16 MB) en `e6f80cd` y correcciones en `0f208fd` | `f8dddcd`, `3ae29c7`, `20afac8`: 12 materiales CC0 en dos `Texture2DArray`, mismas llamadas de dibujo; antialias de persianas, escaparates y celosías; pantalanes con tablazón (corregido un fallo que los pintaba lisos). Memoria: 64 MB de GPU calculados, +3,6 MB de heap medidos. Sin compresión KTX2 todavía. |
-| 3.4 Vehículos glTF | Completado (pendiente de revisión) | `dc0fb51`, `c8c4cdd`: seis coches del jugador y nueve de tráfico y aparcados, de un mismo autor (CC BY 4.0), con LOD procedural de lejos. Física, daños y mandos sin cambios. Pendientes menores: matrícula de la furgoneta y faros escamoteables del Flamenco. |
-| 3.5 Vegetación y mobiliario | Completado en Cabo de Palos (pendiente de revisión) | `64b73f7`, `d248b16`: terrazas y bancos CC0; palmeras canaria, datilera y washingtonia, pino piñonero, chumbera y palmito CC BY 4.0 como detalle cercano. Barcos, cabos, defensas y boyas generados por código (`ab1440e`). |
-| 3.6 Cabo de Palos piloto | Listo para revisión; **no aprobado** | Materiales, noche, KTX2, vegetación, barcos, agua y arquitectura cercana (`0f208fd`…`f853ab6`). Iglesia sin modelar: sigue sin foto libre del exterior. |
-| 3.7 Cartagena · 3.8 resto del mapa | Pendiente (requiere aprobación del piloto) | Los materiales y la luz ya se aplican en todo el mapa; la fidelidad local no. |
-| 3.9 Validación | Parcialmente completado | SwiftShader: regresiones, perfiles, memoria y capturas de fase 2 frente al candidato. **Iris Xe sin medidas válidas**: la pestaña pasaba a segundo plano (ver REMASTER.md). |
+| 3.1 Biblioteca de recursos y referencias | Completado para Cabo de Palos; inventario territorial hecho | `docs/REFERENCIAS_CABO_DE_PALOS.md` contiene 49 fotos de Commons. `docs/TERRITORIAL_PLAN.md` incluye los municipios con los límites de OSM, 44 fichas, espacios naturales y los 449 lugares con nombre. `docs/ASSETS.md` y `ATTRIBUTION.md` están al día. |
+| 3.2 Iluminación y atmósfera | Completado; noche revisada | `b185711` (HDRI, ambiente y tono) y `7d72041` (noche). Pilotos de los coches glTF corregidos en `71db058`. |
+| 3.3 Materiales PBR | Completado | `f8dddcd`, `3ae29c7`, `20afac8` (PBR); `e6f80cd` (KTX2, 16 MB); `0f208fd` (correcciones); `71db058` (muelle); `5baaf7d` (escaparates). |
+| 3.4 Vehículos profesionales | Completado (pendiente de revisión) | `dc0fb51` y `c8c4cdd`. `71db058` corrige pilotos blancos, faros escamoteables, la matrícula de la furgoneta, la pintura y las lunas de noche, y añade histéresis de LOD. |
+| 3.5 Vegetación y mobiliario urbano | Completado (pendiente de revisión) | `64b73f7` y `d248b16`. Transición tramada del detalle cercano en `71db058`. Marquesinas, contenedores y carteles reales en `5baaf7d`; huertos en hileras en `8eb055b`. |
+| 3.6 Cabo de Palos y validación del piloto | Aprobado provisionalmente (dirección artística); correcciones hechas | `3172aed` y `71db058`. La iglesia sigue pendiente de referencias. |
+| 3.7 Cartagena | Parcialmente completado | Familias «casco histórico» (sillería, imposta, pilastras, esquinas de piedra, miradores) y «barrio urbano» (ladrillo visto) en `5baaf7d`. Escaparates nuevos. Los monumentos ya existían. Pendiente: fachadas singulares modernistas (necesitan fotos libres), pavimento de la Calle Mayor peatonal y recorrido representativo propio. |
+| 3.8 La Manga del Mar Menor | Parcialmente completado | Familia turística (paleta, cantos de terraza, franjas de color, barandillas claras, toldos) y torres con terrazas corridas. Los dos mares ya se distinguen por oleaje y color. Pendiente: puente del Estacio y Plaza Bohemia y Zoco con detalle propio. |
+| 3.9 Municipios de la ribera del Mar Menor | Parcialmente completado | Familias costera y turística por zonas: Los Alcázares, Los Narejos, Santiago de la Ribera, Lo Pagán, San Pedro, Los Nietos, Los Urrutias, Mar de Cristal, Islas Menores, Playa Honda… Carteles de entrada. Pendiente: Balneario de La Encarnación (no está en los datos de OSM del mapa) y baños de lodo. |
+| 3.10 Campo de Cartagena y pedanías | Parcialmente completado | Familia «pueblo del campo» con zócalo pintado y recercados de color. Huertos en hileras, surcos sobre la ortofoto e invernaderos nuevos en `8eb055b`. Carteles de entrada. Pendiente: plazas e iglesias de las pedanías y molinos con referencias. |
+| 3.11 Espacios naturales y Sierra Minera | Parcialmente completado | Familia minera (La Unión, Portmán, El Llano, El Beal, El Estrecho, Alumbres, Roche); 19 chimeneas, 379 pozos y un castillete reales de OSM en `5baaf7d`. Calblanque, las salinas y los humedales conservan el relieve, el suelo y la vegetación existentes. Pendiente: terreras de colores y castilletes sin cartografiar. |
+| 3.12 Validación integral | En curso | SwiftShader: regresiones (8/8 misiones, choques, GPS, foto, teletransportes, 0 pérdidas de contexto), cuatro perfiles, llamadas, triángulos y memoria en cuatro zonas, y capturas comparativas en día, ocaso y noche. **Iris Xe: sin medidas válidas** (pestaña en segundo plano). |
 
 ## Fase 3: propuesta original (aprobada el 08/12)
 
