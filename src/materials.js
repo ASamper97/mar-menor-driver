@@ -38,8 +38,9 @@ export function groundMaterial(map, maskMap) {
       float swM = smoothstep(0.3,0.42,mk.b)*(1.0-smoothstep(0.6,0.72,mk.b));
       gAsph = mk.r;
       if (mk.r > 0.004 && mk.r < 0.996) { // solo en la franja del borde
-        float aEdgeN = vnoise(vWPos.xz*1.7)*0.65 + hsh(floor(vWPos.xz*5.0))*0.35;
-        gAsph = mix(smoothstep(0.32, 0.68, mk.r + (aEdgeN - 0.5)*0.55), mk.r, swM);
+        // ruido suave en dos escalas (el hash por celdas de 20 cm dibujaba un damero en el borde de la calzada)
+        float aEdgeN = vnoise(vWPos.xz*1.7)*0.65 + vnoise(vWPos.xz*6.3 + 11.0)*0.35;
+        gAsph = mix(smoothstep(0.14, 0.46, mk.r + (aEdgeN - 0.5)*0.45), mk.r, swM); // la calzada llega hasta el bordillo
       }
       float shoulder = smoothstep(0.02, 0.35, mk.r) * (1.0 - gAsph) * (1.0 - swM);
       // ---- fase 3: materiales fotográficos a escala real a menos de ~100 m. La ortofoto queda como color de gran
@@ -125,12 +126,14 @@ export function groundMaterial(map, maskMap) {
       float natW = (1.0 - gAsph) * (1.0 - swM) * pFade * step(-0.3, vWPos.y);
       if (natW > 0.01) {
         float isSand = step(0.8, mk.b);
-        vec2 un = vWPos.xz / mix(2.0, 3.5, isSand) + 7.3;
+        // escala física: «Gravel Road» mide 2 m; «Coast Sand 05» mide 25 m (antes se repetía cada 3,5 m y sus cantos
+        // parecían adoquines). La arena va a 12 m y con poco contraste; la tierra conserva su grano.
+        vec2 un = vWPos.xz / mix(2.0, 12.0, isSand) + 7.3;
         vec4 a = pbrLoA(un, isSand), n = pbrLoN(un, isSand);
         float l = pbrLum(a.rgb) / mix(0.1124, 0.039, isSand);
         vec3 det = mix(vec3(l), a.rgb / mix(0.1124, 0.039, isSand), 0.25);
-        diffuseColor.rgb *= mix(vec3(1.0), clamp(det, 0.35, 2.2), natW*0.8);
-        vec2 d = n.rg*2.0 - 1.0; gPN += vec3(d.x, 0.0, d.y) * natW * 0.9; gPW = max(gPW, natW); gPR = mix(gPR, n.b, natW*0.6); gPRW = max(gPRW, natW*0.6);
+        diffuseColor.rgb *= mix(vec3(1.0), clamp(det, 0.35, 2.2), natW * mix(0.8, 0.3, isSand));
+        vec2 d = n.rg*2.0 - 1.0; gPN += vec3(d.x, 0.0, d.y) * natW * mix(0.9, 0.35, isSand); gPW = max(gPW, natW); gPR = mix(gPR, n.b, natW*0.6); gPRW = max(gPRW, natW*0.6);
       }
       // tipo de orilla (muelle / roca) y pendiente del terreno
       vec4 cst = texture2D(uCoast, (vWPos.xz - uCoastO)/uCoastS);
@@ -139,7 +142,10 @@ export function groundMaterial(map, maskMap) {
       float slope = 1.0 - abs(fN.y);
       float wy = vWPos.y;
       // roca: costa rocosa de Cabo de Palos y Calblanque y laderas empinadas (no en calles)
-      float rockM = max(cst.a*smoothstep(26.0, 6.0, csd), smoothstep(0.09, 0.22, slope)) * (1.0 - gAsph);
+      // en las playas (máscara de arena) la marca de roca/canto de la costa significa canto rodado, no roca
+      float rockM = max(cst.a*smoothstep(26.0, 6.0, csd)*(1.0 - step(0.8, mk.b)), smoothstep(0.09, 0.22, slope)) * (1.0 - gAsph);
+      // borde irregular entre roca, tierra y arena (antes era una transición lisa y uniforme)
+      rockM = clamp(rockM + (vnoise(vWPos.xz*0.6) - 0.5) * 0.7 * rockM * (1.0 - rockM) * 4.0, 0.0, 1.0);
       if (rockM > 0.01) {
         float rn = fbm3(vWPos.xz*0.35 + vWPos.y*0.2), rc = vnoise(vWPos.xz*2.3 + vWPos.y*1.7);
         // roca del cabo (referencias fotográficas, ver docs/REFERENCIAS_CABO_DE_PALOS.md): gris oscuro volcánico a ocre rojizo,
@@ -156,14 +162,22 @@ export function groundMaterial(map, maskMap) {
         rockCol = mix(rockCol, vec3(0.16,0.2,0.14), smoothstep(0.4, -0.2, wy)*0.7); // algas bajo el agua
         diffuseColor.rgb = mix(diffuseColor.rgb, rockCol, rockM);
       }
-      // calas de canto rodado y roca (Cala Túnez, Cala Roja…): cantos grises y ocres en vez de arena lisa
-      float peb = cst.a * step(0.8, mk.b) * step(-0.4, wy) * (1.0 - gAsph);
+      // calas de canto rodado (Cala Túnez, Cala Roja…): solo en la franja de la orilla (los últimos ~9 m), sobre arena gruesa.
+      // Cantos de tamaño y posición irregulares en dos escalas, sin rejilla visible (antes parecía un empedrado gris).
+      float peb = cst.a * step(0.8, mk.b) * step(-0.4, wy) * (1.0 - gAsph) * smoothstep(10.0, 3.0, csd + (vnoise(vWPos.xz*0.15)-0.5)*6.0);
       if (peb > 0.01) {
-        vec2 pq = vWPos.xz * 4.0; vec2 pc = floor(pq); vec2 pf = fract(pq) - 0.5;
-        float pr = hsh(pc), stone = smoothstep(0.48, 0.3, length(pf + (vec2(hsh(pc + 3.1), hsh(pc + 7.7)) - 0.5) * 0.3));
-        vec3 pcol = mix(vec3(0.45,0.42,0.38), vec3(0.68,0.6,0.5), pr) * (0.75 + 0.35*stone);
-        pcol = mix(pcol, vec3(0.32,0.3,0.27), (1.0 - stone)*0.5);
-        diffuseColor.rgb = mix(diffuseColor.rgb, pcol, peb * 0.9);
+        vec3 pcol = vec3(0.5,0.46,0.4) * (0.85 + 0.3*vnoise(vWPos.xz*1.7));        // arena gruesa
+        float pfw = length(fwidth(vWPos.xz));
+        for (int k = 0; k < 2; k++) {
+          float sc = k == 0 ? 2.3 : 5.1; vec2 pq = vWPos.xz * sc + float(k) * 17.0; vec2 pc = floor(pq);
+          vec2 o = vec2(hsh(pc + 3.1), hsh(pc + 7.7)); float pr = hsh(pc + 1.3), has = step(0.45, hsh(pc + 9.9));
+          vec2 dv = (fract(pq) - o) * vec2(1.0, 1.0 + 0.6*hsh(pc + 5.5));                 // cantos alargados
+          float rad = mix(0.18, 0.38, hsh(pc + 2.2)), dd = length(dv);
+          float stone = has * (1.0 - smoothstep(rad - 0.06 - pfw*sc, rad + pfw*sc, dd));
+          vec3 sc3 = mix(vec3(0.42,0.39,0.35), vec3(0.66,0.58,0.48), pr) * (0.9 + 0.2*(1.0 - dd/rad));
+          pcol = mix(pcol * (1.0 - 0.25*has*smoothstep(rad + 0.08, rad, dd)), sc3, stone);  // sombra de contacto
+        }
+        diffuseColor.rgb = mix(diffuseColor.rgb, pcol, peb * 0.85 * (1.0 - smoothstep(0.5, 2.0, pfw*5.0)));
       }
       // muelle: losa de hormigón con juntas hasta el borde del agua
       float quayM = cst.b*smoothstep(14.0, 6.0, csd)*step(0.3, wy)*(1.0 - gAsph*0.6);
@@ -273,23 +287,34 @@ export function buildingMaterial() {
         if (hf > 0.02) {
           float age = kr(0.,0.,sdI,9.);
           diffuseColor.rgb *= 1.0 + (0.035 + 0.05*step(0.5, kr(0.,0.,sdI,15.))) * (vnoise(vec2(u, v)*7.0+seed*3.0)-0.5) * hf;
-          if (age > 0.62 && kind != 3. && kind != 7.) {
-            float pe = fbm3(vec2(u*0.9, v*1.3) + seed*20.0);
-            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.83,0.8,0.76), smoothstep(0.62, 0.66, pe)*hf);
+          // fachadas deterioradas (~12 %): desconchones pequeños y de borde suave en la zona baja y bajo la cornisa,
+          // no manchas por todo el muro (antes parecían camuflaje)
+          if (age > 0.88 && kind != 3. && kind != 7.) {
+            float pe = fbm3(vec2(u*2.2, v*2.6) + seed*20.0);
+            float zone = max(1.0 - smoothstep(0.8, 2.2, v), smoothstep(H - 2.0, H - 0.6, v));
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.88,0.85,0.8), smoothstep(0.6, 0.7, pe)*zone*hf);
           }
         }
         // fase 3: revoco fotográfico a escala real (Poly Haven «White Stucco 02» y, en los edificios viejos, «Worn Plaster Wall»):
         // se conserva el color de la pintura y se añaden grano, manchas y relieve
         if (bF > 0.01 && kind != 7.) {
-          float oldW = step(0.8, kr(0.,0.,sdI,9.)); // ~20 % de fachadas envejecidas
+          // tres estados (antes, uno de cada cinco muros entero con «Worn Plaster» se veía manchado):
+          //  nueva (60 %): revoco liso; antigua (28 %): mismo revoco, pintura algo amarillenta y apagada por el sol;
+          //  deteriorada (12 %): el revoco desgastado solo en el zócalo húmedo (hasta 1-1,8 m, borde irregular)
+          float age = kr(0.,0.,sdI,9.), isOld = step(0.6, age), isBad = step(0.88, age);
           vec2 uw = vec2(u, v) / 1.8 + seed*17.0;
-          vec4 a = oldW > 0.5 ? pbrLoA(uw, 6.0) : pbrHiA(uw, 3.0);
-          vec4 n = oldW > 0.5 ? pbrLoN(uw, 6.0) : pbrHiN(uw, 3.0);
-          float l = pbrLum(a.rgb) / (oldW > 0.5 ? 0.1546 : 0.3758);
-          // contraste contenido: la foto aporta grano y manchas suaves, no debe convertir la fachada en mármol
-          diffuseColor.rgb *= mix(1.0, clamp(mix(l, 1.0, oldW > 0.5 ? 0.8 : 0.6), 0.85, 1.15), bF);
+          vec4 a = pbrHiA(uw, 3.0), n = pbrHiN(uw, 3.0);
+          float l = pbrLum(a.rgb) / 0.3758;
+          diffuseColor.rgb *= mix(1.0, clamp(mix(l, 1.0, 0.6), 0.85, 1.15), bF);
+          diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.33)) * vec3(1.02, 0.99, 0.9) * 0.97, isOld * 0.22 * bF);
+          float damp = isBad * (1.0 - smoothstep(1.0, 1.8, v + (vnoise(vec2(u*1.3, 3.0) + seed*9.0) - 0.5)*0.9));
+          if (damp > 0.01) {
+            vec4 aw = pbrLoA(uw, 6.0), nw = pbrLoN(uw, 6.0);
+            diffuseColor.rgb *= mix(1.0, clamp(mix(pbrLum(aw.rgb) / 0.1546, 1.0, 0.45), 0.7, 1.2) * 0.94, damp * bF);
+            n = mix(n, nw, damp);
+          }
           vec3 bT = normalize(vec3(-vWN.z, 0.0, vWN.x)); vec2 d = n.rg*2.0-1.0;
-          bPN = bT*d.x + vec3(0.0, d.y, 0.0); bPW = bF * (oldW > 0.5 ? 0.6 : 0.85); bPR = n.b;
+          bPN = bT*d.x + vec3(0.0, d.y, 0.0); bPW = bF * 0.85; bPR = n.b;
         }
         diffuseColor.rgb *= 1.0 + 0.04*smoothstep(4.0, 12.0, v);
         // línea de forjado
