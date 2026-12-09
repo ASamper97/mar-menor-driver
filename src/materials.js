@@ -549,7 +549,14 @@ export function waterMaterial(sdTex, terrain) {
         float amp = 0.3 + 1.1*wn*wn;
         vec2 g = (wv(pw, normalize(vec2(0.8,0.6)), 0.21, 1.3, t)*0.3*fa + wv(pw, normalize(vec2(-0.3,1.0)), 0.37, 1.9, t)*0.2*fb)*amp
                + wv(pw, normalize(vec2(0.9,-0.4)), 0.73, 2.6, t)*0.12*fc + wv(p, normalize(vec2(-0.7,-0.7)), 1.6, 3.9, t)*0.05*fd;
-        vec2 nn = vec2(vnoise(p*0.6+t*0.35)-0.5, vnoise(p*0.6+31.-t*0.3)-0.5)*0.35*fc + vec2(vnoise(p*2.7-t*0.8)-0.5, vnoise(p*2.7+11.+t*0.7)-0.5)*0.18*fd;
+        // rizado fino (fase 3): siete ondas cortas en direcciones repartidas (ángulo áureo) con la fase deformada por
+        // ruido y amplitud que cambia por rachas; sustituye al ruido de valor como pendiente, que dibujaba cuadrículas
+        float wq = vnoise(p*0.07 + 5.3)*6.0 + vnoise(p*0.23 - t*0.03)*2.0, gust = 0.45 + 1.1*vnoise(p*0.025 + vec2(t*0.04, -t*0.03));
+        vec2 nn = vec2(0.0);
+        for (int i = 0; i < 7; i++) { float fi = float(i), a = fi*2.39996 + 0.4; vec2 d = vec2(cos(a), sin(a)); float f = 0.9*pow(1.42, fi);
+          float ph = dot(p, d)*f + t*sqrt(9.8*f)*0.85 + wq*(1.0 + 0.37*fi);
+          nn += d*cos(ph)*0.055*(i < 4 ? fc : fd); }
+        nn *= gust;
         g = (g*calm + nn*(0.6+uRain*0.8));
         // a lo lejos, rugosidad media en lugar de detalle
         if (fb < 0.99) g += (vec2(vnoise(p*0.02+t*0.02)-0.5, vnoise(p*0.02+5.)-0.5)*0.07 + vec2(vnoise(p*0.07-t*0.05)-0.5, vnoise(p*0.07+9.)-0.5)*0.05)*(1.0-fb);
@@ -598,11 +605,19 @@ export function waterMaterial(sdTex, terrain) {
         // espuma en la orilla
         float fo = 0.0;
         if (sd > -7.0) {
-          fo = smoothstep(-5.0, -0.5, sd) * (0.5 + 0.5*sin(t*1.6 - sd*1.3 + vnoise(p*0.3)*4.0));
-          fo *= smoothstep(0.35, 0.75, vnoise(p*1.8 + vec2(t*0.4, 0.)));
+          // rompiente: series de olas de altura variable a lo largo de la orilla (envolvente lenta), cresta deformada y
+          // espuma en encaje de dos escalas que se deshace hacia la orilla; antes era una banda senoidal uniforme
+          float grp = smoothstep(0.15, 0.85, 0.5 + 0.5*sin(t*0.29 + dot(p, vec2(0.011, 0.017)) + vnoise(p*0.02)*5.0));
+          float crest = 0.5 + 0.5*sin(t*1.6 - sd*1.3 + vnoise(p*0.3)*4.0 + vnoise(p*0.045)*6.0);
+          // coordenadas giradas en cada escala: el ruido de valor umbralizado sobre la rejilla del mundo hacía manchas cuadradas
+          vec2 pr1 = mat2(0.8, -0.6, 0.6, 0.8)*p, pr2 = mat2(0.39, 0.92, -0.92, 0.39)*p;
+          float lace = vnoise(pr1*1.8 + vec2(t*0.4, 0.) + vnoise(pr2*0.5)*1.5)*0.62 + vnoise(pr2*5.1 - vec2(0., t*0.6) + 3.7)*0.38;
+          fo = smoothstep(-5.0, -0.5, sd) * mix(0.35, 1.0, grp) * crest;
+          fo *= smoothstep(0.62 - crest*0.3, 0.9 - crest*0.25, lace);
+          fo *= 1.0 - smoothstep(0.05, 0.35, quay); // en las dársenas no rompe la ola
           // en la roca la ola rompe: espuma más ancha e irregular; junto al muelle solo un chapoteo fino
-          if (rocky > 0.01) fo = mix(fo, smoothstep(-7.0, -0.8, sd) * smoothstep(0.3, 0.7, vnoise(p*0.9 + vec2(t*0.6, -t*0.3))) * (0.6 + 0.4*sin(t*1.1 - sd*0.8)), rocky);
-          if (quay > 0.01) fo = mix(fo, smoothstep(-1.6, -0.4, sd) * smoothstep(0.45, 0.8, vnoise(p*3.0 + vec2(t*0.5, 0.))) * 0.35, quay);
+          if (rocky > 0.01) fo = mix(fo, smoothstep(-7.0, -0.8, sd) * mix(0.3, 1.0, grp) * smoothstep(0.45, 0.8, vnoise(pr1*0.9 + vec2(t*0.6, -t*0.3) + vnoise(pr2*0.31)*2.0)*0.7 + vnoise(pr2*3.3 + t*0.4)*0.3) * (0.6 + 0.4*sin(t*1.1 - sd*0.8 + vnoise(p*0.05)*5.0)), rocky);
+          if (quay > 0.01) fo = mix(fo, smoothstep(-1.2, -0.3, sd) * smoothstep(0.55, 0.85, vnoise(pr1*2.4 + vec2(t*0.5, 0.) + vnoise(pr2*0.7)*2.0)*0.65 + vnoise(pr2*6.1 - t*0.3)*0.35) * 0.25, quay);
         }
         col = mix(col, vec3(0.92,0.95,0.95)*(lightAmt*0.85+0.15), fo*0.75*(1.0-lagoon*0.6));
         float alpha = mix(mix(0.55, 0.97, smoothstep(0.0, 1.6, depth)), 0.97, quay);

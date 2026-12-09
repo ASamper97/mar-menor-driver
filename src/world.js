@@ -493,7 +493,7 @@ export class World {
       if (this.quays.has(k)) T.unshift(() => this.quays.build(k, this.T, add, 0));
       if (this.marina.has(k)) T.unshift(() => { c.portObs = this.marina.build(k, add); });
       c.tasks = T;
-    } else if (lod === 1) c.tasks = [() => this.signage.panels(k, this.T, add), () => this.quays.build(k, this.T, add, 1), () => { c.portObs = this.marina.build(k, add); }];
+    } else if (lod === 1) c.tasks = [() => this.signage.panels(k, this.T, add), () => this.quays.build(k, this.T, add, 1), () => { c.portObs = this.marina.build(k, add, 1); }];
     if (c.bjob) { c.tasks = c.tasks || []; c.tasks.unshift(c.bjob); }
     if (c.tjob) { c.tasks = c.tasks || []; c.tasks.unshift(c.tjob); }
     return c;
