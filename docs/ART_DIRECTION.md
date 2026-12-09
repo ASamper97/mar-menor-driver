@@ -238,3 +238,18 @@ El modelo físico (`Vehicle`), la suspensión, las colisiones y el daño (salud 
 1. Tu aprobación de esta dirección y de los recursos del punto 5.
 2. Un banco de 30–50 fotos de referencia propias o CC (Cabo de Palos, Cartagena y La Manga: calle, puerto, fachada, suelo y coches) para calibrar color y materiales.
 3. La decisión sobre el modelado propio o por encargo de palmeras, barca y furgoneta.
+
+## 9. Estado tras la fase 3 (09/12)
+
+| Tema | Implementado | Verificado | Pendiente |
+|---|---|---|---|
+| Iluminación | HDRI CC0, ambiente desde el entorno, tono neutro, gradación contenida (`b185711`) | Capturas de tres versiones | Noche: farolas algo más tenues |
+| Materiales PBR | 12 materiales CC0 en `Texture2DArray`, mismas llamadas de dibujo (`f8dddcd`…`0935566`) | Capturas; +2,4 ms de GPU en Cabo (comparación relativa en Iris Xe) | KTX2; revoco envejecido aún manchado; arena de algunas playas |
+| Patrones dentados | Antialias con `fwidth` en persianas, escaparates, celosías, barandillas y toldos | Capturas | — |
+| Mobiliario | Terrazas y bancos glTF CC0 con LOD (`64b73f7`) | Capturas cercanas; +83k triángulos en Cabo | Farolas, boyas y salvavidas del puerto |
+| Vehículos glTF | — | — | **Bloqueado**: Sketchfab exige sesión |
+| Vegetación | Sin cambios | — | Palmeras, pinos y agaves propios |
+| Roca del cabo | Paleta según las referencias (`d81ea89`) | Capturas | Forma de los acantilados |
+| Iglesia | No se modela | Referencias contradictorias, sin foto libre del exterior | Foto propia o libre |
+
+Inventario de recursos: `docs/ASSETS.md`. Referencias: `docs/REFERENCIAS_CABO_DE_PALOS.md`.

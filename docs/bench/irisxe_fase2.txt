@@ -144,3 +144,11 @@ d6fe8b0 puerto (1920x945) 22.89 22.18 22.68
 # Heap tras gc() (SwiftShader): efa6e70 menú 275 | Cabo 289/295 | Cartagena 400/401 | La Manga 288/288 ; 380ffe3: 269 | 284/290 | 411/412 | 282/282
 # Triángulos por fotograma (SwiftShader, cámara fija en Cartagena): tráfico ~220k -> ~7k tras efa6e70 (16 coches completos, 14 ligeros, 39 descartados)
 # GC en recorrido de Cartagena (SwiftShader, traza CDP 45 s): GC en hilo principal ~250 ms en total; pausa máxima 35 ms (MajorGC), scavenges <= 5,6 ms
+# === Fase 3 (09/12, 00:40-01:20). Iris Xe, Chrome, 1536x770, DPR 1,25, «equilibrada», CARGANDO. rAF en reposo 40-46 Hz; la pantalla se apagó varias veces (rAF 0).
+245e8d1 cabo (válido, rAF 42 antes y después): fps 30.1 p50 33.1 p95 33.5 p99 50 >50 10 >100 4 lt 3 (máx 273) calls 287 tris 1244k heap 354-378
+245e8d1 cartagena: NO VÁLIDO (pantalla apagada: 1 fotograma en 40 s)
+d81ea89 cabo: fps 34.8 p95 33.5 p99 49.9 calls 284 tris 1272k heap 663-699 -- NO REPRESENTATIVO: el PBR no se cargó (lienzo contaminado por origen cruzado, corregido en 0935566)
+0935566 cabo/cartagena: NO VÁLIDOS (pantalla apagada a mitad)
+# GPU con fotogramas forzados (mediana de 80, 4 tandas), mismas condiciones para ambas; la pantalla se apagó a mitad de ambas pruebas (comparación relativa):
+245e8d1 GPU cabo 13.08 13.45 12.89 13.07 | cartagena 18.43 20.81 18.85 21.88 | calls/tris tras cartagena 324 / 1599k
+0935566 GPU cabo 15.83 15.56 15.45 15.52 | cartagena 20.46 20.12 19.90 19.50 | calls/tris tras cartagena 292 / 1645k

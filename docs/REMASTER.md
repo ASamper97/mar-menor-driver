@@ -936,3 +936,67 @@ Está en `docs/ART_DIRECTION.md`. Incluye:
   1. medir en la Iris Xe con la pantalla encendida;
   2. probar en un segundo equipo.
 - **Calidad gráfica:** el juego **no** alcanza una calidad equivalente a GTA V. La fase 3 debe empezar por la base de materiales e iluminación (PBR repetibles en suelo y fachadas, entorno HDRI, rebote ambiental), que es lo que más cambia la imagen. Los modelos profesionales de vehículos van después.
+
+# Fase 3: transformación visual (09/12)
+
+Rama `remaster/cabo-de-palos`, de `b185711` a `0935566`. Referencia estable de la fase 2: `245e8d1`. Nada fusionado con `main` ni desplegado.
+
+## Cambios
+
+| Bloque | Commit | Qué cambia |
+|---|---|---|
+| 3.2 Luz | `b185711` | HDRI CC0 (Blue Lagoon) alineado con el sol y mezclado en el entorno PMREM según la hora; el ambiente sale del entorno (hasta 0,8 de día) y la hemisférica baja a 0,1; mapeo de tono neutro (`NeutralToneMapping`); gradación con saturación y contraste 1,04 y viñeta 0,28; sin el tinte frío de las sombras. No se usa el multiplicador ×2,4. Noche, ocaso y tiempo siguen con el ciclo. |
+| 3.3 PBR | `f8dddcd` | 12 materiales CC0 en dos `Texture2DArray` (1024 px ×4 y 512 px ×8), color con AO y normal+rugosidad. Asfalto con antirrepetición de dos muestras, aceras, bordillo, tierra, arena, roca, muelle, revoco, teja, azotea y zócalo. Detalle hasta 45–110 m; la ortofoto queda como color de gran escala. Antialias (`fwidth`) en persianas, escaparates, celosías, barandillas y toldos. |
+| 3.3 Pantalanes | `3ae29c7` | Corregido un fallo previo: las coordenadas absolutas de la tablazón caían por debajo de −40 y el tablero entero se pintaba con el color liso del canto. Tablazón con «Weathered Planks» y tono curtido; los balnearios anchos del Mar Menor también son de tablas. |
+| 3.3 Ajustes | `20afac8` | Bordillo sin rayas (la cara vertical se trataba como losa); revoco más contenido; las matrices liberan su copia en JavaScript tras subirse (heap −73 MB). |
+| 3.5 Mobiliario | `64b73f7` | Mesa y silla de terraza y banco de listones de Poly Haven (CC0): un atlas y un material, LOD0 completo en 24 m alrededor de la cámara y LOD1 simplificado en los trozos (deja de dibujarse a 230 m). Respaldo procedural si falla la carga. |
+| 3.1 / 3.6 | `d81ea89` | 49 referencias de Commons; roca del cabo de gris volcánico a ocre con líquenes. |
+| 3.3 Corrección | `0935566` | En la Iris Xe (servida desde githack) el lienzo quedaba contaminado por origen cruzado y **el PBR no se cargaba**: se piden las imágenes con `crossOrigin`. Inventario (`docs/ASSETS.md`) y atribuciones. |
+
+## Capturas (SwiftShader, mismas cámaras y hora; de izquierda a derecha: `main` 070c0b9, fase 2 245e8d1, candidato)
+
+![calle](img/f3_cmp_calle.jpg)
+![puerto](img/f3_cmp_puerto.jpg)
+![faro](img/f3_cmp_faro.jpg)
+![vehículo](img/f3_cmp_vehiculo.jpg)
+![noche](img/f3_cmp_noche.jpg)
+![pantalán](img/f3_cmp_pantalan.jpg)
+![rocas](img/f3_cmp_rocas.jpg)
+
+Cerca: ![terraza](img/f3_terraza.jpg) ![pantalán antes y después](img/f3_pantalan_antes_despues.jpg) ![PBR en la calle](img/f3_pbr_calle_antes_despues.jpg)
+
+## Mediciones
+
+**Iris Xe (Chrome, 1536×770, DPR 1,25, «equilibrada», cargando).** Durante la sesión la pantalla se apagó varias veces: la tasa de `requestAnimationFrame` pasó de 40–46 Hz a 0. Por eso:
+- **Válido:** recorrido de Cabo de Palos de la fase 2 (`245e8d1`) con la pantalla encendida antes y después: 30,1 fps, p50 33,1 ms, p95 33,5 ms, p99 50 ms, 287 llamadas, 1.244k triángulos, heap 354–378 MB.
+- **No válidos** (descartados): Cartagena de la fase 2; Cabo y Cartagena del candidato con PBR; el recorrido de `d81ea89` (34,8 fps en Cabo) no cuenta porque en esa versión el PBR no se llegaba a cargar.
+- **Coste de GPU con fotogramas forzados** (consultas de tiempo alrededor de todo el fotograma; mediana de 4 tandas de 80). Las dos versiones se midieron igual y seguidas, pero la pantalla se apagó en mitad de ambas pruebas, así que la frecuencia de la GPU pudo cambiar: sirve como comparación relativa, **no como resultado absoluto**.
+
+| Escena | Fase 2 (`245e8d1`) | Candidato (`0935566`) |
+|---|---|---|
+| Cabo de Palos | 13,1 / 13,5 / 12,9 / 13,1 ms | 15,8 / 15,6 / 15,5 / 15,5 ms (**+2,4 ms, +18 %**) |
+| Cartagena | 18,4 / 20,8 / 18,9 / 21,9 ms | 20,5 / 20,1 / 19,9 / 19,5 ms (dentro del ruido) |
+
+**Los 30 fps del candidato en la Iris Xe no se han podido medir** con la pantalla encendida; el coste de GPU sugiere margen (15,5 ms frente a 33 ms), pero no lo demuestra porque la CPU y los tirones también cuentan.
+
+**SwiftShader (función y memoria):**
+- Cabo de Palos, mismo encuadre: llamadas 151/163 (alternas) en fase 2 y candidato; triángulos 813k/977k → 837k/1.060k (+83k del mobiliario: 191 piezas).
+- Heap: 342 MB (fase 2) → 352,9 MB (candidato). Memoria de GPU calculada: +64 MB de PBR, +16,8 MB del kit, ~4 MB del HDRI.
+- Regresiones del candidato: 8/8 misiones, choques que se detienen en Cabo (2,02 m), La Manga (2,71 m) y Cartagena (5,31 m, el bordillo; igual que en la fase 2), GPS, foto, teletransportes sin crecimiento de memoria, 0 pérdidas de contexto y 0 errores. Los cuatro perfiles de calidad arrancan sin errores.
+
+## Evaluación crítica
+
+- **Mejora evidente:** suelo, aceras, fachadas, pantalanes y terrazas tienen ahora grano, relieve y escala reales; el cielo y el ambiente son más naturales y se corrige el gris lavado de `main`.
+- **No es «calidad GTA»** ni se afirma. Siguen siendo procedurales y simples: coches de tráfico, palmeras, personas de playa, toldos, barcos y la mayoría de los volúmenes de edificio.
+- **Revoco:** con texturas fotográficas hay riesgo de aspecto «corcho» o «mármol». Se ha rebajado dos veces el contraste, pero el revoco envejecido sigue viéndose manchado en algunas fachadas.
+- **La noche** apenas cambia y las farolas iluminan algo menos que en la fase 2 (tono neutro).
+- **Arena:** algunas playas se leen como empedrado gris.
+- **Coste:** +2,4 ms de GPU en Cabo (comparación relativa). Sin compresión KTX2 todavía: 64 MB de GPU en texturas PBR.
+
+## Pendiente y recomendaciones
+
+1. Repetir los recorridos de Cabo, Cartagena y La Manga en la Iris Xe con la pantalla encendida (fase 2 y candidato, por separado). El procedimiento está en `docs/bench`.
+2. Vehículos glTF (3.4): requiere iniciar sesión en Sketchfab para descargar los candidatos CC BY ya verificados.
+3. Palmeras y vegetación propias; boyas, salvavidas y farolas del puerto; fachada de la iglesia (falta una foto libre).
+4. KTX2/Basis para bajar la memoria de GPU de las texturas a la cuarta parte.
+5. Tras aprobar el piloto: 3.7 Cartagena y 3.8 resto del mapa.
