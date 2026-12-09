@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { CHUNK, DRIVABLE } from './data.js';
 import { groundMaterial, buildingMaterial, waterMaterial, NOISE } from './materials.js';
 import { makeTreeGeos, treeMaterial } from './trees.js';
+import { buildingFamily, FAM_WALLS } from './territory.js';
+import { TerritoryProps } from './territoryprops.js';
 import { makeLampGeos, makeWindmill, makeLighthouse, makeFaroCaboPalos, makeSailboat, makeMotorboat, makeParasolGeo } from './props.js';
 import { G, mulberry } from './sky.js';
 import { StreetProps } from './streetprops.js';
@@ -68,6 +70,7 @@ export class World {
     this.street = new StreetProps();
     this.signage = new Signage(data.signage, data, CHUNK);
     this.street.skipDir = !!data.signage?.dirs;
+    this.tprops = new TerritoryProps(data.territory, data);
     this.quays = new Quays(data.quays, data, CHUNK, data.slipways);
     this.marina = new Marina(data, data.terrain, data.quays, CHUNK);
     this.facades = new FacadeKit(scene, data.terrain, data.raw.buildingKinds, quality);
@@ -485,6 +488,7 @@ export class World {
         step();
       });
       T.push(() => this.beachProps(x0, z0, k, add));
+      if (this.tprops.has(k)) T.push(() => this.tprops.build(k, this.T, hAt, add, d));
       T.push(() => buildSeafront(this, k, x0, z0, CHUNK, add));
       T.push(() => this.signage.plates(k, { heightAt: hAt }, add));
       T.push(() => this.signage.dirs(k, { heightAt: hAt }, add));
@@ -744,8 +748,10 @@ export class World {
       if (base < -0.3) base = Math.max(base, 0.4);
       const H = b.h, top = base + H;
       const seed = ((b.i * 2654435761) >>> 0) / 4294967296;
-      const kindIdx = this.d.raw.buildingKinds.indexOf(b.kind);
-      const pal = WALL_PALETTES[b.kind] || (b.kind === 'hotel' || b.kind === 'commercial' ? WALL_PALETTES.apartments : WALL_PALETTES.house);
+      // familia territorial (territory.js) codificada en el tipo: tipo + 16 × familia
+      const fam = buildingFamily(b, T), fw = FAM_WALLS[fam];
+      const kindIdx = this.d.raw.buildingKinds.indexOf(b.kind) + 16 * fam;
+      const pal = (fw && (fw[b.kind] || (b.kind === 'hotel' || b.kind === 'commercial' || b.kind === 'generic' ? fw.apartments : null))) || WALL_PALETTES[b.kind] || (b.kind === 'hotel' || b.kind === 'commercial' ? WALL_PALETTES.apartments : WALL_PALETTES.house);
       col.set(pal[Math.floor(seed * pal.length * 7) % pal.length]);
       if (b.color) { try { col.set(b.color.split(';')[0]); col.lerp(new THREE.Color(0xe8e2d4), 0.35); } catch { } }
       const roofT = b.roof && n === 4 ? 1 : 0;
@@ -862,7 +868,7 @@ export class World {
       if (type === 0) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(arr.length * 3), 3);
       arr.forEach(([x, y, z, a, b], i) => {
         q.setFromAxisAngle(up, a); mat.compose(v.set(x, y, z), q, one); m.setMatrixAt(i, mat);
-        if (type === 0) { const pal = WALL_PALETTES[b.kind] || WALL_PALETTES.apartments; m.setColorAt(i, c.set(pal[Math.floor(((b.i * 2654435761) >>> 0) / 4294967296 * pal.length * 7) % pal.length])); }
+        if (type === 0) { const fw = FAM_WALLS[buildingFamily(b, this.T)]; const pal = (fw && fw[b.kind]) || WALL_PALETTES[b.kind] || WALL_PALETTES.apartments; m.setColorAt(i, c.set(pal[Math.floor(((b.i * 2654435761) >>> 0) / 4294967296 * pal.length * 7) % pal.length])); }
       });
       m.castShadow = false; m.receiveShadow = true; m.userData.sharedGeo = true; m.userData.roofProp = true; m.computeBoundingSphere(); add(m);
     });

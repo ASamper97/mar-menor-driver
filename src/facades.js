@@ -8,6 +8,7 @@
 // el sombreador pinta las mismas piezas en la pared, sin saltos al cambiar de distancia.
 //
 // Se aplica a cualquier edificio del mapa a partir de su tipo, altura y semilla: no hay nada modelado a mano.
+import { buildingFamily, FAM_KIT } from './territory.js';
 import * as THREE from 'three';
 import { G } from './sky.js';
 
@@ -50,7 +51,7 @@ const RAIL_COLS = ['#262626', '#eeeeea', '#2e4a3a', '#262626'];
 export const SHUTTER_GLSL = `vec3 kitShutCol(float i){ return i<0.5?vec3(0.184,0.373,0.541):i<1.5?vec3(0.247,0.478,0.29):i<2.5?vec3(0.141,0.271,0.42):i<3.5?vec3(0.42,0.29,0.18):i<4.5?vec3(0.914,0.902,0.867):vec3(0.29,0.549,0.549); }`;
 
 // patrones de las cajas
-export const PAT = { plain: 0, louver: 1, ac: 2, awning: 3, metal: 4, stone: 5, wood: 6, rail: 7, grille: 8, tile: 9 };
+export const PAT = { plain: 0, louver: 1, ac: 2, awning: 3, metal: 4, stone: 5, wood: 6, rail: 7, grille: 8, tile: 9, glass: 10 };
 
 const CELL = 50;
 function pip(x, z, p) {
@@ -157,6 +158,12 @@ function kitMaterial(cut) {
         if (kMetal < 0.01) kRough = 0.65;
       } else if (vPat > 6.5 && vPat < 8.5) {
         kMetal = 0.5; kRough = 0.5;
+      } else if (vPat > 9.5) {
+        // vidrio de mirador: paños con junquillos claros, reflejo del cielo
+        vec2 q = (vObj.xy + 0.5) * vScl.xy;
+        float jx = step(0.04, fract(q.x / 0.62)) * step(fract(q.x / 0.62), 0.96), jy = step(0.05, fract(q.y / 0.55)) * step(fract(q.y / 0.55), 0.95);
+        diffuseColor.rgb = mix(base, vec3(0.08, 0.1, 0.12), jx * jy * float(front));
+        kMetal = 0.35 * jx * jy; kRough = mix(0.6, 0.06, jx * jy);
       } else if (vPat > 8.5) {
         // azulejo: cuadrícula de 15 cm con dos tonos
         vec2 q = vec2(lp.x + lp.z, lp.y) / 0.15; vec2 f = fract(q);
@@ -354,11 +361,17 @@ export class FacadeKit {
       const { ground, fh, bay, ww } = facadeGrid(kind, seedQ);
       const roofT = b.roof && n === 4 ? 1 : 0;
       // estilo del edificio
-      const trim = TRIM_COLS[Math.floor(kr(0, 0, sd, 10) * TRIM_COLS.length)];
+      // paletas de la familia territorial (territory.js); la costera usa las de Cabo de Palos
+      const fam = buildingFamily(b, T), FK = FAM_KIT[fam];
+      const pick = (arr, salt) => arr[Math.floor(kr(0, 0, sd, salt) * arr.length)];
+      const trim = pick(FK ? FK.trim : TRIM_COLS, 10);
       const shutOn = kr(0, 0, sd, 7) < kitShutP(kind);
-      const shutCol = SHUTTER_COLS[Math.floor(kr(0, 0, sd, 8) * SHUTTER_COLS.length)];
-      const railCol = RAIL_COLS[Math.floor(kr(0, 0, sd, 11) * RAIL_COLS.length)];
-      const awnCol = AWNING_COLS[Math.floor(kr(0, 0, sd, 12) * AWNING_COLS.length)];
+      // la puerta usa el color de carpintería del sombreador (mismo índice), así coinciden de cerca y de lejos
+      const shutCol = FK && kr(0, 0, sd, 16) < 0.7 ? pick(FK.shut, 8) : SHUTTER_COLS[Math.floor(kr(0, 0, sd, 8) * SHUTTER_COLS.length)];
+      const doorCol = SHUTTER_COLS[Math.floor(kr(0, 0, sd, 8) * SHUTTER_COLS.length)];
+      const railCol = pick(FK ? FK.rail : RAIL_COLS, 11);
+      const awnCol = pick(FK ? FK.awn : AWNING_COLS, 12);
+      const miradorP = FK ? FK.mirador : 0;
       const towers = kind === 10 || kind === 8;
       let u = 0;
       for (let q = 0; q < n; q++) {
@@ -406,7 +419,7 @@ export class FacadeKit {
             put(false, dc, -0.1, 0, dw + 0.5, 0.18, 0.38, '#bdb6aa', PAT.stone);
             // modelo de puerta (cuarterones, montante acristalado o tablas): misma elección que el sombreador de fachada
             const dm = kr(0, 0, sd, 15);
-            put(false, dc, 0.02, 0.005, dw, 2.16, 0.03, shutCol, PAT.wood + (dm < 0.45 ? 0 : dm < 0.75 ? 0.2 : 0.4));
+            put(false, dc, 0.02, 0.005, dw, 2.16, 0.03, doorCol, PAT.wood + (dm < 0.45 ? 0 : dm < 0.75 ? 0.2 : 0.4));
           }
           if (ground <= H - 0.6) for (let bi = Math.floor(u0 / bay); bi * bay < u1; bi++) {
             const x0 = (bi + 0.3) * bay, x1 = (bi + 0.7) * bay, xc = (x0 + x1) / 2, w = x1 - x0;
@@ -440,7 +453,15 @@ export class FacadeKit {
             put(false, uc - hw - 0.06, wy0, 0, 0.12, y1 - wy0 + 0.06, 0.07, trim, PAT.stone);
             put(false, uc + hw + 0.06, wy0, 0, 0.12, y1 - wy0 + 0.06, 0.07, trim, PAT.stone);
             put(true, uc, y1, 0, 2 * hw + 0.24, 0.14, 0.1, trim, PAT.stone);
-            if (balc) {
+            if (balc && fl <= 2 && kr(bi, fl, sd, 17) < miradorP) {
+              // mirador acristalado (Cartagena y La Unión): vuelo con zócalo, paños de vidrio con junquillos y tejadillo
+              const bw = 2 * hw + 0.7, bd = 0.7, mh = y1 - yb + 0.25, fc = kr(0, 0, sd, 18) < 0.6 ? '#f1eee6' : shutCol;
+              put(true, uc, yb - 0.12, 0, bw + 0.1, 0.16, bd + 0.06, '#e4e0d8', PAT.stone);
+              put(true, uc, yb + 0.04, 0, bw, 0.7, bd, fc, PAT.plain);
+              put(true, uc, yb + 0.74, bd - 0.02, bw, mh - 0.74, 0.05, fc, PAT.glass);
+              if (base + yb >= covAt(uc) + 0.1) for (const sgn of [-1, 1]) { const [x, zz] = at(uc + sgn * (bw / 2 - 0.02), bd / 2); E.box(true, x, base + yb + 0.74, zz, nx, nz, bd - 0.06, mh - 0.74, 0.04, fc, PAT.glass); }
+              put(true, uc, yb + mh + 0.04, 0, bw + 0.12, 0.12, bd + 0.1, fc, PAT.plain);
+            } else if (balc) {
               // balcón: losa con canto, ménsulas y barandilla en tres lados
               const bw = 2 * hw + 0.9, bd = 0.85;
               put(true, uc, yb - 0.1, 0, bw, 0.14, bd, '#e4e0d8', PAT.stone);

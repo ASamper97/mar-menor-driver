@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G } from './sky.js';
 import { KIT_GLSL, SHUTTER_GLSL } from './facades.js';
 import { PBR, PBR_GLSL } from './pbr.js';
+import { TERRITORY_GLSL } from './territory.js';
 
 export const NOISE = /* glsl */`
 float hsh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -237,13 +238,14 @@ export function buildingMaterial() {
       flat varying vec4 vB; flat varying vec2 vE; varying vec2 vF; varying vec3 vWPos; varying vec3 vWN; uniform float uNight,uWet,uTime,uKitR; ${NOISE}
       ${KIT_GLSL}
       ${SHUTTER_GLSL}
+      ${TERRITORY_GLSL}
       ${PBR_GLSL}
       float fWin; float fGlass; float fMetal; vec3 fEmit; float wLocal; float wU; float fDoor; vec3 bPN; float bPW, bPR;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       fWin = 0.; fGlass = 0.; fMetal = 0.; fEmit = vec3(0.); wLocal = -1.; wU = -1.; fDoor = 0.; bPN = vec3(0.); bPW = 0.; bPR = 0.85;
       float bF = uPbrOn * (1.0 - smoothstep(35.0, 95.0, length(vWPos - cameraPosition)));
       float sdI = floor(vB.x*4096.+0.5);
-      float seed = sdI/4096.; float kind = floor(vB.y+0.5); float H = vB.z; float rw = floor(vB.w+0.5); float roofTop = mod(rw, 2.0); bool realRoof = rw >= 2.0;
+      float seed = sdI/4096.; float kind = floor(vB.y+0.5); float famC = floor(kind/16.0 + 0.001); kind -= famC*16.0; float H = vB.z; float rw = floor(vB.w+0.5); float roofTop = mod(rw, 2.0); bool realRoof = rw >= 2.0;
       vec3 wall = diffuseColor.rgb;
       bool isRoof = vWN.y > 0.5;
       if (isRoof) {
@@ -327,6 +329,49 @@ export function buildingMaterial() {
         diffuseColor.rgb *= 1.0 + 0.04*smoothstep(4.0, 12.0, v);
         // línea de forjado
         if (kind!=3. && kind!=7. && v>ground) diffuseColor.rgb *= 1.0 - 0.12*(1.0-smoothstep(0.0,0.06,fv))*step(v, H-0.3);
+        // ---- identidad territorial (territory.js): tratamiento de fachada por familia; los huecos se pintan después
+        if (famC > 0.5 && kind != 3. && kind != 5. && kind != 7.) {
+          float cr = kr(0.,0.,sdI,19.), eL = u - vE.x, eR = vE.y - u, eC = min(eL, eR);
+          bool hasE = vE.y > vE.x + 0.5;
+          if (famC < 1.5) {
+            // casco histórico y modernista: planta baja de sillería almohadillada, imposta clara en cada forjado,
+            // pilastras entre huecos y esquinas de piedra
+            vec3 stone = vec3(0.74,0.68,0.57)*(0.92 + 0.1*cr);
+            if (v < ground && kind != 1. && kind != 6.) {
+              vec2 sq = vec2(u/1.1 + step(0.5, fract(v/0.45*0.5))*0.5, v/0.45); vec2 sf = fract(sq);
+              float jn = min(min(sf.x, 1.0 - sf.x)*1.1, min(sf.y, 1.0 - sf.y)*0.45)/0.045;
+              diffuseColor.rgb = stone*(0.9 + 0.12*hsh(floor(sq) + seed*13.0))*mix(0.72, 1.0, smoothstep(0.0, 1.0, jn*mix(0.4, 1.0, hf)));
+            } else if (v < 0.9) diffuseColor.rgb = stone*0.9;
+            if (v > ground && v < H - 0.6) {
+              float imp = 1.0 - smoothstep(0.08, 0.2, fv*fh);
+              diffuseColor.rgb = mix(diffuseColor.rgb, stone*1.06, imp*0.85);
+              diffuseColor.rgb *= 1.0 - 0.18*(smoothstep(0.2, 0.24, fv*fh) - smoothstep(0.24, 0.3, fv*fh));
+              if (kind == 2. || kind == 4. || kind == 0.) { float pil = 1.0 - smoothstep(0.16, 0.2, min(bu, 1.0 - bu)*bay); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*1.07 + 0.02, pil*0.8); }
+            }
+            if (hasE && eC < 0.55) { float cq = step(0.5, fract(v/0.42)); if (eC < mix(0.32, 0.55, cq)) diffuseColor.rgb = stone*(0.93 + 0.08*cq)*(1.0 - 0.25*(1.0 - smoothstep(0.0, 0.03, abs(fract(v/0.42) - 0.5) - 0.47))); }
+          } else if (famC < 2.5) {
+            // barrio urbano: ladrillo visto en parte de los bloques (los de los años setenta y ochenta), con cantos de forjado vistos
+            if ((kind == 2. || kind == 10. || kind == 8.) && cr < 0.45 && v > ground) {
+              float row = floor(v/0.085); vec2 bq = vec2((u + mod(row, 2.0)*0.12)/0.245, v/0.085); vec2 bf = fract(bq);
+              vec3 bc = cr < 0.2 ? vec3(0.52,0.27,0.18) : cr < 0.33 ? vec3(0.7,0.5,0.32) : vec3(0.6,0.38,0.26);
+              float mort = (1.0 - step(0.06, bf.x)*step(0.12, bf.y))*hf;
+              diffuseColor.rgb = mix(bc*(0.86 + 0.22*hsh(floor(bq) + seed*7.0)), vec3(0.62,0.6,0.56), mort*0.8);
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8,0.79,0.75), 1.0 - smoothstep(0.18, 0.22, fv*fh));
+            }
+          } else if (famC < 3.5) {
+            // urbanización turística: cantos de terraza blancos en cada planta y franja de color de la promoción
+            if ((kind == 2. || kind == 4. || kind == 0.) && v > ground && v < H - 0.6) {
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95,0.94,0.91), 1.0 - smoothstep(0.22, 0.28, fv*fh));
+              vec3 acc = cr < 0.3 ? vec3(0.2,0.45,0.62) : cr < 0.55 ? vec3(0.85,0.55,0.32) : cr < 0.75 ? vec3(0.32,0.6,0.52) : vec3(0.9,0.85,0.7);
+              if (cr < 0.85) diffuseColor.rgb = mix(diffuseColor.rgb, acc, (smoothstep(0.28, 0.3, fv*fh) - smoothstep(0.46, 0.48, fv*fh))*0.55);
+            }
+          } else {
+            // pueblo del campo y minero: zócalo pintado hasta ~1 m y, en los mineros, esquinas de sillar
+            float zt = 0.85 + 0.25*cr;
+            if (v < zt) diffuseColor.rgb = famZocalo(famC, kr(0.,0.,sdI,20.))*(0.92 + 0.08*vnoise(vec2(u*2.0, v*3.0) + seed*5.0))*mix(1.0, 0.85, 1.0 - smoothstep(0.0, 0.05, zt - v));
+            if (famC > 4.5 && hasE && eC < 0.5 && v > zt) { float cq = step(0.5, fract(v/0.38)); if (eC < mix(0.28, 0.48, cq)) diffuseColor.rgb = vec3(0.72,0.62,0.48)*(0.9 + 0.1*cq); }
+          }
+        }
         if (kind==3.) {
           // nave industrial: chapa grecada
           diffuseColor.rgb = mix(vec3(0.68,0.7,0.72), vec3(0.85,0.86,0.86), seed) * (0.85 + 0.15*aaStepF(0.5, u*2.0));
@@ -388,10 +433,20 @@ export function buildingMaterial() {
                 diffuseColor.rgb = vec3(0.6,0.61,0.6)*(0.8+0.2*aaStepF(0.5, v*8.0)*hf); fMetal=0.6;
               } else {
                 fWin = 1.; fGlass = 1.;
-                // escaparate: estanterías y género, más luz arriba
+                // escaparate (fase 3): carpintería de aluminio con montantes cada ~1,3 m, travesaño a 2,4 m, zócalo de
+                // chapa y puerta acristalada en medio; de día el interior apenas se ve (antes la emisión de las
+                // estanterías dibujaba una cuadrícula clara que parecía una textura pixelada)
+                float sw = 5.5*0.88, sx = (sh - 0.06)*5.5, nP = max(2.0, floor(sw/1.3)), pu = fract(sx/sw*nP), pi0 = floor(sx/sw*nP);
+                float dC = floor(nP*0.5), isDoor = step(abs(pi0 - dC), 0.1);
+                vec3 alu = shopR < 0.55 ? vec3(0.78,0.79,0.8) : shopR < 0.8 ? vec3(0.16,0.17,0.18) : vec3(0.42,0.3,0.2);
+                float mull = 1.0 - step(0.035, min(pu, 1.0 - pu)*sw/nP);
+                float tra = 1.0 - step(0.035, abs(v - 2.4)), kick = step(v, 0.35)*(1.0 - isDoor), edge = 1.0 - step(0.05, min(sh - 0.06, 0.94 - sh)*5.5);
+                float frame = max(max(mull, tra), max(kick, edge));
+                if (frame > 0.5) { diffuseColor.rgb = alu*(0.85 + 0.15*step(0.5, fract(v*20.0))*hf); fWin = 0.; fGlass = 0.; fMetal = 0.6; }
+                else if (isDoor > 0.5 && abs(pu - 0.5) > 0.38 && v > 0.9 && v < 1.15) { diffuseColor.rgb = vec3(0.75); fWin = 0.; fGlass = 0.; fMetal = 0.9; } // tirador
                 float shelf = aaStepF(0.5, v*2.2) * aaStepF(0.25, u*1.3 + shopR);
                 vec3 sl = mix(vec3(1.0,0.86,0.66), vec3(0.9,0.95,1.0), step(0.6, shopR));
-                fEmit = sl*(0.3 + 0.35*smoothstep(0.3, 2.6, v) + shelf*0.25)*step(0.3,shopR)*(0.35+0.65*uNight);
+                fEmit = sl*(0.3 + 0.35*smoothstep(0.3, 2.6, v) + shelf*0.25*uNight)*step(0.3,shopR)*(0.06+0.94*uNight)*(1.0 - frame);
               }
               if (v>3.05 && v<3.6 && shopR>0.15) { // rótulo del comercio
                 vec3 sc = 0.5 + 0.5*cos(6.2831*(shopR*3.7 + vec3(0.0,0.33,0.67)));
