@@ -231,9 +231,9 @@ export function buildingMaterial() {
       ${KIT_GLSL}
       ${SHUTTER_GLSL}
       ${PBR_GLSL}
-      float fWin; float fGlass; float fMetal; vec3 fEmit; float wLocal; float fDoor; vec3 bPN; float bPW, bPR;`)
+      float fWin; float fGlass; float fMetal; vec3 fEmit; float wLocal; float wU; float fDoor; vec3 bPN; float bPW, bPR;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      fWin = 0.; fGlass = 0.; fMetal = 0.; fEmit = vec3(0.); wLocal = -1.; fDoor = 0.; bPN = vec3(0.); bPW = 0.; bPR = 0.85;
+      fWin = 0.; fGlass = 0.; fMetal = 0.; fEmit = vec3(0.); wLocal = -1.; wU = -1.; fDoor = 0.; bPN = vec3(0.); bPW = 0.; bPR = 0.85;
       float bF = uPbrOn * (1.0 - smoothstep(35.0, 95.0, length(vWPos - cameraPosition)));
       float sdI = floor(vB.x*4096.+0.5);
       float seed = sdI/4096.; float kind = floor(vB.y+0.5); float H = vB.z; float rw = floor(vB.w+0.5); float roofTop = mod(rw, 2.0); bool realRoof = rw >= 2.0;
@@ -342,7 +342,37 @@ export function buildingMaterial() {
             float gx0 = (bi+0.3)*bay, gx1 = (bi+0.7)*bay;
             float o0 = (floor(gx0/7.0)+0.15)*7.0, o1 = (floor(gx0/7.0)+0.32)*7.0, o2 = (floor(gx1/7.0)+0.15)*7.0, o3 = (floor(gx1/7.0)+0.32)*7.0;
             bool gfit = gx0-0.2 >= vE.x && gx1+0.2 <= vE.y && !((gx1>o0 && gx0<o1) || (gx1>o2 && gx0<o3)) && ground <= H-0.6;
-            if (d>0.15 && d<0.32 && v<2.2 && dfit) { diffuseColor.rgb = kitShutCol(floor(kr(0.,0.,sdI,8.)*6.))*(0.8+0.2*aaStepF(0.1, u/0.14)); fDoor = 1.; }
+            if (d>0.15 && d<0.32 && v<2.2 && dfit) {
+              // puerta de calle (fase 3): hoja metida 14 cm en el hueco (paralaje como en las ventanas) y tres modelos
+              // según la casa: de cuarterones de dos hojas, de una hoja con montante acristalado y reja, o de tablas
+              vec3 dcol = kitShutCol(floor(kr(0.,0.,sdI,8.)*6.)), Vv = normalize(cameraPosition - vWPos), tn = vec3(-vWN.z, 0.0, vWN.x);
+              float vn = max(dot(Vv, vWN), 0.12); vec2 g = vec2(u, v) - vec2(dot(Vv, tn), Vv.y) * (0.14 / vn) * hf;
+              float du = (g.x - (dc - dw*0.5)) / dw, dv = g.y / 2.2, dm = kr(0.,0.,sdI,15.);
+              fDoor = 1.;
+              if (du < 0.0 || du > 1.0 || dv > 1.0) diffuseColor.rgb = wall * (du < 0.0 || du > 1.0 ? 0.62 : 0.5); // derrame del hueco
+              else {
+                vec3 c = dcol * (0.86 + 0.1*vnoise(vec2(du*3.0, dv*12.0) + seed*9.0));
+                if (dm < 0.45) { // dos hojas con cuarterones en relieve
+                  float lu = fract(du*2.0), lf = abs(du - 0.5);
+                  vec2 pq = vec2(lu, dv); float row = dv < 0.4 ? 0.0 : dv < 0.72 ? 1.0 : 2.0;
+                  vec2 lo = vec2(0.17, row == 0.0 ? 0.07 : row == 1.0 ? 0.46 : 0.78), hi = vec2(0.83, row == 0.0 ? 0.37 : row == 1.0 ? 0.69 : 0.94);
+                  vec2 e = min(pq - lo, hi - pq) * vec2(dw*0.5, 2.2); float ed = min(e.x, e.y);
+                  if (ed > 0.0) c *= ed < 0.035 ? ((pq.x - lo.x < hi.x - pq.x) == (pq.y - lo.y > hi.y - pq.y) ? 0.78 : 1.12) : 1.04; // bisel del cuarterón
+                  c *= 1.0 - 0.5*(1.0 - smoothstep(0.0, 0.012, lf*dw)); // junta entre hojas
+                } else if (dm < 0.75) { // una hoja con montante de vidrio y reja
+                  if (dv > 0.7 && dv < 0.95 && du > 0.12 && du < 0.88) {
+                    float bars = aaPulse(du*7.0, 0.14);
+                    c = mix(vec3(0.07,0.09,0.1), vec3(0.12), bars); fGlass = 1.0 - bars; fDoor = 0.6;
+                  } else {
+                    vec2 pq = vec2(du, dv); vec2 e = min(pq - vec2(0.12, 0.08), vec2(0.88, 0.62) - pq) * vec2(dw, 2.2);
+                    if (e.x > 0.0 && e.y > 0.0) c *= min(e.x, e.y) < 0.03 ? 0.82 : 1.05;
+                  }
+                } else c *= 0.85 + 0.15*aaStepF(0.1, du*dw/0.14); // tablas verticales
+                c *= 0.75 + 0.25*smoothstep(0.0, 0.12, dv); // roce y salpicaduras abajo
+                if (length((vec2(du, dv) - vec2(dm < 0.45 ? 0.43 : 0.84, 0.47))*vec2(dw, 2.2)) < 0.03) c = vec3(0.55,0.47,0.3), fMetal = 0.8; // pomo
+                diffuseColor.rgb = c;
+              }
+            }
             else if (bu>0.3 && bu<0.7 && v>0.9 && v<2.1 && gfit) fWin=1.;
           } else {
             float sh = fract(u/5.5); float shopR = hsh(vec2(floor(u/5.5), seed*7.));
@@ -407,7 +437,7 @@ export function buildingMaterial() {
                 if (abs(g.x-uc) > hw || g.y < wy0 || g.y > wy1) {
                   float side = abs(g.x-uc) > hw ? 0.62 : (g.y > wy1 ? 0.5 : 0.8);
                   diffuseColor.rgb = wall * side; fWin = 0.;
-                } else { fWin = 1.; wLocal = (g.y-wy0)/(wy1-wy0); }
+                } else { fWin = 1.; wLocal = (g.y-wy0)/(wy1-wy0); wU = (g.x-uc+hw)/(2.0*hw); }
               }
               if (!kitNear) {
                 // de lejos, las piezas del kit pintadas en la pared
@@ -466,6 +496,15 @@ export function buildingMaterial() {
             fWin = 0.;
           } else {
             vec3 inside = mix(vec3(0.08,0.1,0.12), vec3(0.18,0.16,0.14), rr);
+            float frm = 0.0, frMet = 0.0; vec3 frC = vec3(0.0);
+            // carpintería (fase 3): marco perimetral y montante central de dos hojas; aluminio blanco, lacado o madera según la casa
+            if (wU >= 0.0 && hf > 0.01) {
+              float W = 2.0*(kind==1. ? 0.36 : 0.44)*0.5*bay, Hh = 0.58*fh, fwM = 0.055, cm = kr(0.,0.,sdI,16.);
+              float ex = min(wU, 1.0 - wU)*W, ey = min(local, 1.0 - local)*Hh, em = abs(wU - 0.5)*W;
+              float fr = max(max(1.0 - smoothstep(fwM - 0.01, fwM, ex), 1.0 - smoothstep(fwM - 0.01, fwM, ey)), 1.0 - smoothstep(0.03, 0.04, em)) * hf;
+              vec3 fc = cm < 0.5 ? vec3(0.9,0.9,0.88) : cm < 0.75 ? vec3(0.33,0.24,0.16) : vec3(0.22,0.23,0.24);
+              frm = fr; frC = fc*(0.88 + 0.12*smoothstep(0.0, fwM, ex)); frMet = cm < 0.5 || cm >= 0.75 ? 0.3 : 0.0;
+            }
             // cortinas y visillos en algunas
             if (rr > 0.6) inside = mix(inside, vec3(0.72,0.68,0.6), 0.55*step(0.5, fract(bu*9.0 + rr)));
             diffuseColor.rgb = inside * (0.65 + 0.35*smoothstep(1.0, 0.75, local));
@@ -479,6 +518,7 @@ export function buildingMaterial() {
             float interior = (0.45 + 0.55*smoothstep(0.0, 0.85, lv)) * (1.0 - 0.55*step(lv, 0.32)*step(0.25, fract(bu*3.0 + rr*5.0)));
             float tv = step(0.93, tone) * (0.75 + 0.25*sin(uTime*7.0 + rr*40.0));
             fEmit += mix(lc, vec3(0.45,0.6,1.0), tv) * lit * interior * (0.55 + 0.9*lr);
+            if (frm > 0.5) { diffuseColor.rgb = frC; fGlass = 0.; fMetal = frMet; fEmit = vec3(0.); }
           }
         }
         // a distancia el patrón de ventanas se sustituye por su color medio (evita el muaré)

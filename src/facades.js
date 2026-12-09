@@ -134,10 +134,27 @@ function kitMaterial(cut) {
         diffuseColor.rgb = base * (0.9 + 0.1 * khs(floor(vKW.xz * 3.0 + vKW.y * 5.0)));
         kRough = 0.55;
       } else if (vPat > 5.5 && vPat < 6.5) {
-        // madera de puerta: tablas verticales y cuarterones
-        vec2 q = (vObj.xy + 0.5) * vScl.xy;
-        diffuseColor.rgb = base * (0.82 + 0.18 * step(0.08, fract(q.x / 0.14))) * (0.9 + 0.1 * step(0.06, abs(fract(q.y / 0.7) - 0.5)));
-        kRough = 0.7;
+        // puerta (fase 3): de cuarterones en relieve a dos hojas, de una hoja con montante de vidrio y reja, o de tablas
+        vec2 q = (vObj.xy + 0.5) * vScl.xy, uvd = q / vScl.xy; float dv2 = vPat - 6.0;
+        vec3 c = base * (0.88 + 0.08 * khs(floor(q * vec2(2.0, 8.0))));
+        if (front) {
+          if (dv2 < 0.1) {
+            float lu = fract(uvd.x * 2.0), row = uvd.y < 0.4 ? 0.0 : uvd.y < 0.72 ? 1.0 : 2.0;
+            vec2 pq = vec2(lu, uvd.y), lo = vec2(0.17, row == 0.0 ? 0.07 : row == 1.0 ? 0.46 : 0.78), hi = vec2(0.83, row == 0.0 ? 0.37 : row == 1.0 ? 0.69 : 0.94);
+            vec2 e = min(pq - lo, hi - pq) * vec2(vScl.x * 0.5, vScl.y); float ed = min(e.x, e.y);
+            if (ed > 0.0) c *= ed < 0.035 ? ((pq.x - lo.x < hi.x - pq.x) == (pq.y - lo.y > hi.y - pq.y) ? 0.74 : 1.14) : 1.05;
+            c *= 1.0 - 0.55 * (1.0 - smoothstep(0.0, 0.012, abs(uvd.x - 0.5) * vScl.x));
+          } else if (dv2 < 0.3) {
+            if (uvd.y > 0.7 && uvd.y < 0.95 && uvd.x > 0.12 && uvd.x < 0.88) {
+              float bars = step(0.43, abs(fract(uvd.x * 7.0) - 0.5));
+              c = mix(vec3(0.05, 0.06, 0.07), vec3(0.1), bars); kMetal = 0.4 * (1.0 - bars); kRough = 0.08 + 0.5 * bars;
+            } else { vec2 e = min(uvd - vec2(0.12, 0.08), vec2(0.88, 0.62) - uvd) * vScl.xy; if (e.x > 0.0 && e.y > 0.0) c *= min(e.x, e.y) < 0.03 ? 0.8 : 1.05; }
+          } else c *= 0.82 + 0.18 * step(0.08, fract(q.x / 0.14));
+          c *= 0.75 + 0.25 * smoothstep(0.0, 0.12, uvd.y);
+          if (length((uvd - vec2(dv2 < 0.1 ? 0.43 : 0.84, 0.47)) * vScl.xy) < 0.03) { c = vec3(0.42, 0.33, 0.17); kMetal = 0.85; kRough = 0.35; }
+        }
+        diffuseColor.rgb = c;
+        if (kMetal < 0.01) kRough = 0.65;
       } else if (vPat > 6.5 && vPat < 8.5) {
         kMetal = 0.5; kRough = 0.5;
       } else if (vPat > 8.5) {
@@ -387,7 +404,9 @@ export class FacadeKit {
             put(false, dc + dw / 2 + 0.06, 0, 0, 0.12, 2.32, 0.08, trim, PAT.stone);
             put(false, dc, 2.2, 0, dw + 0.24, 0.14, 0.1, trim, PAT.stone);
             put(false, dc, -0.1, 0, dw + 0.5, 0.18, 0.38, '#bdb6aa', PAT.stone);
-            put(false, dc, 0.02, 0.005, dw, 2.16, 0.03, shutCol, PAT.wood);
+            // modelo de puerta (cuarterones, montante acristalado o tablas): misma elección que el sombreador de fachada
+            const dm = kr(0, 0, sd, 15);
+            put(false, dc, 0.02, 0.005, dw, 2.16, 0.03, shutCol, PAT.wood + (dm < 0.45 ? 0 : dm < 0.75 ? 0.2 : 0.4));
           }
           if (ground <= H - 0.6) for (let bi = Math.floor(u0 / bay); bi * bay < u1; bi++) {
             const x0 = (bi + 0.3) * bay, x1 = (bi + 0.7) * bay, xc = (x0 + x1) / 2, w = x1 - x0;
