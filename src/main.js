@@ -74,6 +74,7 @@ import { missionCatalog, MissionRunner } from './missions.js';
 import { loadPBR } from './pbr.js';
 import { loadKit } from './kit.js';
 import { loadFleetGltf } from './fleet.js';
+import { loadVeg, VEG } from './vegkit.js';
 import { loadSignFonts } from './signage.js';
 import { WaterReflection, REFL_LAYER } from './waterrefl.js';
 
@@ -138,13 +139,16 @@ class Game {
     // materiales PBR (fase 3) en paralelo con el mapa; si fallan, el juego sigue con los procedurales
     const pbrP = this.q.pbr ? loadPBR(this.q.pbr, base, this.renderer).catch(e => { console.warn('Materiales PBR no disponibles:', e?.message || e); return 0; }) : Promise.resolve(0);
     const fleetP = this.q.pbr ? loadFleetGltf(base).catch(e => console.warn('Coches glTF del tráfico no disponibles:', e?.message || e)) : Promise.resolve();
+    const vegP = this.q.pbr ? loadVeg(base).catch(e => console.warn('Vegetación glTF no disponible:', e?.message || e)) : Promise.resolve();
     const kitP = this.q.pbr ? loadKit(base).catch(e => { console.warn('Mobiliario glTF no disponible:', e?.message || e); return 0; }) : Promise.resolve(0);
     this.d = await loadWorld(base, (f) => { bar.style.width = `${Math.round(f * 80)}%`; lab.textContent = `Descargando el mapa abierto de la comarca… ${Math.round(f * 100)} %`; });
     this.pbrBytes = await pbrP; this.kitBytes = await kitP; await fleetP;
+    await vegP;
     await loadSignFonts(base);
     lab.textContent = 'Levantando calles y edificios…'; bar.style.width = '84%';
     await frame();
     this.world = new World(this.d, this.scene, this.renderer, this.q);
+    if (VEG.ready) this.world.scatter?.useVeg(VEG);
     this.graph = new RoadGraph(this.d);
     lab.textContent = 'Encendiendo semáforos y poniendo gente en la calle…'; bar.style.width = '90%';
     await frame();

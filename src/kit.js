@@ -46,7 +46,7 @@ export class KitNear {
     this.scene = scene; this.sets = new Set(); this.frame = 0;
     this.near = {}; this._m = new THREE.Matrix4(); this._z = new THREE.Matrix4().makeScale(0, 0, 0); this._v = new THREE.Vector3(); this._c = new THREE.Color();
     this.stats = { lod0: 0, lod1Meshes: 0 };
-    this.defs = {};    // tipo → [{ geo, mat, color }] (si no hay, el mobiliario del kit)
+    this.defs = { ...(KIT.pendingDefs || {}) };    // tipo → [{ geo, mat, color }] (si no hay, el mobiliario del kit)
   }
   // las mallas cercanas de un tipo (una por material; las de pintura llevan color por instancia)
   nearMesh(kind) {
@@ -83,6 +83,7 @@ export class KitNear {
       const mesh = s.mesh, bs = mesh.boundingSphere;
       if (bs) { this._v.copy(bs.center).applyMatrix4(mesh.matrixWorld); if (!s.R) mesh.visible = this._v.distanceTo(cp) - bs.radius < FAR; }
       if (!mesh.visible) continue; vis++;
+      if (!this.defs[s.kind] && !KIT.geo[s.kind + '_lod0']) continue; // su modelo aún no ha llegado
       if (bs && this._v.distanceTo(cp) - bs.radius > (s.R || NEAR)) {
         if (s.noHide) continue; // nada cerca: restaura lo oculto
         let ch = false; for (let i = 0; i < s.hidden.length; i++) if (s.hidden[i]) { s.hidden[i] = 0; this._m.fromArray(s.mats, i * 16); mesh.setMatrixAt(i, this._m); ch = true; }

@@ -12,6 +12,7 @@ import { buildMonuments } from './monuments.js';
 import { sidewalksGen, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
 import { PBR, PBR_GLSL } from './pbr.js';
 import { KIT, KitNear } from './kit.js';
+import { PALMS } from './vegkit.js';
 import { Signage } from './signage.js';
 import { Quays } from './harbour.js';
 import { Marina } from './marina.js';
@@ -980,10 +981,13 @@ export class World {
   // ---------------------------------------------------------------- vegetación, farolas, playa
   vegetation(k, add) {
     const list = this.d.treesBy[k]; if (!list.length) return;
-    const counts = [0, 0, 0]; for (const t of list) counts[t[2]]++;
-    const meshes = counts.map((n, kind) => {
+    // fase 3: las palmeras se reparten en tres especies (canaria, datilera, Washingtonia) para el detalle cercano:
+    // índices 0 árbol, 1-3 palmeras, 4 pino
+    const spOf = (x, z, kind) => kind === 1 ? 1 + Math.floor((Math.abs(Math.sin(x * 3.17 + z * 1.91)) * 1000) % 100 < 45 ? 0 : (Math.abs(Math.sin(x * 3.17 + z * 1.91)) * 1000) % 100 < 80 ? 1 : 2) : kind === 2 ? 4 : 0;
+    const counts = [0, 0, 0, 0, 0]; for (const t of list) counts[spOf(t[0], t[1], t[2])]++;
+    const meshes = counts.map((n, slot) => {
       if (!n) return null;
-      const m = new THREE.InstancedMesh(this.treeGeos[kind], this.treeMat, n);
+      const m = new THREE.InstancedMesh(this.treeGeos[slot >= 1 && slot <= 3 ? 1 : slot === 4 ? 2 : 0], this.treeMat, n);
       m.castShadow = true; m.receiveShadow = true; m.userData.sharedGeo = true; m.userData.tree = true; m.count = 0; m.layers.enable(2); return m;
     });
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -994,9 +998,12 @@ export class World {
       const sc = kind === 1 ? 0.85 + r * 0.45 : 0.75 + r * 0.55;
       s.set(sc, sc * (0.9 + r * 0.2), sc);
       mat.compose(v.set(x, h - 0.1, z), q, s);
-      const m = meshes[kind]; m.setMatrixAt(m.count++, mat);
+      const m = meshes[spOf(x, z, kind)]; m.setMatrixAt(m.count++, mat);
     }
-    for (const m of meshes) if (m) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); add(m); }
+    meshes.forEach((m, slot) => {
+      if (!m) return; m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); add(m);
+      if (slot >= 1) KIT.near?.register(m, 'veg:' + (slot === 4 ? 'pine' : PALMS[slot - 1]), slot === 4 ? 60 : 50);
+    });
   }
 
   lamps(k, add) {

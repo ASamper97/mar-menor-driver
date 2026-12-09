@@ -3,11 +3,11 @@
 // (monte, pinar, solar, parque), del ruido y de la pendiente; nunca en calles, aceras, playas ni edificios.
 // Cuatro lotes instanciados globales (uno por tipo) que solo suben a la GPU las celdas cercanas.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry } from './sky.js';
 
 const CELL = 50;
-const KINDS = ['shrub', 'grass', 'agave', 'rock'];
+const KINDS = ['shrub', 'grass', 'agave', 'rock', 'palmito']; // fase 3: «agave» pasa a ser la chumbera y se añade el palmito (glTF)
 const DENS = { scrub: 1.4, forest: 1.0, bare: 0.55, rock: 0.8, park: 0.45, golf: 0.08, farmland: 0.05, orchard: 0.15, residential: 0.2, cemetery: 0.15, wetland: 0.4 };
 const AVOID = new Set(['water', 'saltpond', 'beach', 'sand', 'pitch', 'pool', 'parking', 'plaza', 'greenhouse', 'marina', 'pier', 'industrial']);
 
@@ -19,14 +19,19 @@ function colored(geo, f) {
 }
 function makeGeos() {
   const rnd = mulberry(777);
-  // mata: varias bolas facetadas aplastadas, más oscuras abajo
+  // mata (lentisco, coscoja): racimo de lóbulos irregulares de tamaño decreciente hacia fuera, con normales
+  // suavizadas por lóbulo (aspecto de follaje, no de poliedro), tono distinto por lóbulo y moteado claro/oscuro
   const blobs = [];
-  for (let i = 0; i < 4; i++) {
-    const r = 0.35 + rnd() * 0.3, g = new THREE.IcosahedronGeometry(r, 0);
-    const p = g.attributes.position; for (let k = 0; k < p.count; k++) p.setXYZ(k, p.getX(k) * (1 + (rnd() - 0.5) * 0.25), p.getY(k) * 0.75, p.getZ(k) * (1 + (rnd() - 0.5) * 0.25));
-    g.translate((rnd() - 0.5) * 0.6, r * 0.6, (rnd() - 0.5) * 0.6); blobs.push(g);
+  for (let i = 0; i < 8; i++) {
+    const out = i / 8, r = (0.42 - out * 0.18) * (0.8 + rnd() * 0.4), g = mergeVertices(new THREE.IcosahedronGeometry(r, 0).deleteAttribute('normal').deleteAttribute('uv'));
+    const p = g.attributes.position; for (let k = 0; k < p.count; k++) { const j = 1 + (rnd() - 0.5) * 0.45; p.setXYZ(k, p.getX(k) * j, p.getY(k) * 0.8 * j, p.getZ(k) * j); }
+    const a = rnd() * Math.PI * 2, d = out * 0.62; g.translate(Math.cos(a) * d, r * 0.55 + (1 - out) * 0.22, Math.sin(a) * d); g.computeVertexNormals();
+    const tone = [0.75 + rnd() * 0.5, 0.85 + rnd() * 0.3, 0.7 + rnd() * 0.45], cg = new Float32Array(p.count * 3);
+    for (let k = 0; k < p.count; k++) { const y = p.getY(k), m = (0.42 + Math.min(1, y * 0.9) * 0.6) * (0.85 + rnd() * 0.3);
+      cg[k * 3] = 0.15 * tone[0] * m; cg[k * 3 + 1] = 0.165 * tone[1] * m; cg[k * 3 + 2] = 0.105 * tone[2] * m; }
+    g.setAttribute('color', new THREE.BufferAttribute(cg, 3)); blobs.push(g);
   }
-  const shrub = colored(mergeGeometries(blobs.map(g => g.index ? g.toNonIndexed() : g)), (c, x, y) => c.setRGB(0.2, 0.23, 0.14).multiplyScalar(0.5 + Math.min(1, y) * 0.55));
+  const shrub = mergeGeometries(blobs);
   // esparto / hierba seca: haz de hojas finas inclinadas
   const blades = [];
   for (let i = 0; i < 9; i++) {
@@ -46,7 +51,7 @@ function makeGeos() {
   for (let k = 0; k < rp.count; k++) rp.setXYZ(k, rp.getX(k) * (1 + (rnd() - 0.5) * 0.4), rp.getY(k) * 0.55, rp.getZ(k) * (1 + (rnd() - 0.5) * 0.4));
   rk.translate(0, 0.08, 0);
   const rock = colored(rk, (c, x, y) => c.setRGB(0.5, 0.46, 0.4).multiplyScalar(0.75 + y * 0.6));
-  return { shrub, grass, agave, rock };
+  return { shrub, grass, agave, rock, palmito: shrub };
 }
 
 class Batch {
@@ -98,7 +103,7 @@ export class Scatter {
     const cells = new Map(); // celda -> listas por tipo [x, y, z, s, rot, r, g, b]
     const add = (kind, x, y, z, s, rot, col) => {
       const key = Math.floor(x / CELL) * 100003 + Math.floor(z / CELL);
-      let cl = cells.get(key); if (!cl) cells.set(key, cl = { x: (Math.floor(x / CELL) + 0.5) * CELL, z: (Math.floor(z / CELL) + 0.5) * CELL, L: [[], [], [], []] });
+      let cl = cells.get(key); if (!cl) cells.set(key, cl = { x: (Math.floor(x / CELL) + 0.5) * CELL, z: (Math.floor(z / CELL) + 0.5) * CELL, L: [[], [], [], [], []] });
       cl.L[kind].push(x, y, z, s, rot, col[0], col[1], col[2]);
     };
     const STEP = 2.6;
@@ -127,10 +132,10 @@ export class Scatter {
         const v = rnd() - Math.min(0.5, slope * 0.8), rot = rnd() * 6.283, tint = 0.85 + rnd() * 0.3;
         // matas: del verde oscuro del lentisco al gris verdoso del romero y el tomillo
         const gr = rnd();
-        if (v > 0.58 ? false : v > 0.16) add(0, x, y - 0.05, z, (0.5 + rnd() * 1.1) * (gr < 0.3 ? 0.7 : 1), rot, gr < 0.3 ? [tint * 1.15, tint * 1.12, tint * 1.0] : [tint * 0.9, tint * (1.0 + rnd() * 0.1), tint * 0.8]);
+        if (v > 0.58 ? false : v > 0.16) { if (gr > 0.86) add(4, x, y - 0.05, z, 0.7 + rnd() * 0.6, rot, [tint, tint, tint]); else add(0, x, y - 0.05, z, (0.5 + rnd() * 1.1) * (gr < 0.3 ? 0.7 : 1), rot, gr < 0.3 ? [tint * 1.15, tint * 1.12, tint * 1.0] : [tint * 0.9, tint * (1.0 + rnd() * 0.1), tint * 0.8]); }
         else if (v <= 0.16) add(3, x, y - 0.1, z, 0.35 + Math.pow(rnd(), 2) * (1.0 + slope * 2.5), rot, [tint, tint * 0.97, tint * 0.93]);
         else if (v < 0.93) add(1, x, y - 0.02, z, 1.0 + rnd() * 0.9, rot, [tint, tint, tint * 0.95]);
-        else add(2, x, y - 0.05, z, 0.7 + rnd() * 0.6, rot, [tint, tint, tint]);
+        else add(2, x, y - 0.05, z, 0.6 + rnd() * 0.6, rot, [tint, tint, tint]);
       }
       if (gz % 6 === 5) yield;
     }
@@ -138,7 +143,7 @@ export class Scatter {
     // empaquetar por tipo, celdas contiguas
     const out = [];
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    for (let kind = 0; kind < 4; kind++) {
+    for (let kind = 0; kind < KINDS.length; kind++) {
       let n = 0; for (const cl of cells.values()) n += cl.L[kind].length / 8;
       const m = new Float32Array(n * 16), col = new Float32Array(n * 3), cs = []; let o = 0;
       for (const cl of cells.values()) {
@@ -156,15 +161,25 @@ export class Scatter {
     this.dirty = true;
     return out;
   }
+  // fase 3: chumbera y palmito glTF (vegkit.js) en lugar de la pita procedural
+  useVeg(VEG) {
+    if (!this.enabled || !VEG.geo.opuntia_fol) return;
+    this.veg = true;
+    const set = (i, g) => { const b = this.batches[i]; b.geo = g; if (b.mesh) b.mesh.geometry = g; };
+    set(2, VEG.geo.opuntia_fol); if (VEG.geo.chamaerops_fol) set(4, VEG.geo.chamaerops_fol);
+    this.dirty = true;
+  }
   update(camPos, chunks) {
     if (!this.enabled) return;
     if (!this.dirty && this.last && Math.hypot(camPos.x - this.last.x, camPos.z - this.last.z) < 12) return;
     this.dirty = false; this.last = { x: camPos.x, z: camPos.z };
-    const r2 = (this.R + CELL * 0.75) ** 2, blocks = [[], [], [], []];
+    const r2 = (this.R + CELL * 0.75) ** 2, rNear = (Math.min(this.R, 80) + CELL * 0.75) ** 2, blocks = [[], [], [], [], []];
     for (const c of chunks) {
       const s = c.scatter; if (!s || c.disposed) continue;
-      for (let kind = 0; kind < 4; kind++) for (const cl of s[kind].cells) {
+      for (let kind = 0; kind < s.length; kind++) for (const cl of s[kind].cells) {
         const dx = cl.x - camPos.x, dz = cl.z - camPos.z;
+        // chumbera y palmito son modelos detallados: solo cerca (y el palmito solo cuando ha llegado su modelo)
+        if ((kind === 2 || kind === 4) && (dx * dx + dz * dz > rNear || (kind === 4 && !this.veg))) continue;
         if (dx * dx + dz * dz < r2) blocks[kind].push({ m: s[kind].m, c: s[kind].c, s: cl.s, n: cl.n });
       }
     }
