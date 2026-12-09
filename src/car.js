@@ -5,7 +5,7 @@ import { G } from './sky.js';
 import { carBody, splitGroups, carTexture, WHITE_UV, paintMask } from './carbody.js';
 
 export const CARS = [
-  { id: 'calima', name: 'Calima', desc: 'Compacto ágil, ideal para el casco de Cartagena', color: '#a8140f', style: 'hatch', L: 4.05, W: 1.78, belt: 0.98, roof: 1.48, wb: 2.55, power: 0.9, top: 52, drive: 'fwd', mass: 1150 },
+  { id: 'calima', name: 'Calima', desc: 'Compacto ágil, ideal para el casco de Cartagena (modelo 3D: Daniel Zhabotinsky, CC BY 4.0)', color: '#a8140f', style: 'hatch', gltf: 'assets/models/car_milano95.glb', L: 4.05, W: 1.78, belt: 0.98, roof: 1.48, wb: 2.55, power: 0.9, top: 52, drive: 'fwd', mass: 1150 },
   { id: 'salitre', name: 'Salitre', desc: 'Berlina tranquila para la autovía del Mar Menor', color: '#e9e8e3', style: 'sedan', L: 4.7, W: 1.84, belt: 1.0, roof: 1.45, wb: 2.8, power: 1.05, top: 60, drive: 'fwd', mass: 1420 },
   { id: 'levante', name: 'Levante', desc: 'Deportivo de propulsión trasera: derrapa con estilo', color: '#1d4fa8', style: 'coupe', L: 4.45, W: 1.9, belt: 0.86, roof: 1.27, wb: 2.6, power: 1.55, top: 74, drive: 'rwd', mass: 1380 },
   { id: 'calblanque', name: 'Calblanque', desc: 'Todocamino para pistas y calas de tierra', color: '#4f6b3a', style: 'suv', L: 4.55, W: 1.9, belt: 1.15, roof: 1.72, wb: 2.7, power: 1.15, top: 56, drive: 'awd', mass: 1650 },
@@ -393,11 +393,22 @@ function attachGltf(g, spec, color) {
       if (!o.isMesh) return;
       o.castShadow = true; o.receiveShadow = true;
       const m = o.material, n = (m.name || '').toLowerCase();
-      if (n.startsWith('paint 1')) { m.color.copy(paint); dent.push(o); }
+      if (n.startsWith('paint 1')) { m.color.copy(paint); if (m.metalness > 0.9) { m.metalness = 0.35; m.roughness = Math.max(m.roughness, 0.28); } dent.push(o); }
       else if (n.startsWith('paint 2')) { m.color.copy(paint).multiplyScalar(0.25); dent.push(o); }
       if (n === 'headlight') { m.emissive = new THREE.Color(0xfff4e0); head = head || m; o.material = head; }
       if (n === 'brakelight') { m.emissive = new THREE.Color(0xff1a10); tail = tail || m; o.material = tail; }
     });
+    // matrículas: las del modelo se sustituyen por las españolas del juego, en la misma posición
+    const plates = []; holder.traverse(o => { if (o.name === 'PlateFront' || o.name === 'PlateRear') plates.push(o); });
+    if (plates.length) {
+      holder.updateMatrixWorld(true); const hInv = new THREE.Matrix4().copy(holder.matrixWorld).invert();
+      const plM = new THREE.MeshStandardMaterial({ map: plateTexture(g.userData.plate || randomPlate()), roughness: 0.4 });
+      for (const pn of plates) {
+        const b = new THREE.Box3().setFromObject(pn).applyMatrix4(hInv), c = b.getCenter(new THREE.Vector3()); pn.visible = false;
+        const front = pn.name === 'PlateFront', pl = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.11), plM);
+        pl.position.set(c.x, c.y, front ? b.max.z + 0.004 : b.min.z - 0.004); if (!front) pl.rotation.y = Math.PI; holder.add(pl);
+      }
+    }
     g.add(holder);
     if (head) g.userData.head = head;
     if (tail) g.userData.tail = tail;
