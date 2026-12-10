@@ -118,21 +118,40 @@ export function makeTrafficLightGeos() {
   return { metal, red: lamp(3.6), amber: lamp(3.3), green: lamp(3.0) };
 }
 
-// Molino de viento del Campo de Cartagena: torre troncocónica encalada, caperuza y velas triangulares.
-export function makeWindmill() {
-  const g = new THREE.Group();
-  const white = new THREE.MeshStandardMaterial({ color: 0xf1ede4, roughness: 0.9 });
-  const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.4, 9, 20), white); tower.position.y = 4.5; g.add(tower);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(3.0, 2.6, 20), new THREE.MeshStandardMaterial({ color: 0x5d4a38, roughness: 0.8 })); cap.position.y = 10.3; g.add(cap);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, 0.3), new THREE.MeshStandardMaterial({ color: 0x4a6a8a })); door.position.set(0, 1, 3.25); g.add(door);
+// Molinos de viento de velas latinas (ocho velas triangulares y caperuza giratoria), en dos tipos documentados:
+//  - harinero del Campo de Cartagena (Torre-Pacheco, Tío Pacorro, Bolea, Las Casicas…): torre troncocónica encalada
+//    sobre su andén, la plataforma elevada alrededor de la base (Martínez Martínez, Revista Murciana de Antropología;
+//    los restaurados se pintan de blanco, aunque antes eran de un rosa «Valencia», según la Asociación Molinos de Viento);
+//  - salinero de San Pedro del Pinatar (Quintín, La Calcetera): mampostería de arenisca vista y sin andén, con el canal
+//    de toma desde el Mar Menor y su compuerta al pie (Blanco Gago y Gracia Antolinos, «Los molinos de las salinas
+//    de San Pedro del Pinatar», Jornadas de Patrimonio de la Región de Murcia; Guía Repsol).
+export function makeWindmill(type = 'harinero', seed = 0) {
+  const g = new THREE.Group(), salt = type === 'salinero';
+  const wallMat = salt ? ashlarMat(0xb8a17a, true) : new THREE.MeshStandardMaterial({ color: 0xf1ede4, roughness: 0.9 });
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(salt ? 2.4 : 2.6, salt ? 3.2 : 3.4, 9, 20), wallMat); tower.position.y = 4.5; g.add(tower);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(3.0, 2.6, 20), new THREE.MeshStandardMaterial({ color: salt ? 0x4f4234 : 0x5d4a38, roughness: 0.8 })); cap.position.y = 10.3; g.add(cap);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, 0.3), new THREE.MeshStandardMaterial({ color: salt ? 0x5a4632 : 0x4a6a8a })); door.position.set(0, salt ? 1 : 2.1, 3.25); g.add(door);
+  if (!salt) {
+    // andén: plataforma circular de mampostería encalada con su escalera
+    const stone = new THREE.MeshStandardMaterial({ color: 0xe6e0d2, roughness: 0.95 });
+    const anden = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.9, 1.2, 28), stone); anden.position.y = 0.55; g.add(anden);
+    const st = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.6, 1.6), stone); st.position.set(0, 0.3, 6.4); g.add(st);
+  } else {
+    // canal de toma y compuerta al pie (el agua entra desde el Mar Menor hacia la noria de tímpanos)
+    const conc = new THREE.MeshStandardMaterial({ color: 0x9f9786, roughness: 0.95 });
+    for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.8, 7), conc); w.position.set(s * 0.8, 0.1, -5.5); g.add(w); }
+    const gate = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.3, 0.12), new THREE.MeshStandardMaterial({ color: 0x3d3a35, roughness: 0.6, metalness: 0.5 })); gate.position.set(0, 0.5, -3.4); g.add(gate);
+  }
   const rotor = new THREE.Group(); rotor.position.set(0, 9.8, 3.1);
   const wood = new THREE.MeshStandardMaterial({ color: 0x6a5238, roughness: 0.9 });
-  const cloth = new THREE.MeshStandardMaterial({ color: 0xece6d6, roughness: 1, side: THREE.DoubleSide });
+  const cloth = new THREE.MeshStandardMaterial({ color: salt ? 0xe6dfcd : 0xece6d6, roughness: 1, side: THREE.DoubleSide });
   const poles = [], sails = [];
+  // velas más o menos desplegadas según el molino (no todos tienen el mismo trapo puesto)
+  const furl = 0.75 + 0.25 * ((seed * 9301 + 49297) % 233280) / 233280;
   for (let i = 0; i < 8; i++) {
     const a = i / 8 * Math.PI * 2;
     const pole = new THREE.BoxGeometry(0.12, 8, 0.12).translate(0, 4, 0).rotateZ(a); pole.deleteAttribute('uv'); poles.push(pole);
-    const sh = new THREE.Shape(); sh.moveTo(0, 1.2); sh.lineTo(2.2, 7.6); sh.lineTo(0, 8); sh.lineTo(0, 1.2);
+    const sh = new THREE.Shape(); sh.moveTo(0, 1.2); sh.lineTo(2.2 * furl, 1.2 + 6.4 * furl); sh.lineTo(0, 1.2 + 6.8 * furl); sh.lineTo(0, 1.2);
     const sg = new THREE.ShapeGeometry(sh).rotateZ(a); sg.deleteAttribute('uv'); sails.push(sg);
   }
   rotor.add(new THREE.Mesh(mergeGeometries(poles), wood), new THREE.Mesh(mergeGeometries(sails), cloth));

@@ -238,7 +238,9 @@ export class World {
     this.landmarks = buildLandmarks(this, this.scene);
     for (const m of this.monuments) m.layers.enable(2);
     for (const [x, z, name] of this.d.windmills) {
-      const m = makeWindmill(); m.position.set(x, this.T.heightAt(x, z) - 0.3, z); m.rotation.y = (x * 13 + z) % 6.28;
+      // salineros: los de San Pedro y el de La Manga etiquetado «Molino Salinero» en OpenStreetMap; el resto, harineros
+      const salt = /quint|calcetera|salinero/i.test(name || '');
+      const m = makeWindmill(salt ? 'salinero' : 'harinero', Math.abs(Math.round(x * 7 + z))); m.position.set(x, this.T.heightAt(x, z) - 0.3, z); m.rotation.y = (x * 13 + z) % 6.28;
       m.userData.name = name; this.scene.add(m); this.windmills.push(m);
     }
     for (const [x, z, name, h] of this.d.lighthouses) {

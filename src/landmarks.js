@@ -157,5 +157,48 @@ export function buildLandmarks(world, scene) {
     for (const [b, mat] of [[S, stoneMat], [M, metalMat]]) { const m = b.mesh(mat); if (m) { m.layers.enable(2); g.add(m); } }
     scene.add(g); out.push(g);
   }
+  const br = buildEstacio(world, stoneMat, metalMat); if (br) { scene.add(br); out.push(br); }
   return out;
+}
+
+// Puente del Estacio (La Manga, 2003; J. Manterola): puente basculante de dos hojas sobre la gola del Estacio.
+// Fuentes: structurae.net (vanos 30 + 53 + 30 m, tablero de 12,9 m), mymurcia.com (60 m de tramo móvil, dos carriles),
+// megaconstrucciones.net (gálibo 7 m). El tramo con «bridge» de OpenStreetMap mide 60 m: aquí se marcan las dos hojas
+// con la junta central, las pilas con las cámaras de los contrapesos, las vigas cajón de acero bajo el tablero y las
+// barandillas. El gálibo del juego es menor que el real (el perfil del tablero lo fija world.js para que se pueda
+// circular sin rampas largas fuera del puente): aproximación documentada en el plan territorial.
+function buildEstacio(world, stoneMat, metalMat) {
+  const dk = (world.decks || []).find(d => d.kind === 'bridge' && /Puente del Estacio/i.test(d.road?.name || ''));
+  if (!dk) return null;
+  const p = dk.p, n = p.length / 2, S = new Builder(), M = new Builder();
+  const ax = p[0], az = p[1], bx = p[n * 2 - 2], bz = p[n * 2 - 1], L = Math.hypot(bx - ax, bz - az);
+  const ux = (bx - ax) / L, uz = (bz - az) / L, nx = -uz, nz = ux, ang = Math.atan2(ux, uz);
+  const ox = (ax + bx) / 2, oz = (az + bz) / 2;
+  const hAt = (t) => { const f = t * (n - 1), i = Math.min(n - 2, Math.floor(f)); return dk.hs[i] + (dk.hs[i + 1] - dk.hs[i]) * (f - i); };
+  const W = 12.9, concrete = C('#c9c4b8'), steel = C('#5b6b78'), rail = C('#d9dcdc'), dark = C('#24272a');
+  const at = (t, s) => [ax + ux * L * t + nx * s - ox, az + uz * L * t + nz * s - oz];
+  // pilas extremas con la cámara del contrapeso: bloques de hormigón desde el fondo
+  for (const t of [0, 1]) {
+    const [x, z] = at(t, 0), y = hAt(t);
+    S.box(x, -4, z, W + 1.6, y - 1.2 + 4, 6.5, ang, concrete);
+    S.box(x, y - 1.25, z, W + 2.2, 0.3, 7, ang, concrete);
+  }
+  // vigas cajón de acero bajo cada hoja (dos por hoja, bajo los bordes de la calzada) y junta central
+  for (const s of [-W * 0.3, W * 0.3]) for (let k = 0; k < 12; k++) {
+    const t0 = 0.05 + k * 0.075, t1 = t0 + 0.075, [x, z] = at((t0 + t1) / 2, s), y = Math.min(hAt(t0), hAt(t1));
+    M.box(x, y - 2.3 + Math.abs(k - 5.5) * 0.08, z, 1.4, 1.25 - Math.abs(k - 5.5) * 0.08, L * 0.076, ang, steel);
+  }
+  { const [x, z] = at(0.5, 0); M.box(x, hAt(0.5) - 0.01, z, W - 0.4, 0.04, 0.12, ang, dark); }
+  // barandillas metálicas a los dos lados, con montantes cada 2 m
+  for (const s of [-W / 2 + 0.1, W / 2 - 0.1]) {
+    const k = Math.round(L / 2);
+    for (let i = 0; i <= k; i++) { const t = i / k, [x, z] = at(t, s); M.box(x, hAt(t), z, 0.08, 1.15, 0.08, ang, rail); }
+    for (let i = 0; i < k; i++) {
+      const t = (i + 0.5) / k, [x, z] = at(t, s), y = hAt(t);
+      M.box(x, y + 1.08, z, 0.1, 0.08, L / k + 0.05, ang, rail); M.box(x, y + 0.55, z, 0.04, 0.04, L / k, ang, rail);
+    }
+  }
+  const g = new THREE.Group(); g.position.set(ox, 0, oz); g.userData.id = 'puente_estacio';
+  for (const [b, mat] of [[S, stoneMat], [M, metalMat]]) { const m = b.mesh(mat); if (m) { m.layers.enable(2); g.add(m); } }
+  return g;
 }
