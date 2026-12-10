@@ -12,6 +12,7 @@ import { ParkedCars, cullParked } from './parked.js';
 import { buildSeafront } from './seafront.js';
 import { buildMonuments } from './monuments.js';
 import { buildLandmarks } from './landmarks.js';
+import { PropPool } from './proppool.js';
 import { updateNightLight } from './nightlight.js';
 import { sidewalksGen, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
 import { PBR, PBR_GLSL } from './pbr.js';
@@ -78,6 +79,7 @@ export class World {
     this.facades = new FacadeKit(scene, data.terrain, data.raw.buildingKinds, quality);
     this.scatter = new Scatter(scene, data, quality);
     this.parked = new ParkedCars();
+    this.propPool = new PropPool(scene);
     this.lampMetal = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.6 });
     this.lampHead = new THREE.MeshStandardMaterial({ color: 0xdedede, emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.4 });
     this.markMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide });
@@ -336,8 +338,10 @@ export class World {
       const vo = Math.hypot(dx, dz) < 170;
       if (c._orchVis !== vo) { c._orchVis = vo; for (const o of c.objs) { if (o.userData.orchNear) o.visible = vo; else if (o.userData.orchFar) o.visible = !vo; } }
       if (c._propVis === v) continue; c._propVis = v;
-      for (const o of c.objs) if (o.userData.smallProp) o.visible = v;
+      for (const o of c.objs) if (o.userData.smallProp && !o.userData.poolable) o.visible = v;
     }
+    // optimización 1: las mallas instanciadas del mobiliario de los trozos visibles, juntas por geometría y material
+    if (this.q.propPool !== false) this.propPool.update(this.chunks.values(), (c) => c._propVis); else this.propPool.disable(this.chunks.values());
     const rd = this.q.roofDist || 260;
     for (const c of this.chunks.values()) {
       const dx = Math.max(c.x0 - camPos.x, 0, camPos.x - c.x0 - CHUNK), dz = Math.max(c.z0 - camPos.z, 0, camPos.z - c.z0 - CHUNK), v = Math.hypot(dx, dz) < rd;

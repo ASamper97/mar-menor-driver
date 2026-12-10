@@ -1,6 +1,7 @@
 // Señales de tráfico y mobiliario urbano reales, situados con los objetos que Mapillary detecta en sus fotos
 // (CC BY-SA 4.0). Las caras de las señales se dibujan en un atlas de canvas; el orden coincide con tools/mapillary.py.
 import * as THREE from 'three';
+import { PROPPOOL } from './proppool.js';
 import { KIT } from './kit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -228,6 +229,6 @@ export class StreetProps {
   hide(ref) {
     const z = new THREE.Matrix4().makeScale(0, 0, 0);
     for (const o of ref.meshes) { o.setMatrixAt(ref.i, z); o.instanceMatrix.needsUpdate = true; KIT.near?.kill(o, ref.i); }
-    ref.alive = false;
+    ref.alive = false; PROPPOOL.dirty = true;
   }
 }
