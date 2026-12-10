@@ -170,6 +170,7 @@ export function buildLandmarks(world, scene) {
     scene.add(g); out.push(g);
   }
   const br = buildEstacio(world, stoneMat, metalMat); if (br) { scene.add(br); out.push(br); }
+  for (const ch of world.d.churches || []) { const g = buildChurch(world, ch, stoneMat, metalMat); if (g) { scene.add(g); out.push(g); } }
   return out;
 }
 
@@ -256,3 +257,117 @@ function buildEstacio(world, stoneMat, metalMat) {
   return g;
 }
 const DRIVE = /primary|secondary|tertiary|trunk|residential|unclassified|motorway/;
+
+// triángulo con normal hacia «hacia» (vector aproximado hacia fuera)
+function tri(B, a, b, c, col, hx, hy, hz) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+  if (nx * hx + ny * hy + nz * hz < 0) { [b, c] = [c, b]; nx = -nx; ny = -ny; nz = -nz; }
+  const l = Math.hypot(nx, ny, nz) || 1;
+  for (const q of [a, b, c]) { B.P.push(...q); B.N.push(nx / l, ny / l, nz / l); B.Col.push(col.r, col.g, col.b); }
+}
+
+// Iglesias documentadas (nivel B de cada pueblo): nave con zócalo, cornisa, ventanales de medio punto, portada con su
+// puerta y óculo en la fachada de los pies, cubierta a dos aguas (o de tienda), y lo que se ha observado en fotos
+// públicas de cada una: campanario centrado o en esquina, torre exenta, espadaña, cúpula de teja. El edificio de
+// world.json se oculta y en su lugar va este volumen (misma planta; la cubierta usa el rectángulo orientado de la planta).
+// Alturas estimadas y documentadas en data/landmarks.json (confianza baja salvo que se diga otra cosa).
+function buildChurch(world, ch, stoneMat, metalMat) {
+  const S = new Builder(), M = new Builder(), T = world.T, [ox, oz] = ch.c;
+  const P = ch.p.map(([x, z]) => [x - ox, z - oz]), n = P.length;
+  let base = Infinity; for (const [x, z] of ch.p) base = Math.min(base, T.heightAt(x, z)); if (base < -0.3) base = 0.4;
+  const H = ch.H, wall = C(ch.wall), trim = C(ch.trim), tile = C(ch.roofCol || '#b0573e'), dark = C('#2a2622'), door = C(ch.door || '#6b3a24');
+  // muros (anillo extruido) con zócalo y cornisa
+  for (let q = 0; q < n; q++) {
+    const [ax, az] = P[q], [bx, bz] = P[(q + 1) % n], L = Math.hypot(bx - ax, bz - az); if (L < 0.2) continue;
+    const ux = (bx - ax) / L, uz = (bz - az) / L, nx = uz, nz = -ux, ang = Math.atan2(-uz, ux), mx = (ax + bx) / 2, mz = (az + bz) / 2;
+    tri(S, [ax, base - 0.5, az], [bx, base - 0.5, bz], [bx, base + H, bz], wall, nx, 0, nz);
+    tri(S, [ax, base - 0.5, az], [bx, base + H, bz], [ax, base + H, az], wall, nx, 0, nz);
+    S.box(mx + nx * 0.06, base - 0.4, mz + nz * 0.06, L + 0.1, 1.2, 0.14, ang, C(ch.plinth || ch.trim));
+    S.box(mx + nx * 0.18, base + H - 0.35, mz + nz * 0.18, L + 0.4, 0.4, 0.4, ang, trim);
+    // ventanales altos de medio punto cada ~5,5 m (no en la fachada de los pies)
+    if (q !== ch.facade && L > 6) {
+      const k = Math.floor(L / 5.5);
+      for (let i = 0; i < k; i++) {
+        const t = (i + 0.5) / k, x = ax + (bx - ax) * t + nx * 0.03, z = az + (bz - az) * t + nz * 0.03, y0 = base + H * 0.42, hh = H * 0.32;
+        S.box(x, y0, z, 1.0, hh, 0.06, ang, dark);
+        for (let j = 1; j <= 3; j++) { const r = 0.5 * Math.sqrt(1 - (j / 4) ** 2); S.box(x, y0 + hh + (j - 1) * 0.12, z, 2 * r, 0.12, 0.06, ang, dark); }
+        S.box(x + nx * 0.02, y0 - 0.15, z + nz * 0.02, 1.4, 0.15, 0.12, ang, trim);
+      }
+    }
+  }
+  // rectángulo orientado (cubierta, fachada, torre)
+  const O = ch.obb; // {cx, cz, ux, uz, L, W}  eje u = largo de la nave; la fachada de los pies está en -u
+  const cx = O.cx - ox, cz = O.cz - oz, ux = O.ux, uz = O.uz, vx = -uz, vz = ux, hl = O.L / 2, hw = O.W / 2;
+  const pt = (a, b, y) => [cx + ux * a + vx * b, y, cz + uz * a + vz * b];
+  const yE = base + H;
+  if (ch.roof === 'tent') {
+    const apex = pt(0, 0, yE + ch.roofH);
+    const cs = [pt(-hl, -hw, yE), pt(hl, -hw, yE), pt(hl, hw, yE), pt(-hl, hw, yE)];
+    for (let i = 0; i < 4; i++) { const a = cs[i], b = cs[(i + 1) % 4], m = [(a[0] + b[0]) / 2 - cx, 1, (a[2] + b[2]) / 2 - cz]; tri(S, a, b, apex, tile, m[0], 0.5, m[2]); }
+  } else if (ch.roof !== 'flat') {
+    const rh = Math.min(hw * 0.6, 5);
+    const r0 = pt(-hl, 0, yE + rh), r1 = pt(hl, 0, yE + rh);
+    for (const sg of [-1, 1]) {
+      const e0 = pt(-hl - 0.3, sg * (hw + 0.4), yE - 0.2), e1 = pt(hl + 0.3, sg * (hw + 0.4), yE - 0.2);
+      tri(S, e0, e1, r1, tile, vx * sg, 1, vz * sg); tri(S, e0, r1, r0, tile, vx * sg, 1, vz * sg);
+    }
+    // hastiales: el de los pies con el color del muro y remate de piedra
+    for (const sg of [-1, 1]) tri(S, pt(sg * hl, -hw, yE), pt(sg * hl, hw, yE), pt(sg * hl, 0, yE + rh), wall, ux * sg, 0, uz * sg);
+    const fy = yE + rh;
+    // remate del hastial de los pies: banda continua de piedra siguiendo las dos pendientes
+    for (const sg of [-1, 1]) {
+      const a = pt(-hl - 0.12, sg * (hw + 0.3), yE - 0.1), b = pt(-hl - 0.12, 0, fy + 0.15);
+      const a2 = [a[0], a[1] - 0.45, a[2]], b2 = [b[0], b[1] - 0.45, b[2]];
+      tri(S, a, b, b2, trim, -ux, 0, -uz); tri(S, a, b2, a2, trim, -ux, 0, -uz);
+      const a3 = [a[0] + ux * 0.35, a[1], a[2] + uz * 0.35], b3 = [b[0] + ux * 0.35, b[1], b[2] + uz * 0.35];
+      tri(S, a, b, b3, trim, 0, 1, 0); tri(S, a, b3, a3, trim, 0, 1, 0);
+    }
+    if (ch.espadana) {            // espadaña sobre el hastial de los pies, con dos vanos para las campanas
+      const [ex, , ez] = pt(-hl, 0, 0), ang = Math.atan2(vx, vz) + Math.PI / 2;
+      S.box(ex - ux * 0.2, fy - 0.6, ez - uz * 0.2, 3.2, 3.4, 0.5, ang, wall);
+      for (const sg of [-0.7, 0.7]) S.box(ex - ux * 0.2 + vx * sg, fy + 0.9, ez - uz * 0.2 + vz * sg, 0.8, 1.3, 0.54, ang, dark);
+      S.box(ex - ux * 0.2, fy + 2.8, ez - uz * 0.2, 3.5, 0.25, 0.6, ang, trim);
+      M.cone(ex - ux * 0.2, fy + 2.9, ez - uz * 0.2, 0.08, 1.1, 4, IRON);
+    }
+  }
+  // portada: puerta con recercado de piedra y óculo
+  if (ch.roof !== 'tent') {
+    const [fx, , fz] = pt(-hl - 0.05, 0, 0), ang = Math.atan2(vx, vz) + Math.PI / 2;
+    S.box(fx - ux * 0.05, base, fz - uz * 0.05, 3.4, 5.0, 0.2, ang, trim);
+    S.box(fx - ux * 0.12, base, fz - uz * 0.12, 2.2, 4.0, 0.12, ang, door);
+    if (ch.rose) { for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; S.box(fx - ux * 0.1 + vx * Math.cos(a) * 0.9, base + H * 0.72 + Math.sin(a) * 0.9, fz - uz * 0.1 + vz * Math.cos(a) * 0.9, 0.75, 0.75, 0.12, ang + a, trim); }
+      S.box(fx - ux * 0.14, base + H * 0.72 - 0.55, fz - uz * 0.14, 1.1, 1.1, 0.08, ang, dark); }
+  }
+  // campanario: centrado en la fachada, en una esquina de la fachada o exento (posición de OSM)
+  if (ch.tower) {
+    const t = ch.tower, w = t.w; let tx, tz;
+    if (t.pos === 'center') [tx, , tz] = pt(-hl + w / 2 - 0.4, 0, 0);
+    else if (t.pos === 'corner') [tx, , tz] = pt(-hl + w / 2 - 0.4, (t.side || 1) * (hw - w / 2 + 0.4), 0);
+    else { tx = t.at[0] - ox; tz = t.at[1] - oz; }
+    const ang = Math.atan2(ux, uz), tb = t.pos === 'free' ? T.heightAt(t.at[0], t.at[1]) : base, col = C(t.col || ch.wall);
+    S.box(tx, tb - 0.5, tz, w, t.h + 0.5, w, ang, col);
+    const levels = t.levels || 3;
+    for (let i = 1; i < levels; i++) S.box(tx, tb + t.h * i / levels - 0.15, tz, w + 0.18, 0.3, w + 0.18, ang, trim);
+    S.box(tx, tb + t.h - 0.2, tz, w + 0.5, 0.45, w + 0.5, ang, trim);
+    // cuerpo de campanas: un vano por cara
+    for (let k = 0; k < 4; k++) {
+      const a = ang + k * Math.PI / 2, fx = Math.sin(a) * (w / 2 + 0.02), fz = Math.cos(a) * (w / 2 + 0.02), bw = t.slender ? w * 0.3 : w * 0.45;
+      S.box(tx + fx, tb + t.h - 3.4, tz + fz, bw, 2.4, 0.06, a, dark);
+      if (t.clock) { S.box(tx + fx * 1.01, tb + t.h - 5.6, tz + fz * 1.01, 1.3, 1.3, 0.05, a + Math.PI / 4, C('#f4f1e8')); }
+    }
+    const capY = tb + t.h + 0.25;
+    if (t.cap === 'pyramid') { S.box(tx, capY - 0.25, tz, w * 0.9, 0.5, w * 0.9, ang, trim); M.cone(tx, capY + 0.2, tz, w * 0.62, w * 0.75, 4, tile); M.cone(tx, capY + 0.2 + w * 0.75, tz, 0.06, 1.4, 4, IRON); }
+    else if (t.cap === 'dome') { dome(M, tx, capY, tz, w * 0.42, tile, 1.1); M.cone(tx, capY + w * 0.46, tz, 0.06, 1.6, 4, IRON); }
+    else if (t.cap === 'spire') M.cone(tx, capY, tz, w * 0.35, w * 1.6, 6, col);
+  }
+  if (ch.dome) {               // cúpula de teja sobre el crucero, con tambor y linterna
+    const d = ch.dome, [dx, , dz] = pt(hl * (d.at ?? 0.35), 0, 0), r = d.r, y0 = yE + Math.min(hw * 0.6, 5) * 0.6;
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.PI / 8; S.box(dx + Math.sin(a) * r * 0.9, y0 - 0.2, dz + Math.cos(a) * r * 0.9, 2 * r * 0.9 * Math.tan(Math.PI / 8) + 0.05, 1.8, 0.4, a, wall); }
+    dome(M, dx, y0 + 1.6, dz, r, C(d.col || '#b0573e'), 0.9);
+    S.box(dx, y0 + 1.6 + r * 0.9 - 0.1, dz, r * 0.4, 1.0, r * 0.4, Math.PI / 4, wall); M.cone(dx, y0 + 2.5 + r * 0.9, dz, r * 0.28, 0.6, 8, C(d.col || '#b0573e'));
+  }
+  const g = new THREE.Group(); g.position.set(ox, 0, oz); g.userData.id = ch.id;
+  for (const [b, mat] of [[S, stoneMat], [M, metalMat]]) { const m = b.mesh(mat); if (m) { m.layers.enable(2); g.add(m); } }
+  return g;
+}

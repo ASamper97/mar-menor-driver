@@ -61,9 +61,11 @@ SPECS = [
   dict(id='palacio_benifayo', name='Palacio del Barón de Benifayó (Museo Municipal)', place='San Pedro del Pinatar', at=None,
        near_osm=(37.837821, -0.792941), maxd=10, floors=2, floorH=4.2, wall='#a65a3e', trim='#c9805f', courses=True, cornice=True,
        crenel=True, endTowers=dict(street='Avenida El Pilar', up=3.0, w=5.0),
-       conf=dict(pos='baja (nodo de OSM 13173349871 sin dirección, sobre una planta de world.json; la dirección publicada, avenida del Pilar 7, queda a unos 60 m: pendiente de comprobar con Catastro)', h='media (dos alturas)',
+       conf=dict(pos='media-alta: la manzana la confirman tres fuentes independientes (agenda municipal de San Pedro del Pinatar: «Avda. de Orihuela s/n»; Guía Repsol, ficha del museo: «calle Escultor Sánchez Lozán, 28»; ruta de itrem.carm.es que sale del museo hacia la calle Víctor Pradera), y el edificio de world.json bajo el nodo de OSM 13173349871 está entre esas calles. La planta exacta y la fachada de las torres no se han podido contrastar con Catastro', h='media (dos alturas)',
                  color='media (ladrillo visto neomudéjar)', torres='alta (dos torres almenadas en los extremos)'),
        refs=['https://www.guiarepsol.com/es/fichas/museo/museo-municipal-palacio-del-baron-de-benifayo-14513',
+             'https://www.sanpedrodelpinatar.es/wp-content/uploads/2023/03/Agenda-Semanal-del-13-al-19-de-marzo-de-2023.pdf',
+             'https://itrem.carm.es/en/route_san_pedro_paraiso_salado//',
              'https://www.regmurcia.com/docs/nayades/N010/N10-007.pdf']),
   dict(id='encarnacion', name='Hotel Balneario La Encarnación', place='Los Alcázares', at=(548, -3752), maxd=8,
        floors=2, floorH=4.0, wall='#f0ece2', trim='#dcd6c8', cornice=True, courses=True,
@@ -157,6 +159,74 @@ for s in SPECS:
     print(f"{s['id']:18s} edificio {j} a {d:4.1f} m · {n} vértices · fachadas {[(q, edges[q]['street']) for q in rec['facades']]}"
           + (f" · torreón en el vértice {rec['tower']['v']}" if 'tower' in rec else ''))
 
+
+# ------------------------------------------------------------------ iglesias (nivel B de cada pueblo)
+# Observadas en fotos públicas de Wikimedia Commons (solo observación; ninguna se usa como textura). Las alturas no están
+# publicadas: se estiman por las fotos (número de cuerpos de la torre, proporción con la fachada) y se marcan como tales.
+COMMONS = 'https://commons.wikimedia.org/w/index.php?title=Special:MediaSearch&type=image&search='
+CHURCHES = [
+  dict(id='iglesia_roldan', name='Iglesia de San José', place='Roldán', osm=(-13532, -10256), H=9, wall='#e2b74c', trim='#f1ede2', door='#8c2a22',
+       rose=True, tower=dict(pos='center', w=3.6, h=19, cap='pyramid', clock=True, levels=3), conf='fachada amarilla con pilastras blancas, óculo y puerta roja, torre centrada sobre la fachada con reloj y cuerpo de campanas (fotos); alturas estimadas',
+       refs=[COMMONS + 'Roldán+Torre-Pacheco+iglesia']),
+  dict(id='iglesia_san_javier', name='Iglesia de San Francisco Javier', place='San Javier', osm=(1762, -11188), H=12, wall='#efe9dc', trim='#d9c9a8', door='#5d3b24',
+       rose=False, tower=dict(pos='corner', side=1, w=4.6, h=27, cap='dome', clock=False, levels=4), dome=dict(r=4.2, col='#b4523a', at=0.3),
+       conf='iglesia blanca con un campanario en un lado de la fachada y cúpulas de teja roja con linterna (fotos «Església de sant Francesc Xavier de San Javier»); la torre se terminó en el último cuarto del siglo XVIII (es.wikipedia); lado de la torre y alturas estimados',
+       refs=[COMMONS + 'San+Javier+Murcia+iglesia', 'https://es.wikipedia.org/wiki/San_Javier_(Murcia)']),
+  dict(id='iglesia_san_pedro', name='Iglesia de San Pedro Apóstol', place='San Pedro del Pinatar', osm=(5585, -14383), H=11, wall='#efe4cc', trim='#d6c39c', door='#5d3b24',
+       rose=False, tower=dict(pos='corner', side=-1, w=4.2, h=22, cap='pyramid', clock=True, levels=3),
+       conf='fachada crema con torre de campanas en una esquina, con reloj, y plaza con palmeras delante (fotos «Iglesia de San Pedro Apóstol en San Pedro del Pinatar»); lado de la torre y alturas estimados',
+       refs=[COMMONS + 'Iglesia+San+Pedro+Apóstol+San+Pedro+del+Pinatar']),
+  dict(id='iglesia_rosario_tp', name='Iglesia de Nuestra Señora del Rosario', place='Torre-Pacheco', osm=(-8680, -4198), H=6, wall='#d8d1c3', trim='#cbc3b4', roof='tent', roofH=12, roofCol='#8a8378',
+       rose=False, tower=dict(pos='free', at=(-8661, -4185), w=3.2, h=30, cap='spire', col='#cfc8bb', slender=True, levels=1),
+       conf='iglesia moderna con cubierta en forma de tienda y torre exenta de hormigón, alta y esbelta (fotos «Iglesia de Nuestra Señora del Rosario, Torre-Pacheco»); la torre se sitúa en el nodo «Torre de la Iglesia» de OSM; alturas estimadas',
+       refs=[COMMONS + 'Iglesia+Rosario+Torre+Pacheco+Murcia']),
+  dict(id='iglesia_loreto', name='Parroquia Castrense de Nuestra Señora de Loreto', place='Santiago de la Ribera', osm=(5023, -11941), H=9, wall='#f3f0e9', trim='#e2ddd2', door='#7a3424',
+       rose=False, espadana=True, conf='fachada blanca a dos aguas con espadaña y puerta rojiza (foto «Parroquia Castrense de Nuestra Señora de Loreto»); alturas estimadas',
+       refs=[COMMONS + 'Santiago+de+la+Ribera+iglesia']),
+  dict(id='iglesia_pozo_estrecho', name='Parroquia de San Fulgencio', place='Pozo Estrecho', osm=(-12119, -754), H=10, wall='#e8c4a6', trim='#e9d9c2', plinth='#4b4f55', door='#5d3b24',
+       rose=False, dome=dict(r=4.0, col='#b56a4a', at=0.35), conf='muros rosados con aleros de teja y zócalo de piedra oscura (vista del ábside en Google Street View, solo observación); cúpula de media naranja (es.wikipedia: Pozo Estrecho); torre no modelada por falta de referencia; color de la cúpula estimado',
+       refs=['https://es.wikipedia.org/wiki/Pozo_Estrecho']),
+]
+
+def obb(pts):
+    import itertools
+    best = None
+    for i in range(len(pts)):
+        (ax, az), (bx, bz) = pts[i], pts[(i + 1) % len(pts)]
+        L = math.hypot(bx - ax, bz - az)
+        if L < 0.5: continue
+        ux, uz = (bx - ax) / L, (bz - az) / L
+        us = [x * ux + z * uz for x, z in pts]; vs = [-x * uz + z * ux for x, z in pts]
+        a = (max(us) - min(us)) * (max(vs) - min(vs))
+        if best is None or a < best[0]: best = (a, ux, uz, min(us), max(us), min(vs), max(vs))
+    _, ux, uz, u0, u1, v0, v1 = best
+    if u1 - u0 < v1 - v0: ux, uz, u0, u1, v0, v1 = -uz, ux, v0, v1, -u1, -u0
+    cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
+    return dict(cx=cu * ux - cv * uz, cz=cu * uz + cv * ux, ux=ux, uz=uz, L=u1 - u0, W=v1 - v0)
+
+churches = []
+for s in CHURCHES:
+    j = min(range(len(cents)), key=lambda k: math.hypot(cents[k][0] - s['osm'][0], cents[k][1] - s['osm'][1]))
+    d = math.hypot(cents[j][0] - s['osm'][0], cents[j][1] - s['osm'][1])
+    if d > 6: raise SystemExit(f"{s['id']}: edificio a {d:.1f} m")
+    p = bpolys[j][:]
+    if p[0] == p[-1]: p = p[:-1]
+    area = sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1] for i in range(len(p)))
+    if area < 0: p = p[::-1]
+    O = obb(p); cx, cz = centroid(p)
+    # fachada de los pies: el extremo del eje largo más cercano a una calle (o plaza)
+    def gap(sg):
+        x, z = O['cx'] + O['ux'] * sg * (O['L'] / 2 + 6), O['cz'] + O['uz'] * sg * (O['L'] / 2 + 6)
+        return min((seg_d(x, z, *rp[k], *rp[k + 1]) for i, rp in enumerate(rpolys) if rkinds[i] not in ('path', 'track') for k in range(len(rp) - 1)
+                    if abs(rp[k][0] - x) < 80 and abs(rp[k][1] - z) < 80), default=99)
+    if gap(1) < gap(-1): O['ux'], O['uz'] = -O['ux'], -O['uz']
+    fx, fz = O['cx'] - O['ux'] * O['L'] / 2, O['cz'] - O['uz'] * O['L'] / 2
+    fe = min(range(len(p)), key=lambda q: math.hypot((p[q][0] + p[(q + 1) % len(p)][0]) / 2 - fx, (p[q][1] + p[(q + 1) % len(p)][1]) / 2 - fz))
+    rec = {k: v for k, v in s.items() if k not in ('osm',)}
+    rec.update(c=[round(cx, 1), round(cz, 1)], p=[[round(a, 2), round(b, 2)] for a, b in p], obb={k: round(v, 3) for k, v in O.items()}, facade=fe, matchD=round(d, 1))
+    churches.append(rec)
+    print(f"{s['id']:22s} edificio {j} a {d:.1f} m · {O['L']:.0f}×{O['W']:.0f} m · fachada {fe}")
+
 json.dump(dict(about='Lugares emblemáticos documentados (tools/landmarks.py). Fuentes en cada ficha; planta de OpenStreetMap (ODbL).',
-               landmarks=result), open(os.path.join(ROOT, 'data/landmarks.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+               landmarks=result, churches=churches), open(os.path.join(ROOT, 'data/landmarks.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
 print('data/landmarks.json:', len(result), 'fichas')

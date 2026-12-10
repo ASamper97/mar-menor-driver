@@ -104,6 +104,17 @@ export async function loadWorld(base, progress) {
   const world = buildWorld(W, T);
   world.base = base; world.sidewalks = sidewalks?.chunks || null; world.signage = signage; world.quays = quays?.quays || []; world.slipways = quays?.slipways || []; world.territory = territory;
   world.landmarks = applyLandmarks(world, landmarks);
+  // iglesias documentadas: el volumen lo dibuja landmarks.js; el edificio genérico se oculta (la colisión se mantiene)
+  world.churches = [];
+  for (const ch of landmarks?.churches || []) {
+    const [cx, cz] = ch.c, [i, j] = world.chunkOf(cx, cz); let best = null, bd = 4;
+    for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const b of world.buildingsBy[world.key(i + a, j + c)] || []) {
+      const p = b.p, n = p.length / 2; let x = 0, z = 0; for (let q = 0; q < n; q++) { x += p[q * 2]; z += p[q * 2 + 1]; }
+      const dd = Math.hypot(x / n - cx, z / n - cz); if (dd < bd) { bd = dd; best = b; }
+    }
+    if (!best) { console.warn('iglesia sin edificio:', ch.id); continue; }
+    best.hidden = true; best.h = ch.H; world.churches.push(ch);
+  }
   return world;
 }
 
