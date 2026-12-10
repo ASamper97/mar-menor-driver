@@ -92,20 +92,24 @@ class Game {
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
     // calidad automática: en gráficas integradas, sin bloom ni MSAA y algo menos de gente y coches aparcados
     let qn = this.settings.quality;
+    // tras pérdidas repetidas del contexto en esta sesión: un nivel menos SOLO para esta pestaña (sessionStorage); la
+    // preferencia guardada del usuario no se toca
+    let sessQ = null; try { sessQ = sessionStorage.getItem('mmd-sessq'); } catch { }
+    if (sessQ && QUALITY[sessQ]) qn = sessQ;
     if (!QUALITY[qn]) {
       let gpu = '';
       try { const gl = r.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ''; } catch { }
       qn = /Intel|UHD|Iris|Mali|Adreno|PowerVR|Apple GPU|SwiftShader/i.test(gpu) || matchMedia('(pointer: coarse)').matches ? 'equilibrada' : 'media';
     }
     this.q = QUALITY[qn]; this.qName = qn;
-    // si la gráfica se reinicia (memoria agotada, controlador colgado), se baja un nivel la calidad para la próxima vez
+    // si la gráfica se reinicia (memoria agotada, controlador colgado) se recarga sola y se sigue donde se estaba (abajo)
     // fase 3: con la pestaña oculta (o recién vuelta a primer plano) el navegador puede retirar el contexto de una pestaña
     // en segundo plano sin que la gráfica falle: entonces no se baja la calidad. Cada pérdida queda registrada en
     // localStorage («mmd-gllog», las 10 últimas) con el estado del juego para poder diagnosticarla.
     let lastHidden = document.visibilityState === 'hidden' ? performance.now() : -1e9;
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') lastHidden = performance.now(); });
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
+      e.preventDefault(); this._wasPlaying = this.state === 'play';
       const bg = document.visibilityState === 'hidden' || performance.now() - lastHidden < 5000;
       try {
         const log = JSON.parse(localStorage.getItem('mmd-gllog') || '[]'), mi = this.renderer.info.memory, p = this.player?.pos;
@@ -114,20 +118,28 @@ class Game {
           pos: p ? [Math.round(p.x), Math.round(p.z)] : null, chunks: this.world?.chunks?.size ?? null, pend: this.world?.pending ?? null });
         localStorage.setItem('mmd-gllog', JSON.stringify(log.slice(-10)));
       } catch { }
-      if (bg) {
-        this.state = 'paused';
-        const n = document.createElement('div'); n.className = 'glnote';
-        n.textContent = 'Con la pestaña en segundo plano, el navegador ha liberado la tarjeta gráfica. Recarga la página para seguir (la calidad no se ha cambiado).';
-        n.style.cssText = 'position:fixed;inset:auto 0 40% 0;margin:auto;max-width:520px;padding:16px 20px;background:#0d1b26ee;color:#fff;font:600 16px system-ui;border-radius:10px;text-align:center;z-index:99';
-        document.body.appendChild(n); return;
-      }
-      const order = ['alta', 'media', 'equilibrada', 'baja'], k = Math.max(0, order.indexOf(this.qName));
-      this.settings.quality = order[Math.min(3, k + 1)]; saveSettings(this.settings);
+      // recuperación (fase 3, cierre): no se cambia la calidad guardada. Se guarda dónde estaba el jugador en la sesión
+      // de la pestaña y se recarga sola (en primer plano al momento; en segundo plano, al volver a ella). Las texturas
+      // PBR no conservan su copia en memoria tras subirlas (pbr.js), así que reconstruir el contexto en caliente
+      // dejaría materiales sin textura: la recarga es lo fiable. Si en esta sesión ya hubo otra pérdida, la recarga
+      // usa un nivel menos solo para esta pestaña y lo dice.
       this.state = 'paused';
-      const n = document.createElement('div'); n.className = 'glnote';
-      n.textContent = 'La tarjeta gráfica se ha reiniciado. He bajado la calidad a «' + this.settings.quality + '»: recarga la página para seguir.';
-      n.style.cssText = 'position:fixed;inset:auto 0 40% 0;margin:auto;max-width:520px;padding:16px 20px;background:#0d1b26ee;color:#fff;font:600 16px system-ui;border-radius:10px;text-align:center;z-index:99';
-      document.body.appendChild(n);
+      let n = 0; try { n = +(sessionStorage.getItem('mmd-glloss') || 0) + 1; sessionStorage.setItem('mmd-glloss', String(n)); } catch { }
+      const order = ['alta', 'media', 'equilibrada', 'baja'], k = Math.max(0, order.indexOf(this.qName));
+      try {
+        const p = this.player?.pos;
+        sessionStorage.setItem('mmd-resume', JSON.stringify({ t: Date.now(), x: p?.x, z: p?.z, h: this.player?.heading, hour: this.sky?.hour, play: this.state === 'play' || this._wasPlaying }));
+        if (n >= 2 && k < 3) sessionStorage.setItem('mmd-sessq', order[k + 1]);
+      } catch { }
+      const note = document.createElement('div'); note.className = 'glnote';
+      note.textContent = bg ? 'El navegador ha liberado la tarjeta gráfica con la pestaña en segundo plano. Al volver se recargará y seguirás donde estabas (la calidad no cambia).'
+        : n >= 2 ? 'La tarjeta gráfica se ha reiniciado otra vez. Recargo con la calidad «' + order[Math.min(3, k + 1)] + '» solo en esta pestaña; tu ajuste guardado no cambia.'
+        : 'La tarjeta gráfica se ha reiniciado. Recargo y sigues donde estabas (la calidad no cambia).';
+      note.style.cssText = 'position:fixed;inset:auto 0 40% 0;margin:auto;max-width:520px;padding:16px 20px;background:#0d1b26ee;color:#fff;font:600 16px system-ui;border-radius:10px;text-align:center;z-index:99';
+      document.body.appendChild(note);
+      const go = () => setTimeout(() => location.reload(), 1200);
+      if (document.visibilityState === 'visible') go();
+      else document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') go(); }, { once: true });
     });
     r.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dynScale());
     r.setSize(innerWidth, innerHeight);
@@ -199,6 +211,16 @@ class Game {
     this.state = 'menu'; $('menu').hidden = false;
     this.clock = new THREE.Clock();
     this.renderer.setAnimationLoop(() => this.loop());
+    // vuelta tras una pérdida del contexto (ver webglcontextlost): mismo sitio, misma hora, partida en marcha
+    try {
+      const rs = JSON.parse(sessionStorage.getItem('mmd-resume') || 'null'); sessionStorage.removeItem('mmd-resume');
+      if (rs && Date.now() - rs.t < 10 * 60 * 1000 && Number.isFinite(rs.x)) {
+        if (rs.play) this.play();
+        this.spawnAt(rs.x, rs.z); if (Number.isFinite(rs.h)) this.player.heading = rs.h; this.resetCamera();
+        if (Number.isFinite(rs.hour)) this.sky.hour = rs.hour;
+        this.hud?.toast?.('Recuperado tras el reinicio de la tarjeta gráfica');
+      }
+    } catch { }
   }
 
   setupComposer() {
