@@ -78,6 +78,24 @@ for f in F:
         # la torre está en un extremo de la villa: el vértice más al oeste (fotos: torre a la derecha de la fachada al jardín)
         v = min(p, key=lambda q: q[0])
         items.append(dict(t='torre', x=round(v[0] + 2.6, 1), z=round(v[1], 1), w=4.6, h=18, n=f['n'], nucleo='El Bohío'))
+# Plaza Bohemia: bancos cada ~9 m a los dos lados del eje largo del bulevar (área de OSM «Plaza Bohemia»)
+ap = decode(W['areas']); an = W['names']
+for i, k in enumerate(W['areas']['name']):
+    if k and an[k] == 'Plaza Bohemia':
+        p = ap[i]; cx = sum(a for a, b in p) / len(p); cz = sum(b for a, b in p) / len(p)
+        # eje largo: la dirección del par de vértices más alejados
+        a0, b0 = max(((a, b) for a in p for b in p), key=lambda ab: math.hypot(ab[0][0] - ab[1][0], ab[0][1] - ab[1][1]))
+        L = math.hypot(b0[0] - a0[0], b0[1] - a0[1]); ux, uz = (b0[0] - a0[0]) / L, (b0[1] - a0[1]) / L
+        k = int(L * 0.8 / 9)
+        for j in range(k):
+            t = (j + 0.5) / k * 0.8 + 0.1 - 0.5
+            for sg in (-1, 1):
+                x, z = cx + ux * t * L - uz * sg * 4.5, cz + uz * t * L + ux * sg * 4.5
+                if pip(x, z, p): items.append(dict(t='banco', x=round(x, 1), z=round(z, 1), ang=round(math.atan2(ux, uz), 3), n='Plaza Bohemia', nucleo='La Manga del Mar Menor'))
+# tramos de la muralla de Carlos III (OSM, historic con ese nombre): monuments.js les da el perfil de talud, cordón y
+# parapeto en lugar de almenas
+for f in F:
+    if f['n'] == 'Muralla de Carlos III': items.append(dict(t='c3', x=f['x'], z=f['z'], n=f['n'], nucleo='Cartagena'))
 json.dump(dict(about='Kit de identidad local (tools/localkit.py). Posiciones de OpenStreetMap (ODbL).', items=items),
           open(f'{ROOT}/data/localkit.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 import collections

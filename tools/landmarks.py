@@ -72,6 +72,17 @@ SPECS = [
        conf=dict(pos='alta (nodo de OSM 1509962841, calle Condesa 6, sobre la planta de world.json)', h='media (planta baja y primera)',
                  color='baja (no documentado; encalado neutro)', patio='documentado pero no modelado (patio interior)'),
        refs=['https://itrem.carm.es/en/interesting_place/balneario-de-la-encarnacion-6878/', 'https://balneariolaencarnacion.com/']),
+  # ---- cierre de la fase 3 (10/12 tarde)
+  dict(id='museo_naval', name='Sala Isaac Peral - Museo Naval', place='Cartagena', at=(-11753, 11797), maxd=4,
+       floors=2, floorH=5.0, wall='#ccb48d', trim='#e3d5b8', courses=True, cornice=True,
+       conf=dict(pos='alta (edificio con nombre en world.json, OSM)', h='media (10 m de OSM, dos plantas altas de cuartel)',
+                 color='media: sillería arenisca y cubierta gris del conjunto del antiguo CIM (foto «CIM Cartagena.jpg», CC BY 2.0); esta sala concreta no tiene foto propia'),
+       refs=['https://commons.wikimedia.org/wiki/File:CIM_Cartagena.jpg']),
+  dict(id='villa_llagostera', name='Torre Llagostera (villa)', place='El Bohío', at=(-13430.9, 6171.6), maxd=20,
+       floors=2, floorH=4.2, wall='#b65a3f', trim='#efe2c4', base='#efe2c4', courses=True, cornice=True,
+       conf=dict(pos='alta (OSM, historic: «Torre Llagostera»)', h='media (planta baja y primera; galería en la planta baja)',
+                 color='media: planta baja crema y piso alto rojizo con recercados claros, tejado de teja a cuatro aguas (fotos «Torre Llagostera o Huertos de las Bolas.jpg», «Torre llagostera.jpg», CC BY-SA 4.0); la torre-mirador va en data/localkit.json'),
+       refs=['https://commons.wikimedia.org/wiki/File:Torre_Llagostera_o_Huertos_de_las_Bolas.jpg']),
 ]
 
 # ------------------------------------------------------------------ datos
@@ -226,6 +237,29 @@ CHURCHES = [
        refs=['https://commons.wikimedia.org/wiki/File:Iglesia_de_La_Palma_(Cartagena,_España).jpg']),
 ]
 
+
+# ---- templos de OSM sin referencia fotográfica (cierre de la fase 3): se dibuja solo lo que dice OSM (planta y uso de
+# templo católico o sin dato) con un alzado sencillo y neutro: nave encalada, tejado de teja a dos aguas y portada, SIN
+# torre ni espadaña (no se inventan). Confianza baja en el alzado. Fuera: Cartagena (su casco tiene fachadas propias),
+# Cabo de Palos (Santa María del Mar está bloqueada por falta de referencias) y los templos evangélicos o de otros cultos
+# (salas sin rasgos de iglesia).
+def _auto_churches():
+    LF = json.load(open(os.path.join(ROOT, 'data/localfeatures.json')))
+    have = [c['osm'] for c in CHURCHES]
+    out = []
+    for f in LF:
+        if f['c'] != 'templo' or f['k'] != 'a' or not f.get('nucleo') or f['nucleo'] in ('Cartagena', 'Cabo de Palos'): continue
+        if f.get('denomination') not in (None, 'catholic', 'roman_catholic'): continue
+        p = f['p']; a = abs(sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1] for i in range(len(p)))) / 2
+        if a < 120 or a > 1700: continue   # los polígonos mayores incluyen patios o recintos
+        if any(math.hypot(f['x'] - h[0], f['z'] - h[1]) < 40 for h in have): continue
+        nm = f['n'] or 'Templo'
+        out.append(dict(id='templo_' + str(len(out)), name=nm, place=f['nucleo'], osm=(f['x'], f['z']), maxd=40, poly='osm', H=min(9, 5 + a ** 0.5 * 0.12),
+                        wall='#efe9dc', trim='#ddd3c0', door='#6b4a2e', rose=False, generic=True,
+                        conf='baja en el alzado: solo la planta y el uso de templo de OSM; nave encalada, teja y portada sencillas, sin torre (no documentada)',
+                        refs=['OSM (amenity=place_of_worship)']))
+    return out
+CHURCHES += _auto_churches()
 
 def obb(pts):
     import itertools

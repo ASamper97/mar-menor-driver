@@ -76,11 +76,17 @@ export function buildLocalKit(world, scene) {
   const water = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, metalness: 0.1 });
   const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
   for (const it of items) {
+    if (it.t === 'c3') continue;                      // lo usa monuments.js
     const B = new Builder(), Wb = new Builder(), Fb = new Builder(), y = T.heightAt(it.x, it.z);
     if (it.t === 'fuente') fountain(B, Wb, 0, y, 0, it.r);
     else if (it.t === 'banderas') flags(B, Fb, 0, y, 0, it.nx, it.nz);
     else if (it.t === 'avion') c101(B, 0, y, 0, it.ang);
     else if (it.t === 'torre') tower(B, 0, y, 0, it.w, it.h);
+    else if (it.t === 'banco') {           // banco de listones sobre dos apoyos de hormigón
+      const ca = Math.cos(it.ang), sa = Math.sin(it.ang);
+      for (const s of [-0.8, 0.8]) B.box(sa * s, y, ca * s, 0.45, 0.42, 0.18, it.ang + Math.PI / 2, C('#b9b4ab'));
+      B.box(0, y + 0.42, 0, 0.5, 0.08, 2.0, it.ang, C('#8a6a48'));
+    }
     const g = new THREE.Group(); g.position.set(it.x, 0, it.z); g.userData.id = it.t + ':' + it.n;
     for (const [b, m] of [[B, stone], [Wb, water], [Fb, cloth]]) { const mesh = b.mesh(m); if (mesh) { mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh); } }
     scene.add(g); groups.push(g);

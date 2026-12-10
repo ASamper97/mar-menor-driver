@@ -75,7 +75,8 @@ export function buildMonuments(world, scene) {
     // Muralla del Mar (muralla de Carlos III frente al puerto): sillería con talud, cordón y parapeto liso, sin
     // almenas (fotos «Muralla de Carlos III (Muralla del Mar).JPG» y de la calle Muralla del Mar en Commons)
     let mx0 = 0, mz0 = 0; for (let i = 0; i < p.length; i += 2) { mx0 += p[i]; mz0 += p[i + 1]; } mx0 /= p.length / 2; mz0 /= p.length / 2;
-    if (p.length > 40 && mx0 > -11500 && mx0 < -10700 && mz0 > 11400 && mz0 < 11900) { carlos3(B, T, p); continue; }
+    const c3 = (d.localkit || []).some(it => it.t === 'c3' && Math.hypot(it.x - mx0, it.z - mz0) < 90);
+    if (c3 || (p.length > 40 && mx0 > -11500 && mx0 < -10700 && mz0 > 11400 && mz0 < 11900)) { carlos3(B, T, p); continue; }
     for (let i = 0; i < p.length - 2; i += 2) {
       const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3], L = Math.hypot(bx - ax, bz - az);
       if (L < 0.5) continue;
