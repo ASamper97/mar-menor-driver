@@ -245,7 +245,9 @@ export function buildingMaterial() {
       fWin = 0.; fGlass = 0.; fMetal = 0.; fEmit = vec3(0.); wLocal = -1.; wU = -1.; fDoor = 0.; bPN = vec3(0.); bPW = 0.; bPR = 0.85;
       float bF = uPbrOn * (1.0 - smoothstep(35.0, 95.0, length(vWPos - cameraPosition)));
       float sdI = floor(vB.x*4096.+0.5);
-      float seed = sdI/4096.; float kind = floor(vB.y+0.5); float famC = floor(kind/16.0 + 0.001); kind -= famC*16.0; float H = vB.z; float rw = floor(vB.w+0.5); float roofTop = mod(rw, 2.0); bool realRoof = rw >= 2.0;
+      float seed = sdI/4096.; float kind = floor(vB.y+0.5); float famC = floor(kind/16.0 + 0.001); kind -= famC*16.0; float H = vB.z;
+      // lugares emblemáticos (landmarks.js): familia 6 = histórico con su número de plantas real (+8 si es de ladrillo visto)
+      float lmF = 0., lmBrick = 0.; if (famC > 5.5) { lmF = kind; if (lmF > 7.5) { lmBrick = 1.; lmF -= 8.; } kind = 2.; famC = 1.; } float rw = floor(vB.w+0.5); float roofTop = mod(rw, 2.0); bool realRoof = rw >= 2.0;
       vec3 wall = diffuseColor.rgb;
       bool isRoof = vWN.y > 0.5;
       if (isRoof && kind == 7.) {
@@ -290,9 +292,9 @@ export function buildingMaterial() {
         float u = vF.x, v = vF.y;
         float fw = length(fwidth(vF));
         float hf = 1.0 - smoothstep(0.03, 0.1, fw);
-        float ground = (kind==2.||kind==4.||kind==10.||kind==8.) ? 3.8 : 3.0;
-        float fh = 3.1;
-        float bay = kind==10. ? 3.4 : (kind==1. ? 4.2 : 3.3) + floor(seed*3.)*0.3;
+        float ground = lmF > 0.5 ? H/lmF : (kind==2.||kind==4.||kind==10.||kind==8.) ? 3.8 : 3.0;
+        float fh = lmF > 0.5 ? H/lmF : 3.1;
+        float bay = lmF > 0.5 ? 3.6 : kind==10. ? 3.4 : (kind==1. ? 4.2 : 3.3) + floor(seed*3.)*0.3;
         float bi = floor(u/bay), bu = fract(u/bay);
         float flo = floor((v-ground)/fh); float fv = fract((v-ground)/fh);
         float r = hsh(vec2(bi, flo) + seed*31.7);
@@ -349,6 +351,12 @@ export function buildingMaterial() {
               float jn = min(min(sf.x, 1.0 - sf.x)*1.1, min(sf.y, 1.0 - sf.y)*0.45)/0.045;
               diffuseColor.rgb = stone*(0.9 + 0.12*hsh(floor(sq) + seed*13.0))*mix(0.72, 1.0, smoothstep(0.0, 1.0, jn*mix(0.4, 1.0, hf)));
             } else if (v < 0.9) diffuseColor.rgb = stone*0.9;
+            if (lmBrick > 0.5 && v > ground) {
+              // ladrillo rojo visto a soga, con llaga clara (Gran Hotel, Palacio de Aguirre, Casa del Piñón)
+              float row = floor(v/0.075); vec2 bq = vec2((u + mod(row, 2.0)*0.13)/0.27, v/0.075); vec2 bf = fract(bq);
+              float mort = (1.0 - step(0.05, bf.x)*step(0.13, bf.y))*hf;
+              diffuseColor.rgb = mix(wall*(0.84 + 0.24*hsh(floor(bq) + seed*7.0)), vec3(0.78,0.74,0.66), mort*0.75);
+            }
             if (v > ground && v < H - 0.6) {
               float imp = 1.0 - smoothstep(0.08, 0.2, fv*fh);
               diffuseColor.rgb = mix(diffuseColor.rgb, stone*1.06, imp*0.85);

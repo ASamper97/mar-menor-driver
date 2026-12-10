@@ -11,6 +11,7 @@ import { StreetProps } from './streetprops.js';
 import { ParkedCars, cullParked } from './parked.js';
 import { buildSeafront } from './seafront.js';
 import { buildMonuments } from './monuments.js';
+import { buildLandmarks } from './landmarks.js';
 import { sidewalksGen, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
 import { PBR, PBR_GLSL } from './pbr.js';
 import { KIT, KitNear } from './kit.js';
@@ -234,6 +235,7 @@ export class World {
   buildLandmarks() {
     this.windmills = []; this.lighthouses = []; this.boats = [];
     this.monuments = buildMonuments(this, this.scene);
+    this.landmarks = buildLandmarks(this, this.scene);
     for (const m of this.monuments) m.layers.enable(2);
     for (const [x, z, name] of this.d.windmills) {
       const m = makeWindmill(); m.position.set(x, this.T.heightAt(x, z) - 0.3, z); m.rotation.y = (x * 13 + z) % 6.28;
@@ -346,6 +348,7 @@ export class World {
     const cx = camPos.x, cz = camPos.z, near = (o, r) => Math.abs(o.position.x - cx) < r && Math.abs(o.position.z - cz) < r;
     for (const m of this.windmills) { m.visible = near(m, 2600); if (m.visible) m.userData.rotor.rotation.z = t * 0.6; }
     for (const m of this.lighthouses) m.visible = near(m, 7000) || G.uNight.value > 0.3;
+    for (const m of this.landmarks) m.visible = near(m, 2000);
     for (const m of this.lighthouses) {
       m.userData.pivot.rotation.y = t * 0.9; m.userData.pivot.visible = G.uNight.value > 0.3;
       m.userData.lantern.material.emissiveIntensity = G.uNight.value * 6;
@@ -754,10 +757,11 @@ export class World {
       const seed = ((b.i * 2654435761) >>> 0) / 4294967296;
       // familia territorial (territory.js) codificada en el tipo: tipo + 16 × familia
       const fam = buildingFamily(b, T), fw = FAM_WALLS[fam];
-      const kindIdx = this.d.raw.buildingKinds.indexOf(b.kind) + 16 * fam;
+      const kindIdx = b.lm ? b.lm.floors + (b.lm.brick ? 8 : 0) + 16 * 6 : this.d.raw.buildingKinds.indexOf(b.kind) + 16 * fam;
       const pal = (fw && (fw[b.kind] || (b.kind === 'hotel' || b.kind === 'commercial' || b.kind === 'generic' ? fw.apartments : null))) || WALL_PALETTES[b.kind] || (b.kind === 'hotel' || b.kind === 'commercial' ? WALL_PALETTES.apartments : WALL_PALETTES.house);
       col.set(pal[Math.floor(seed * pal.length * 7) % pal.length]);
       if (b.color) { try { col.set(b.color.split(';')[0]); col.lerp(new THREE.Color(0xe8e2d4), 0.35); } catch { } }
+      if (b.lm) col.set(b.lm.wall); // lugar emblemático: color documentado (data/landmarks.json)
       const roofT = b.roof && n === 4 ? 1 : 0;
       // color real del tejado (ortofoto PNOA), en lineal
       let rr = 1, rg = 1, rb = 1, rflag = 0;
@@ -872,7 +876,7 @@ export class World {
       if (type === 0) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(arr.length * 3), 3);
       arr.forEach(([x, y, z, a, b], i) => {
         q.setFromAxisAngle(up, a); mat.compose(v.set(x, y, z), q, one); m.setMatrixAt(i, mat);
-        if (type === 0) { const fw = FAM_WALLS[buildingFamily(b, this.T)]; const pal = (fw && fw[b.kind]) || WALL_PALETTES[b.kind] || WALL_PALETTES.apartments; m.setColorAt(i, c.set(pal[Math.floor(((b.i * 2654435761) >>> 0) / 4294967296 * pal.length * 7) % pal.length])); }
+        if (type === 0) { const fw = FAM_WALLS[buildingFamily(b, this.T)]; const pal = (fw && fw[b.kind]) || WALL_PALETTES[b.kind] || WALL_PALETTES.apartments; m.setColorAt(i, b.lm ? c.set(b.lm.wall) : c.set(pal[Math.floor(((b.i * 2654435761) >>> 0) / 4294967296 * pal.length * 7) % pal.length])); }
       });
       m.castShadow = false; m.receiveShadow = true; m.userData.sharedGeo = true; m.userData.roofProp = true; m.computeBoundingSphere(); add(m);
     });

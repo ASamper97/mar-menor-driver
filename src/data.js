@@ -54,9 +54,28 @@ function bboxOf(p) {
   return [a, b, c, d];
 }
 
+// lugares emblemáticos (tools/landmarks.py): se localiza cada edificio por el centroide de su planta y se le dan la
+// altura por plantas reales, el color documentado y la familia histórica; landmarks.js añade después el detalle
+function applyLandmarks(world, L) {
+  const out = [];
+  for (const lm of L?.landmarks || []) {
+    const [cx, cz] = lm.c; let best = null, bd = 4;
+    const [i, j] = world.chunkOf(cx, cz);
+    for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const b of world.buildingsBy[world.key(i + a, j + c)] || []) {
+      const p = b.p, n = p.length / 2; let x = 0, z = 0; for (let q = 0; q < n; q++) { x += p[q * 2]; z += p[q * 2 + 1]; }
+      const dd = Math.hypot(x / n - cx, z / n - cz); if (dd < bd) { bd = dd; best = b; }
+    }
+    if (!best) { console.warn('lugar emblemático sin edificio:', lm.id); continue; }
+    best.h = lm.H; best.fam = 1; best.kind = 'apartments';
+    best.lm = { id: lm.id, floors: lm.floors, fh: lm.H / lm.floors, wall: lm.wall, brick: !!lm.brick };
+    lm.b = best; out.push(lm);
+  }
+  return out;
+}
+
 export async function loadWorld(base, progress) {
   let wb = 0, wt = 12.5e6;
-  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays, territory] = await Promise.all([
+  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays, territory, landmarks] = await Promise.all([
     fetchBytes(base + 'data/world.json', (g, t) => { wb = g; if (t) wt = t; progress?.(Math.min(1, wb / wt)); }),
     fetch(base + 'data/terrain.json').then(r => r.json()),
     loadPixels(base + 'data/elevation.png'),
@@ -66,11 +85,13 @@ export async function loadWorld(base, progress) {
     loadPixels(base + 'data/shore.png').catch(() => null),
     fetch(base + 'data/quays.json').then(r => r.ok ? r.json() : null).catch(() => null),
     fetch(base + 'data/territory.json').then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(base + 'data/landmarks.json').then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
   const W = JSON.parse(new TextDecoder().decode(wbytes));
   const T = decodeTerrain(meta, elevImg, coastImg, shoreImg);
   const world = buildWorld(W, T);
   world.base = base; world.sidewalks = sidewalks?.chunks || null; world.signage = signage; world.quays = quays?.quays || []; world.slipways = quays?.slipways || []; world.territory = territory;
+  world.landmarks = applyLandmarks(world, landmarks);
   return world;
 }
 

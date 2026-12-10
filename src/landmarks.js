@@ -1,0 +1,161 @@
+// Lugares emblemáticos (fase 3, nivel C): detalle propio de los edificios singulares documentados en data/landmarks.json
+// (tools/landmarks.py). El muro, los huecos, la planta baja de sillería, las impostas y las esquinas de piedra los pinta
+// el sombreador de edificios con las plantas reales (familia 6 en materials.js); aquí se añade lo que sobresale:
+// cornisa, friso cerámico, torreón con cúpula y aguja, miradores de madera, balaustradas, pináculos, almenas,
+// torres de los extremos y linterna octogonal. Solo lo que citan las fuentes de cada ficha.
+// Cada edificio son dos mallas (piedra y metal) que se ocultan a más de 2 km.
+import * as THREE from 'three';
+import { Builder } from './seafront.js';
+import { dome } from './monuments.js';
+
+const C = (h) => new THREE.Color(h);
+const GLASS = C('#26323a'), IRON = C('#2b2d2f');
+
+export function buildLandmarks(world, scene) {
+  const T = world.T, out = [];
+  const stoneMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+  const metalMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.6 });
+  for (const lm of world.d.landmarks || []) {
+    const S = new Builder(), M = new Builder();
+    const [ox, oz] = lm.c, P = lm.p.map(([x, z]) => [x - ox, z - oz]), n = P.length;
+    let base = Infinity; for (const [x, z] of lm.p) base = Math.min(base, T.heightAt(x, z));
+    if (base < -0.3) base = Math.max(base, 0.4);
+    const H = lm.H, fh = H / lm.floors, top = base + H;
+    const par = H > 12 ? 1.1 : 0.9, wallTop = top + par;            // mismo peto que world.js
+    const wall = C(lm.wall), trim = C(lm.trim);
+    const edge = (q) => {
+      const [ax, az] = P[q], [bx, bz] = P[(q + 1) % n], L = Math.hypot(bx - ax, bz - az) || 1e-6;
+      const ux = (bx - ax) / L, uz = (bz - az) / L;
+      return { ax, az, bx, bz, L, ux, uz, nx: uz, nz: -ux, mx: (ax + bx) / 2, mz: (az + bz) / 2, ang: Math.atan2(-uz, ux) };
+    };
+    const facade = new Set(lm.facades);
+    // cornisa volada sobre el último forjado, con friso; en Aguirre, banda de cerámica de colores bajo la cornisa
+    if (lm.cornice) for (let q = 0; q < n; q++) {
+      const e = edge(q); if (e.L < 0.4) continue;
+      S.box(e.mx + e.nx * 0.3, top - 0.2, e.mz + e.nz * 0.3, e.L + 0.7, 0.55, 0.6, e.ang, trim);
+      S.box(e.mx + e.nx * 0.12, top - 0.75, e.mz + e.nz * 0.12, e.L + 0.25, 0.22, 0.26, e.ang, trim);
+      if (lm.ceramic && facade.has(q)) S.box(e.mx + e.nx * 0.03, top - 1.45, e.mz + e.nz * 0.03, e.L, 0.6, 0.1, e.ang, C(lm.ceramic));
+    }
+    // balaustrada de piedra sobre pilastrillas: en la terraza (Casa del Piñón) y en el balcón corrido del primer piso
+    const balustrade = (e, y, out0, depth) => {
+      const nP = Math.max(2, Math.floor(e.L / 0.36));
+      for (let k = 0; k <= nP; k++) {
+        const t = k / nP, x = e.ax + (e.bx - e.ax) * t + e.nx * out0, z = e.az + (e.bz - e.az) * t + e.nz * out0;
+        S.box(x, y + 0.12, z, 0.16, 0.62, 0.16, e.ang, trim);
+      }
+      S.box(e.mx + e.nx * out0, y, e.mz + e.nz * out0, e.L, 0.14, depth, e.ang, trim);
+      S.box(e.mx + e.nx * out0, y + 0.74, e.mz + e.nz * out0, e.L + 0.1, 0.14, 0.3, e.ang, trim);
+    };
+    if (lm.balustrade) for (let q = 0; q < n; q++) { const e = edge(q); if (e.L > 0.6) balustrade(e, wallTop, -0.05, 0.32); }
+    if (lm.stoneBalc) for (const f of lm.stoneBalc.floors) for (const q of facade) {
+      const e = edge(q); if (e.L < 3) continue;
+      const y = base + f * fh;
+      S.box(e.mx + e.nx * 0.45, y - 0.18, e.mz + e.nz * 0.45, e.L - 0.6, 0.18, 0.9, e.ang, trim);
+      balustrade({ ...e, ax: e.ax + e.ux * 0.3, az: e.az + e.uz * 0.3, bx: e.bx - e.ux * 0.3, bz: e.bz - e.uz * 0.3, L: e.L - 0.6 }, y, 0.82, 0.18);
+    }
+    // pináculos a lo largo de las cornisas (Mercado Público de La Unión)
+    if (lm.pinnacles) for (let q = 0; q < n; q++) {
+      const e = edge(q); if (e.L < 2) continue;
+      const k = Math.max(1, Math.round(e.L / 3.6));
+      for (let i = 0; i <= k; i++) {
+        const t = i / k, x = e.ax + (e.bx - e.ax) * t, z = e.az + (e.bz - e.az) * t;
+        S.box(x, wallTop, z, 0.5, 0.8, 0.5, e.ang, trim);
+        S.cone(x, wallTop + 0.8, z, 0.3, 0.75, 6, trim);
+      }
+    }
+    // almenas (Palacio del Barón de Benifayó, neomudéjar)
+    const merlons = (e, y, col) => {
+      const k = Math.max(1, Math.floor(e.L / 1.1));
+      for (let i = 0; i < k; i++) { const t = (i + 0.5) / k; S.box(e.ax + (e.bx - e.ax) * t, y, e.az + (e.bz - e.az) * t, 0.55, 0.75, 0.45, e.ang, col); }
+    };
+    const squareMerlons = (cx, cz, w, ang, y) => {
+      const c = Math.cos(ang), s = Math.sin(ang), k = Math.max(2, Math.round(w / 1.1));
+      for (let side = 0; side < 4; side++) for (let i = 0; i < k; i++) {
+        const t = (i + 0.5) / k - 0.5, lx = [t * w, w / 2 - 0.2, -t * w, -w / 2 + 0.2][side], lz = [w / 2 - 0.2, -t * w, -w / 2 + 0.2, t * w][side];
+        S.box(cx + lx * c + lz * s, y, cz - lx * s + lz * c, 0.55, 0.75, 0.45, ang + (side % 2) * Math.PI / 2, wall);
+      }
+    };
+    if (lm.crenel) for (let q = 0; q < n; q++) { const e = edge(q); if (e.L > 0.8) merlons(e, wallTop, wall); }
+    // torres almenadas en los dos extremos de la fachada principal
+    if (lm.endTowers) {
+      const e = edge(lm.endTowers.edge), w = lm.endTowers.w, h = H + par + lm.endTowers.up;
+      for (const t of [w / 2, e.L - w / 2]) {
+        const x = e.ax + e.ux * t + e.nx * 0.6, z = e.az + e.uz * t + e.nz * 0.6;
+        S.box(x - e.nx * w / 2, base - 0.5, z - e.nz * w / 2, w, h + 0.5, w, e.ang, wall);
+        S.box(x - e.nx * w / 2, base + h - 0.6, z - e.nz * w / 2, w + 0.5, 0.35, w + 0.5, e.ang, trim);
+        squareMerlons(x - e.nx * w / 2, z - e.nz * w / 2, w, e.ang, base + h);
+      }
+    }
+    // torreón de esquina con cúpula (cinc o escamas metálicas) y aguja: cuerpo de esquina desde la calle, con sus huecos
+    // por planta, que sobresale del peto y remata en la cúpula
+    if (lm.tower) {
+      const t = lm.tower, q = t.v, e0 = edge((q - 1 + n) % n), e1 = edge(q);
+      const [vx, vz] = P[q];
+      let bx = e0.nx + e1.nx, bz = e0.nz + e1.nz; const bl = Math.hypot(bx, bz) || 1; bx /= bl; bz /= bl;
+      const square = Math.abs(e0.ux * e1.ux + e0.uz * e1.uz) < 0.35;
+      let x, z, ang;
+      if (square) { ang = e1.ang + Math.PI; x = vx - e1.nx * t.w / 2 + e1.ux * t.w / 2; z = vz - e1.nz * t.w / 2 + e1.uz * t.w / 2; }
+      else { ang = Math.atan2(bx, bz); x = vx - bx * (t.w / 2 - 0.3); z = vz - bz * (t.w / 2 - 0.3); }
+      const ca = Math.cos(ang), sa = Math.sin(ang), at = (lx, lz) => [x + lx * ca + lz * sa, z - lx * sa + lz * ca];
+      const yTop = wallTop + t.up, r2 = t.w / 2;
+      S.box(x, base - 0.4, z, t.w, yTop - base + 0.4, t.w, ang, wall);
+      S.box(x, yTop - 0.1, z, t.w + 0.5, 0.45, t.w + 0.5, ang, trim);                 // cornisa del torreón
+      S.box(x, top - 0.2, z, t.w + 0.6, 0.5, t.w + 0.6, ang, trim);                    // continúa la del edificio
+      for (const [lx, lz] of [[-r2, -r2], [r2, -r2], [-r2, r2], [r2, r2]]) { const [px, pz] = at(lx, lz); S.box(px, base, pz, 0.55, yTop - base, 0.55, ang, trim); }
+      // impostas y huecos en las cuatro caras, planta a planta (y en el cuerpo alto)
+      const levels = []; for (let f = 1; f < lm.floors; f++) levels.push(base + f * fh); levels.push(wallTop + 0.4);
+      for (let k = 0; k < 4; k++) {
+        const a = ang + k * Math.PI / 2, fx = Math.sin(a), fz = Math.cos(a);
+        for (const y of levels) if (y < yTop - 1) S.box(x + fx * (r2 + 0.04), y - 0.1, z + fz * (r2 + 0.04), t.w, 0.2, 0.1, a, trim);
+        for (let f = 0; f <= lm.floors; f++) {
+          const y0 = f < lm.floors ? base + f * fh + fh * 0.22 : wallTop + 0.7, hh = f < lm.floors ? fh * 0.56 : t.up - 1.6;
+          if (hh < 0.8 || (f === 0 && k !== 0)) continue;
+          S.box(x + fx * (r2 + 0.05), y0 - 0.12, z + fz * (r2 + 0.05), t.w * 0.44, hh + 0.24, 0.06, a, trim);
+          S.box(x + fx * (r2 + 0.08), y0, z + fz * (r2 + 0.08), t.w * 0.34, hh, 0.04, a, GLASS);
+        }
+      }
+      const r = t.w * 0.56;
+      M.box(x, yTop + 0.35, z, t.w * 0.92, 0.5, t.w * 0.92, ang, C(t.dome));
+      dome(M, x, yTop + 0.85, z, r, C(t.dome), t.domeH);
+      if (t.needle) {
+        M.box(x, yTop + 0.85 + r * t.domeH - 0.1, z, 0.45, 0.6, 0.45, ang, C(t.dome));
+        M.cone(x, yTop + 1.35 + r * t.domeH, z, 0.22, t.needle, 8, IRON);
+      }
+    }
+    // miradores blancos de madera en los extremos de la fachada principal (Casa Cervantes)
+    if (lm.miradores) {
+      const m = lm.miradores, e = edge(m.edge), w = m.w, dOut = 0.75, white = C(m.col);
+      for (const tt of [1.4 + w / 2, e.L - 1.4 - w / 2]) {
+        if (tt < w / 2 || tt > e.L - w / 2) continue;
+        for (const f of m.floors) {
+          const y = base + f * fh + 0.15, h = fh - 0.3;
+          const x = e.ax + e.ux * tt + e.nx * dOut / 2, z = e.az + e.uz * tt + e.nz * dOut / 2;
+          S.box(x, y - 0.12, z, w + 0.2, 0.14, dOut + 0.1, e.ang, white);       // vuelo
+          S.box(x, y + h, z, w + 0.2, 0.18, dOut + 0.1, e.ang, white);           // tejadillo
+          for (const s of [-1, 1]) S.box(x + e.ux * s * (w / 2 - 0.06), y, z + e.uz * s * (w / 2 - 0.06), 0.12, h, dOut, e.ang, white);
+          S.box(x + e.nx * (dOut / 2 - 0.05), y, z + e.nz * (dOut / 2 - 0.05), w, 0.75, 0.1, e.ang, white);   // antepecho
+          S.box(x + e.nx * (dOut / 2 - 0.08), y + 0.75, z + e.nz * (dOut / 2 - 0.08), w - 0.2, h - 0.8, 0.04, e.ang, GLASS);
+          for (let k = 1; k < 4; k++) S.box(x + e.ux * (k / 4 - 0.5) * w + e.nx * (dOut / 2 - 0.04), y + 0.75, z + e.uz * (k / 4 - 0.5) * w + e.nz * (dOut / 2 - 0.04), 0.07, h - 0.8, 0.06, e.ang, white);
+          S.box(x + e.nx * (dOut / 2 - 0.04), y + 0.75 + (h - 0.8) * 0.72, z + e.nz * (dOut / 2 - 0.04), w - 0.1, 0.06, 0.06, e.ang, white);
+        }
+      }
+    }
+    // linterna octogonal acristalada con cúpula sobre el crucero (Mercado Público de La Unión)
+    if (lm.lantern) {
+      const L = lm.lantern, r = L.r, y0 = wallTop - 0.2, side = 2 * r * Math.tan(Math.PI / 8);
+      for (let k = 0; k < 8; k++) {
+        const a = k / 8 * Math.PI * 2, x = Math.sin(a) * r, z = Math.cos(a) * r;
+        S.box(x, y0, z, side + 0.05, L.h, 0.12, a, GLASS);
+        S.box(x * 1.01, y0, z * 1.01, 0.3, L.h, 0.3, a, trim);
+        for (let j = 1; j < 3; j++) S.box(x * 1.01 + Math.cos(a) * (j / 3 - 0.5) * side, y0, z * 1.01 - Math.sin(a) * (j / 3 - 0.5) * side, 0.1, L.h, 0.16, a, IRON);
+      }
+      S.box(0, y0 + L.h, 0, r * 2.15, 0.4, r * 2.15, Math.PI / 8, trim);
+      dome(M, 0, y0 + L.h + 0.35, 0, r * 0.98, C(L.dome), 0.6);
+      M.cone(0, y0 + L.h + 0.35 + r * 0.98 * 0.6 - 0.1, 0, 0.35, 1.4, 8, IRON);
+    }
+    const g = new THREE.Group(); g.position.set(ox, 0, oz); g.userData.id = lm.id;
+    for (const [b, mat] of [[S, stoneMat], [M, metalMat]]) { const m = b.mesh(mat); if (m) { m.layers.enable(2); g.add(m); } }
+    scene.add(g); out.push(g);
+  }
+  return out;
+}

@@ -36,7 +36,8 @@ const kitBalP = (k) => k === 2 ? 0.5 : k === 0 ? 0.35 : k === 4 ? 0.3 : k === 9 
 const kitShutP = (k) => k === 1 || k === 6 ? 0.75 : k === 0 ? 0.55 : k === 2 ? 0.4 : k === 4 ? 0.25 : 0;
 
 // rejilla de fachada: debe coincidir con materials.js (buildingMaterial)
-export function facadeGrid(kind, seedQ) {
+export function facadeGrid(kind, seedQ, lm) {
+  if (lm) return { ground: lm.fh, fh: lm.fh, bay: 3.6, ww: 0.44 }; // lugar emblemático: plantas reales (landmarks.js)
   const ground = (kind === 2 || kind === 4 || kind === 10 || kind === 8) ? 3.8 : 3.0;
   const bay = kind === 10 ? 3.4 : (kind === 1 ? 4.2 : 3.3) + Math.floor(seedQ * 3) * 0.3;
   const ww = kind === 1 ? 0.36 : 0.44;
@@ -349,7 +350,7 @@ export class FacadeKit {
       yield;
       if (b.hidden) continue;
       const p = b.p, n = p.length / 2; if (n < 3) continue;
-      const kind = this.kinds.indexOf(b.kind);
+      const kind = b.lm ? 2 : this.kinds.indexOf(b.kind);
       if (kind === 3 || kind === 5 || kind === 7) continue;
       let area = 0; for (let q = 0; q < n; q++) { const r = (q + 1) % n; area += p[q * 2] * p[r * 2 + 1] - p[r * 2] * p[q * 2 + 1]; }
       const ccw = area > 0;
@@ -358,7 +359,7 @@ export class FacadeKit {
       const H = b.h;
       const seed = ((b.i * 2654435761) >>> 0) / 4294967296;
       const sd = Math.round(Math.fround(seed) * 4096), seedQ = sd / 4096;
-      const { ground, fh, bay, ww } = facadeGrid(kind, seedQ);
+      const { ground, fh, bay, ww } = facadeGrid(kind, seedQ, b.lm);
       const roofT = b.roof && n === 4 ? 1 : 0;
       // estilo del edificio
       // paletas de la familia territorial (territory.js); la costera usa las de Cabo de Palos

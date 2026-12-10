@@ -113,16 +113,16 @@ export function buildMonuments(world, scene) {
   return out;
 }
 
-function dome(B, x, y, z, r, c) {
+export function dome(B, x, y, z, r, c, k = 1.15) {
   const seg = 12, rings = 5;
   for (let j = 0; j < rings; j++) {
     const p0 = j / rings * Math.PI / 2, p1 = (j + 1) / rings * Math.PI / 2;
     for (let i = 0; i < seg; i++) {
       const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
-      const v = (a, p) => [x + Math.cos(a) * Math.cos(p) * r, y + Math.sin(p) * r * 1.15, z + Math.sin(a) * Math.cos(p) * r];
+      const v = (a, p) => [x + Math.cos(a) * Math.cos(p) * r, y + Math.sin(p) * r * k, z + Math.sin(a) * Math.cos(p) * r];
       const A = v(a0, p0), Bv = v(a1, p0), Cv = v(a1, p1), D = v(a0, p1);
       for (const q of [A, Cv, Bv, A, D, Cv]) {
-        B.P.push(...q); const nx = q[0] - x, ny = (q[1] - y) / 1.15, nz = q[2] - z, l = Math.hypot(nx, ny, nz) || 1;
+        B.P.push(...q); const nx = q[0] - x, ny = (q[1] - y) / k, nz = q[2] - z, l = Math.hypot(nx, ny, nz) || 1;
         B.N.push(nx / l, ny / l, nz / l); B.Col.push(c.r, c.g, c.b);
       }
     }
