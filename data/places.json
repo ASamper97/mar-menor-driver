@@ -1,0 +1,4630 @@
+[
+{
+"name": "Cartagena",
+"osm": "city",
+"x": -11671,
+"z": 9896,
+"nb": 29404,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": [
+"Gran Hotel",
+"Palacio de Aguirre",
+"Casa Cervantes"
+]
+},
+{
+"name": "Los Alcázares",
+"osm": "town",
+"x": 299,
+"z": -3760,
+"nb": 6682,
+"mun": "Los Alcázares",
+"cls": "núcleo de población",
+"lm": [
+"Hotel Balneario La Encarnación"
+]
+},
+{
+"name": "Torre-Pacheco",
+"osm": "town",
+"x": -8699,
+"z": -4195,
+"nb": 7184,
+"mun": "Torre Pacheco",
+"cls": "núcleo de población",
+"lm": [
+"Iglesia de Nuestra Señora del Rosario",
+"Molino del Tío Pacorro"
+]
+},
+{
+"name": "La Unión",
+"osm": "town",
+"x": -2012,
+"z": 9710,
+"nb": 5689,
+"mun": "La Unión",
+"cls": "núcleo de población",
+"lm": [
+"Casa del Piñón",
+"Mercado Público de La Unión"
+]
+},
+{
+"name": "San Pedro del Pinatar",
+"osm": "town",
+"x": 5703,
+"z": -14252,
+"nb": 11952,
+"mun": "San Pedro del Pinatar",
+"cls": "núcleo de población",
+"lm": [
+"Palacio del Barón de Benifayó (Museo Municipal)",
+"Iglesia de San Pedro Apóstol",
+"Molino de Quintín"
+]
+},
+{
+"name": "San Javier",
+"osm": "town",
+"x": 1801,
+"z": -11163,
+"nb": 6280,
+"mun": "San Javier",
+"cls": "núcleo de población",
+"lm": [
+"Iglesia de San Francisco Javier"
+]
+},
+{
+"name": "Balsicas",
+"osm": "neighbourhood",
+"x": -8880,
+"z": -12381,
+"nb": 1113,
+"mun": "Torre Pacheco",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Valle del Sol",
+"osm": "neighbourhood",
+"x": -15374,
+"z": -16353,
+"nb": 332,
+"mun": "Murcia",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Llano del Beal",
+"osm": "neighbourhood",
+"x": 1648,
+"z": 8984,
+"nb": 1024,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "El Estrecho de San Ginés",
+"osm": "neighbourhood",
+"x": 2226,
+"z": 8298,
+"nb": 461,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Los Nietos",
+"osm": "neighbourhood",
+"x": 6028,
+"z": 6150,
+"nb": 1104,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Los Belones",
+"osm": "neighbourhood",
+"x": 6775,
+"z": 9070,
+"nb": 1322,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Mar de Cristal",
+"osm": "neighbourhood",
+"x": 8181,
+"z": 7270,
+"nb": 1008,
+"mun": "Cartagena",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Urbanización Estrella del Mar",
+"osm": "neighbourhood",
+"x": 2460,
+"z": 3806,
+"nb": 582,
+"mun": "Cartagena",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "El Algar",
+"osm": "neighbourhood",
+"x": -1088,
+"z": 6298,
+"nb": 2456,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Avileses",
+"osm": "neighbourhood",
+"x": -7673,
+"z": -15906,
+"nb": 491,
+"mun": "Murcia",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Alumbres",
+"osm": "neighbourhood",
+"x": -5255,
+"z": 10943,
+"nb": 1030,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Portmán",
+"osm": "neighbourhood",
+"x": 199,
+"z": 12585,
+"nb": 765,
+"mun": "La Unión",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Urbanización Campo de Golf",
+"osm": "neighbourhood",
+"x": 4913,
+"z": 12097,
+"nb": 1316,
+"mun": "Cartagena",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Beal",
+"osm": "neighbourhood",
+"x": 1205,
+"z": 7652,
+"nb": 311,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Barrio de la Concepción",
+"osm": "neighbourhood",
+"x": -12496,
+"z": 11148,
+"nb": 2547,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Santa Lucía",
+"osm": "neighbourhood",
+"x": -10166,
+"z": 11743,
+"nb": 2037,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Torreciega",
+"osm": "neighbourhood",
+"x": -9966,
+"z": 9878,
+"nb": 488,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Barrio de Peral",
+"osm": "neighbourhood",
+"x": -11584,
+"z": 8996,
+"nb": 2963,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Media Legua",
+"osm": "neighbourhood",
+"x": -8731,
+"z": 10655,
+"nb": 177,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Vista Alegre",
+"osm": "neighbourhood",
+"x": -7767,
+"z": 10772,
+"nb": 799,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Borricén",
+"osm": "neighbourhood",
+"x": -5255,
+"z": 9889,
+"nb": 9,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Playa Honda",
+"osm": "neighbourhood",
+"x": 10648,
+"z": 8451,
+"nb": 897,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Barriada San Cristóbal",
+"osm": "neighbourhood",
+"x": -12956,
+"z": 6424,
+"nb": 1936,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Barriada Hispanoamérica",
+"osm": "neighbourhood",
+"x": -13643,
+"z": 7895,
+"nb": 2789,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Los Barreros",
+"osm": "neighbourhood",
+"x": -12684,
+"z": 8406,
+"nb": 2781,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Polígono de Santa Ana",
+"osm": "neighbourhood",
+"x": -13914,
+"z": 5766,
+"nb": 1023,
+"mun": "Cartagena",
+"cls": "zona industrial, portuaria o militar",
+"lm": []
+},
+{
+"name": "Barriada de San José Obrero",
+"osm": "neighbourhood",
+"x": -14364,
+"z": 9387,
+"nb": 935,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Lo Campano",
+"osm": "neighbourhood",
+"x": -9146,
+"z": 12294,
+"nb": 346,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Los Popos",
+"osm": "locality",
+"x": -14471,
+"z": 10233,
+"nb": 521,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "El Bohío",
+"osm": "locality",
+"x": -12953,
+"z": 5913,
+"nb": 992,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Urbanización Castillitos",
+"osm": "neighbourhood",
+"x": -13138,
+"z": 7869,
+"nb": 2399,
+"mun": "Cartagena",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Los Dolores",
+"osm": "neighbourhood",
+"x": -12913,
+"z": 7364,
+"nb": 3124,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "La Vereda",
+"osm": "neighbourhood",
+"x": -11590,
+"z": 8142,
+"nb": 2242,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Barriada de Villalba",
+"osm": "neighbourhood",
+"x": -13686,
+"z": 10418,
+"nb": 312,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Barriada Cuatro Santos",
+"osm": "neighbourhood",
+"x": -12308,
+"z": 9092,
+"nb": 3472,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Los Gabatos",
+"osm": "neighbourhood",
+"x": -13474,
+"z": 7199,
+"nb": 4382,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Urbanización Alcalde de Cartagena",
+"osm": "neighbourhood",
+"x": -14953,
+"z": 10164,
+"nb": 1008,
+"mun": "Cartagena",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Urbanización Nueva Cartagena",
+"osm": "neighbourhood",
+"x": -13378,
+"z": 9300,
+"nb": 628,
+"mun": "Cartagena",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "La Vaguada",
+"osm": "neighbourhood",
+"x": -14806,
+"z": 9743,
+"nb": 1247,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "El Mirador",
+"osm": "neighbourhood",
+"x": 66,
+"z": -15183,
+"nb": 612,
+"mun": "San Javier",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Molino Derribado",
+"osm": "neighbourhood",
+"x": -12449,
+"z": 5511,
+"nb": 149,
+"mun": "Cartagena",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "La Aparecida",
+"osm": "neighbourhood",
+"x": -8789,
+"z": 4123,
+"nb": 618,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Santiago de la Ribera",
+"osm": "neighbourhood",
+"x": 4173,
+"z": -10963,
+"nb": 1676,
+"mun": "San Javier",
+"cls": "núcleo de población",
+"lm": [
+"Parroquia Castrense de Nuestra Señora de Loreto"
+]
+},
+{
+"name": "Lo Pagán",
+"osm": "neighbourhood",
+"x": 5917,
+"z": -12600,
+"nb": 3565,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "La Palma",
+"osm": "neighbourhood",
+"x": -9482,
+"z": 1741,
+"nb": 1741,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": [
+"Molino de Bolea"
+]
+},
+{
+"name": "Punta Brava",
+"osm": "neighbourhood",
+"x": 1246,
+"z": 1406,
+"nb": 1189,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Los Urrutias",
+"osm": "neighbourhood",
+"x": 2217,
+"z": 2832,
+"nb": 1085,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Islas Menores",
+"osm": "neighbourhood",
+"x": 7735,
+"z": 6788,
+"nb": 1364,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Cabo de Palos",
+"osm": "neighbourhood",
+"x": 13442,
+"z": 7918,
+"nb": 1235,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": [
+"Faro de Cabo de Palos"
+]
+},
+{
+"name": "Punta Negrete",
+"osm": "locality",
+"x": 7790,
+"z": 11999,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "espacio o accidente geográfico",
+"lm": []
+},
+{
+"name": "Punta del Hacho",
+"osm": "locality",
+"x": 6900,
+"z": 12285,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "espacio o accidente geográfico",
+"lm": []
+},
+{
+"name": "Roldán",
+"osm": "neighbourhood",
+"x": -13344,
+"z": -10247,
+"nb": 2234,
+"mun": "Torre Pacheco",
+"cls": "núcleo de población",
+"lm": [
+"Iglesia de San José"
+]
+},
+{
+"name": "La Raya",
+"osm": "locality",
+"x": 5690,
+"z": -15991,
+"nb": 103,
+"mun": "San Pedro del Pinatar (sin comprobar)",
+"cls": "duplicado",
+"lm": [],
+"dup": "duplicado de La Raya (6276, -15753)"
+},
+{
+"name": "Los Benzales",
+"osm": "locality",
+"x": -337,
+"z": 6821,
+"nb": 317,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "El Periñán",
+"osm": "locality",
+"x": -4692,
+"z": 4841,
+"nb": 3,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Aparicios",
+"osm": "locality",
+"x": -6503,
+"z": 4822,
+"nb": 13,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Lo Subiela",
+"osm": "locality",
+"x": 239,
+"z": 5035,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Encañizada Nueva",
+"osm": "locality",
+"x": 8248,
+"z": -7715,
+"nb": 0,
+"mun": "San Javier (sin comprobar)",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Torrecica",
+"osm": "locality",
+"x": 423,
+"z": -14729,
+"nb": 194,
+"mun": "San Javier",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "El Mojón",
+"osm": "locality",
+"x": 4516,
+"z": 12666,
+"nb": 531,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Diente la Vieja",
+"osm": "locality",
+"x": -3325,
+"z": 12067,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Camachos",
+"osm": "locality",
+"x": -4876,
+"z": -9721,
+"nb": 11,
+"mun": "Torre Pacheco",
+"cls": "duplicado",
+"lm": [],
+"dup": "duplicado de Los Camachos (-5475, -9020)"
+},
+{
+"name": "La Campana",
+"osm": "locality",
+"x": -13802,
+"z": 6611,
+"nb": 1319,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "El Olivar del Llano",
+"osm": "locality",
+"x": -7283,
+"z": -4314,
+"nb": 81,
+"mun": "Torre Pacheco",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Torre-Pacheco"
+},
+{
+"name": "Los Escribanos",
+"osm": "locality",
+"x": -5259,
+"z": 4488,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Casanovas",
+"osm": "locality",
+"x": -6728,
+"z": -14542,
+"nb": 4,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Huerto de las Calesas",
+"osm": "locality",
+"x": 2321,
+"z": 11265,
+"nb": 4,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Media Sala",
+"osm": "locality",
+"x": -1699,
+"z": -16887,
+"nb": 29,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Perín",
+"osm": "locality",
+"x": -1246,
+"z": 8674,
+"nb": 4,
+"mun": "La Unión",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "La Unión"
+},
+{
+"name": "El Llano",
+"osm": "locality",
+"x": -3690,
+"z": -13980,
+"nb": 46,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Charcos",
+"osm": "locality",
+"x": -14092,
+"z": -906,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Martínez",
+"osm": "locality",
+"x": -10577,
+"z": 4707,
+"nb": 3,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Cañada de los Guirao",
+"osm": "locality",
+"x": -690,
+"z": -16070,
+"nb": 28,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Las Lomas",
+"osm": "locality",
+"x": 7717,
+"z": 11696,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Los Hernández",
+"osm": "locality",
+"x": 1505,
+"z": -14001,
+"nb": 26,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Gori",
+"osm": "locality",
+"x": -14908,
+"z": 4900,
+"nb": 11,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Jarape",
+"osm": "locality",
+"x": -9865,
+"z": 7432,
+"nb": 1,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Los Cachimanes",
+"osm": "locality",
+"x": -12356,
+"z": -9085,
+"nb": 154,
+"mun": "Torre Pacheco",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "El Chichas",
+"osm": "locality",
+"x": -4932,
+"z": 6127,
+"nb": 4,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Bodega",
+"osm": "locality",
+"x": -13935,
+"z": -15962,
+"nb": 12,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Rastrojera",
+"osm": "locality",
+"x": -6500,
+"z": 6470,
+"nb": 22,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Cañada de Marín",
+"osm": "locality",
+"x": -3668,
+"z": -16153,
+"nb": 111,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Garridos",
+"osm": "locality",
+"x": 7898,
+"z": 8231,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Matas Gordas",
+"osm": "locality",
+"x": 9668,
+"z": -3346,
+"nb": 3,
+"mun": "Cartagena / San Javier (sin comprobar)",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Racilla",
+"osm": "locality",
+"x": -1778,
+"z": 6291,
+"nb": 146,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Parajola",
+"osm": "locality",
+"x": -14440,
+"z": 13617,
+"nb": 25,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Buenos",
+"osm": "locality",
+"x": 2109,
+"z": -8664,
+"nb": 19,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Bartolomés",
+"osm": "locality",
+"x": -2210,
+"z": 4516,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Tintorería",
+"osm": "locality",
+"x": 3603,
+"z": -14823,
+"nb": 22,
+"mun": "San Pedro del Pinatar",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Gollerón",
+"osm": "locality",
+"x": 10398,
+"z": 4570,
+"nb": 130,
+"mun": "Cartagena / San Javier (sin comprobar)",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Infiernos",
+"osm": "locality",
+"x": -7328,
+"z": -14678,
+"nb": 17,
+"mun": "Murcia",
+"cls": "duplicado",
+"lm": [],
+"dup": "duplicado de Los Infiernos (-5610, -13222)"
+},
+{
+"name": "Los Bastidas",
+"osm": "locality",
+"x": -8234,
+"z": -6026,
+"nb": 131,
+"mun": "Torre Pacheco",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Torre-Pacheco"
+},
+{
+"name": "El Campamento",
+"osm": "locality",
+"x": -14219,
+"z": 8549,
+"nb": 34,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Boca Rambla",
+"osm": "locality",
+"x": -1033,
+"z": -1009,
+"nb": 213,
+"mun": "Cartagena",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "Los Chaparros",
+"osm": "locality",
+"x": -11401,
+"z": 6374,
+"nb": 50,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "La Galera",
+"osm": "locality",
+"x": -388,
+"z": 13771,
+"nb": 0,
+"mun": "La Unión",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Lo Guirao",
+"osm": "locality",
+"x": 239,
+"z": -16086,
+"nb": 217,
+"mun": "San Javier",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "Fuente y Horno",
+"osm": "locality",
+"x": 7263,
+"z": 10818,
+"nb": 13,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Solanos",
+"osm": "locality",
+"x": -9750,
+"z": 6641,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Los Mulas",
+"osm": "locality",
+"x": -6457,
+"z": 10002,
+"nb": 21,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Comadrón",
+"osm": "locality",
+"x": -12235,
+"z": 5129,
+"nb": 104,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Modestos",
+"osm": "locality",
+"x": -10691,
+"z": -15224,
+"nb": 0,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Caperucho",
+"osm": "locality",
+"x": -6195,
+"z": 6914,
+"nb": 24,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Campana",
+"osm": "locality",
+"x": -7948,
+"z": -3188,
+"nb": 185,
+"mun": "Torre Pacheco",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Torre-Pacheco"
+},
+{
+"name": "Las Monarcas",
+"osm": "locality",
+"x": -881,
+"z": -9078,
+"nb": 37,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Llanos",
+"osm": "locality",
+"x": -819,
+"z": 5190,
+"nb": 34,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Garneses",
+"osm": "locality",
+"x": -652,
+"z": -16793,
+"nb": 24,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Gloria",
+"osm": "locality",
+"x": 6472,
+"z": 9549,
+"nb": 378,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Los Lorenzos",
+"osm": "locality",
+"x": -1178,
+"z": -5419,
+"nb": 4,
+"mun": "Los Alcázares",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Las Bodegas",
+"osm": "locality",
+"x": -6806,
+"z": 8097,
+"nb": 148,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Laberinto",
+"osm": "locality",
+"x": -1571,
+"z": 13270,
+"nb": 0,
+"mun": "La Unión",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Curros",
+"osm": "locality",
+"x": -10666,
+"z": 5819,
+"nb": 37,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Alberca",
+"osm": "locality",
+"x": -8126,
+"z": 14879,
+"nb": 54,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Sancti Spíritus",
+"osm": "locality",
+"x": 356,
+"z": 10593,
+"nb": 2,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Las Pocilgas",
+"osm": "locality",
+"x": -2688,
+"z": 10848,
+"nb": 0,
+"mun": "La Unión",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "La Unión"
+},
+{
+"name": "Torre Mínguez",
+"osm": "locality",
+"x": 2531,
+"z": -10583,
+"nb": 1608,
+"mun": "San Javier",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Javier"
+},
+{
+"name": "El Almidón",
+"osm": "locality",
+"x": -7072,
+"z": 5680,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Conejeros",
+"osm": "locality",
+"x": -9767,
+"z": -16769,
+"nb": 0,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Roches",
+"osm": "locality",
+"x": -5904,
+"z": 8195,
+"nb": 252,
+"mun": "La Unión",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "Pachequín",
+"osm": "locality",
+"x": -6510,
+"z": -16125,
+"nb": 1,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Lo Mitre",
+"osm": "locality",
+"x": 1742,
+"z": 5887,
+"nb": 1,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Coto del Sabinar",
+"osm": "locality",
+"x": 4216,
+"z": 8804,
+"nb": 2,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Calvario",
+"osm": "locality",
+"x": -8710,
+"z": 13190,
+"nb": 93,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Palomar",
+"osm": "locality",
+"x": 2665,
+"z": -11816,
+"nb": 140,
+"mun": "San Javier",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Javier"
+},
+{
+"name": "Lo Pequeño",
+"osm": "locality",
+"x": -11999,
+"z": 7099,
+"nb": 62,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Los Rocas",
+"osm": "locality",
+"x": 2168,
+"z": -16679,
+"nb": 103,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Cimarros",
+"osm": "locality",
+"x": 6077,
+"z": 11722,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Simones",
+"osm": "locality",
+"x": -3433,
+"z": 13250,
+"nb": 1,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Hondón",
+"osm": "locality",
+"x": -9811,
+"z": 10737,
+"nb": 157,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Ochande",
+"osm": "locality",
+"x": -13965,
+"z": -5732,
+"nb": 16,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Lobos",
+"osm": "locality",
+"x": -5503,
+"z": 4750,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Las Carretillas",
+"osm": "locality",
+"x": -10364,
+"z": -15869,
+"nb": 0,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Cuesta de los Morenos",
+"osm": "locality",
+"x": -1402,
+"z": 9847,
+"nb": 800,
+"mun": "La Unión",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "La Unión"
+},
+{
+"name": "Los Celdranes",
+"osm": "locality",
+"x": -11646,
+"z": 739,
+"nb": 2,
+"mun": "Cartagena",
+"cls": "duplicado",
+"lm": [],
+"dup": "duplicado de Los Celdranes (-9701, 2735)"
+},
+{
+"name": "Los López",
+"osm": "locality",
+"x": -8843,
+"z": 6518,
+"nb": 1,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Filo de Caballo",
+"osm": "locality",
+"x": 8600,
+"z": 8252,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Ruices",
+"osm": "locality",
+"x": 2389,
+"z": -14722,
+"nb": 158,
+"mun": "San Javier",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "La Fonseca",
+"osm": "locality",
+"x": -5591,
+"z": 9607,
+"nb": 230,
+"mun": "Cartagena",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "Torre Abellán",
+"osm": "locality",
+"x": -8789,
+"z": -14831,
+"nb": 5,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Alto del Villar",
+"osm": "locality",
+"x": 766,
+"z": -9228,
+"nb": 31,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Pavos",
+"osm": "locality",
+"x": -3262,
+"z": 5738,
+"nb": 5,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Jerónimo y Avileses",
+"osm": "locality",
+"x": -6539,
+"z": -15082,
+"nb": 1,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Marquesita e Hiti",
+"osm": "locality",
+"x": 1736,
+"z": 7582,
+"nb": 82,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Cándidos",
+"osm": "locality",
+"x": -12761,
+"z": -14901,
+"nb": 5,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Montes Franci",
+"osm": "locality",
+"x": -618,
+"z": 8301,
+"nb": 1,
+"mun": "Cartagena",
+"cls": "espacio o accidente geográfico",
+"lm": []
+},
+{
+"name": "La Cañada",
+"osm": "locality",
+"x": -10576,
+"z": -6097,
+"nb": 13,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Marina",
+"osm": "locality",
+"x": 6910,
+"z": -14423,
+"nb": 492,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "La Escucha",
+"osm": "locality",
+"x": -8106,
+"z": 9959,
+"nb": 14,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "El Geringal",
+"osm": "locality",
+"x": -6665,
+"z": 4536,
+"nb": 54,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Fausilla",
+"osm": "locality",
+"x": -4436,
+"z": 14928,
+"nb": 7,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Llana",
+"osm": "locality",
+"x": 8819,
+"z": -9000,
+"nb": 3,
+"mun": "Cartagena / San Javier (sin comprobar)",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Garci-Pérez",
+"osm": "locality",
+"x": 9990,
+"z": 9423,
+"nb": 2,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Maestres",
+"osm": "locality",
+"x": -8022,
+"z": 9435,
+"nb": 12,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Las Casicas",
+"osm": "locality",
+"x": -13060,
+"z": 5747,
+"nb": 384,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Los Chandos",
+"osm": "locality",
+"x": -13803,
+"z": -4747,
+"nb": 32,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Martínez",
+"osm": "locality",
+"x": -12751,
+"z": -11116,
+"nb": 190,
+"mun": "Torre Pacheco",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "Lo Luengo",
+"osm": "locality",
+"x": -1743,
+"z": 4795,
+"nb": 1,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Condesa",
+"osm": "locality",
+"x": -5258,
+"z": -14806,
+"nb": 40,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Barranco del Moro",
+"osm": "locality",
+"x": 1546,
+"z": 12239,
+"nb": 14,
+"mun": "Cartagena",
+"cls": "espacio o accidente geográfico",
+"lm": []
+},
+{
+"name": "Ochando",
+"osm": "locality",
+"x": -15379,
+"z": -5288,
+"nb": 40,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Tiro de Pichón",
+"osm": "locality",
+"x": -2303,
+"z": 7334,
+"nb": 7,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Saurines",
+"osm": "locality",
+"x": -10569,
+"z": -10134,
+"nb": 156,
+"mun": "Torre Pacheco",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "La Patria",
+"osm": "locality",
+"x": -5153,
+"z": 9650,
+"nb": 4,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Cerca",
+"osm": "locality",
+"x": -11153,
+"z": -397,
+"nb": 27,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Negretes",
+"osm": "locality",
+"x": -10692,
+"z": 5168,
+"nb": 9,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Torrecica",
+"osm": "locality",
+"x": -628,
+"z": -14554,
+"nb": 68,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Las Ratoneras",
+"osm": "locality",
+"x": 10429,
+"z": 9965,
+"nb": 1,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Casa Blanca",
+"osm": "locality",
+"x": 3290,
+"z": -8148,
+"nb": 22,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Ulloas",
+"osm": "locality",
+"x": -11619,
+"z": -5000,
+"nb": 51,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Lo Gallego",
+"osm": "locality",
+"x": -10263,
+"z": 8870,
+"nb": 36,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "El Seco Grande",
+"osm": "locality",
+"x": 9770,
+"z": -5813,
+"nb": 84,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Martínez del Huerto",
+"osm": "locality",
+"x": -5955,
+"z": -5153,
+"nb": 167,
+"mun": "Torre Pacheco",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "Los Macocas",
+"osm": "locality",
+"x": -2788,
+"z": 4689,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Villa Pilar",
+"osm": "locality",
+"x": -3644,
+"z": 4472,
+"nb": 28,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Roma",
+"osm": "locality",
+"x": -1407,
+"z": -3999,
+"nb": 45,
+"mun": "Los Alcázares",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Los Alcázares"
+},
+{
+"name": "La Cueva",
+"osm": "locality",
+"x": -4197,
+"z": -15910,
+"nb": 19,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Las Lomas",
+"osm": "neighbourhood",
+"x": -128,
+"z": 6087,
+"nb": 595,
+"mun": "Cartagena",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Los Aragoneses",
+"osm": "locality",
+"x": 989,
+"z": 3704,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Navarros",
+"osm": "locality",
+"x": -15292,
+"z": -15094,
+"nb": 159,
+"mun": "Murcia",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "La Regente",
+"osm": "locality",
+"x": -3840,
+"z": 12958,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Peñarroya",
+"osm": "locality",
+"x": -7469,
+"z": 15744,
+"nb": 1,
+"mun": "Cartagena",
+"cls": "espacio o accidente geográfico",
+"lm": []
+},
+{
+"name": "Los Valencianos",
+"osm": "locality",
+"x": 399,
+"z": -7998,
+"nb": 471,
+"mun": "San Javier",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "El Hondo",
+"osm": "locality",
+"x": 3504,
+"z": -14427,
+"nb": 45,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Mina Blanca",
+"osm": "locality",
+"x": 711,
+"z": 8127,
+"nb": 49,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Las Rocas",
+"osm": "locality",
+"x": -13731,
+"z": -2409,
+"nb": 3,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Arocas",
+"osm": "locality",
+"x": -625,
+"z": -14292,
+"nb": 58,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Lugar Nuevo",
+"osm": "locality",
+"x": -4995,
+"z": -7139,
+"nb": 18,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Pachecas de Abajo",
+"osm": "locality",
+"x": 3471,
+"z": -16511,
+"nb": 108,
+"mun": "San Pedro del Pinatar",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Gallo",
+"osm": "locality",
+"x": -7541,
+"z": 12154,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Soto de Miralles",
+"osm": "locality",
+"x": -453,
+"z": 840,
+"nb": 4,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Pajares",
+"osm": "locality",
+"x": -3182,
+"z": 13844,
+"nb": 4,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Atalaya",
+"osm": "locality",
+"x": 1767,
+"z": -15673,
+"nb": 154,
+"mun": "San Javier",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "Tajos Quebrados",
+"osm": "locality",
+"x": 11573,
+"z": 10404,
+"nb": 4,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Parreta",
+"osm": "locality",
+"x": -6089,
+"z": 10619,
+"nb": 48,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Llano Conejero",
+"osm": "locality",
+"x": -9854,
+"z": -14906,
+"nb": 2,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Capellanes",
+"osm": "locality",
+"x": -12995,
+"z": 5003,
+"nb": 86,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Juan Marcos",
+"osm": "locality",
+"x": 3788,
+"z": -11377,
+"nb": 654,
+"mun": "San Javier",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Javier"
+},
+{
+"name": "Los Rangos",
+"osm": "locality",
+"x": -444,
+"z": 5563,
+"nb": 259,
+"mun": "Cartagena",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "Los Montanaros",
+"osm": "locality",
+"x": -5830,
+"z": -16171,
+"nb": 8,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Puntal",
+"osm": "locality",
+"x": 4878,
+"z": 10060,
+"nb": 136,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Lo José",
+"osm": "locality",
+"x": -1351,
+"z": 7210,
+"nb": 151,
+"mun": "Cartagena",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "El Pino",
+"osm": "locality",
+"x": -1471,
+"z": 12475,
+"nb": 0,
+"mun": "La Unión",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Petra",
+"osm": "locality",
+"x": -8278,
+"z": 6957,
+"nb": 1,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Valle de Escombreras",
+"osm": "locality",
+"x": -6005,
+"z": 13762,
+"nb": 55,
+"mun": "Cartagena",
+"cls": "espacio o accidente geográfico",
+"lm": []
+},
+{
+"name": "La Encañizada Vieja",
+"osm": "locality",
+"x": 7736,
+"z": -8627,
+"nb": 0,
+"mun": "San Javier (sin comprobar)",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Grajuela",
+"osm": "locality",
+"x": 1815,
+"z": -14772,
+"nb": 108,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Lo Poyo",
+"osm": "locality",
+"x": 2954,
+"z": 5792,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Las Lajas",
+"osm": "locality",
+"x": -2010,
+"z": 11082,
+"nb": 0,
+"mun": "La Unión",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "La Unión"
+},
+{
+"name": "Los Alcaraces",
+"osm": "locality",
+"x": -5992,
+"z": -7048,
+"nb": 21,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Fatares",
+"osm": "locality",
+"x": -15386,
+"z": 13785,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Gallegos",
+"osm": "locality",
+"x": 3101,
+"z": -9779,
+"nb": 45,
+"mun": "San Javier",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Javier"
+},
+{
+"name": "Los Rodríguez",
+"osm": "locality",
+"x": -7702,
+"z": 5935,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Casas de Chacón",
+"osm": "locality",
+"x": -13093,
+"z": -2975,
+"nb": 3,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Peñón",
+"osm": "locality",
+"x": -8610,
+"z": -16899,
+"nb": 0,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Ponce",
+"osm": "locality",
+"x": 2262,
+"z": 10237,
+"nb": 7,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Derramadores",
+"osm": "locality",
+"x": 1538,
+"z": 6576,
+"nb": 6,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Llano",
+"osm": "locality",
+"x": 825,
+"z": 9313,
+"nb": 18,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Fontana",
+"osm": "locality",
+"x": -13151,
+"z": 11966,
+"nb": 51,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Los Cegarras",
+"osm": "locality",
+"x": -11015,
+"z": -13256,
+"nb": 6,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Tejar",
+"osm": "locality",
+"x": -11256,
+"z": 6856,
+"nb": 31,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Llano de Murcia",
+"osm": "locality",
+"x": -1116,
+"z": -15785,
+"nb": 7,
+"mun": "San Javier",
+"cls": "espacio o accidente geográfico",
+"lm": []
+},
+{
+"name": "Huncos",
+"osm": "locality",
+"x": 6279,
+"z": 11094,
+"nb": 3,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Las Cuevas",
+"osm": "locality",
+"x": -6672,
+"z": 9015,
+"nb": 85,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Lo Duro",
+"osm": "locality",
+"x": -13857,
+"z": -9059,
+"nb": 5,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Riscales",
+"osm": "locality",
+"x": -6254,
+"z": 6024,
+"nb": 44,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Ceballos",
+"osm": "locality",
+"x": -14272,
+"z": -14682,
+"nb": 33,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Nido",
+"osm": "locality",
+"x": -11657,
+"z": -15768,
+"nb": 0,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Pedreras Altas",
+"osm": "locality",
+"x": -4692,
+"z": 9921,
+"nb": 22,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Ventaríquez",
+"osm": "locality",
+"x": -9166,
+"z": 2239,
+"nb": 792,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "La Venta",
+"osm": "locality",
+"x": -3474,
+"z": -16991,
+"nb": 77,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Tira",
+"osm": "locality",
+"x": 8816,
+"z": 9862,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Embestida",
+"osm": "locality",
+"x": 11080,
+"z": 3229,
+"nb": 320,
+"mun": "Cartagena / San Javier (sin comprobar)",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Llano de los Cegarras",
+"osm": "locality",
+"x": -11573,
+"z": -14942,
+"nb": 1,
+"mun": "Murcia",
+"cls": "espacio o accidente geográfico",
+"lm": []
+},
+{
+"name": "Las Galeras",
+"osm": "locality",
+"x": -12420,
+"z": 13021,
+"nb": 20,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Las Cañadas",
+"osm": "locality",
+"x": -12294,
+"z": 6018,
+"nb": 126,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "El Toyo",
+"osm": "locality",
+"x": 8753,
+"z": -8502,
+"nb": 101,
+"mun": "Cartagena / San Javier (sin comprobar)",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Lo Tejero",
+"osm": "locality",
+"x": -3770,
+"z": 6194,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Tejera",
+"osm": "locality",
+"x": -7611,
+"z": -15402,
+"nb": 187,
+"mun": "Murcia",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "Calblanque",
+"osm": "locality",
+"x": 9534,
+"z": 10877,
+"nb": 2,
+"mun": "Cartagena",
+"cls": "espacio o accidente geográfico",
+"lm": []
+},
+{
+"name": "El Descargador",
+"osm": "locality",
+"x": -1138,
+"z": 9339,
+"nb": 187,
+"mun": "La Unión",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "La Unión"
+},
+{
+"name": "Los Ratos",
+"osm": "locality",
+"x": -11057,
+"z": -5677,
+"nb": 34,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Las Palomas",
+"osm": "locality",
+"x": 7028,
+"z": -15076,
+"nb": 121,
+"mun": "San Pedro del Pinatar",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "La Fortuna",
+"osm": "locality",
+"x": -821,
+"z": 10817,
+"nb": 4,
+"mun": "La Unión",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "La Unión"
+},
+{
+"name": "Los Colorados",
+"osm": "locality",
+"x": -1113,
+"z": -3022,
+"nb": 346,
+"mun": "Los Alcázares",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Los Alcázares"
+},
+{
+"name": "El Cordonero",
+"osm": "locality",
+"x": -6390,
+"z": 5279,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Gorguel",
+"osm": "locality",
+"x": -2473,
+"z": 13688,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Chanca",
+"osm": "locality",
+"x": 9042,
+"z": -6871,
+"nb": 104,
+"mun": "Cartagena / San Javier (sin comprobar)",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Chalos",
+"osm": "locality",
+"x": 8938,
+"z": 7844,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Molino Colorado",
+"osm": "locality",
+"x": -4257,
+"z": 5473,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Leona",
+"osm": "locality",
+"x": -6358,
+"z": 9573,
+"nb": 45,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Bobila",
+"osm": "locality",
+"x": -11478,
+"z": 4833,
+"nb": 13,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Cucarell",
+"osm": "locality",
+"x": -10813,
+"z": 9539,
+"nb": 858,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Hoyamorena",
+"osm": "locality",
+"x": -4813,
+"z": -3175,
+"nb": 6,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Castejones",
+"osm": "locality",
+"x": -12247,
+"z": -9480,
+"nb": 92,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Capellanía",
+"osm": "locality",
+"x": -800,
+"z": 4333,
+"nb": 24,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Hoya",
+"osm": "locality",
+"x": -4196,
+"z": -15353,
+"nb": 10,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Corralón",
+"osm": "locality",
+"x": 5989,
+"z": 10518,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Garbanzal",
+"osm": "locality",
+"x": -3825,
+"z": 8896,
+"nb": 139,
+"mun": "La Unión",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "La Unión"
+},
+{
+"name": "El Mataperros",
+"osm": "locality",
+"x": -8415,
+"z": 11023,
+"nb": 93,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Los Teodoros",
+"osm": "locality",
+"x": -14072,
+"z": 2223,
+"nb": 5,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Clara",
+"osm": "locality",
+"x": -10125,
+"z": 4734,
+"nb": 7,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Lo Tacón",
+"osm": "locality",
+"x": 3074,
+"z": -15600,
+"nb": 56,
+"mun": "San Pedro del Pinatar",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Aguilones",
+"osm": "locality",
+"x": -7875,
+"z": 16057,
+"nb": 11,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Montesinos",
+"osm": "locality",
+"x": 837,
+"z": -12975,
+"nb": 48,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Palomares",
+"osm": "locality",
+"x": -12972,
+"z": -15406,
+"nb": 0,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Murcianos",
+"osm": "locality",
+"x": -15325,
+"z": 7369,
+"nb": 1,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Peraleja",
+"osm": "locality",
+"x": -3527,
+"z": 10832,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Torrosa",
+"osm": "locality",
+"x": -15024,
+"z": 14206,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Zorra",
+"osm": "locality",
+"x": -9851,
+"z": 9435,
+"nb": 372,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Las Campillas",
+"osm": "locality",
+"x": 3462,
+"z": -11680,
+"nb": 152,
+"mun": "San Javier",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Javier"
+},
+{
+"name": "Los Caños",
+"osm": "locality",
+"x": -6530,
+"z": 5587,
+"nb": 7,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Hortichuela",
+"osm": "locality",
+"x": -10109,
+"z": -8622,
+"nb": 15,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Balsicas de Arriba",
+"osm": "locality",
+"x": -10806,
+"z": -16541,
+"nb": 1,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Alcaraz",
+"osm": "locality",
+"x": -9917,
+"z": 5026,
+"nb": 6,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Llano de Avileses",
+"osm": "locality",
+"x": -6685,
+"z": -16944,
+"nb": 0,
+"mun": "Murcia",
+"cls": "espacio o accidente geográfico",
+"lm": []
+},
+{
+"name": "Lo Moloy",
+"osm": "locality",
+"x": 1352,
+"z": 5136,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Plameral",
+"osm": "locality",
+"x": 1066,
+"z": 2463,
+"nb": 15,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Llanos del Sabinar",
+"osm": "locality",
+"x": 5355,
+"z": 9298,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Cementerio",
+"osm": "locality",
+"x": -8370,
+"z": 12990,
+"nb": 41,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Las Charcas",
+"osm": "locality",
+"x": 7420,
+"z": -11988,
+"nb": 0,
+"mun": "San Pedro del Pinatar",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Retiro",
+"osm": "locality",
+"x": -12294,
+"z": 6969,
+"nb": 65,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Monte de las Cenizas",
+"osm": "locality",
+"x": 2769,
+"z": 13336,
+"nb": 1,
+"mun": "Cartagena",
+"cls": "espacio o accidente geográfico",
+"lm": []
+},
+{
+"name": "El Campo",
+"osm": "locality",
+"x": -11514,
+"z": -3057,
+"nb": 5,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Batería",
+"osm": "locality",
+"x": -9343,
+"z": 9926,
+"nb": 56,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "El Prior",
+"osm": "locality",
+"x": -14322,
+"z": -6558,
+"nb": 11,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Pinochos",
+"osm": "locality",
+"x": -13866,
+"z": 10922,
+"nb": 45,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Fontes",
+"osm": "locality",
+"x": -9870,
+"z": -2375,
+"nb": 15,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Las Rochas",
+"osm": "locality",
+"x": -10325,
+"z": 6871,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Los Triolas",
+"osm": "locality",
+"x": 12198,
+"z": 8079,
+"nb": 1,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Molina",
+"osm": "locality",
+"x": 3228,
+"z": -14281,
+"nb": 91,
+"mun": "San Javier",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Las Minas",
+"osm": "locality",
+"x": 12143,
+"z": 9424,
+"nb": 17,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Lo Mayor",
+"osm": "locality",
+"x": -8885,
+"z": 7353,
+"nb": 4,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Los Conesas",
+"osm": "locality",
+"x": -12737,
+"z": 4367,
+"nb": 143,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Tomases",
+"osm": "locality",
+"x": -10256,
+"z": -14468,
+"nb": 2,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "El Palmeral",
+"osm": "locality",
+"x": 2043,
+"z": -6394,
+"nb": 1013,
+"mun": "Los Alcázares",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "La Peseta",
+"osm": "locality",
+"x": -3191,
+"z": 5038,
+"nb": 2,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Las Canas",
+"osm": "locality",
+"x": -6109,
+"z": -15400,
+"nb": 3,
+"mun": "Murcia",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Primavera",
+"osm": "locality",
+"x": 3485,
+"z": 9477,
+"nb": 0,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Jimenado",
+"osm": "locality",
+"x": -13255,
+"z": -5353,
+"nb": 10,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Dolores",
+"osm": "neighbourhood",
+"x": -1363,
+"z": -8005,
+"nb": 1062,
+"mun": "Torre Pacheco",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Roda",
+"osm": "neighbourhood",
+"x": -342,
+"z": -7206,
+"nb": 697,
+"mun": "San Javier",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Casas de Ventura",
+"osm": "locality",
+"x": -6170,
+"z": 7056,
+"nb": 21,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Popos",
+"osm": "locality",
+"x": -8115,
+"z": 5277,
+"nb": 1,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Sierra Golf",
+"osm": "neighbourhood",
+"x": -11494,
+"z": -16878,
+"nb": 299,
+"mun": "Murcia",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Puerto de San Pedro",
+"osm": "locality",
+"x": 8523,
+"z": -12913,
+"nb": 93,
+"mun": "San Pedro del Pinatar",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Punta de Algas",
+"osm": "locality",
+"x": 9363,
+"z": -9516,
+"nb": 0,
+"mun": "Cartagena / San Javier (sin comprobar)",
+"cls": "espacio o accidente geográfico",
+"lm": []
+},
+{
+"name": "Atamaría",
+"osm": "neighbourhood",
+"x": 3988,
+"z": 11541,
+"nb": 420,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Cala Reona",
+"osm": "neighbourhood",
+"x": 12763,
+"z": 9120,
+"nb": 646,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Colonia Julio Ruiz de Alda",
+"osm": "neighbourhood",
+"x": 4934,
+"z": -11756,
+"nb": 1278,
+"mun": "San Javier",
+"cls": "núcleo de población",
+"lm": [
+"Molino de la Calcetera"
+]
+},
+{
+"name": "El Carmolí",
+"osm": "neighbourhood",
+"x": 823,
+"z": 1439,
+"nb": 812,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "El Lazareto",
+"osm": "neighbourhood",
+"x": -2560,
+"z": 10160,
+"nb": 201,
+"mun": "La Unión",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "La Unión"
+},
+{
+"name": "El Plan",
+"osm": "neighbourhood",
+"x": -14841,
+"z": 6281,
+"nb": 296,
+"mun": "Cartagena",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "El Porche",
+"osm": "neighbourhood",
+"x": -7996,
+"z": 10566,
+"nb": 787,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "El Salero",
+"osm": "neighbourhood",
+"x": 6414,
+"z": -14714,
+"nb": 1366,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Escombreras",
+"osm": "neighbourhood",
+"x": -8778,
+"z": 14384,
+"nb": 17,
+"mun": "Cartagena",
+"cls": "zona industrial, portuaria o militar",
+"lm": []
+},
+{
+"name": "Esparragueral",
+"osm": "neighbourhood",
+"x": -15308,
+"z": -307,
+"nb": 57,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "La Manga del Mar Menor",
+"osm": "neighbourhood",
+"x": 11885,
+"z": 5668,
+"nb": 396,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": [
+"Molino Salinero",
+"Puente del Estacio"
+]
+},
+{
+"name": "La Manga del Mar Menor",
+"osm": "neighbourhood",
+"x": 10256,
+"z": -3460,
+"nb": 118,
+"mun": "San Javier",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "La Puebla",
+"osm": "neighbourhood",
+"x": -5754,
+"z": -1435,
+"nb": 587,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": [
+"Molino de las Casicas"
+]
+},
+{
+"name": "Las Barracas",
+"osm": "neighbourhood",
+"x": 6867,
+"z": 9973,
+"nb": 283,
+"mun": "Cartagena",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Las Beatas",
+"osm": "neighbourhood",
+"x": 4151,
+"z": -13482,
+"nb": 336,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Las Lomas del Rame",
+"osm": "neighbourhood",
+"x": -1861,
+"z": -2300,
+"nb": 354,
+"mun": "Los Alcázares",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Las Lomas",
+"osm": "neighbourhood",
+"x": -12122,
+"z": 993,
+"nb": 94,
+"mun": "Cartagena",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Las Oliveras",
+"osm": "neighbourhood",
+"x": -3077,
+"z": 8562,
+"nb": 730,
+"mun": "La Unión",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "La Unión"
+},
+{
+"name": "Las Salinas",
+"osm": "neighbourhood",
+"x": 8176,
+"z": -12813,
+"nb": 82,
+"mun": "San Pedro del Pinatar",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Loma de Arriba",
+"osm": "neighbourhood",
+"x": 4869,
+"z": -15687,
+"nb": 134,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Los Antolinos",
+"osm": "neighbourhood",
+"x": 4197,
+"z": -14355,
+"nb": 197,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Los Beatos",
+"osm": "neighbourhood",
+"x": -4169,
+"z": 4604,
+"nb": 108,
+"mun": "Cartagena",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Los Camachos",
+"osm": "neighbourhood",
+"x": -5613,
+"z": 6538,
+"nb": 171,
+"mun": "Cartagena",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Los Camachos",
+"osm": "neighbourhood",
+"x": -5475,
+"z": -9020,
+"nb": 98,
+"mun": "Torre Pacheco",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Los Conesas",
+"osm": "neighbourhood",
+"x": -10842,
+"z": 1354,
+"nb": 3,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Cuarteros",
+"osm": "neighbourhood",
+"x": 6553,
+"z": -13294,
+"nb": 3358,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Los Gómez",
+"osm": "neighbourhood",
+"x": 6066,
+"z": -14943,
+"nb": 1499,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Los Imbernones",
+"osm": "neighbourhood",
+"x": 6678,
+"z": -14676,
+"nb": 930,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Los Jorqueras",
+"osm": "neighbourhood",
+"x": -6747,
+"z": 9499,
+"nb": 3,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Narejos",
+"osm": "neighbourhood",
+"x": 1187,
+"z": -6289,
+"nb": 1245,
+"mun": "Los Alcázares",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Los Nietos Viejos",
+"osm": "neighbourhood",
+"x": 5662,
+"z": 6664,
+"nb": 279,
+"mun": "Cartagena",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Los Patojos",
+"osm": "neighbourhood",
+"x": -13964,
+"z": 9473,
+"nb": 879,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Los Peñascos",
+"osm": "neighbourhood",
+"x": 6633,
+"z": -13897,
+"nb": 1184,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Los Piñuelas",
+"osm": "neighbourhood",
+"x": -14273,
+"z": 4321,
+"nb": 607,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Los Rosiques",
+"osm": "neighbourhood",
+"x": -7089,
+"z": 4707,
+"nb": 85,
+"mun": "Cartagena",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Los Salazares",
+"osm": "neighbourhood",
+"x": -10719,
+"z": 3659,
+"nb": 185,
+"mun": "Cartagena",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Los Sáez",
+"osm": "neighbourhood",
+"x": 4430,
+"z": -13121,
+"nb": 269,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Los Sánchez",
+"osm": "neighbourhood",
+"x": -11836,
+"z": 2003,
+"nb": 1,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Tárragas",
+"osm": "neighbourhood",
+"x": 4757,
+"z": -15115,
+"nb": 203,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Los Veras",
+"osm": "neighbourhood",
+"x": 5775,
+"z": -15120,
+"nb": 816,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Pozo Aledo",
+"osm": "neighbourhood",
+"x": -93,
+"z": -11491,
+"nb": 242,
+"mun": "San Javier",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Javier"
+},
+{
+"name": "Punta Calera",
+"osm": "neighbourhood",
+"x": 1884,
+"z": -5862,
+"nb": 1459,
+"mun": "Los Alcázares",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "San Antonio Abad",
+"osm": "neighbourhood",
+"x": -12623,
+"z": 9722,
+"nb": 2646,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "San Cayetano",
+"osm": "neighbourhood",
+"x": -3608,
+"z": -12337,
+"nb": 674,
+"mun": "Torre Pacheco",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Santa Rosalía",
+"osm": "neighbourhood",
+"x": -3728,
+"z": -5027,
+"nb": 146,
+"mun": "Torre Pacheco",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Torreblanca",
+"osm": "neighbourhood",
+"x": -3038,
+"z": 7754,
+"nb": 94,
+"mun": "La Unión",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Ventorrillos",
+"osm": "neighbourhood",
+"x": -13812,
+"z": 4510,
+"nb": 910,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Los Plazas",
+"osm": "neighbourhood",
+"x": 6271,
+"z": -15228,
+"nb": 783,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Barriada de Santiago",
+"osm": "neighbourhood",
+"x": -14791,
+"z": 3027,
+"nb": 498,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Miranda",
+"osm": "neighbourhood",
+"x": -14975,
+"z": 2400,
+"nb": 253,
+"mun": "Cartagena",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Santa Ana",
+"osm": "neighbourhood",
+"x": -13264,
+"z": 4466,
+"nb": 618,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Barriada Virgen de la Caridad",
+"osm": "neighbourhood",
+"x": -10904,
+"z": 9921,
+"nb": 1166,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Casco Antiguo",
+"osm": "neighbourhood",
+"x": -11346,
+"z": 11372,
+"nb": 2706,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Barriada San Ginés",
+"osm": "neighbourhood",
+"x": -10524,
+"z": 10473,
+"nb": 884,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Ensanche",
+"osm": "neighbourhood",
+"x": -11624,
+"z": 10241,
+"nb": 1690,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Urbanización Media Sala",
+"osm": "neighbourhood",
+"x": -13014,
+"z": 8767,
+"nb": 2060,
+"mun": "Cartagena",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Urbanización Mediterráneo",
+"osm": "neighbourhood",
+"x": -12856,
+"z": 9239,
+"nb": 2730,
+"mun": "Cartagena",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "El Puerto",
+"osm": "neighbourhood",
+"x": -5,
+"z": 13158,
+"nb": 124,
+"mun": "La Unión",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Urbanización Roche Alto",
+"osm": "neighbourhood",
+"x": -6650,
+"z": 8453,
+"nb": 273,
+"mun": "Cartagena",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Vereda de Roche",
+"osm": "neighbourhood",
+"x": -6399,
+"z": 8845,
+"nb": 402,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Barriada Santiago",
+"osm": "neighbourhood",
+"x": -9530,
+"z": 12104,
+"nb": 408,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Casas de Sevilla",
+"osm": "neighbourhood",
+"x": -13112,
+"z": 10609,
+"nb": 356,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "El Rosalar",
+"osm": "neighbourhood",
+"x": -13940,
+"z": 10245,
+"nb": 249,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Poblado de Marina",
+"osm": "neighbourhood",
+"x": -14470,
+"z": 10560,
+"nb": 213,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Cala Flores",
+"osm": "neighbourhood",
+"x": 13077,
+"z": 8761,
+"nb": 707,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Pozo Estrecho",
+"osm": "neighbourhood",
+"x": -12075,
+"z": -541,
+"nb": 2005,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": [
+"Parroquia de San Fulgencio"
+]
+},
+{
+"name": "Urbanización Bahía Bella",
+"osm": "neighbourhood",
+"x": -894,
+"z": -1450,
+"nb": 513,
+"mun": "Cartagena",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Urbanización la Fuensanta",
+"osm": "neighbourhood",
+"x": -2372,
+"z": -1614,
+"nb": 105,
+"mun": "Cartagena",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Central Térmica",
+"osm": "neighbourhood",
+"x": -8169,
+"z": 15148,
+"nb": 79,
+"mun": "Cartagena",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Colonia San Francisco",
+"osm": "neighbourhood",
+"x": -6627,
+"z": -3465,
+"nb": 304,
+"mun": "Torre Pacheco",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Lo Ferro",
+"osm": "neighbourhood",
+"x": -12387,
+"z": -10457,
+"nb": 479,
+"mun": "Torre Pacheco",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Barriada California",
+"osm": "neighbourhood",
+"x": -14248,
+"z": 7549,
+"nb": 493,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Los Balanzas",
+"osm": "neighbourhood",
+"x": -9452,
+"z": 2775,
+"nb": 207,
+"mun": "Cartagena",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Molinos Gallegos",
+"osm": "neighbourhood",
+"x": -10245,
+"z": 8522,
+"nb": 58,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Playa Paraíso",
+"osm": "neighbourhood",
+"x": 11124,
+"z": 8191,
+"nb": 590,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Los Huertas",
+"osm": "neighbourhood",
+"x": -5799,
+"z": 9303,
+"nb": 392,
+"mun": "La Unión",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Los Paredes",
+"osm": "neighbourhood",
+"x": -5489,
+"z": 9059,
+"nb": 396,
+"mun": "La Unión",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Los Topares",
+"osm": "neighbourhood",
+"x": -5732,
+"z": 8871,
+"nb": 577,
+"mun": "La Unión",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Roche Alto",
+"osm": "neighbourhood",
+"x": -6034,
+"z": 8793,
+"nb": 512,
+"mun": "La Unión",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Roche Bajo",
+"osm": "neighbourhood",
+"x": -6037,
+"z": 8602,
+"nb": 495,
+"mun": "La Unión",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Los Mateos",
+"osm": "neighbourhood",
+"x": -10251,
+"z": 11371,
+"nb": 1978,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Los Infiernos",
+"osm": "neighbourhood",
+"x": -5610,
+"z": -13222,
+"nb": 71,
+"mun": "Torre Pacheco",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Isla de la Torrosa",
+"osm": "locality",
+"x": -14334,
+"z": 14558,
+"nb": 4,
+"mun": "Cartagena",
+"cls": "espacio o accidente geográfico",
+"lm": []
+},
+{
+"name": "Punta del Galán",
+"osm": "locality",
+"x": 9895,
+"z": 1651,
+"nb": 414,
+"mun": "Cartagena / San Javier (sin comprobar)",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Punta el Pedruchillo",
+"osm": "locality",
+"x": 9628,
+"z": -118,
+"nb": 485,
+"mun": "San Javier",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Molino Tío Andrés",
+"osm": "neighbourhood",
+"x": 3036,
+"z": -10904,
+"nb": 914,
+"mun": "San Javier",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Javier"
+},
+{
+"name": "Los Pinos",
+"osm": "neighbourhood",
+"x": 728,
+"z": -16099,
+"nb": 246,
+"mun": "San Javier",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "El Lugarico",
+"osm": "neighbourhood",
+"x": -786,
+"z": -7616,
+"nb": 305,
+"mun": "San Javier",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Base Aérea",
+"osm": "neighbourhood",
+"x": 4072,
+"z": -9170,
+"nb": 13,
+"mun": "San Javier",
+"cls": "zona industrial, portuaria o militar",
+"lm": []
+},
+{
+"name": "Lo Llerena",
+"osm": "neighbourhood",
+"x": -3253,
+"z": -12429,
+"nb": 431,
+"mun": "San Javier",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Los Sáez",
+"osm": "neighbourhood",
+"x": -1569,
+"z": -14385,
+"nb": 143,
+"mun": "San Javier",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Los Sotos Nuevos",
+"osm": "hamlet",
+"x": -9527,
+"z": -6295,
+"nb": 95,
+"mun": "Torre Pacheco",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Casas Lo Tacón",
+"osm": "locality",
+"x": 3663,
+"z": -15248,
+"nb": 26,
+"mun": "San Pedro del Pinatar",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Urbanización Las Palmeras",
+"osm": "locality",
+"x": 7444,
+"z": -16070,
+"nb": 328,
+"mun": "San Pedro del Pinatar (sin comprobar)",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Veta de Magnetica",
+"osm": "locality",
+"x": -4839,
+"z": -10810,
+"nb": 1,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Galeria",
+"osm": "locality",
+"x": -4766,
+"z": -10865,
+"nb": 1,
+"mun": "Torre Pacheco",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Punta del Cocedor",
+"osm": "locality",
+"x": 11169,
+"z": -4971,
+"nb": 91,
+"mun": "San Javier",
+"cls": "espacio o accidente geográfico",
+"lm": []
+},
+{
+"name": "Urbanización Los Miradores del Puerto",
+"osm": "neighbourhood",
+"x": 10090,
+"z": -4834,
+"nb": 267,
+"mun": "San Javier",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "La Raya",
+"osm": "locality",
+"x": 6276,
+"z": -15753,
+"nb": 118,
+"mun": "San Pedro del Pinatar (sin comprobar)",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Los Cuencas",
+"osm": "locality",
+"x": -12173,
+"z": 4856,
+"nb": 18,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Lo Triviño",
+"osm": "locality",
+"x": -11680,
+"z": 4661,
+"nb": 2,
+"mun": "Cartagena",
+"cls": "duplicado",
+"lm": [],
+"dup": "duplicado de Lo Triviño (-11489, 4718)"
+},
+{
+"name": "Lo Triviño",
+"osm": "locality",
+"x": -11489,
+"z": 4718,
+"nb": 10,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Lucones",
+"osm": "locality",
+"x": -10890,
+"z": 3952,
+"nb": 159,
+"mun": "Cartagena",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "Lo Salgado",
+"osm": "locality",
+"x": -10428,
+"z": 2962,
+"nb": 58,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los López",
+"osm": "locality",
+"x": -9943,
+"z": 2980,
+"nb": 136,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Celdranes",
+"osm": "locality",
+"x": -9701,
+"z": 2735,
+"nb": 236,
+"mun": "Cartagena",
+"cls": "núcleo menor",
+"lm": []
+},
+{
+"name": "Los Marines",
+"osm": "locality",
+"x": -9776,
+"z": 2552,
+"nb": 401,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Los Ingleses",
+"osm": "locality",
+"x": -9944,
+"z": 2447,
+"nb": 327,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Ventarique",
+"osm": "locality",
+"x": -9149,
+"z": 2844,
+"nb": 73,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Cortijos",
+"osm": "locality",
+"x": -9217,
+"z": 3194,
+"nb": 55,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Los Manzanares",
+"osm": "locality",
+"x": -8298,
+"z": 2997,
+"nb": 79,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Zabalas",
+"osm": "locality",
+"x": -7659,
+"z": 3150,
+"nb": 27,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Las Cañas",
+"osm": "locality",
+"x": -7653,
+"z": 2831,
+"nb": 41,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Espines",
+"osm": "locality",
+"x": -7345,
+"z": 3037,
+"nb": 20,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Campobajo",
+"osm": "locality",
+"x": -7773,
+"z": 3702,
+"nb": 12,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Tres Molinos",
+"osm": "neighbourhood",
+"x": -13980,
+"z": -15402,
+"nb": 78,
+"mun": "Murcia",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Casa del Cura",
+"osm": "neighbourhood",
+"x": -15032,
+"z": -14889,
+"nb": 135,
+"mun": "Murcia",
+"cls": "núcleo menor o barrio aislado",
+"lm": []
+},
+{
+"name": "Urbanización la Torre Golf",
+"osm": "neighbourhood",
+"x": -13184,
+"z": -12753,
+"nb": 675,
+"mun": "Torre Pacheco",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Urbanización las Terrazas de la Torre",
+"osm": "neighbourhood",
+"x": -10533,
+"z": -9609,
+"nb": 333,
+"mun": "Torre Pacheco",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Urbanización Mar Menor Golf",
+"osm": "neighbourhood",
+"x": -5197,
+"z": -4285,
+"nb": 1452,
+"mun": "Torre Pacheco",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "El Albardinal",
+"osm": "neighbourhood",
+"x": -8118,
+"z": -2630,
+"nb": 249,
+"mun": "Torre Pacheco",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Torre-Pacheco"
+},
+{
+"name": "El Mojón",
+"osm": "neighbourhood",
+"x": 7889,
+"z": -15361,
+"nb": 1055,
+"mun": "San Pedro del Pinatar",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Los Ángeles",
+"osm": "neighbourhood",
+"x": 5012,
+"z": -15260,
+"nb": 230,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Las Esperanzas",
+"osm": "neighbourhood",
+"x": 5666,
+"z": -15716,
+"nb": 238,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "San Juan",
+"osm": "neighbourhood",
+"x": 6382,
+"z": -14881,
+"nb": 1066,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Barrio del Carmen",
+"osm": "neighbourhood",
+"x": 6310,
+"z": -14482,
+"nb": 1742,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Villa Nanitos",
+"osm": "neighbourhood",
+"x": 6684,
+"z": -12853,
+"nb": 2583,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Molino Chirrete",
+"osm": "neighbourhood",
+"x": 5483,
+"z": -12857,
+"nb": 2277,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Loma de Abajo",
+"osm": "neighbourhood",
+"x": 5683,
+"z": -13502,
+"nb": 1869,
+"mun": "San Pedro del Pinatar",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "San Pedro del Pinatar"
+},
+{
+"name": "Los Partidarios",
+"osm": "hamlet",
+"x": -4497,
+"z": 10395,
+"nb": 56,
+"mun": "Cartagena",
+"cls": "núcleo de población",
+"lm": []
+},
+{
+"name": "Urbanización Veneziola",
+"osm": "neighbourhood",
+"x": 9298,
+"z": -7553,
+"nb": 475,
+"mun": "San Javier",
+"cls": "urbanización",
+"lm": []
+},
+{
+"name": "Algameca Chica",
+"osm": "suburb",
+"x": -12783,
+"z": 12899,
+"nb": 111,
+"mun": "Cartagena",
+"cls": "barrio de un núcleo",
+"lm": [],
+"de": "Cartagena"
+},
+{
+"name": "Casas del Faro",
+"osm": "locality",
+"x": 1480,
+"z": 13977,
+"nb": 31,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Casas de las Cenizas",
+"osm": "locality",
+"x": 2776,
+"z": 13858,
+"nb": 15,
+"mun": "Cartagena",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Curva de la Culebra",
+"osm": "locality",
+"x": 7765,
+"z": -14195,
+"nb": 1,
+"mun": "San Pedro del Pinatar",
+"cls": "paraje o caserío",
+"lm": []
+},
+{
+"name": "Charcas cristalizadoras",
+"osm": "locality",
+"x": 7826,
+"z": -13032,
+"nb": 32,
+"mun": "San Pedro del Pinatar",
+"cls": "espacio o accidente geográfico",
+"lm": []
+},
+{
+"name": "Charcas calentadoras",
+"osm": "locality",
+"x": 7411,
+"z": -13591,
+"nb": 27,
+"mun": "San Pedro del Pinatar",
+"cls": "espacio o accidente geográfico",
+"lm": []
+}
+]
