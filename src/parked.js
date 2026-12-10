@@ -155,23 +155,29 @@ export class ParkedCars {
     if (!list.length) return { obs: [], meshes: [] };
     const meshes = [];
     const by = {};
-    // variante por hueco (estable: depende de la posición)
-    for (const s of list) { const vr = Math.floor(Math.abs(Math.sin(s[0] * 12.9898 + s[1] * 78.233)) * 1000); (by[s[3] + '|' + vr % 6] ||= []).push(s); }
+    // fase 3 (optimización 2): una malla por modelo y material en cada trozo, no una por modelo y variante cercana
+    // (las seis variantes solo eligen el modelo glTF de menos de 45 m, que KitNear registra por subconjuntos)
+    for (const s of list) (by[s[3]] ||= []).push(s);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     const rnd = mulberry(k * 31 + 5);
-    for (const key in by) {
-      const arr = by[key], [kind, vr] = key.split('|');
+    for (const kind in by) {
+      const arr = by[kind];
       const a = new THREE.InstancedMesh(this.models[kind], this.mats[kind], arr.length);
       a.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(arr.length * 3), 3);
+      const sub = {}, nr = new Uint8Array(arr.length);
       arr.forEach(([x, z, h], i) => {
         q.setFromAxisAngle(up, h); m.compose(v.set(x, hAt(x, z), z), q, one);
         a.setMatrixAt(i, m); a.setColorAt(i, c.set(PALETTE[Math.floor(rnd() * PALETTE.length)]));
+        // variante por hueco (estable: depende de la posición)
+        const vr = Math.floor(Math.abs(Math.sin(x * 12.9898 + z * 78.233)) * 1000) % 6, nk = this.nearKind(kind, vr);
+        if (nk) { (sub[nk] ||= []).push(i); nr[i] = 1; }
       });
       // copia de todas las instancias: cada poco se dejan delante solo las cercanas a la cámara (ver cull)
-      a.userData.all = { m: a.instanceMatrix.array.slice(), c: a.instanceColor.array.slice(), xz: arr.map(([x, z]) => [x, z]) };
+      a.userData.all = { m: a.instanceMatrix.array.slice(), c: a.instanceColor.array.slice(), xz: arr.map(([x, z]) => [x, z]), nr };
       a.userData.sharedGeo = true; a.castShadow = true; a.receiveShadow = true; a.computeBoundingSphere(); add(a); meshes.push(a);
       // fase 3: a menos de 45 m, el modelo glTF de la variante (ver kit.js, KitNear)
-      const nk = this.nearKind(kind, +vr); if (nk) { KIT.near?.register(a, nk, NEAR_R, true); a.userData.nearR = NEAR_R; }
+      if (KIT.near) for (const nk in sub) KIT.near.register(a, nk, NEAR_R, true, sub[nk]);
+      if (Object.keys(sub).length) a.userData.nearR = NEAR_R;
     }
     // sombras de contacto: una malla instanciada por trozo
     {
@@ -197,7 +203,7 @@ export function cullParked(mesh, cx, cz, D) {
   let k = 0;
   for (let i = 0; i < A.xz.length; i++) {
     const dx = A.xz[i][0] - cx, dz = A.xz[i][1] - cz;
-    const d2 = dx * dx + dz * dz; if (d2 > D2 || d2 < N2) continue; // cerca dibuja el modelo glTF (KitNear)
+    const d2 = dx * dx + dz * dz; if (d2 > D2 || (d2 < N2 && (!A.nr || A.nr[i]))) continue; // cerca dibuja el modelo glTF (KitNear)
     if (k !== i) { M.set(A.m.subarray(i * 16, i * 16 + 16), k * 16); if (A.c) mesh.instanceColor.array.set(A.c.subarray(i * 3, i * 3 + 3), k * 3); }
     k++;
   }

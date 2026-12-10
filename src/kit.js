@@ -79,12 +79,15 @@ export class KitNear {
   }
   // mesh: InstancedMesh LOD1 de un trozo; kind: 'chair' | 'table' | 'bench' | 'lifebuoy'
   // noHide: el propietario ya quita de su malla las instancias cercanas (aparcados: cullParked)
-  register(mesh, kind, R = 0, noHide = false) {
-    const n = mesh.count, mats = new Float32Array(n * 16);
-    for (let i = 0; i < n; i++) { mesh.getMatrixAt(i, this._m); this._m.toArray(mats, i * 16); }
-    const cols = mesh.instanceColor ? mesh.instanceColor.array.slice() : null;
+  // idx (opcional): solo esas instancias de la malla (aparcados: una malla por modelo con varias variantes cercanas)
+  register(mesh, kind, R = 0, noHide = false, idx = null) {
+    const n = idx ? idx.length : mesh.count, mats = new Float32Array(n * 16), src = mesh.instanceColor?.array;
+    for (let i = 0; i < n; i++) { mesh.getMatrixAt(idx ? idx[i] : i, this._m); this._m.toArray(mats, i * 16); }
+    let cols = null;
+    if (src) { cols = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const j = idx ? idx[i] : i; cols[i * 3] = src[j * 3]; cols[i * 3 + 1] = src[j * 3 + 1]; cols[i * 3 + 2] = src[j * 3 + 2]; } }
+    if (idx && !noHide) throw new Error('KitNear.register: idx solo con noHide');
     const set = { mesh, kind, mats, cols, R, noHide, hidden: new Uint8Array(n), fade: new Float32Array(n), alive: new Uint8Array(n).fill(1) };
-    this.sets.add(set); mesh.userData.kitSet = set;
+    this.sets.add(set); if (!mesh.userData.kitSet) mesh.userData.kitSet = set;
     const prev = mesh.userData.onDispose; mesh.userData.onDispose = () => { this.sets.delete(set); prev?.(); };
     return set;
   }
