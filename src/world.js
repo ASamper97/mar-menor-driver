@@ -1141,7 +1141,7 @@ export class World {
 
   orchards(k, x0, z0, add) {
     const list = this.d.areasBy[k].filter(a => a.cls === 'orchard'); if (!list.length) return;
-    if (!this.orchGeo) {
+    if (!this.orchGeos) {
       // copas de varios lóbulos (antes una sola esfera: de lejos el huerto se veía como bolas verdes en cuadrícula):
       // tres variantes por especie, cada lóbulo con su normal redondeada y su tono; tronco con dos ramas
       const rnd = mulberry(4242);
