@@ -72,6 +72,10 @@ export function buildMonuments(world, scene) {
   // ------------------------------------------------------------ murallas (barrier=city_wall en OSM)
   for (const w of d.walls || []) {
     const H = w.h || 8.5, p = w.p;
+    // Muralla del Mar (muralla de Carlos III frente al puerto): sillería con talud, cordón y parapeto liso, sin
+    // almenas (fotos «Muralla de Carlos III (Muralla del Mar).JPG» y de la calle Muralla del Mar en Commons)
+    let mx0 = 0, mz0 = 0; for (let i = 0; i < p.length; i += 2) { mx0 += p[i]; mz0 += p[i + 1]; } mx0 /= p.length / 2; mz0 /= p.length / 2;
+    if (p.length > 40 && mx0 > -11500 && mx0 < -10700 && mz0 > 11400 && mz0 < 11900) { carlos3(B, T, p); continue; }
     for (let i = 0; i < p.length - 2; i += 2) {
       const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3], L = Math.hypot(bx - ax, bz - az);
       if (L < 0.5) continue;
@@ -111,6 +115,22 @@ export function buildMonuments(world, scene) {
   const out = [];
   for (const b of [B, ships]) { const m = b.mesh(mat); if (m) { scene.add(m); out.push(m); } }
   return out;
+}
+
+function carlos3(B, T, p) {
+  const H = 9.5, sand = col('#cdb48c'), cord = col('#dcc7a2'), top = col('#c3a97f');
+  for (let i = 0; i < p.length - 2; i += 2) {
+    const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3], L = Math.hypot(bx - ax, bz - az);
+    if (L < 0.5) continue;
+    const ang = Math.atan2(bx - ax, bz - az) - Math.PI / 2, mx = (ax + bx) / 2, mz = (az + bz) / 2;
+    const y = Math.min(T.heightAt(ax, az), T.heightAt(bx, bz)) - 1;
+    // talud: tres escalones que se estrechan hacia arriba (la cara inclinada de la muralla)
+    for (let k = 0; k < 3; k++) B.box(mx, y + k * (H * 0.72 / 3), mz, L + 0.3, H * 0.72 / 3 + 0.05, 3.6 - k * 0.45, ang, sand);
+    B.box(mx, y + H * 0.72, mz, L + 0.3, H * 0.2, 2.5, ang, sand);
+    B.box(mx, y + H * 0.72 - 0.1, mz, L + 0.4, 0.45, 2.9, ang, cord);                // cordón
+    B.box(mx, y + H * 0.92, mz, L + 0.3, 1.1, 2.4, ang, top);                         // parapeto
+    B.box(mx, y + H * 0.92 + 1.1, mz, L + 0.3, 0.2, 2.6, ang, cord);
+  }
 }
 
 export function dome(B, x, y, z, r, c, k = 1.15) {

@@ -9,6 +9,34 @@ import { Builder } from './seafront.js';
 import { dome } from './monuments.js';
 
 const C = (h) => new THREE.Color(h);
+
+// fase 3 (cierre): los muros dejan de ser un color plano (variación suave de revoco y sillar según la posición) y las
+// cubiertas inclinadas llevan teja árabe: canales en el sentido de la pendiente, hiladas y tono distinto por pieza.
+// Va en el sombreador (sin geometría ni texturas nuevas) y sirve para cualquier faldón, cono o cúpula.
+function surfaceMats(mat, tile = false) {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vWn = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vWp; varying vec3 vWn;
+float lmH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float lmN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(lmH(i), lmH(i + vec2(1, 0)), f.x), mix(lmH(i + vec2(0, 1)), lmH(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <color_fragment>', tile ? `#include <color_fragment>
+{ vec3 n = normalize(vWn); float hl = length(n.xz);
+  if (hl > 0.06 && n.y > 0.12) {
+    vec2 u = vec2(-n.z, n.x) / hl; float s = dot(vWp.xz, u) / 0.42, r = vWp.y / 0.2;
+    float ch = sin(fract(s) * 3.14159);                         // canal (claro arriba, sombra en el solape)
+    float row = smoothstep(0.0, 0.22, fract(r));                // junta de cada hilada
+    float pc = lmH(floor(vec2(s, r)));
+    diffuseColor.rgb *= (0.68 + 0.4 * ch) * mix(0.72, 1.0, row) * (0.86 + 0.26 * pc) * (0.92 + 0.12 * lmN(vWp.xz * 0.15));
+  } }` : `#include <color_fragment>
+{ vec3 n = normalize(vWn); vec2 q = abs(n.x) > abs(n.z) ? vWp.zy : vWp.xy;
+  float v = lmN(q * 1.3) * 0.5 + lmN(q * 5.1) * 0.3 + lmN(vWp.xz * 0.4) * 0.2;  // revoco: manchas grandes y grano
+  diffuseColor.rgb *= 0.9 + 0.16 * v; }`);
+  };
+  mat.customProgramCacheKey = () => tile ? 'lm-tile1' : 'lm-stone2';
+}
 const GLASS = C('#26323a'), IRON = C('#2b2d2f');
 
 // cuerpo del torreón de esquina: cuadrado de lado w, alineado con la fachada en esquina recta (asomando 0,25 m por
@@ -32,6 +60,9 @@ export function buildLandmarks(world, scene) {
   const T = world.T, out = [];
   const stoneMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
   const metalMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.6 });
+  surfaceMats(stoneMat);
+  const tileMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 });
+  surfaceMats(tileMat, true);
   for (const lm of world.d.landmarks || []) {
     const S = new Builder(), M = new Builder();
     const [ox, oz] = lm.c, P = lm.p.map(([x, z]) => [x - ox, z - oz]), n = P.length;
@@ -170,7 +201,7 @@ export function buildLandmarks(world, scene) {
     scene.add(g); out.push(g);
   }
   const br = buildEstacio(world, stoneMat, metalMat); if (br) { scene.add(br); out.push(br); }
-  for (const ch of world.d.churches || []) { const g = buildChurch(world, ch, stoneMat, metalMat); if (g) { scene.add(g); out.push(g); } }
+  for (const ch of world.d.churches || []) { const g = buildChurch(world, ch, stoneMat, metalMat, tileMat); if (g) { scene.add(g); out.push(g); } }
   return out;
 }
 
@@ -272,8 +303,8 @@ function tri(B, a, b, c, col, hx, hy, hz) {
 // públicas de cada una: campanario centrado o en esquina, torre exenta, espadaña, cúpula de teja. El edificio de
 // world.json se oculta y en su lugar va este volumen (misma planta; la cubierta usa el rectángulo orientado de la planta).
 // Alturas estimadas y documentadas en data/landmarks.json (confianza baja salvo que se diga otra cosa).
-function buildChurch(world, ch, stoneMat, metalMat) {
-  const S = new Builder(), M = new Builder(), T = world.T, [ox, oz] = ch.c;
+function buildChurch(world, ch, stoneMat, metalMat, tileMat) {
+  const S = new Builder(), M = new Builder(), R = new Builder(), T = world.T, [ox, oz] = ch.c;
   const P = ch.p.map(([x, z]) => [x - ox, z - oz]), n = P.length;
   let base = Infinity; for (const [x, z] of ch.p) base = Math.min(base, T.heightAt(x, z)); if (base < -0.3) base = 0.4;
   const H = ch.H, wall = C(ch.wall), trim = C(ch.trim), tile = C(ch.roofCol || '#b0573e'), dark = C('#2a2622'), door = C(ch.door || '#6b3a24');
@@ -283,16 +314,26 @@ function buildChurch(world, ch, stoneMat, metalMat) {
     const ux = (bx - ax) / L, uz = (bz - az) / L, nx = uz, nz = -ux, ang = Math.atan2(-uz, ux), mx = (ax + bx) / 2, mz = (az + bz) / 2;
     tri(S, [ax, base - 0.5, az], [bx, base - 0.5, bz], [bx, base + H, bz], wall, nx, 0, nz);
     tri(S, [ax, base - 0.5, az], [bx, base + H, bz], [ax, base + H, az], wall, nx, 0, nz);
-    S.box(mx + nx * 0.06, base - 0.4, mz + nz * 0.06, L + 0.1, 1.2, 0.14, ang, C(ch.plinth || ch.trim));
+    S.box(mx + nx * 0.06, base - 0.4, mz + nz * 0.06, L + 0.1, 1.2, 0.14, ang, C(ch.plinth || ch.trim).multiplyScalar(0.92));
     S.box(mx + nx * 0.18, base + H - 0.35, mz + nz * 0.18, L + 0.4, 0.4, 0.4, ang, trim);
-    // ventanales altos de medio punto cada ~5,5 m (no en la fachada de los pies)
+    S.box(mx + nx * 0.09, base + H - 0.75, mz + nz * 0.09, L + 0.2, 0.18, 0.2, ang, trim);        // filete bajo la cornisa
+    // acera perimetral de piedra: asienta el edificio en el terreno (antes el muro salía del suelo sin transición)
+    S.box(mx + nx * 0.75, base - 0.45, mz + nz * 0.75, L + 1.6, 0.6, 1.5, ang, C('#9b968c'));
+    // pilastra en cada esquina (relieve y sombra en las aristas)
+    S.box(ax + nx * 0.12, base - 0.4, az + nz * 0.12, 0.75, H + 0.1, 0.3, ang, trim);
+    // ventanales altos de medio punto cada ~5,5 m (no en la fachada de los pies), con jambas, alféizar y clave que
+    // sobresalen del muro: el hueco se lee hundido; contrafuertes planos entre ventanales
     if (q !== ch.facade && L > 6) {
       const k = Math.floor(L / 5.5);
       for (let i = 0; i < k; i++) {
         const t = (i + 0.5) / k, x = ax + (bx - ax) * t + nx * 0.03, z = az + (bz - az) * t + nz * 0.03, y0 = base + H * 0.42, hh = H * 0.32;
         S.box(x, y0, z, 1.0, hh, 0.06, ang, dark);
         for (let j = 1; j <= 3; j++) { const r = 0.5 * Math.sqrt(1 - (j / 4) ** 2); S.box(x, y0 + hh + (j - 1) * 0.12, z, 2 * r, 0.12, 0.06, ang, dark); }
-        S.box(x + nx * 0.02, y0 - 0.15, z + nz * 0.02, 1.4, 0.15, 0.12, ang, trim);
+        for (const sg of [-1, 1]) S.box(x + ux * sg * 0.62 + nx * 0.1, y0 - 0.1, z + uz * sg * 0.62 + nz * 0.1, 0.24, hh + 0.2, 0.26, ang, trim);
+        S.box(x + nx * 0.1, y0 + hh + 0.38, z + nz * 0.1, 1.5, 0.3, 0.26, ang, trim);
+        S.box(x + nx * 0.06, y0 - 0.22, z + nz * 0.06, 1.6, 0.18, 0.32, ang, trim);
+        if (i > 0) { const tb = i / k, bx2 = ax + (bx - ax) * tb, bz2 = az + (bz - az) * tb;
+          S.box(bx2 + nx * 0.14, base - 0.2, bz2 + nz * 0.14, 0.7, H - 0.6, 0.34, ang, C(ch.wall).multiplyScalar(0.94)); }
       }
     }
   }
@@ -304,13 +345,16 @@ function buildChurch(world, ch, stoneMat, metalMat) {
   if (ch.roof === 'tent') {
     const apex = pt(0, 0, yE + ch.roofH);
     const cs = [pt(-hl, -hw, yE), pt(hl, -hw, yE), pt(hl, hw, yE), pt(-hl, hw, yE)];
-    for (let i = 0; i < 4; i++) { const a = cs[i], b = cs[(i + 1) % 4], m = [(a[0] + b[0]) / 2 - cx, 1, (a[2] + b[2]) / 2 - cz]; tri(S, a, b, apex, tile, m[0], 0.5, m[2]); }
+    for (let i = 0; i < 4; i++) { const a = cs[i], b = cs[(i + 1) % 4], m = [(a[0] + b[0]) / 2 - cx, 1, (a[2] + b[2]) / 2 - cz]; tri(ch.roofCol ? S : R, a, b, apex, tile, m[0], 0.5, m[2]); }
   } else if (ch.roof !== 'flat') {
     const rh = Math.min(hw * 0.6, 5);
     const r0 = pt(-hl, 0, yE + rh), r1 = pt(hl, 0, yE + rh);
     for (const sg of [-1, 1]) {
       const e0 = pt(-hl - 0.3, sg * (hw + 0.4), yE - 0.2), e1 = pt(hl + 0.3, sg * (hw + 0.4), yE - 0.2);
-      tri(S, e0, e1, r1, tile, vx * sg, 1, vz * sg); tri(S, e0, r1, r0, tile, vx * sg, 1, vz * sg);
+      tri(R, e0, e1, r1, tile, vx * sg, 1, vz * sg); tri(R, e0, r1, r0, tile, vx * sg, 1, vz * sg);
+      // alero: canto oscuro bajo la primera hilada
+      const ea = pt(-hl - 0.3, sg * (hw + 0.4), yE - 0.45), eb = pt(hl + 0.3, sg * (hw + 0.4), yE - 0.45);
+      tri(S, e0, e1, eb, C('#6a5a4a'), vx * sg, -0.3, vz * sg); tri(S, e0, eb, ea, C('#6a5a4a'), vx * sg, -0.3, vz * sg);
     }
     // hastiales: el de los pies con el color del muro y remate de piedra
     for (const sg of [-1, 1]) tri(S, pt(sg * hl, -hw, yE), pt(sg * hl, hw, yE), pt(sg * hl, 0, yE + rh), wall, ux * sg, 0, uz * sg);
@@ -336,6 +380,11 @@ function buildChurch(world, ch, stoneMat, metalMat) {
     const [fx, , fz] = pt(-hl - 0.05, 0, 0), ang = Math.atan2(vx, vz) + Math.PI / 2;
     S.box(fx - ux * 0.05, base, fz - uz * 0.05, 3.4, 5.0, 0.2, ang, trim);
     S.box(fx - ux * 0.12, base, fz - uz * 0.12, 2.2, 4.0, 0.12, ang, door);
+    // jambas y dintel que sobresalen (portada con profundidad), dos escalones
+    for (const sg of [-1, 1]) S.box(fx - ux * 0.3 + vx * sg * 1.45, base, fz - uz * 0.3 + vz * sg * 1.45, 0.5, 5.2, 0.45, ang, trim);
+    S.box(fx - ux * 0.32, base + 5.0, fz - uz * 0.32, 3.6, 0.5, 0.5, ang, trim);
+    S.box(fx - ux * 0.7, base - 0.35, fz - uz * 0.7, 4.0, 0.5, 1.0, ang, C('#bdb5a6'));
+    S.box(fx - ux * 1.3, base - 0.5, fz - uz * 1.3, 4.4, 0.45, 1.0, ang, C('#b3ab9c'));
     if (ch.rose) { for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; S.box(fx - ux * 0.1 + vx * Math.cos(a) * 0.9, base + H * 0.72 + Math.sin(a) * 0.9, fz - uz * 0.1 + vz * Math.cos(a) * 0.9, 0.75, 0.75, 0.12, ang + a, trim); }
       S.box(fx - ux * 0.14, base + H * 0.72 - 0.55, fz - uz * 0.14, 1.1, 1.1, 0.08, ang, dark); }
   }
@@ -347,6 +396,11 @@ function buildChurch(world, ch, stoneMat, metalMat) {
     else { tx = t.at[0] - ox; tz = t.at[1] - oz; }
     const ang = Math.atan2(ux, uz), tb = t.pos === 'free' ? T.heightAt(t.at[0], t.at[1]) : base, col = C(t.col || ch.wall);
     S.box(tx, tb - 0.5, tz, w, t.h + 0.5, w, ang, col);
+    // pilastras en las cuatro aristas de la torre
+    for (const [a1, b1] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const lx = a1 * (w / 2 - 0.15), lz = b1 * (w / 2 - 0.15), ca = Math.cos(ang), sa = Math.sin(ang);
+      S.box(tx + lx * ca + lz * sa, tb - 0.5, tz - lx * sa + lz * ca, 0.5, t.h + 0.3, 0.5, ang, trim);
+    }
     const levels = t.levels || 3;
     for (let i = 1; i < levels; i++) S.box(tx, tb + t.h * i / levels - 0.15, tz, w + 0.18, 0.3, w + 0.18, ang, trim);
     S.box(tx, tb + t.h - 0.2, tz, w + 0.5, 0.45, w + 0.5, ang, trim);
@@ -354,20 +408,25 @@ function buildChurch(world, ch, stoneMat, metalMat) {
     for (let k = 0; k < 4; k++) {
       const a = ang + k * Math.PI / 2, fx = Math.sin(a) * (w / 2 + 0.02), fz = Math.cos(a) * (w / 2 + 0.02), bw = t.slender ? w * 0.3 : w * 0.45;
       S.box(tx + fx, tb + t.h - 3.4, tz + fz, bw, 2.4, 0.06, a, dark);
+      // vano de campanas con jambas, arco (dovelas) y antepecho: se lee hueco y no pintado
+      const px = Math.cos(a), pz = -Math.sin(a);
+      for (const sg of [-1, 1]) S.box(tx + fx * 1.04 + px * sg * (bw / 2 + 0.1), tb + t.h - 3.5, tz + fz * 1.04 + pz * sg * (bw / 2 + 0.1), 0.2, 2.5, 0.22, a, trim);
+      S.box(tx + fx * 1.05, tb + t.h - 1.0, tz + fz * 1.05, bw + 0.4, 0.22, 0.24, a, trim);
+      S.box(tx + fx * 1.06, tb + t.h - 3.55, tz + fz * 1.06, bw + 0.5, 0.18, 0.3, a, trim);
       if (t.clock) { S.box(tx + fx * 1.01, tb + t.h - 5.6, tz + fz * 1.01, 1.3, 1.3, 0.05, a + Math.PI / 4, C('#f4f1e8')); }
     }
     const capY = tb + t.h + 0.25;
-    if (t.cap === 'pyramid') { S.box(tx, capY - 0.25, tz, w * 0.9, 0.5, w * 0.9, ang, trim); M.cone(tx, capY + 0.2, tz, w * 0.62, w * 0.75, 4, tile); M.cone(tx, capY + 0.2 + w * 0.75, tz, 0.06, 1.4, 4, IRON); }
-    else if (t.cap === 'dome') { dome(M, tx, capY, tz, w * 0.42, tile, 1.1); M.cone(tx, capY + w * 0.46, tz, 0.06, 1.6, 4, IRON); }
+    if (t.cap === 'pyramid') { S.box(tx, capY - 0.25, tz, w * 0.9, 0.5, w * 0.9, ang, trim); R.cone(tx, capY + 0.2, tz, w * 0.62, w * 0.75, 4, tile); M.cone(tx, capY + 0.2 + w * 0.75, tz, 0.06, 1.4, 4, IRON); }
+    else if (t.cap === 'dome') { dome(R, tx, capY, tz, w * 0.42, tile, 1.1); M.cone(tx, capY + w * 0.46, tz, 0.06, 1.6, 4, IRON); }
     else if (t.cap === 'spire') M.cone(tx, capY, tz, w * 0.35, w * 1.6, 6, col);
   }
   if (ch.dome) {               // cúpula de teja sobre el crucero, con tambor y linterna
     const d = ch.dome, [dx, , dz] = pt(hl * (d.at ?? 0.35), 0, 0), r = d.r, y0 = yE + Math.min(hw * 0.6, 5) * 0.6;
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.PI / 8; S.box(dx + Math.sin(a) * r * 0.9, y0 - 0.2, dz + Math.cos(a) * r * 0.9, 2 * r * 0.9 * Math.tan(Math.PI / 8) + 0.05, 1.8, 0.4, a, wall); }
-    dome(M, dx, y0 + 1.6, dz, r, C(d.col || '#b0573e'), 0.9);
-    S.box(dx, y0 + 1.6 + r * 0.9 - 0.1, dz, r * 0.4, 1.0, r * 0.4, Math.PI / 4, wall); M.cone(dx, y0 + 2.5 + r * 0.9, dz, r * 0.28, 0.6, 8, C(d.col || '#b0573e'));
+    dome(R, dx, y0 + 1.6, dz, r, C(d.col || '#b0573e'), 0.9);
+    S.box(dx, y0 + 1.6 + r * 0.9 - 0.1, dz, r * 0.4, 1.0, r * 0.4, Math.PI / 4, wall); R.cone(dx, y0 + 2.5 + r * 0.9, dz, r * 0.28, 0.6, 8, C(d.col || '#b0573e'));
   }
   const g = new THREE.Group(); g.position.set(ox, 0, oz); g.userData.id = ch.id;
-  for (const [b, mat] of [[S, stoneMat], [M, metalMat]]) { const m = b.mesh(mat); if (m) { m.layers.enable(2); g.add(m); } }
+  for (const [b, mat] of [[S, stoneMat], [M, metalMat], [R, tileMat]]) { const m = b.mesh(mat); if (m) { m.layers.enable(2); m.castShadow = true; m.receiveShadow = true; g.add(m); } }
   return g;
 }

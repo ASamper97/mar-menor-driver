@@ -14,6 +14,7 @@ import { buildMonuments } from './monuments.js';
 import { buildLandmarks } from './landmarks.js';
 import { PropPool } from './proppool.js';
 import { mergeStatic, mergeClusters } from './staticmerge.js';
+import { buildLocalKit } from './localkit.js';
 import { updateNightLight } from './nightlight.js';
 import { sidewalksGen, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
 import { PBR, PBR_GLSL } from './pbr.js';
@@ -279,6 +280,8 @@ export class World {
     this.monuments = buildMonuments(this, this.scene);
     // optimización 3: piezas fijas fundidas por material (ver staticmerge.js)
     this.landmarks = this.q.mergeStatic === false ? buildLandmarks(this, this.scene) : mergeClusters(buildLandmarks(this, this.scene), this.scene);
+    // kit de identidad local: fuentes, banderas de los ayuntamientos, C-101, Torre Llagostera (data/localkit.json)
+    this.localkit = buildLocalKit(this, this.scene);
     for (const m of this.monuments) m.layers.enable(2);
     for (const [x, z, name] of this.d.windmills) {
       // salineros: los de San Pedro y el de La Manga etiquetado «Molino Salinero» en OpenStreetMap; el resto, harineros
@@ -408,6 +411,7 @@ export class World {
     for (const m of this.windmills) { m.visible = near(m, 2600); if (m.visible) m.userData.rotor.rotation.z = t * 0.6; }
     for (const m of this.lighthouses) m.visible = near(m, 7000) || G.uNight.value > 0.3;
     for (const m of this.landmarks) m.visible = near(m, 2000);
+    for (const m of this.localkit || []) m.visible = near(m, 1500);
     updateNightLight(this.d, cx, cz);
     for (const m of this.lighthouses) {
       m.userData.pivot.rotation.y = t * 0.9; m.userData.pivot.visible = G.uNight.value > 0.3;

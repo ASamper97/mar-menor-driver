@@ -112,6 +112,11 @@ for s in SPECS:
     d = math.hypot(cents[j][0] - at[0], cents[j][1] - at[1])
     if d > s.get('maxd', 6): raise SystemExit(f"{s['id']}: ningún edificio a menos de {s.get('maxd', 6)} m (el más próximo a {d:.1f} m)")
     p = bpolys[j][:]
+    if s.get('poly') == 'osm':
+        # planta del templo de OSM (data/localfeatures.json) cuando el edificio de world.json es solo una parte
+        LF = json.load(open(os.path.join(ROOT, 'data/localfeatures.json')))
+        t = min((f for f in LF if f['c'] == 'templo' and f.get('p')), key=lambda f: math.hypot(f['x'] - s['osm'][0], f['z'] - s['osm'][1]))
+        p = [tuple(q) for q in t['p']]
     if p[0] == p[-1]: p = p[:-1]
     area = sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1] for i in range(len(p)))
     if area < 0: p = p[::-1]                 # antihorario en (x, z)
@@ -186,7 +191,41 @@ CHURCHES = [
   dict(id='iglesia_pozo_estrecho', name='Parroquia de San Fulgencio', place='Pozo Estrecho', osm=(-12119, -754), H=10, wall='#e8c4a6', trim='#e9d9c2', plinth='#4b4f55', door='#5d3b24',
        rose=False, dome=dict(r=4.0, col='#b56a4a', at=0.35), conf='muros rosados con aleros de teja y zócalo de piedra oscura (vista del ábside en Google Street View, solo observación); cúpula de media naranja (es.wikipedia: Pozo Estrecho); torre no modelada por falta de referencia; color de la cúpula estimado',
        refs=['https://es.wikipedia.org/wiki/Pozo_Estrecho']),
+  # ---- cierre de la fase 3 (10/12 tarde): iglesias de los núcleos grandes que no tenían nada propio. Posición: el
+  # templo de OSM (data/localfeatures.json); forma y color observados en las fotos de Commons citadas; alturas estimadas.
+  dict(id='iglesia_el_algar', name='Parroquia de Nuestra Señora de los Llanos', place='El Algar', osm=(-1059.7, 6280.5), maxd=15, H=8, wall='#a8a397', trim='#ddd4c2', door='#7a5a3a',
+       rose=False, tower=dict(pos='corner', side=-1, w=4.4, h=24, cap='pyramid', clock=True, levels=3, col='#d5ad6c'),
+       conf='nave baja de mampostería gris y torre alta en la esquina de los pies: cuerpo bajo claro con esquinas de sillar y óculo, cuerpo alto ocre con reloj y campanas, chapitel corto (foto «Iglesia de El Algar (Cartagena, España).jpg», CC BY-SA 4.0); el cuerpo bajo claro de la torre se simplifica al ocre; alturas y lado estimados',
+       refs=['https://commons.wikimedia.org/wiki/File:Iglesia_de_El_Algar_(Cartagena,_España).jpg']),
+  dict(id='iglesia_los_urrutias', name='Iglesia de Nuestra Señora del Carmen', place='Los Urrutias', osm=(2234.7, 2680.4), maxd=15, poly='osm', H=7, wall='#a39d92', trim='#efebe3', door='#e9e6df',
+       rose=False, tower=dict(pos='corner', side=1, w=3.6, h=15, cap='pyramid', levels=2, col='#d9b66d'),
+       conf='fachada a dos aguas de piedra gris con arco de medio punto enmarcado en blanco y puerta blanca; torre detrás a un lado con pilastras ocres y tejado de teja a cuatro aguas con veleta; plaza de solería roja con fuente delante (foto «Iglesia de Los Urrutias.jpg», CC BY-SA 4.0); la torre se coloca en la esquina de los pies; alturas estimadas',
+       refs=['https://commons.wikimedia.org/wiki/File:Iglesia_de_Los_Urrutias.jpg']),
+  dict(id='iglesia_los_belones', name='Parroquia de San Isidro Labrador', place='Los Belones', osm=(6954.7, 9080.1), maxd=15, poly='osm', H=8, wall='#f1eee6', trim='#e3dccd', door='#6b4a2e',
+       rose=False, tower=dict(pos='corner', side=1, w=4.0, h=20, cap='pyramid', clock=True, levels=3),
+       conf='iglesia blanca con torre blanca de reloj y cuerpo de campanas en arco que se ve al final de la calle principal, portada de arco (fotos «Los Belones.jpg» e «Iglesia de Los Belones.jpg», CC BY-SA 2.0); lado y alturas estimados',
+       refs=['https://commons.wikimedia.org/wiki/File:Iglesia_de_Los_Belones.jpg', 'https://commons.wikimedia.org/wiki/File:Los_Belones.jpg']),
+  dict(id='iglesia_los_nietos', name='Iglesia de Los Nietos', place='Los Nietos', osm=(6202.7, 6267.6), maxd=15, H=7, wall='#f2eee4', trim='#dcd4c4', door='#8d969b',
+       rose=False, conf='templo moderno sencillo: fachada blanca a dos aguas, sin torre, con un gran panel en arco sobre la puerta y una cruz alta al lado (foto «Iglesia de Los Nietos.jpg», CC BY-SA 4.0); el panel decorativo no se modela; alturas estimadas',
+       refs=['https://commons.wikimedia.org/wiki/File:Iglesia_de_Los_Nietos.jpg']),
+  dict(id='iglesia_dolores', name='Iglesia de Dolores de Pacheco', place='Dolores', osm=(-1285.9, -8085.6), maxd=15, H=7, wall='#e8d9bb', trim='#f1e9d8', door='#6b4a2e',
+       rose=False, tower=dict(pos='corner', side=1, w=3.2, h=14, cap='pyramid', levels=2, col='#e3cfa4'),
+       conf='nave crema con tejado de teja y torre pequeña en una esquina, con cuerpo de campanas en arco y chapitel (foto «Streets of Dolores de Pacheco, Torre-Pacheco, Murcia 06.jpg», CC BY 4.0); lado y alturas estimados',
+       refs=['https://commons.wikimedia.org/w/index.php?title=Special:MediaSearch&type=image&search=Streets+of+Dolores+de+Pacheco']),
+  dict(id='iglesia_alumbres', name='Iglesia de San Roque', place='Alumbres', osm=(-5357.6, 11124.9), maxd=15, H=9, wall='#eee5d0', trim='#a4553a', door='#7a3424',
+       rose=False, tower=dict(pos='corner', side=1, w=3.8, h=17, cap='pyramid', clock=True, levels=2, col='#a65d40'),
+       conf='fachada crema con el hastial y los recercados de ladrillo rojo, tres ventanas de arco y puerta de arco rojiza sobre escalinata; torre de ladrillo a la derecha con reloj y campanas (foto «Iglesia de San Roque (20240912 183812).jpg», CC0); el remate real de la torre es plano con cruz y aquí lleva chapitel corto: simplificación; alturas estimadas',
+       refs=['https://commons.wikimedia.org/wiki/File:Iglesia_de_San_Roque_(20240912_183812).jpg']),
+  dict(id='iglesia_la_aparecida', name='Iglesia de Nuestra Señora de los Dolores', place='La Aparecida', osm=(-8851.9, 4385.9), maxd=15, H=8, wall='#d9b264', trim='#f2ecdf', door='#6b4a2e',
+       rose=False, tower=dict(pos='corner', side=1, w=3.6, h=20, cap='pyramid', levels=3, col='#d9b264'),
+       conf='fachada ocre con impostas y esquinas blancas y torre alta ocre con cornisas blancas, cuerpo de campanas en arco y chapitel (foto «La Aparecida.jpg», CC BY-SA 3.0); lado y alturas estimados',
+       refs=['https://commons.wikimedia.org/wiki/File:La_Aparecida.jpg']),
+  dict(id='iglesia_la_palma', name='Parroquia de Santa Florentina', place='La Palma', osm=(-9458.9, 1789.2), maxd=15, H=10, wall='#eadbbd', trim='#f5efe2', door='#6b4a2e',
+       rose=True, tower=dict(pos='corner', side=-1, w=4.0, h=28, cap='pyramid', clock=True, levels=4, col='#d89b86'),
+       conf='fachada crema con frontón y óculo y torre muy alta y esbelta de color salmón con bandas blancas, reloj y cuerpo de campanas (foto «Iglesia de La Palma (Cartagena, España).jpg», CC BY-SA 4.0); lado y alturas estimados',
+       refs=['https://commons.wikimedia.org/wiki/File:Iglesia_de_La_Palma_(Cartagena,_España).jpg']),
 ]
+
 
 def obb(pts):
     import itertools
@@ -208,8 +247,13 @@ churches = []
 for s in CHURCHES:
     j = min(range(len(cents)), key=lambda k: math.hypot(cents[k][0] - s['osm'][0], cents[k][1] - s['osm'][1]))
     d = math.hypot(cents[j][0] - s['osm'][0], cents[j][1] - s['osm'][1])
-    if d > 6: raise SystemExit(f"{s['id']}: edificio a {d:.1f} m")
+    if d > s.get('maxd', 6): raise SystemExit(f"{s['id']}: edificio a {d:.1f} m")
     p = bpolys[j][:]
+    if s.get('poly') == 'osm':
+        # planta del templo de OSM (data/localfeatures.json) cuando el edificio de world.json es solo una parte
+        LF = json.load(open(os.path.join(ROOT, 'data/localfeatures.json')))
+        t = min((f for f in LF if f['c'] == 'templo' and f.get('p')), key=lambda f: math.hypot(f['x'] - s['osm'][0], f['z'] - s['osm'][1]))
+        p = [tuple(q) for q in t['p']]
     if p[0] == p[-1]: p = p[:-1]
     area = sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1] for i in range(len(p)))
     if area < 0: p = p[::-1]
@@ -222,7 +266,7 @@ for s in CHURCHES:
     if gap(1) < gap(-1): O['ux'], O['uz'] = -O['ux'], -O['uz']
     fx, fz = O['cx'] - O['ux'] * O['L'] / 2, O['cz'] - O['uz'] * O['L'] / 2
     fe = min(range(len(p)), key=lambda q: math.hypot((p[q][0] + p[(q + 1) % len(p)][0]) / 2 - fx, (p[q][1] + p[(q + 1) % len(p)][1]) / 2 - fz))
-    rec = {k: v for k, v in s.items() if k not in ('osm',)}
+    rec = {k: v for k, v in s.items() if k not in ('osm', 'maxd', 'poly')}
     rec.update(c=[round(cx, 1), round(cz, 1)], p=[[round(a, 2), round(b, 2)] for a, b in p], obb={k: round(v, 3) for k, v in O.items()}, facade=fe, matchD=round(d, 1))
     churches.append(rec)
     print(f"{s['id']:22s} edificio {j} a {d:.1f} m · {O['L']:.0f}×{O['W']:.0f} m · fachada {fe}")

@@ -87,7 +87,7 @@ function applyLandmarks(world, L) {
 
 export async function loadWorld(base, progress) {
   let wb = 0, wt = 12.5e6;
-  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays, territory, landmarks, agri] = await Promise.all([
+  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays, territory, landmarks, agri, localkit] = await Promise.all([
     fetchBytes(base + 'data/world.json', (g, t) => { wb = g; if (t) wt = t; progress?.(Math.min(1, wb / wt)); }),
     fetch(base + 'data/terrain.json').then(r => r.json()),
     loadPixels(base + 'data/elevation.png'),
@@ -99,6 +99,7 @@ export async function loadWorld(base, progress) {
     fetch(base + 'data/territory.json').then(r => r.ok ? r.json() : null).catch(() => null),
     fetch(base + 'data/landmarks.json').then(r => r.ok ? r.json() : null).catch(() => null),
     fetch(base + 'data/agri.json').then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(base + 'data/localkit.json').then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
   const W = JSON.parse(new TextDecoder().decode(wbytes));
   const T = decodeTerrain(meta, elevImg, coastImg, shoreImg);
@@ -106,6 +107,7 @@ export async function loadWorld(base, progress) {
   world.base = base; world.sidewalks = sidewalks?.chunks || null; world.signage = signage; world.quays = quays?.quays || []; world.slipways = quays?.slipways || []; world.territory = territory;
   world.landmarks = applyLandmarks(world, landmarks);
   world.agri = agri;
+  world.localkit = localkit?.items || [];
   // iglesias documentadas: el volumen lo dibuja landmarks.js; el edificio genérico se oculta (la colisión se mantiene)
   world.churches = [];
   for (const ch of landmarks?.churches || []) {
@@ -114,11 +116,22 @@ export async function loadWorld(base, progress) {
       const p = b.p, n = p.length / 2; let x = 0, z = 0; for (let q = 0; q < n; q++) { x += p[q * 2]; z += p[q * 2 + 1]; }
       const dd = Math.hypot(x / n - cx, z / n - cz); if (dd < bd) { bd = dd; best = b; }
     }
-    if (!best) { console.warn('iglesia sin edificio:', ch.id); continue; }
-    best.hidden = true; best.h = ch.H; world.churches.push(ch);
+    // la planta puede venir de OSM y no coincidir con ningún edificio del mapa: entonces basta con ocultar lo que cae dentro
+    if (best) { best.hidden = true; best.h = ch.H; }
+    world.churches.push(ch);
+    // los demás edificios con el centroide dentro de la planta del templo (cuando la planta viene de OSM y el mapa la
+    // tenía partida en varios)
+    const cp = ch.p.flat();
+    for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const b of world.buildingsBy[world.key(i + a, j + c)] || []) {
+      if (b.hidden) continue;
+      const p = b.p, n = p.length / 2; let x = 0, z = 0; for (let q = 0; q < n; q++) { x += p[q * 2]; z += p[q * 2 + 1]; }
+      if (pip(x / n, z / n, cp)) b.hidden = true;
+    }
   }
   return world;
 }
+
+function pip(x, z, p) { let c = false; for (let i = 0, j = p.length / 2 - 1; i < p.length / 2; j = i++) { const xi = p[i * 2], zi = p[i * 2 + 1], xj = p[j * 2], zj = p[j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; }
 
 // Lee los píxeles exactos de un PNG (sin gestión de color ni premultiplicación)
 async function loadPixels(url) {
