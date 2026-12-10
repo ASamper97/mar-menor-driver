@@ -140,6 +140,9 @@ function drawShopSign(x, ox, oy, name, kind, aspect, cw, ch) {
     x.fillStyle = '#0c9a3c'; x.fillRect(cx - a, cy - b * 1.3, a * 2, b * 2.6); x.fillRect(cx - b * 1.3, cy - a, b * 2.6, a * 2);
     return;
   }
+  // cadenas y marcas registradas: no se reproduce la marca ni sus colores; el rótulo dice solo el tipo de comercio
+  // (los nombres de negocios locales de OpenStreetMap se mantienen: son reales y verificables en la fuente)
+  if (CHAIN.test(name)) name = GENERIC[kind] || 'COMERCIO';
   let hsh = 0; for (const c of name) hsh = (hsh * 31 + c.charCodeAt(0)) >>> 0;
   const pick = (arr) => arr[hsh % arr.length];
   const STY = {
@@ -147,8 +150,8 @@ function drawShopSign(x, ox, oy, name, kind, aspect, cw, ch) {
     bar: [['#141414', '#f4d35e'], ['#5b1111', '#ffffff'], ['#0f2a3d', '#e9f1f5'], ['#2b1d12', '#f0c07a']],
     cafe: [['#4a2e1f', '#f6e7cf'], ['#efe3cc', '#4a2e1f'], ['#2f4a3a', '#f3efe2']],
     pharmacy: [['#ffffff', '#0c8a36']],
-    supermarket: [['#ffffff', '#c8102e'], ['#ffffff', '#0a6e3c'], ['#ffffff', '#123f8c'], ['#f6c400', '#1a1a1a']],
-    fast_food: [['#c8102e', '#ffd200'], ['#1a1a1a', '#ff8a00']],
+    supermarket: [['#f4f2ec', '#2d4a3a'], ['#f4f2ec', '#26364f'], ['#2d4a3a', '#f4f2ec']],
+    fast_food: [['#2b3a4a', '#f2e6c8'], ['#4a2e1a', '#f5e1b0'], ['#f1ece0', '#24364d']],
     bakery: [['#f3e7cf', '#6b3e1e'], ['#6b3e1e', '#f6e7cf']],
     hotel: [['#16305a', '#ffffff'], ['#ffffff', '#16305a']],
     ice_cream: [['#fbe3ec', '#c2185b'], ['#e3f4fb', '#0b6e99']],
@@ -168,6 +171,9 @@ function drawShopSign(x, ox, oy, name, kind, aspect, cw, ch) {
   if (kind === 'pharmacy') { x.fillStyle = '#0c8a36'; const cxx = -x.measureText(text).width / 2 - 34; x.fillRect(cxx - 14, -5, 28, 10); x.fillRect(cxx - 5, -14, 10, 28); }
   x.restore();
 }
+
+const CHAIN = /mercadona|lidl|\baldi\b|carrefour|spar\b|^dia\b|maxi dia|dialprix|consum|eroski|alcampo|hipercor|corte ingl|supercor|masymas|covir[aá]n|ahorramas|burger king|mcdonald|\bkfc\b|telepizza|domino'?s|pizza hut|100 montaditos|starbucks|subway|five guys|taco bell|goiko|foster'?s|tagliatella|jijonenca|llaollao|mister wok|pans & |granier|dunkin|popeyes|papa john|lizarran|barcel[oó]\b|\bnh\b|meli[aá]\b|\bibis\b|hilton/i;
+const GENERIC = { supermarket: 'SUPERMERCADO', fast_food: 'COMIDA RÁPIDA', restaurant: 'RESTAURANTE', cafe: 'CAFETERÍA', bar: 'BAR', bakery: 'PANADERÍA', hotel: 'HOTEL', ice_cream: 'HELADERÍA' };
 
 export class Signage {
   constructor(data, d, chunk) {

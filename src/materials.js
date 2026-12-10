@@ -1,5 +1,6 @@
 // Materiales: suelo pintado por trozos, fachadas procedurales, agua del Mar Menor y del Mediterráneo.
 import * as THREE from 'three';
+import { SHOP_GLSL, shopAtlas } from './shopnames.js';
 import { G } from './sky.js';
 import { KIT_GLSL, SHUTTER_GLSL } from './facades.js';
 import { PBR, PBR_GLSL } from './pbr.js';
@@ -228,7 +229,7 @@ export function groundMaterial(map, maskMap) {
 export function buildingMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0, vertexColors: true });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uNight = G.uNight; sh.uniforms.uWet = G.uWet; sh.uniforms.uTime = G.uTime; sh.uniforms.uKitR = G.uKitR;
+    sh.uniforms.uNight = G.uNight; sh.uniforms.uWet = G.uWet; sh.uniforms.uTime = G.uTime; sh.uniforms.uKitR = G.uKitR; sh.uniforms.uShopAtlas = { value: shopAtlas };
     Object.assign(sh.uniforms, { uPbrHiA: PBR.uPbrHiA, uPbrHiN: PBR.uPbrHiN, uPbrLoA: PBR.uPbrLoA, uPbrLoN: PBR.uPbrLoN, uPbrOn: PBR.uPbrOn });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 aB; attribute vec2 aUv; attribute vec2 aE; flat varying vec4 vB; flat varying vec2 vE; varying vec2 vF; varying vec3 vWPos; varying vec3 vWN;`)
@@ -239,10 +240,11 @@ export function buildingMaterial() {
       ${KIT_GLSL}
       ${SHUTTER_GLSL}
       ${TERRITORY_GLSL}
+      ${SHOP_GLSL}
       ${PBR_GLSL}
       float fWin; float fGlass; float fMetal; vec3 fEmit; float wLocal; float wU; float fDoor; vec3 bPN; float bPW, bPR;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      fWin = 0.; fGlass = 0.; fMetal = 0.; fEmit = vec3(0.); wLocal = -1.; wU = -1.; fDoor = 0.; bPN = vec3(0.); bPW = 0.; bPR = 0.85;
+      fWin = 0.; fGlass = 0.; fMetal = 0.; fEmit = vec3(0.); wLocal = -1.; wU = -1.; fDoor = 0.; bPN = vec3(0.); bPW = 0.; bPR = 0.85; float fSign = 0.;
       float bF = uPbrOn * (1.0 - smoothstep(35.0, 95.0, length(vWPos - cameraPosition)));
       float sdI = floor(vB.x*4096.+0.5);
       float seed = sdI/4096.; float kind = floor(vB.y+0.5); float famC = floor(kind/16.0 + 0.001); kind -= famC*16.0; float H = vB.z;
@@ -339,7 +341,7 @@ export function buildingMaterial() {
         // línea de forjado
         if (kind!=3. && kind!=7. && v>ground) diffuseColor.rgb *= 1.0 - 0.12*(1.0-smoothstep(0.0,0.06,fv))*step(v, H-0.3);
         // ---- identidad territorial (territory.js): tratamiento de fachada por familia; los huecos se pintan después
-        if (famC > 0.5 && kind != 3. && kind != 5. && kind != 7.) {
+        if (famC > 0.5 && kind != 3. && kind != 5. && kind != 7. && fSign < 0.5) { // (los rótulos y toldos no se repintan)
           float cr = kr(0.,0.,sdI,19.), eL = u - vE.x, eR = vE.y - u, eC = min(eL, eR);
           bool hasE = vE.y > vE.x + 0.5;
           if (famC < 1.5) {
@@ -446,8 +448,10 @@ export function buildingMaterial() {
             else if (bu>0.3 && bu<0.7 && v>0.9 && v<2.1 && gfit) fWin=1.;
           } else {
             float sh = fract(u/5.5); float shopR = hsh(vec2(floor(u/5.5), seed*7.));
-            if (sh>0.06 && sh<0.94 && v<3.0) {
-              if (shopR < 0.35 && uNight < 0.5) { // persiana metálica bajada
+            if (sh>0.06 && sh<0.94 && v<3.6) {
+              // (antes todo el bloque estaba bajo v < 3,0 y el rótulo, de 3,05 a 3,6 m, nunca llegaba a pintarse)
+              if (v >= 3.0) { }
+              else if (shopR < (uNight < 0.5 ? 0.1 : 0.3)) { // persiana metálica bajada (de día pocas; de noche cierran más)
                 diffuseColor.rgb = vec3(0.6,0.61,0.6)*(0.8+0.2*aaStepF(0.5, v*8.0)*hf); fMetal=0.6;
               } else {
                 fWin = 1.; fGlass = 1.;
@@ -462,19 +466,36 @@ export function buildingMaterial() {
                 float frame = max(max(mull, tra), max(kick, edge));
                 if (frame > 0.5) { diffuseColor.rgb = alu*(0.85 + 0.15*step(0.5, fract(v*20.0))*hf); fWin = 0.; fGlass = 0.; fMetal = 0.6; }
                 else if (isDoor > 0.5 && abs(pu - 0.5) > 0.38 && v > 0.9 && v < 1.15) { diffuseColor.rgb = vec3(0.75); fWin = 0.; fGlass = 0.; fMetal = 0.9; } // tirador
-                float shelf = aaStepF(0.5, v*2.2) * aaStepF(0.25, u*1.3 + shopR);
+                // interior iluminado también de día (antes el cristal se veía negro): pared del fondo clara, baldas con
+                // género de colores y mostrador; varía con cada comercio
                 vec3 sl = mix(vec3(1.0,0.86,0.66), vec3(0.9,0.95,1.0), step(0.6, shopR));
-                fEmit = sl*(0.3 + 0.35*smoothstep(0.3, 2.6, v) + shelf*0.25*uNight)*step(0.3,shopR)*(0.06+0.94*uNight)*(1.0 - frame);
+                float rowF = fract(v*2.2), gh = hsh(floor(vec2(u*6.5, v*2.2)) + shopR*17.0);
+                vec3 back = mix(vec3(0.8,0.75,0.66), vec3(0.74,0.77,0.8), step(0.6, shopR));
+                vec3 goods = mix(back, 0.5 + 0.3*cos(6.2831*(gh*0.6 + shopR + vec3(0.0,0.33,0.67))), 0.55);
+                vec3 inner = mix(back, goods, step(0.25, gh)*step(rowF, 0.7)*step(0.45, v)*step(v, 2.25)*hf);
+                inner *= 0.7 + 0.3*smoothstep(2.6, 1.6, v);                                          // techo en penumbra
+                inner = mix(inner, back*0.45, step(rowF, 0.08)*step(0.45, v)*step(v, 2.3)); // baldas
+                inner = mix(inner, vec3(0.42,0.33,0.26), step(v, 1.0)*step(0.55, hsh(vec2(floor(u/2.3), shopR))));    // mostrador
+                fEmit = inner*sl*(0.75 + 0.25*smoothstep(0.3, 2.6, v))*mix(0.2, 1.0, uNight)*step(0.08, shopR)*(1.0 - frame);
               }
               if (v>3.05 && v<3.6 && shopR>0.15) { // rótulo del comercio
-                vec3 sc = 0.5 + 0.5*cos(6.2831*(shopR*3.7 + vec3(0.0,0.33,0.67)));
-                float letters = (1.0 - smoothstep(0.1, 0.3, fwidth(u*3.2)))*step(0.45, hsh(vec2(floor(u*3.2), floor(v*6.0)) + shopR))*step(0.22, fract(u/5.5))*step(fract(u/5.5), 0.78)*step(3.17, v)*step(v, 3.48);
-                diffuseColor.rgb = mix(sc*0.85, vec3(0.97), letters); fWin = 0.; fGlass = 0.;
-                fEmit += mix(sc, vec3(1.0), letters) * 0.9 * uNight * step(0.4, shopR);
+                // fondos de rótulo habituales (azul marino, granate, verde, blanco, negro, madera, crema, teja) y nombre de
+                // comercio inventado del atlas (shopnames.js), en lugar de bloques de color con letras de relleno
+                float sp = fract(shopR*7.31);
+                vec3 sc = sp<0.16 ? vec3(0.07,0.14,0.32) : sp<0.3 ? vec3(0.4,0.07,0.08) : sp<0.44 ? vec3(0.09,0.28,0.19) : sp<0.58 ? vec3(0.93,0.92,0.88)
+                        : sp<0.68 ? vec3(0.1,0.1,0.1) : sp<0.8 ? vec3(0.38,0.24,0.14) : sp<0.9 ? vec3(0.88,0.82,0.68) : vec3(0.72,0.33,0.12);
+                vec3 fg = dot(sc, vec3(0.33)) > 0.5 ? vec3(0.1,0.12,0.16) : vec3(0.97,0.95,0.9);
+                float bayI = floor(u/5.5), sid = mod(floor(seed*32.0) + bayI*7.0, 32.0);   // vecinos siempre distintos
+                // el rótulo no dobla esquinas: si el local cruza el final del tramo de pared, rótulo liso
+                float fitsE = (vE.y > vE.x + 0.5) ? step(vE.x - 0.3, bayI*5.5)*step((bayI + 1.0)*5.5, vE.y + 0.3) : 1.0;
+                vec2 su = vec2(0.5 - ((sh - 0.06)/0.88 - 0.5)*0.55, (v - 3.05)/0.55); // u crece hacia la izquierda de quien mira la fachada
+                float letters = shopLetters(sid, su) * step(0.08, sh - 0.06) * step(0.08, 0.94 - sh) * fitsE;
+                diffuseColor.rgb = mix(sc, fg, letters); fWin = 0.; fGlass = 0.; fSign = 1.;
+                fEmit += mix(sc*0.5, fg, letters) * 0.9 * uNight * step(0.4, shopR);
               }
               if (v>2.6 && v<3.05 && shopR>0.5) { // toldo
                 vec3 aw = shopR>0.8 ? vec3(0.1,0.35,0.25) : (shopR>0.65 ? vec3(0.55,0.1,0.1) : vec3(0.85,0.8,0.7));
-                diffuseColor.rgb = aw*(0.85+0.15*aaStepF(0.5, u*1.5)); fWin = 0.; fGlass=0.;
+                diffuseColor.rgb = aw*(0.85+0.15*aaStepF(0.5, u*1.5)); fWin = 0.; fGlass=0.; fSign = 1.;
               }
             } else diffuseColor.rgb *= 0.75;
           }
