@@ -83,6 +83,11 @@ SPECS = [
        conf=dict(pos='alta (OSM, historic: «Torre Llagostera»)', h='media (planta baja y primera; galería en la planta baja)',
                  color='media: planta baja crema y piso alto rojizo con recercados claros, tejado de teja a cuatro aguas (fotos «Torre Llagostera o Huertos de las Bolas.jpg», «Torre llagostera.jpg», CC BY-SA 4.0); la torre-mirador va en data/localkit.json'),
        refs=['https://commons.wikimedia.org/wiki/File:Torre_Llagostera_o_Huertos_de_las_Bolas.jpg']),
+  dict(id='casa_pueblo_llano', name='Casa del Pueblo', place='Llano del Beal', at=(1755, 8814), maxd=4,
+       floors=1, floorH=4.8, wall='#f1ede4', trim='#a5553a', cornice=True,
+       conf=dict(pos='alta (edificio con nombre en world.json, OSM)', h='media (una planta alta; OSM da 11,6 m, que no casa con la foto)',
+                 color='media: encalada con recercados de arco color teja y tejado de teja (foto «Casa del Pueblo de El Llano del Beal (20220107 100102).jpg», CC BY-SA 4.0)'),
+       refs=['https://commons.wikimedia.org/wiki/File:Casa_del_Pueblo_de_El_Llano_del_Beal_(20220107_100102).jpg']),
 ]
 
 # ------------------------------------------------------------------ datos
@@ -248,13 +253,25 @@ def _auto_churches():
     have = [c['osm'] for c in CHURCHES]
     out = []
     for f in LF:
-        if f['c'] != 'templo' or f['k'] != 'a' or not f.get('nucleo') or f['nucleo'] in ('Cartagena', 'Cabo de Palos'): continue
+        if f['c'] != 'templo' or not f.get('nucleo') or f['nucleo'] in ('Cartagena', 'Cabo de Palos'): continue
+        if f['k'] == 'n':
+            # templo como punto: la planta es la del edificio del mapa que lo contiene
+            def inside(x, z, p):
+                c = False; j = len(p) - 1
+                for i in range(len(p)):
+                    if (p[i][1] > z) != (p[j][1] > z) and x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]: c = not c
+                    j = i
+                return c
+            hit = [k for k in range(len(cents)) if abs(cents[k][0] - f['x']) < 40 and abs(cents[k][1] - f['z']) < 40 and inside(f['x'], f['z'], bpolys[k])]
+            if not hit: continue
+            f = dict(f, p=[list(q) for q in bpolys[hit[0]]], x=cents[hit[0]][0], z=cents[hit[0]][1], k='a', _node=True)
+        elif f['k'] != 'a': continue
         if f.get('denomination') not in (None, 'catholic', 'roman_catholic'): continue
         p = f['p']; a = abs(sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1] for i in range(len(p)))) / 2
         if a < 120 or a > 1700: continue   # los polígonos mayores incluyen patios o recintos
         if any(math.hypot(f['x'] - h[0], f['z'] - h[1]) < 40 for h in have): continue
         nm = f['n'] or 'Templo'
-        out.append(dict(id='templo_' + str(len(out)), name=nm, place=f['nucleo'], osm=(f['x'], f['z']), maxd=40, poly='osm', H=min(9, 5 + a ** 0.5 * 0.12),
+        out.append(dict(id='templo_' + str(len(out)), name=nm, place=f['nucleo'], osm=(f['x'], f['z']), maxd=40, poly=None if f.get('_node') else 'osm', H=min(9, 5 + a ** 0.5 * 0.12),
                         wall='#efe9dc', trim='#ddd3c0', door='#6b4a2e', rose=False, generic=True,
                         conf='baja en el alzado: solo la planta y el uso de templo de OSM; nave encalada, teja y portada sencillas, sin torre (no documentada)',
                         refs=['OSM (amenity=place_of_worship)']))

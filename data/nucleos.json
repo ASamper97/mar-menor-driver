@@ -1,0 +1,1348 @@
+[
+{
+"name": "Cartagena",
+"mun": "Cartagena",
+"nb": 29404,
+"rasgos": {
+"monumento": 46,
+"patrimonio": 36,
+"museo": 9,
+"templo": 24,
+"ayuntamiento": 1,
+"fuente": 23,
+"plaza": 98,
+"parque": 36,
+"mercado": 3,
+"molino": 1,
+"pantalan": 2,
+"paseo": 2
+},
+"doc": [
+"Gran Hotel",
+"Palacio de Aguirre",
+"Casa Cervantes",
+"Palacio Consistorial (cúpulas)",
+"Teatro Romano",
+"murallas",
+"Sala Isaac Peral - Museo Naval",
+"banderas del ayuntamiento"
+],
+"low": [
+"23 fuentes de OSM"
+],
+"entradas": 0,
+"ya": [
+"pantalan",
+"paseo",
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "San Pedro del Pinatar",
+"mun": "San Pedro del Pinatar",
+"nb": 11952,
+"rasgos": {
+"mercado": 1,
+"monumento": 2,
+"ayuntamiento": 1,
+"museo": 2,
+"paseo": 2,
+"parque": 4,
+"templo": 2,
+"plaza": 2,
+"playa": 1,
+"patrimonio": 1
+},
+"doc": [
+"Palacio del Barón de Benifayó",
+"molinos salineros",
+"Iglesia de San Pedro Apóstol",
+"banderas del ayuntamiento"
+],
+"low": [
+"Parroquia Santísima Trinidad (alzado sencillo)"
+],
+"entradas": 12,
+"ya": [
+"playa",
+"paseo",
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "Torre-Pacheco",
+"mun": "Torre Pacheco",
+"nb": 7184,
+"rasgos": {
+"molino": 1,
+"fuente": 2,
+"monumento": 6,
+"patrimonio": 1,
+"ayuntamiento": 1,
+"paseo": 8,
+"plaza": 9,
+"parque": 56,
+"museo": 2,
+"templo": 1
+},
+"doc": [
+"Iglesia de Nuestra Señora del Rosario",
+"banderas del ayuntamiento",
+"1 molino"
+],
+"low": [
+"2 fuentes de OSM"
+],
+"entradas": 13,
+"ya": [
+"paseo",
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "Los Alcázares",
+"mun": "Los Alcázares",
+"nb": 6682,
+"rasgos": {
+"templo": 4,
+"puerto": 1,
+"balneario": 1,
+"monumento": 5,
+"fuente": 3,
+"museo": 1,
+"ayuntamiento": 1,
+"paseo": 7,
+"pantalan": 5,
+"parque": 6,
+"plaza": 10
+},
+"doc": [
+"Balneario La Encarnación",
+"Hotel Balneario La Encarnación",
+"banderas del ayuntamiento"
+],
+"low": [
+"Iglésia Nuestra Señora de la Asunción (alzado sencillo)",
+"Iglesia Virgen de la Caridad (alzado sencillo)",
+"Virgen de la Asunción (alzado sencillo)",
+"Templo (alzado sencillo)",
+"3 fuentes de OSM"
+],
+"entradas": 6,
+"ya": [
+"puerto",
+"pantalan",
+"paseo",
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "San Javier",
+"mun": "San Javier",
+"nb": 6280,
+"rasgos": {
+"monumento": 2,
+"fuente": 3,
+"ayuntamiento": 1,
+"museo": 1,
+"templo": 2,
+"mercado": 1,
+"parque": 3,
+"molino": 2
+},
+"doc": [
+"Iglesia de San Francisco Javier",
+"banderas del ayuntamiento"
+],
+"low": [
+"3 fuentes de OSM"
+],
+"entradas": 15,
+"ya": [
+"parque"
+],
+"estado": "documentado"
+},
+{
+"name": "La Unión",
+"mun": "La Unión",
+"nb": 5689,
+"rasgos": {
+"ayuntamiento": 1,
+"museo": 2,
+"monumento": 1,
+"parque": 1,
+"patrimonio": 6,
+"templo": 1,
+"plaza": 24
+},
+"doc": [
+"Casa del Piñón",
+"Mercado Público",
+"banderas del ayuntamiento"
+],
+"low": [
+"Templo (alzado sencillo)"
+],
+"entradas": 6,
+"ya": [
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "El Algar",
+"mun": "Cartagena",
+"nb": 2456,
+"rasgos": {
+"templo": 1,
+"patrimonio": 1,
+"plaza": 3
+},
+"doc": [
+"Parroquia de Nuestra Señora de los Llanos"
+],
+"low": [],
+"entradas": 0,
+"ya": [
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "Roldán",
+"mun": "Torre Pacheco",
+"nb": 2234,
+"rasgos": {
+"parque": 3,
+"templo": 1
+},
+"doc": [
+"Iglesia de San José"
+],
+"low": [],
+"entradas": 0,
+"ya": [
+"parque"
+],
+"estado": "documentado"
+},
+{
+"name": "Pozo Estrecho",
+"mun": "Cartagena",
+"nb": 2005,
+"rasgos": {
+"monumento": 4,
+"parque": 19,
+"plaza": 2,
+"templo": 1
+},
+"doc": [
+"Parroquia de San Fulgencio"
+],
+"low": [],
+"entradas": 0,
+"ya": [
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "La Palma",
+"mun": "Cartagena",
+"nb": 1741,
+"rasgos": {
+"molino": 1,
+"templo": 1,
+"plaza": 4,
+"parque": 2
+},
+"doc": [
+"Parroquia de Santa Florentina",
+"1 molino"
+],
+"low": [],
+"entradas": 0,
+"ya": [
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "Santiago de la Ribera",
+"mun": "San Javier",
+"nb": 1676,
+"rasgos": {
+"templo": 4,
+"fuente": 2,
+"monumento": 2,
+"paseo": 3,
+"parque": 5,
+"pantalan": 8,
+"patrimonio": 1,
+"playa": 2,
+"mercado": 1,
+"plaza": 1
+},
+"doc": [
+"Parroquia Castrense de Nuestra Señora de Loreto"
+],
+"low": [
+"Parroquia Santiago Apóstol (alzado sencillo)",
+"Capilla de la Virgen del Carmen (alzado sencillo)",
+"Capilla de la Virgen del Carmen (alzado sencillo)",
+"2 fuentes de OSM"
+],
+"entradas": 6,
+"ya": [
+"pantalan",
+"playa",
+"paseo",
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "Punta Calera",
+"mun": "Los Alcázares",
+"nb": 1459,
+"rasgos": {
+"mercado": 1,
+"parque": 2,
+"templo": 1,
+"plaza": 2,
+"paseo": 4
+},
+"doc": [],
+"low": [
+"Iglesia Los Narejos (alzado sencillo)"
+],
+"entradas": 0,
+"ya": [
+"paseo",
+"parque",
+"plaza"
+],
+"estado": "aproximado"
+},
+{
+"name": "Islas Menores",
+"mun": "Cartagena",
+"nb": 1364,
+"rasgos": {
+"patrimonio": 1,
+"paseo": 4,
+"pantalan": 4,
+"templo": 2,
+"puerto": 2,
+"playa": 3,
+"parque": 1
+},
+"doc": [],
+"low": [
+"Iglesia de Nuestra Señora de las Nieves (alzado sencillo)",
+"Iglesia de Nuestra Señora de la Asunción (alzado sencillo)"
+],
+"entradas": 3,
+"ya": [
+"puerto",
+"pantalan",
+"playa",
+"paseo",
+"parque"
+],
+"estado": "aproximado"
+},
+{
+"name": "Los Belones",
+"mun": "Cartagena",
+"nb": 1322,
+"rasgos": {
+"templo": 1
+},
+"doc": [
+"Parroquia de San Isidro Labrador"
+],
+"low": [],
+"entradas": 9,
+"ya": [],
+"estado": "documentado"
+},
+{
+"name": "Colonia Julio Ruiz de Alda",
+"mun": "San Javier",
+"nb": 1278,
+"rasgos": {
+"paseo": 3,
+"balneario": 2,
+"templo": 1,
+"playa": 1,
+"pantalan": 6
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [
+"pantalan",
+"playa",
+"paseo"
+],
+"estado": "paisaje"
+},
+{
+"name": "Los Narejos",
+"mun": "Los Alcázares",
+"nb": 1245,
+"rasgos": {
+"templo": 1,
+"monumento": 1,
+"parque": 3
+},
+"doc": [
+"C-101 (silueta)"
+],
+"low": [],
+"entradas": 5,
+"ya": [
+"parque"
+],
+"estado": "documentado"
+},
+{
+"name": "Cabo de Palos",
+"mun": "Cartagena",
+"nb": 1235,
+"rasgos": {
+"mercado": 1,
+"templo": 2,
+"puerto": 1,
+"patrimonio": 1,
+"pantalan": 10,
+"paseo": 10,
+"parque": 1,
+"plaza": 2,
+"playa": 6
+},
+"doc": [
+"faro",
+"puerto y pantalanes",
+"roca del cabo"
+],
+"low": [],
+"entradas": 6,
+"ya": [
+"puerto",
+"pantalan",
+"playa",
+"paseo",
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "Punta Brava",
+"mun": "Cartagena",
+"nb": 1189,
+"rasgos": {
+"balneario": 1,
+"paseo": 3,
+"playa": 1
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [
+"playa",
+"paseo"
+],
+"estado": "paisaje"
+},
+{
+"name": "Balsicas",
+"mun": "Torre Pacheco",
+"nb": 1113,
+"rasgos": {
+"monumento": 1,
+"parque": 2,
+"plaza": 1
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [
+"parque",
+"plaza"
+],
+"estado": "paisaje"
+},
+{
+"name": "Los Nietos",
+"mun": "Cartagena",
+"nb": 1104,
+"rasgos": {
+"pantalan": 4,
+"puerto": 1,
+"paseo": 1,
+"parque": 3,
+"playa": 1,
+"plaza": 2,
+"templo": 1
+},
+"doc": [
+"Iglesia de Los Nietos"
+],
+"low": [],
+"entradas": 3,
+"ya": [
+"puerto",
+"pantalan",
+"playa",
+"paseo",
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "Los Urrutias",
+"mun": "Cartagena",
+"nb": 1085,
+"rasgos": {
+"puerto": 1,
+"fuente": 1,
+"pantalan": 5,
+"paseo": 5,
+"templo": 1,
+"plaza": 4,
+"playa": 2,
+"parque": 1
+},
+"doc": [
+"Iglesia de Nuestra Señora del Carmen"
+],
+"low": [
+"1 fuente de OSM"
+],
+"entradas": 3,
+"ya": [
+"puerto",
+"pantalan",
+"playa",
+"paseo",
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "Dolores",
+"mun": "Torre Pacheco",
+"nb": 1062,
+"rasgos": {
+"templo": 1
+},
+"doc": [
+"Iglesia de Dolores de Pacheco"
+],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "documentado"
+},
+{
+"name": "El Mojón",
+"mun": "San Pedro del Pinatar",
+"nb": 1055,
+"rasgos": {
+"paseo": 1,
+"parque": 1,
+"playa": 2
+},
+"doc": [],
+"low": [],
+"entradas": 2,
+"ya": [
+"playa",
+"paseo",
+"parque"
+],
+"estado": "paisaje"
+},
+{
+"name": "Alumbres",
+"mun": "Cartagena",
+"nb": 1030,
+"rasgos": {
+"molino": 1,
+"paseo": 1,
+"plaza": 2,
+"templo": 1,
+"parque": 2
+},
+"doc": [
+"Iglesia de San Roque",
+"1 molino"
+],
+"low": [],
+"entradas": 5,
+"ya": [
+"paseo",
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "Llano del Beal",
+"mun": "Cartagena",
+"nb": 1024,
+"rasgos": {
+"parque": 1,
+"plaza": 2
+},
+"doc": [
+"Casa del Pueblo"
+],
+"low": [],
+"entradas": 4,
+"ya": [
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "El Palmeral",
+"mun": "Los Alcázares",
+"nb": 1013,
+"rasgos": {
+"monumento": 1,
+"paseo": 2
+},
+"doc": [],
+"low": [
+"vagoneta de la escultura de OSM (forma genérica)"
+],
+"entradas": 0,
+"ya": [
+"paseo"
+],
+"estado": "aproximado"
+},
+{
+"name": "El Bohío",
+"mun": "Cartagena",
+"nb": 992,
+"rasgos": {
+"paseo": 4,
+"plaza": 2,
+"templo": 1,
+"parque": 3,
+"patrimonio": 1
+},
+"doc": [
+"Torre Llagostera (villa)",
+"Torre Llagostera"
+],
+"low": [
+"Iglesia de San Cristóbal (alzado sencillo)"
+],
+"entradas": 0,
+"ya": [
+"paseo",
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "Ventorrillos",
+"mun": "Cartagena",
+"nb": 910,
+"rasgos": {
+"parque": 1
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [
+"parque"
+],
+"estado": "paisaje"
+},
+{
+"name": "Playa Honda",
+"mun": "Cartagena",
+"nb": 897,
+"rasgos": {
+"playa": 1
+},
+"doc": [],
+"low": [],
+"entradas": 7,
+"ya": [
+"playa"
+],
+"estado": "paisaje"
+},
+{
+"name": "El Carmolí",
+"mun": "Cartagena",
+"nb": 812,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 2,
+"ya": [],
+"estado": "paisaje"
+},
+{
+"name": "Vista Alegre",
+"mun": "Cartagena",
+"nb": 799,
+"rasgos": {
+"parque": 2,
+"templo": 1
+},
+"doc": [],
+"low": [
+"Parroquia Nuestra Señora de Belén (alzado sencillo)"
+],
+"entradas": 0,
+"ya": [
+"parque"
+],
+"estado": "aproximado"
+},
+{
+"name": "Ventaríquez",
+"mun": "Cartagena",
+"nb": 792,
+"rasgos": {
+"parque": 1
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [
+"parque"
+],
+"estado": "paisaje"
+},
+{
+"name": "Portmán",
+"mun": "La Unión",
+"nb": 765,
+"rasgos": {
+"museo": 1,
+"paseo": 2,
+"templo": 2,
+"parque": 1,
+"fuente": 1,
+"plaza": 2,
+"patrimonio": 2
+},
+"doc": [],
+"low": [
+"Templo (alzado sencillo)",
+"Templo (alzado sencillo)",
+"1 fuente de OSM"
+],
+"entradas": 4,
+"ya": [
+"paseo",
+"parque",
+"plaza"
+],
+"estado": "aproximado"
+},
+{
+"name": "Cala Flores",
+"mun": "Cartagena",
+"nb": 707,
+"rasgos": {
+"paseo": 2,
+"playa": 2
+},
+"doc": [],
+"low": [],
+"entradas": 2,
+"ya": [
+"playa",
+"paseo"
+],
+"estado": "paisaje"
+},
+{
+"name": "Roda",
+"mun": "San Javier",
+"nb": 697,
+"rasgos": {
+"paseo": 2,
+"templo": 1,
+"plaza": 1,
+"patrimonio": 1
+},
+"doc": [],
+"low": [
+"Parroquia de Nuestra Señora de los Remedios (alzado sencillo)"
+],
+"entradas": 0,
+"ya": [
+"paseo",
+"plaza"
+],
+"estado": "aproximado"
+},
+{
+"name": "San Cayetano",
+"mun": "Torre Pacheco",
+"nb": 674,
+"rasgos": {
+"parque": 1
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [
+"parque"
+],
+"estado": "paisaje"
+},
+{
+"name": "Cala Reona",
+"mun": "Cartagena",
+"nb": 646,
+"rasgos": {
+"playa": 2
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [
+"playa"
+],
+"estado": "paisaje"
+},
+{
+"name": "La Aparecida",
+"mun": "Cartagena",
+"nb": 618,
+"rasgos": {
+"parque": 5,
+"templo": 1,
+"molino": 4
+},
+"doc": [
+"Iglesia de Nuestra Señora de los Dolores"
+],
+"low": [],
+"entradas": 0,
+"ya": [
+"parque"
+],
+"estado": "documentado"
+},
+{
+"name": "Santa Ana",
+"mun": "Cartagena",
+"nb": 618,
+"rasgos": {
+"molino": 1,
+"parque": 3,
+"templo": 1
+},
+"doc": [
+"1 molino"
+],
+"low": [
+"Templo (alzado sencillo)"
+],
+"entradas": 0,
+"ya": [
+"parque"
+],
+"estado": "documentado"
+},
+{
+"name": "El Mirador",
+"mun": "San Javier",
+"nb": 612,
+"rasgos": {
+"templo": 1
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+},
+{
+"name": "Los Piñuelas",
+"mun": "Cartagena",
+"nb": 607,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+},
+{
+"name": "Playa Paraíso",
+"mun": "Cartagena",
+"nb": 590,
+"rasgos": {
+"playa": 1
+},
+"doc": [],
+"low": [],
+"entradas": 3,
+"ya": [
+"playa"
+],
+"estado": "paisaje"
+},
+{
+"name": "La Puebla",
+"mun": "Cartagena",
+"nb": 587,
+"rasgos": {
+"molino": 1,
+"plaza": 4,
+"templo": 1,
+"parque": 3
+},
+"doc": [
+"1 molino"
+],
+"low": [
+"Parroquia del Sagrado Corazón de Jesús (alzado sencillo)"
+],
+"entradas": 0,
+"ya": [
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "Los Topares",
+"mun": "La Unión",
+"nb": 577,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+},
+{
+"name": "El Mojón",
+"mun": "Cartagena",
+"nb": 531,
+"rasgos": {
+"paseo": 1,
+"parque": 1,
+"playa": 2
+},
+"doc": [],
+"low": [],
+"entradas": 2,
+"ya": [
+"playa",
+"paseo",
+"parque"
+],
+"estado": "paisaje"
+},
+{
+"name": "Roche Alto",
+"mun": "La Unión",
+"nb": 512,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+},
+{
+"name": "Barriada de Santiago",
+"mun": "Cartagena",
+"nb": 498,
+"rasgos": {
+"parque": 3,
+"plaza": 1
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [
+"parque",
+"plaza"
+],
+"estado": "paisaje"
+},
+{
+"name": "Roche Bajo",
+"mun": "La Unión",
+"nb": 495,
+"rasgos": {
+"museo": 1,
+"plaza": 2
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [
+"plaza"
+],
+"estado": "paisaje"
+},
+{
+"name": "Avileses",
+"mun": "Murcia",
+"nb": 491,
+"rasgos": {
+"templo": 1
+},
+"doc": [],
+"low": [
+"Templo (alzado sencillo)"
+],
+"entradas": 0,
+"ya": [],
+"estado": "aproximado"
+},
+{
+"name": "Punta el Pedruchillo",
+"mun": "San Javier",
+"nb": 485,
+"rasgos": {
+"pantalan": 1,
+"playa": 2
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [
+"pantalan",
+"playa"
+],
+"estado": "paisaje"
+},
+{
+"name": "Lo Ferro",
+"mun": "Torre Pacheco",
+"nb": 479,
+"rasgos": {
+"parque": 1
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [
+"parque"
+],
+"estado": "paisaje"
+},
+{
+"name": "Los Valencianos",
+"mun": "San Javier",
+"nb": 471,
+"rasgos": {
+"paseo": 3
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [
+"paseo"
+],
+"estado": "paisaje"
+},
+{
+"name": "El Estrecho de San Ginés",
+"mun": "Cartagena",
+"nb": 461,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 1,
+"ya": [],
+"estado": "paisaje"
+},
+{
+"name": "Lo Llerena",
+"mun": "San Javier",
+"nb": 431,
+"rasgos": {
+"plaza": 1
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [
+"plaza"
+],
+"estado": "paisaje"
+},
+{
+"name": "Atamaría",
+"mun": "Cartagena",
+"nb": 420,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+},
+{
+"name": "Punta del Galán",
+"mun": "Cartagena / San Javier (sin comprobar)",
+"nb": 414,
+"rasgos": {
+"playa": 1
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [
+"playa"
+],
+"estado": "paisaje"
+},
+{
+"name": "Vereda de Roche",
+"mun": "Cartagena",
+"nb": 402,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+},
+{
+"name": "Los Marines",
+"mun": "Cartagena",
+"nb": 401,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+},
+{
+"name": "La Manga del Mar Menor",
+"mun": "Cartagena",
+"nb": 396,
+"rasgos": {
+"pantalan": 3,
+"playa": 3,
+"puerto": 2,
+"parque": 1,
+"plaza": 1
+},
+"doc": [
+"Puente del Estacio",
+"bancos de la Plaza Bohemia"
+],
+"low": [],
+"entradas": 0,
+"ya": [
+"puerto",
+"pantalan",
+"playa",
+"parque",
+"plaza"
+],
+"estado": "documentado"
+},
+{
+"name": "Los Paredes",
+"mun": "La Unión",
+"nb": 396,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+},
+{
+"name": "Los Huertas",
+"mun": "La Unión",
+"nb": 392,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+},
+{
+"name": "Las Casicas",
+"mun": "Cartagena",
+"nb": 384,
+"rasgos": {
+"parque": 1
+},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [
+"parque"
+],
+"estado": "paisaje"
+},
+{
+"name": "La Gloria",
+"mun": "Cartagena",
+"nb": 378,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+},
+{
+"name": "Valle del Sol",
+"mun": "Murcia",
+"nb": 332,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+},
+{
+"name": "Los Ingleses",
+"mun": "Cartagena",
+"nb": 327,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+},
+{
+"name": "La Embestida",
+"mun": "Cartagena / San Javier (sin comprobar)",
+"nb": 320,
+"rasgos": {
+"templo": 1,
+"playa": 2,
+"parque": 3
+},
+"doc": [],
+"low": [
+"Iglesia Santa María Reina de Los Apóstoles (alzado sencillo)"
+],
+"entradas": 0,
+"ya": [
+"playa",
+"parque"
+],
+"estado": "aproximado"
+},
+{
+"name": "Los Benzales",
+"mun": "Cartagena",
+"nb": 317,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+},
+{
+"name": "Beal",
+"mun": "Cartagena",
+"nb": 311,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+},
+{
+"name": "El Lugarico",
+"mun": "San Javier",
+"nb": 305,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+},
+{
+"name": "Colonia San Francisco",
+"mun": "Torre Pacheco",
+"nb": 304,
+"rasgos": {
+"parque": 1,
+"templo": 1
+},
+"doc": [],
+"low": [
+"Templo (alzado sencillo)"
+],
+"entradas": 0,
+"ya": [
+"parque"
+],
+"estado": "aproximado"
+},
+{
+"name": "Los Sotos Nuevos",
+"mun": "Torre Pacheco",
+"nb": 95,
+"rasgos": {
+"fuente": 1,
+"templo": 1,
+"molino": 1
+},
+"doc": [],
+"low": [
+"Ermita de la Virgen del Pasico (alzado sencillo)",
+"1 fuente de OSM"
+],
+"entradas": 0,
+"ya": [],
+"estado": "aproximado"
+},
+{
+"name": "Los Partidarios",
+"mun": "Cartagena",
+"nb": 56,
+"rasgos": {},
+"doc": [],
+"low": [],
+"entradas": 0,
+"ya": [],
+"estado": "bloqueado"
+}
+]

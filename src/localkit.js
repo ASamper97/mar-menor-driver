@@ -82,6 +82,15 @@ export function buildLocalKit(world, scene) {
     else if (it.t === 'banderas') flags(B, Fb, 0, y, 0, it.nx, it.nz);
     else if (it.t === 'avion') c101(B, 0, y, 0, it.ang);
     else if (it.t === 'torre') tower(B, 0, y, 0, it.w, it.h);
+    else if (it.t === 'vagoneta') {        // caja de chapa troncocónica sobre bastidor, ruedas y 4 m de vía sobre peana
+      const rust = C('#6e4a34'), iron = C('#2e2c2a');
+      B.box(0, y, 0, 1.6, 0.4, 4.4, it.ang, C('#a39c90'));
+      for (const s of [-0.38, 0.38]) B.box(s, y + 0.4, 0, 0.07, 0.12, 4.2, it.ang, iron);
+      for (let i = -9; i <= 9; i += 2) B.box(0, y + 0.38, i * 0.22, 1.2, 0.05, 0.16, it.ang, C('#5a4636'));
+      for (const [a, b] of [[-0.4, -0.45], [0.4, -0.45], [-0.4, 0.45], [0.4, 0.45]]) B.cone(a, y + 0.52, b, 0.17, 0.08, 10, iron);
+      B.box(0, y + 0.62, 0, 0.9, 0.12, 1.4, it.ang, iron);
+      for (let k2 = 0; k2 < 4; k2++) B.box(0, y + 0.74 + k2 * 0.16, 0, 0.9 + k2 * 0.1, 0.16, 1.3 + k2 * 0.1, it.ang, rust);
+    }
     else if (it.t === 'banco') {           // banco de listones sobre dos apoyos de hormigón
       const ca = Math.cos(it.ang), sa = Math.sin(it.ang);
       for (const s of [-0.8, 0.8]) B.box(sa * s, y, ca * s, 0.45, 0.42, 0.18, it.ang + Math.PI / 2, C('#b9b4ab'));

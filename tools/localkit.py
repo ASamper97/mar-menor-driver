@@ -92,6 +92,10 @@ for i, k in enumerate(W['areas']['name']):
             for sg in (-1, 1):
                 x, z = cx + ux * t * L - uz * sg * 4.5, cz + uz * t * L + ux * sg * 4.5
                 if pip(x, z, p): items.append(dict(t='banco', x=round(x, 1), z=round(z, 1), ang=round(math.atan2(ux, uz), 3), n='Plaza Bohemia', nucleo='La Manga del Mar Menor'))
+# «Vagoneta» (OSM, tourism=artwork, El Palmeral): vagoneta minera sobre un tramo de vía. Sin foto: forma genérica de
+# vagoneta de mina (confianza baja en la forma; la posición es la de OSM)
+for f in F:
+    if f['n'] == 'Vagoneta': items.append(dict(t='vagoneta', x=f['x'], z=f['z'], ang=0.0, n=f['n'], nucleo=f['nucleo']))
 # tramos de la muralla de Carlos III (OSM, historic con ese nombre): monuments.js les da el perfil de talud, cordón y
 # parapeto en lugar de almenas
 for f in F:
