@@ -1,3 +1,4 @@
+import { towerFrame } from './landmarks.js';
 // Carga y decodifica los datos del mundo (data/world.json, data/elevation.png y data/coast.png).
 // Datos © OpenStreetMap contributors (ODbL 1.0). Relieve: Mapzen Terrain Tiles (AWS Open Data).
 
@@ -69,6 +70,17 @@ function applyLandmarks(world, L) {
     best.h = lm.H; best.fam = 1; best.kind = 'apartments';
     best.lm = { id: lm.id, floors: lm.floors, fh: lm.H / lm.floors, wall: lm.wall, brick: !!lm.brick };
     lm.b = best; out.push(lm);
+    // torreón: un edificio más, con la misma familia, color, ladrillo y rejilla de plantas que el edificio
+    if (lm.tower) {
+      const f = towerFrame(lm);
+      let cw = f.corners; const ar = cw.reduce((s, [x, z], i) => { const [x2, z2] = cw[(i + 1) % 4]; return s + x * z2 - x2 * z; }, 0);
+      if (ar < 0) cw = cw.slice().reverse();
+      const p = new Float32Array(cw.flat()), fh = lm.H / lm.floors, floors = Math.max(1, Math.round(f.h / fh));
+      const tb = { i: 900000 + out.length, p, kind: 'apartments', h: f.h, roof: 0, color: '', name: lm.name + ' (torreón)', proc: 0, pass: 0, rc: 0, bbox: bboxOf(p), fam: 1,
+        lm: { id: lm.id + '_torre', floors, fh: f.h / floors, wall: lm.wall, brick: !!lm.brick, tower: true } };
+      const [ti, tj] = world.chunkOf((tb.bbox[0] + tb.bbox[2]) / 2, (tb.bbox[1] + tb.bbox[3]) / 2);
+      world.buildingsBy[world.key(ti, tj)].push(tb); world.buildings.push(tb);
+    }
   }
   return out;
 }

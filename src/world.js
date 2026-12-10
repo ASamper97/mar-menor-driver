@@ -774,7 +774,7 @@ export class World {
       const seed = ((b.i * 2654435761) >>> 0) / 4294967296;
       // familia territorial (territory.js) codificada en el tipo: tipo + 16 × familia
       const fam = buildingFamily(b, T), fw = FAM_WALLS[fam];
-      const kindIdx = b.lm ? b.lm.floors + (b.lm.brick ? 8 : 0) + 16 * 6 : this.d.raw.buildingKinds.indexOf(b.kind) + 16 * fam;
+      const kindIdx = b.lm ? Math.min(15, b.lm.floors) + 16 * (b.lm.brick ? 7 : 6) : this.d.raw.buildingKinds.indexOf(b.kind) + 16 * fam;
       const pal = (fw && (fw[b.kind] || (b.kind === 'hotel' || b.kind === 'commercial' || b.kind === 'generic' ? fw.apartments : null))) || WALL_PALETTES[b.kind] || (b.kind === 'hotel' || b.kind === 'commercial' ? WALL_PALETTES.apartments : WALL_PALETTES.house);
       col.set(pal[Math.floor(seed * pal.length * 7) % pal.length]);
       if (b.color) { try { col.set(b.color.split(';')[0]); col.lerp(new THREE.Color(0xe8e2d4), 0.35); } catch { } }

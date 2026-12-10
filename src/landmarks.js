@@ -11,6 +11,23 @@ import { dome } from './monuments.js';
 const C = (h) => new THREE.Color(h);
 const GLASS = C('#26323a'), IRON = C('#2b2d2f');
 
+// cuerpo del torreón de esquina: cuadrado de lado w, alineado con la fachada en esquina recta (asomando 0,25 m por
+// las dos caras para no coincidir con ellas) o encarado según la bisectriz en un chaflán; altura total desde el suelo
+export function towerFrame(lm) {
+  const P = lm.p, n = P.length, t = lm.tower, q = t.v;
+  const ed = (i) => { const [ax, az] = P[i], [bx, bz] = P[(i + 1) % n], L = Math.hypot(bx - ax, bz - az) || 1e-6, ux = (bx - ax) / L, uz = (bz - az) / L; return { ux, uz, nx: uz, nz: -ux }; };
+  const e0 = ed((q - 1 + n) % n), e1 = ed(q), [vx, vz] = P[q], w = t.w;
+  let bx = e0.nx + e1.nx, bz = e0.nz + e1.nz; const bl = Math.hypot(bx, bz) || 1; bx /= bl; bz /= bl;
+  let x, z, ang;
+  if (Math.abs(e0.ux * e1.ux + e0.uz * e1.uz) < 0.35) {
+    x = vx + e1.ux * (w / 2 - 0.25) - e0.ux * (w / 2 - 0.25); z = vz + e1.uz * (w / 2 - 0.25) - e0.uz * (w / 2 - 0.25);
+    ang = Math.atan2(e1.nx, e1.nz);
+  } else { ang = Math.atan2(bx, bz); x = vx - bx * (w / 2 - 0.3); z = vz - bz * (w / 2 - 0.3); }
+  const ca = Math.cos(ang), sa = Math.sin(ang), at = (lx, lz) => [x + lx * ca + lz * sa, z - lx * sa + lz * ca], r = w / 2;
+  const corners = [at(-r, -r), at(r, -r), at(r, r), at(-r, r)];
+  return { x, z, ang, corners, h: lm.H + (lm.H > 12 ? 1.1 : 0.9) + t.up };
+}
+
 export function buildLandmarks(world, scene) {
   const T = world.T, out = [];
   const stoneMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
@@ -86,41 +103,36 @@ export function buildLandmarks(world, scene) {
         squareMerlons(x - e.nx * w / 2, z - e.nz * w / 2, w, e.ang, base + h);
       }
     }
-    // torreón de esquina con cúpula (cinc o escamas metálicas) y aguja: cuerpo de esquina desde la calle, con sus huecos
-    // por planta, que sobresale del peto y remata en la cúpula
+    // torreón de esquina: el cuerpo es un edificio más (data.js lo añade con towerFrame), así lleva el mismo ladrillo,
+    // piedra, huecos y cornisa que el resto de la fachada; aquí solo va el remate: tambor, cúpula con nervios,
+    // linterna y aguja
     if (lm.tower) {
-      const t = lm.tower, q = t.v, e0 = edge((q - 1 + n) % n), e1 = edge(q);
-      const [vx, vz] = P[q];
-      let bx = e0.nx + e1.nx, bz = e0.nz + e1.nz; const bl = Math.hypot(bx, bz) || 1; bx /= bl; bz /= bl;
-      const square = Math.abs(e0.ux * e1.ux + e0.uz * e1.uz) < 0.35;
-      let x, z, ang;
-      if (square) { ang = e1.ang + Math.PI; x = vx - e1.nx * t.w / 2 + e1.ux * t.w / 2; z = vz - e1.nz * t.w / 2 + e1.uz * t.w / 2; }
-      else { ang = Math.atan2(bx, bz); x = vx - bx * (t.w / 2 - 0.3); z = vz - bz * (t.w / 2 - 0.3); }
-      const ca = Math.cos(ang), sa = Math.sin(ang), at = (lx, lz) => [x + lx * ca + lz * sa, z - lx * sa + lz * ca];
-      const yTop = wallTop + t.up, r2 = t.w / 2;
-      S.box(x, base - 0.4, z, t.w, yTop - base + 0.4, t.w, ang, wall);
-      S.box(x, yTop - 0.1, z, t.w + 0.5, 0.45, t.w + 0.5, ang, trim);                 // cornisa del torreón
-      S.box(x, top - 0.2, z, t.w + 0.6, 0.5, t.w + 0.6, ang, trim);                    // continúa la del edificio
-      for (const [lx, lz] of [[-r2, -r2], [r2, -r2], [-r2, r2], [r2, r2]]) { const [px, pz] = at(lx, lz); S.box(px, base, pz, 0.55, yTop - base, 0.55, ang, trim); }
-      // impostas y huecos en las cuatro caras, planta a planta (y en el cuerpo alto)
-      const levels = []; for (let f = 1; f < lm.floors; f++) levels.push(base + f * fh); levels.push(wallTop + 0.4);
-      for (let k = 0; k < 4; k++) {
-        const a = ang + k * Math.PI / 2, fx = Math.sin(a), fz = Math.cos(a);
-        for (const y of levels) if (y < yTop - 1) S.box(x + fx * (r2 + 0.04), y - 0.1, z + fz * (r2 + 0.04), t.w, 0.2, 0.1, a, trim);
-        for (let f = 0; f <= lm.floors; f++) {
-          const y0 = f < lm.floors ? base + f * fh + fh * 0.22 : wallTop + 0.7, hh = f < lm.floors ? fh * 0.56 : t.up - 1.6;
-          if (hh < 0.8 || (f === 0 && k !== 0)) continue;
-          S.box(x + fx * (r2 + 0.05), y0 - 0.12, z + fz * (r2 + 0.05), t.w * 0.44, hh + 0.24, 0.06, a, trim);
-          S.box(x + fx * (r2 + 0.08), y0, z + fz * (r2 + 0.08), t.w * 0.34, hh, 0.04, a, GLASS);
+      const t = lm.tower, f = towerFrame(lm);
+      let tb = Infinity; for (const [x, z] of f.corners) tb = Math.min(tb, T.heightAt(x, z));
+      if (tb < -0.3) tb = Math.max(tb, 0.4);
+      const yTop = tb + f.h + (f.h > 12 ? 1.1 : 0.9), x = f.x - ox, z = f.z - oz, r = t.w * 0.5, dc = C(t.dome);
+      // tambor octogonal con óculos
+      for (let k = 0; k < 8; k++) {
+        const a = k / 8 * Math.PI * 2 + Math.PI / 8, cx = x + Math.sin(a) * r * 0.86, cz = z + Math.cos(a) * r * 0.86, side = 2 * r * 0.86 * Math.tan(Math.PI / 8);
+        S.box(cx, yTop - 0.05, cz, side + 0.06, 1.0, 0.3, a, trim);
+        S.box(cx + Math.sin(a) * 0.16, yTop + 0.3, cz + Math.cos(a) * 0.16, 0.42, 0.42, 0.04, a, GLASS);
+      }
+      S.box(x, yTop + 0.9, z, r * 1.9, 0.22, r * 1.9, f.ang + Math.PI / 8, trim);
+      const y0 = yTop + 1.05, rr = r * 1.02, k2 = t.domeH;
+      dome(M, x, y0, z, rr, dc, k2);
+      // nervios
+      for (let k = 0; k < 8; k++) {
+        const a = k / 8 * Math.PI * 2;
+        for (let j = 0; j < 5; j++) {
+          const p = (j + 0.5) / 5 * Math.PI / 2, cx = x + Math.cos(a) * Math.cos(p) * (rr + 0.04), cz = z + Math.sin(a) * Math.cos(p) * (rr + 0.04), cy = y0 + Math.sin(p) * rr * k2;
+          M.box(cx, cy - 0.25, cz, 0.12, 0.5 + rr * 0.15, 0.12, -a, trim);
         }
       }
-      const r = t.w * 0.56;
-      M.box(x, yTop + 0.35, z, t.w * 0.92, 0.5, t.w * 0.92, ang, C(t.dome));
-      dome(M, x, yTop + 0.85, z, r, C(t.dome), t.domeH);
-      if (t.needle) {
-        M.box(x, yTop + 0.85 + r * t.domeH - 0.1, z, 0.45, 0.6, 0.45, ang, C(t.dome));
-        M.cone(x, yTop + 1.35 + r * t.domeH, z, 0.22, t.needle, 8, IRON);
-      }
+      // linterna y aguja
+      const yl = y0 + rr * k2 - 0.15;
+      M.box(x, yl, z, rr * 0.5, 0.7, rr * 0.5, f.ang, dc);
+      M.cone(x, yl + 0.7, z, rr * 0.36, 0.6, 8, dc);
+      M.cone(x, yl + 1.25, z, 0.12, Math.max(1.2, t.needle || 1.2), 8, IRON);
     }
     // miradores blancos de madera en los extremos de la fachada principal (Casa Cervantes)
     if (lm.miradores) {

@@ -248,8 +248,8 @@ export function buildingMaterial() {
       float bF = uPbrOn * (1.0 - smoothstep(35.0, 95.0, length(vWPos - cameraPosition)));
       float sdI = floor(vB.x*4096.+0.5);
       float seed = sdI/4096.; float kind = floor(vB.y+0.5); float famC = floor(kind/16.0 + 0.001); kind -= famC*16.0; float H = vB.z;
-      // lugares emblemáticos (landmarks.js): familia 6 = histórico con su número de plantas real (+8 si es de ladrillo visto)
-      float lmF = 0., lmBrick = 0.; if (famC > 5.5) { lmF = kind; if (lmF > 7.5) { lmBrick = 1.; lmF -= 8.; } kind = 2.; famC = 1.; } float rw = floor(vB.w+0.5); float roofTop = mod(rw, 2.0); bool realRoof = rw >= 2.0;
+      // lugares emblemáticos (landmarks.js): familia 6 = histórico con su número de plantas real (hasta 15); 7 = ídem de ladrillo visto
+      float lmF = 0., lmBrick = 0.; if (famC > 5.5) { lmF = kind; lmBrick = step(6.5, famC); kind = 2.; famC = 1.; } float rw = floor(vB.w+0.5); float roofTop = mod(rw, 2.0); bool realRoof = rw >= 2.0;
       vec3 wall = diffuseColor.rgb;
       bool isRoof = vWN.y > 0.5;
       if (isRoof && kind == 7.) {
