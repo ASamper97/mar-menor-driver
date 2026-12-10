@@ -173,44 +173,86 @@ export function buildLandmarks(world, scene) {
   return out;
 }
 
-// Puente del Estacio (La Manga, 2003; J. Manterola): puente basculante de dos hojas sobre la gola del Estacio.
-// Fuentes: structurae.net (vanos 30 + 53 + 30 m, tablero de 12,9 m), mymurcia.com (60 m de tramo móvil, dos carriles),
-// megaconstrucciones.net (gálibo 7 m). El tramo con «bridge» de OpenStreetMap mide 60 m: aquí se marcan las dos hojas
-// con la junta central, las pilas con las cámaras de los contrapesos, las vigas cajón de acero bajo el tablero y las
-// barandillas. El gálibo del juego es menor que el real (el perfil del tablero lo fija world.js para que se pueda
-// circular sin rampas largas fuera del puente): aproximación documentada en el plan territorial.
+// Puente del Estacio (La Manga; J. Manterola): puente basculante de dos hojas sobre la gola del Estacio, 60 m de tramo móvil
+// y dos carriles (wikiloc, mymurcia), gálibo de 7 m sobre el mar (mangawik.com, allyouneedinmurcia.com), vanos de acceso a
+// ambos lados (structurae: 30 + 53 + 30 m) con muros perforados por arcos (megaconstrucciones.net). El tablero y las rampas
+// los pone world.estacioProfile(); aquí van las pilas con las cámaras de las hojas, las vigas de acero, la junta, los
+// muros de los accesos con su arco y las barandillas de todo el conjunto (calzada, carril bici y acera: 13 m).
 function buildEstacio(world, stoneMat, metalMat) {
-  const dk = (world.decks || []).find(d => d.kind === 'bridge' && /Puente del Estacio/i.test(d.road?.name || ''));
-  if (!dk) return null;
-  const p = dk.p, n = p.length / 2, S = new Builder(), M = new Builder();
+  const E = world.estacio; if (!E) return null;
+  const dk = E.bridges.find(b => DRIVE.test(b.road.kind)) || E.bridges[0];
+  const p = dk.p, n = p.length / 2, S = new Builder(), M = new Builder(), T = world.T;
   const ax = p[0], az = p[1], bx = p[n * 2 - 2], bz = p[n * 2 - 1], L = Math.hypot(bx - ax, bz - az);
   const ux = (bx - ax) / L, uz = (bz - az) / L, nx = -uz, nz = ux, ang = Math.atan2(ux, uz);
   const ox = (ax + bx) / 2, oz = (az + bz) / 2;
   const hAt = (t) => { const f = t * (n - 1), i = Math.min(n - 2, Math.floor(f)); return dk.hs[i] + (dk.hs[i + 1] - dk.hs[i]) * (f - i); };
-  const W = 12.9, concrete = C('#c9c4b8'), steel = C('#5b6b78'), rail = C('#d9dcdc'), dark = C('#24272a');
+  const W = 13, concrete = C('#cfcabd'), steel = C('#5b6b78'), rail = C('#dfe3e3'), dark = C('#24272a'), shade = C('#8f897c');
   const at = (t, s) => [ax + ux * L * t + nx * s - ox, az + uz * L * t + nz * s - oz];
-  // pilas extremas con la cámara del contrapeso: bloques de hormigón desde el fondo
+  // pilas a los dos lados del canal, con la cámara de giro y contrapeso de cada hoja
   for (const t of [0, 1]) {
-    const [x, z] = at(t, 0), y = hAt(t);
-    S.box(x, -4, z, W + 1.6, y - 1.2 + 4, 6.5, ang, concrete);
-    S.box(x, y - 1.25, z, W + 2.2, 0.3, 7, ang, concrete);
+    const [x, z] = at(t, 0), y = hAt(t), dir = t ? 1 : -1;
+    S.box(x + ux * dir * 2, -4, z + uz * dir * 2, W + 1.4, y - 1.15 + 4, 8, ang, concrete);
+    S.box(x + ux * dir * 2, y - 1.3, z + uz * dir * 2, W + 2, 0.3, 8.6, ang, shade);
+    for (const s of [-1, 1]) S.box(x + nx * s * (W / 2 + 0.3) + ux * dir * 2, -1, z + nz * s * (W / 2 + 0.3) + uz * dir * 2, 0.6, y, 8.2, ang, shade);
   }
-  // vigas cajón de acero bajo cada hoja (dos por hoja, bajo los bordes de la calzada) y junta central
-  for (const s of [-W * 0.3, W * 0.3]) for (let k = 0; k < 12; k++) {
-    const t0 = 0.05 + k * 0.075, t1 = t0 + 0.075, [x, z] = at((t0 + t1) / 2, s), y = Math.min(hAt(t0), hAt(t1));
-    M.box(x, y - 2.3 + Math.abs(k - 5.5) * 0.08, z, 1.4, 1.25 - Math.abs(k - 5.5) * 0.08, L * 0.076, ang, steel);
+  // hojas: vigas cajón de acero bajo la calzada, más altas junto a las pilas (donde giran) y la junta central
+  for (const s of [-W * 0.3, 0, W * 0.3]) for (let k = 0; k < 12; k++) {
+    const t0 = 0.04 + k * 0.077, t1 = t0 + 0.077, [x, z] = at((t0 + t1) / 2, s), y = Math.min(hAt(t0), hAt(t1)), deep = 1.0 + Math.abs(k - 5.5) * 0.12;
+    M.box(x, y - 1.1 - deep, z, 1.2, deep, L * 0.078, ang, steel);
   }
   { const [x, z] = at(0.5, 0); M.box(x, hAt(0.5) - 0.01, z, W - 0.4, 0.04, 0.12, ang, dark); }
-  // barandillas metálicas a los dos lados, con montantes cada 2 m
-  for (const s of [-W / 2 + 0.1, W / 2 - 0.1]) {
-    const k = Math.round(L / 2);
-    for (let i = 0; i <= k; i++) { const t = i / k, [x, z] = at(t, s); M.box(x, hAt(t), z, 0.08, 1.15, 0.08, ang, rail); }
-    for (let i = 0; i < k; i++) {
-      const t = (i + 0.5) / k, [x, z] = at(t, s), y = hAt(t);
-      M.box(x, y + 1.08, z, 0.1, 0.08, L / k + 0.05, ang, rail); M.box(x, y + 0.55, z, 0.04, 0.04, L / k, ang, rail);
+  // barandillas sobre el tramo móvil
+  const railing = (pts, hs) => {
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], l = Math.hypot(x1 - x0, z1 - z0); if (l < 0.2) continue;
+      const a = Math.atan2(x1 - x0, z1 - z0), k = Math.max(1, Math.round(l / 2));
+      for (let j = 0; j < k; j++) {
+        const t = (j + 0.5) / k, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, y = hs[i] + (hs[i + 1] - hs[i]) * t;
+        M.box(x, y, z, 0.07, 1.12, 0.07, a, rail);
+        M.box(x, y + 1.06, z, 0.1, 0.07, l / k + 0.04, a, rail); M.box(x, y + 0.55, z, 0.04, 0.04, l / k, a, rail);
+      }
+    }
+  };
+  for (const s of [-W / 2, W / 2]) railing([at(0, s), at(1, s)], [hAt(0), hAt(1)]);
+  // accesos: muros laterales de hormigón hasta el suelo, perforados por un arco en el vano de acceso, y barandillas
+  for (const rk of E.ramps) {
+    if (!DRIVE.test(rk.road.kind)) continue;
+    const q = rk.p, m = q.length / 2; let dist = 0;
+    for (const side of [-1, 1]) {
+      const pts = [], hs = [];
+      for (let i = 0; i < m; i++) {
+        const j = Math.min(i, m - 2), dx = q[j * 2 + 2] - q[j * 2], dz = q[j * 2 + 3] - q[j * 2 + 1], l = Math.hypot(dx, dz) || 1;
+        pts.push([q[i * 2] - dz / l * side * W / 2 - ox, q[i * 2 + 1] + dx / l * side * W / 2 - oz]); hs.push(rk.hs[i]);
+      }
+      railing(pts, hs);
+      dist = 0;
+      for (let i = 0; i + 1 < m; i++) {
+        const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], l = Math.hypot(x1 - x0, z1 - z0); if (l < 0.2) continue;
+        const a = Math.atan2(x1 - x0, z1 - z0), k = Math.max(1, Math.ceil(l / 3));
+        for (let j = 0; j < k; j++) {
+          const t = (j + 0.5) / k, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, y = rk.hs[i] + (rk.hs[i + 1] - rk.hs[i]) * t;
+          const g = T.heightAt(x + ox, z + oz) - 0.5, d = dist + l * t;
+          S.box(x, g, z, 0.5, y - 1.1 - g, l / k + 0.05, a, concrete);
+        }
+        dist += l;
+      }
+      // arco de medio punto del vano de acceso (entre 6 y 26 m del estribo): receso en sombra, en rebanadas de 0,5 m
+      let acc = 0;
+      for (let i = 0; i + 1 < m; i++) {
+        const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], l = Math.hypot(x1 - x0, z1 - z0); if (l < 0.2) { acc += l; continue; }
+        const a = Math.atan2(x1 - x0, z1 - z0), ca = Math.cos(a), sa = Math.sin(a);
+        for (let dd = Math.max(6, acc); dd < Math.min(26, acc + l); dd += 0.5) {
+          const t = (dd - acc) / l, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, y = rk.hs[i] + (rk.hs[i + 1] - rk.hs[i]) * t;
+          const g = T.heightAt(x + ox, z + oz); if (y - g < 5) continue;
+          const arcH = (y - 1.8 - g) * Math.sqrt(Math.max(0, 1 - ((dd - 16) / 10) ** 2));
+          for (const o of [1, -1]) S.box(x + ca * o * 0.27, g - 0.2, z - sa * o * 0.27, 0.05, arcH + 0.2, 0.52, a, C('#6d6a62'));
+        }
+        acc += l;
+      }
     }
   }
   const g = new THREE.Group(); g.position.set(ox, 0, oz); g.userData.id = 'puente_estacio';
   for (const [b, mat] of [[S, stoneMat], [M, metalMat]]) { const m = b.mesh(mat); if (m) { m.layers.enable(2); g.add(m); } }
   return g;
 }
+const DRIVE = /primary|secondary|tertiary|trunk|residential|unclassified|motorway/;

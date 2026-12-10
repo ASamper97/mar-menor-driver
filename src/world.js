@@ -154,9 +154,43 @@ export class World {
       }
       this.addDeck({ p, hs, w: r.width + 1.2, kind: 'bridge', road: r });
     }
+    this.estacioProfile();
     for (const a of this.d.areas) {
       if (a.cls !== 'pier') continue;
       this.addDeck({ poly: a.p, top: 0, kind: 'pier', bbox: a.bbox });
+    }
+  }
+  // Puente del Estacio: gálibo real de 7 m sobre el mar (mangawik.com, allyouneedinmurcia.com, foros náuticos), así que
+  // el tablero queda a unos 8 m y las calzadas suben a él por rampas del 5,5 % (los vanos de acceso y los terraplenes);
+  // antes era un tablero genérico de 3 m. Afecta a la calzada, al carril bici y a la acera, que cruzan juntos.
+  estacioProfile() {
+    const T = this.T, TOP = 8.0, SLOPE = 0.055, near = (x, z, a, b) => Math.hypot(x - a, z - b) < 1.5;
+    const bridges = this.decks.filter(dk => dk.kind === 'bridge' && Math.hypot(dk.p[0] - 10685, dk.p[1] + 4621) < 60);
+    if (!bridges.length) return;
+    this.estacio = { bridges, ramps: [] };
+    for (const dk of bridges) {
+      dk.hs = dk.hs.map((_, i) => TOP + 0.15 * Math.sin(Math.PI * i / (dk.hs.length - 1)));
+      dk.estacio = true;
+      const n = dk.p.length / 2;
+      for (const [ex, ez] of [[dk.p[0], dk.p[1]], [dk.p[n * 2 - 2], dk.p[n * 2 - 1]]]) {
+        const r = this.d.roads.find(r => !r.bridge && r.kind === dk.road.kind && (near(r.p[0], r.p[1], ex, ez) || near(r.p[r.p.length - 2], r.p[r.p.length - 1], ex, ez)))
+          || this.d.roads.find(r => !r.bridge && (DRIVABLE.has(r.kind) || /footway|cycleway|pedestrian/.test(r.kind)) && (near(r.p[0], r.p[1], ex, ez) || near(r.p[r.p.length - 2], r.p[r.p.length - 1], ex, ez)));
+        if (!r) continue;
+        let pts = []; for (let i = 0; i < r.p.length; i += 2) pts.push([r.p[i], r.p[i + 1]]);
+        if (!near(pts[0][0], pts[0][1], ex, ez)) pts.reverse();
+        const p = [], hs = []; let d = 0;
+        for (let i = 0; i < pts.length; i++) {
+          if (i) d += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+          const g = Math.max(T.heightAt(pts[i][0], pts[i][1]), 0.6), h = TOP - d * SLOPE;
+          if (h <= g + 0.05) {                                 // corta en el punto exacto en que la rampa llega al suelo
+            if (i) { const [px, pz] = pts[i - 1], dd = Math.hypot(pts[i][0] - px, pts[i][1] - pz) || 1, h0 = hs[hs.length - 1], t = Math.min(1, Math.max(0, (h0 - g) / (SLOPE * dd)));
+              p.push(px + (pts[i][0] - px) * t, pz + (pts[i][1] - pz) * t); hs.push(g); }
+            break;
+          }
+          p.push(pts[i][0], pts[i][1]); hs.push(h);
+        }
+        if (p.length >= 4) { const rk = { p, hs, w: r.width + 1.2, kind: 'bridge', road: r, ramp: true, estacio: true }; this.addDeck(rk); this.estacio.ramps.push(rk); }
+      }
     }
   }
   addDeck(dk) {
