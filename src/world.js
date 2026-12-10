@@ -167,7 +167,7 @@ export class World {
   // el tablero queda a unos 8 m y las calzadas suben a él por rampas del 5,5 % (los vanos de acceso y los terraplenes);
   // antes era un tablero genérico de 3 m. Afecta a la calzada, al carril bici y a la acera, que cruzan juntos.
   estacioProfile() {
-    const T = this.T, TOP = 8.0, SLOPE = 0.055, near = (x, z, a, b) => Math.hypot(x - a, z - b) < 1.5;
+    const T = this.T, TOP = 8.0, SLOPE = 0.055, LAND = 5, near = (x, z, a, b) => Math.hypot(x - a, z - b) < 1.5;
     const bridges = this.decks.filter(dk => dk.kind === 'bridge' && Math.hypot(dk.p[0] - 10685, dk.p[1] + 4621) < 60);
     if (!bridges.length) return;
     this.estacio = { bridges, ramps: [] };
@@ -183,8 +183,12 @@ export class World {
         if (!near(pts[0][0], pts[0][1], ex, ez)) pts.reverse();
         const p = [], hs = []; let d = 0;
         for (let i = 0; i < pts.length; i++) {
+          const d0 = d;
           if (i) d += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-          const g = Math.max(T.heightAt(pts[i][0], pts[i][1]), 0.6), h = TOP - d * SLOPE;
+          // rellano de 5 m a la altura del tablero: la losa del puente sobresale unos metros de su eje y, sin él, la
+          // rampa empezaba 28 cm por debajo (escalón medido al cruzar a 50 km/h)
+          if (i && d0 < LAND && d > LAND) { const t = (LAND - d0) / (d - d0); p.push(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t); hs.push(TOP); }
+          const g = Math.max(T.heightAt(pts[i][0], pts[i][1]), 0.6), h = TOP - Math.max(0, d - LAND) * SLOPE;
           if (h <= g + 0.05) {                                 // corta en el punto exacto en que la rampa llega al suelo
             if (i) { const [px, pz] = pts[i - 1], dd = Math.hypot(pts[i][0] - px, pts[i][1] - pz) || 1, h0 = hs[hs.length - 1], t = Math.min(1, Math.max(0, (h0 - g) / (SLOPE * dd)));
               p.push(px + (pts[i][0] - px) * t, pz + (pts[i][1] - pz) * t); hs.push(g); }
