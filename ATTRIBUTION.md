@@ -114,4 +114,4 @@ Plantas de los edificios y posiciones de OpenStreetMap © colaboradores de OpenS
 
 - Templos, plazas, fuentes, ayuntamientos, comercios y monumentos usados para situar piezas y escaparates: © colaboradores de OpenStreetMap, ODbL 1.0.
 - Fotos de Wikimedia Commons consultadas solo como observación para las iglesias de El Algar, Los Urrutias, Los Belones, Los Nietos, Dolores de Pacheco, Alumbres, La Aparecida y La Palma, la Torre Llagostera, el antiguo CIM y la Casa del Pueblo del Llano del Beal (licencias CC BY, CC BY-SA y CC0 indicadas en cada archivo; enlaces en `tools/landmarks.py`). No se ha copiado ninguna imagen.
-- Medidas del CASA C-101 (largo y envergadura): dato público del fabricante; el modelo es propio.
+- Medidas del CASA C-101 (12,25 m de largo, 10,6 m de envergadura, 4,25 m de alto): ficha «Pieza destacada, tercer trimestre 2022» del Museo de Aeronáutica y Astronáutica (ejercitodelaireydelespacio.defensa.gob.es); el modelo es propio.
