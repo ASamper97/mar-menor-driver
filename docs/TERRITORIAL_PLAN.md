@@ -11,6 +11,119 @@ Inventario de todo el territorio incluido en el mapa actual. Es la base de la ex
 
 No se afirma la presencia de ninguna localidad sin haberla comprobado en estos datos.
 
+## 0. Fase 3, personalidad territorial (10/12): estado real por niveles
+
+Esta sección corrige la lectura del inventario: los 449 nombres de lugar **no son 449 localidades**. Se han clasificado con reglas explícitas (tipo `place` de OpenStreetMap, edificios dentro del radio, zona territorial y nombre); la clasificación es automática y **no está revisada a mano** caso por caso.
+
+| Clase | Nombres |
+|---|---|
+| paraje o caserío | 227 |
+| núcleo de población | 72 |
+| barrio de un núcleo | 52 |
+| núcleo menor (topónimo «locality» con edificación) | 31 |
+| núcleo menor o barrio aislado | 30 |
+| urbanización | 18 |
+| espacio o accidente geográfico | 16 |
+| zona industrial, portuaria o militar | 3 |
+
+Reglas: «espacio o accidente geográfico» si el nombre es de sierra, cabezo, punta, playa, isla, salinas… y hay menos de 100 edificios; «zona industrial, portuaria o militar» por el nombre (Escombreras, polígono, arsenal…); «núcleo de población» si OSM lo marca como ciudad, villa, pueblo o aldea, si es el núcleo de su zona territorial o si tiene 300 edificios o más fuera de otra zona; «urbanización» por el nombre; «barrio de un núcleo» si cae dentro de la zona de otro núcleo; el resto, «paraje o caserío» o «núcleo menor». Casos dudosos conocidos: los recuentos de edificios incluyen los alrededores (un caserío junto a un pueblo puede contar de más) y varios barrios de Cartagena con nombre de pedanía quedan como «núcleo».
+
+### Niveles de calidad
+
+- **A, calidad común**: familia arquitectónica automática, mobiliario, rótulos, vegetación, comercios. Se aplica a todo el mapa. **No valida ninguna localidad por sí sola.**
+- **B, identidad local**: revisión individual documentada con un rasgo diferenciador apoyado en referencias reales. **Ninguna localidad la tiene todavía**: las fichas de la sección 5 son de la fase anterior y no diferencian visualmente cada núcleo; no se han dado por buenas.
+- **C, lugares emblemáticos**: modelo específico documentado (tabla siguiente).
+
+| Núcleo | Edificios | Nivel | Elementos emblemáticos dentro del núcleo |
+|---|---|---|---|
+| Cartagena | 29404 | C | Casa Cervantes, Gran Hotel, Palacio de Aguirre |
+| San Pedro del Pinatar | 11952 | C | Palacio del Barón de Benifayó (Museo Municipal) |
+| Torre-Pacheco | 7184 | C | Molino del Tío Pacorro |
+| Los Alcázares | 6682 | C | Hotel Balneario La Encarnación |
+| San Javier | 6280 | A | — |
+| La Unión | 5689 | C | Casa del Piñón, Mercado Público de La Unión |
+| Lo Pagán | 3565 | C | Molino de Quintín |
+| Los Cuarteros | 3358 | C | Molino de Quintín |
+| Villa Nanitos | 2583 | C | Molino de Quintín |
+| El Algar | 2456 | A | — |
+| Roldán | 2234 | A | — |
+| Pozo Estrecho | 2005 | A | — |
+| Barriada San Cristóbal | 1936 | A | — |
+| La Palma | 1741 | C | Molino de Bolea |
+| Santiago de la Ribera | 1676 | A | — |
+| Torre Mínguez | 1608 | A | — |
+| Urbanización Mar Menor Golf | 1452 | A | — |
+| Islas Menores | 1364 | A | — |
+| Los Belones | 1322 | A | — |
+| La Campana | 1319 | A | — |
+| Colonia Julio Ruiz de Alda | 1278 | A | — |
+| Cabo de Palos | 1235 | C | Faro de Cabo de Palos |
+| Balsicas | 1113 | A | — |
+| Los Nietos | 1104 | A | — |
+| Los Urrutias | 1085 | A | — |
+| Dolores | 1062 | A | — |
+| Alumbres | 1030 | A | — |
+| Llano del Beal | 1024 | A | — |
+| Mar de Cristal | 1008 | A | — |
+| El Bohío | 992 | A | — |
+| Molino Tío Andrés | 914 | A | — |
+| Ventorrillos | 910 | A | — |
+| Playa Honda | 897 | A | — |
+| Vista Alegre | 799 | A | — |
+| Ventaríquez | 792 | C | Molino de Bolea |
+| El Porche | 787 | A | — |
+| Portmán | 765 | A | — |
+| San Cayetano | 674 | A | — |
+| La Aparecida | 618 | A | — |
+| Santa Ana | 618 | A | — |
+| El Mirador | 612 | A | — |
+| Los Piñuelas | 607 | A | — |
+| Playa Paraíso | 590 | A | — |
+| La Puebla | 587 | C | Molino de las Casicas |
+| Urbanización Estrella del Mar | 582 | A | — |
+| Urbanización Bahía Bella | 513 | A | — |
+| Barriada de Santiago | 498 | A | — |
+| Avileses | 491 | A | — |
+| Torreciega | 488 | A | — |
+| Lo Ferro | 479 | A | — |
+| Los Valencianos | 471 | A | — |
+| El Estrecho de San Ginés | 461 | A | — |
+| Lo Llerena | 431 | A | — |
+| Barriada Santiago | 408 | A | — |
+| Los Marines | 401 | C | Molino de Bolea |
+| La Manga del Mar Menor | 396 | C | Faro de Cabo de Palos, Puente del Estacio |
+| Las Casicas | 384 | A | — |
+| La Gloria | 378 | A | — |
+| El Zorra | 372 | A | — |
+| Lo Campano | 346 | A | — |
+| Los Colorados | 346 | A | — |
+| Las Beatas | 336 | A | — |
+| Valle del Sol | 332 | A | — |
+| Los Ingleses | 327 | C | Molino de Bolea |
+| Los Benzales | 317 | A | — |
+| El Lugarico | 305 | A | — |
+| Colonia San Francisco | 304 | A | — |
+| Sierra Golf | 299 | A | — |
+| Los Nietos Viejos | 279 | A | — |
+| La Manga del Mar Menor | 118 | C | Hotel Balneario La Encarnación, Molino Salinero, Molino de Quintín, Molino de la Calcetera, Puente del Estacio |
+| Los Sotos Nuevos | 95 | A | — |
+| Los Partidarios | 56 | A | — |
+
+### Lugares emblemáticos documentados (nivel C)
+
+| Lugar | Localidad | Qué se ha modelado | Confianza | Fuentes |
+|---|---|---|---|---|
+| Gran Hotel | Cartagena | ladrillo visto, torreón de esquina con cúpula, 7 plantas, 24.2 m | pos: alta (OSM vía 56061902); h: media (7 plantas sobre rasante × 3,45 m); color: media (bicromía piedra artificial y ladrillo rojo visto); torre: alta (torreón con cúpula de cinc en el chaflán Jara-Aire) | https://es.wikipedia.org/wiki/Gran_Hotel_de_Cartagena; https://core.ac.uk/download/132572342.pdf (Serrano Hidalgo, ruta de Beltrí, ficha Gran Hotel) |
+| Palacio de Aguirre | Cartagena | ladrillo visto, torreón de esquina con cúpula, friso cerámico, 5 plantas, 17.5 m | pos: alta (OSM vía 83250587); h: media (semisótano, entresuelo, planta noble, segunda y ático); color: alta para los materiales (ladrillo rojo, piedra blanca labrada, cerámica de colores); tono exacto estimado; torre: alta (torre en la esquina con cúpula de escamas de reflejos metálicos); color de las escamas estimado | https://core.ac.uk/download/132572342.pdf (ficha Palacio Aguirre); https://es.wikipedia.org/wiki/Palacio_de_Aguirre |
+| Casa Cervantes | Cartagena | miradores blancos de madera, 4 plantas, 15.2 m | pos: media (centroide de OSM, el edificio de world.json más próximo a 2 m); h: media (planta baja comercial y tres alturas); color: baja (la fuente dice «piedra, madera y forja»; tono estimado); miradores: alta (miradores blancos de madera en los extremos de la fachada a la calle Mayor) | https://core.ac.uk/download/132572342.pdf (ficha Casa Cervantes); https://www.guiarepsol.com/es/viajar/vamos-de-excursion/ruta-modernista-cartagena-murcia/ |
+| Casa del Piñón | La Unión | ladrillo visto, torreón de esquina con cúpula y aguja, balaustrada de terraza, balcón corrido de piedra, 3 plantas, 12.0 m | pos: media (planta en L de world.json, 46 × 44 m, a 10 m del centroide de la vía 216256722 de OSM, de 51 × 44 m); h: media (baja, dos alturas y terraza); color: media (planta baja de piedra labrada, pisos altos de ladrillo visto); torre: alta (torreón con cúpula de cinc y gran aguja sobre la terraza) | https://es.wikipedia.org/wiki/Casa_del_Piñón; https://core.ac.uk/download/132572342.pdf (ficha Casa del Piñón) |
+| Mercado Público de La Unión | La Unión | pináculos, linterna octogonal acristalada con cúpula, 2 plantas, 9.2 m | pos: alta (edificio con nombre en world.json, OSM vía 216256725); h: media (nave de una altura con fachadas de mampostería); color: baja (las fuentes no lo dicen; tono neutro de piedra); cupula: alta (cúpula octogonal sobre muros acristalados en el crucero) | https://es.wikipedia.org/wiki/Mercado_público_de_La_Unión; https://core.ac.uk/download/132572342.pdf (ficha Antiguo Mercado) |
+| Palacio del Barón de Benifayó (Museo Municipal) | San Pedro del Pinatar | ladrillo visto, almenas, torres en los extremos, 2 plantas, 8.4 m | pos: baja (nodo de OSM 13173349871 sin dirección, sobre una planta de world.json; la dirección publicada, avenida del Pilar 7, queda a unos 60 m: pendiente de comprobar con Catastro); h: media (dos alturas); color: media (ladrillo visto neomudéjar); torres: alta (dos torres almenadas en los extremos) | https://www.guiarepsol.com/es/fichas/museo/museo-municipal-palacio-del-baron-de-benifayo-14513; https://www.regmurcia.com/docs/nayades/N010/N10-007.pdf |
+| Hotel Balneario La Encarnación | Los Alcázares | 2 plantas, 8.0 m | pos: alta (nodo de OSM 1509962841, calle Condesa 6, sobre la planta de world.json); h: media (planta baja y primera); color: baja (no documentado; encalado neutro); patio: documentado pero no modelado (patio interior) | https://itrem.carm.es/en/interesting_place/balneario-de-la-encarnacion-6878/; https://balneariolaencarnacion.com/ |
+| Puente del Estacio | La Manga | pilas con cámara de contrapeso, vigas cajón de acero, junta de las dos hojas, barandillas | media: vanos y ancho documentados (30 + 53 + 30 m, 12,9 m); el tramo de OSM mide 60 m; gálibo del juego menor que los 7 m reales; los vanos de acceso con arcos no están modelados | structurae.net, mymurcia.com, megaconstrucciones.net |
+| Molinos harineros (Tío Pacorro, Bolea, Las Casicas y los sin nombre) | Campo de Cartagena | torre encalada con andén, ocho velas latinas con distinto trapo | media: tipología documentada; medidas de cada molino no verificadas | Revista Murciana de Antropología (Martínez Martínez); itrem.carm.es |
+| Molinos salineros (Quintín, La Calcetera, «Molino Salinero») | San Pedro del Pinatar, La Manga | mampostería de arenisca sin andén, canal de toma y compuerta | media: tipología documentada (tímpanos, sin andén); alturas no publicadas | Blanco Gago y Gracia Antolinos (Jornadas de Patrimonio); Guía Repsol |
+
 ## 1. Municipios
 
 Porcentajes calculados con los límites municipales de OpenStreetMap:

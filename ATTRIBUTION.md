@@ -99,3 +99,8 @@ Cambios (`tools/buildveg.mjs`): color de las hojas horneado en los vértices y f
 ## Elementos del territorio (`data/territory.json`)
 
 Posiciones de chimeneas, pozos mineros, castillete, paradas de autobús y puntos de reciclaje, y trazado de las carreteras para los carteles de entrada a población: © OpenStreetMap contributors, con licencia Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/). Extraídos con `tools/territory.py` del extracto regional de Geofabrik. Los límites municipales usados en `docs/TERRITORIAL_PLAN.md` tienen la misma procedencia.
+
+
+## Lugares emblemáticos (fase 3)
+
+Plantas de los edificios y posiciones de OpenStreetMap © colaboradores de OpenStreetMap (ODbL 1.0). Descripciones consultadas solo como observación, sin copiar textos ni usar imágenes: Wikipedia en español (Gran Hotel de Cartagena, Casa del Piñón, Mercado público de La Unión), M. C. Serrano Hidalgo y otros, estudio sobre la obra de Víctor Beltrí (core.ac.uk/download/132572342.pdf), Guía Repsol, itrem.carm.es, structurae.net, mymurcia.com, megaconstrucciones.net, Revista Murciana de Antropología y Jornadas de Patrimonio Cultural de la Región de Murcia (molinos de San Pedro del Pinatar). Los modelos son geometría propia.

@@ -1238,3 +1238,87 @@ Propuesta: una tanda con el portátil disponible para las medidas y, si Cartagen
 - Seis teletransportes con el heap estable (327–413 MB).
 - 0 pérdidas de contexto y 0 errores.
 - Los cuatro perfiles arrancan sin errores.
+
+## Fase 3: personalidad territorial (10/12)
+
+Encargo del 10/12: identificar visualmente cada localidad concreta, no solo el tipo de localidad. Rama `remaster/cabo-de-palos`, desde `c8d99ce`. Sin fusionar, sin desplegar, sin gastos y sin empezar las fases 4 a 8.
+
+### Cambios y commits
+
+| Commit | Cambio |
+|---|---|
+| `965abac` | Sistema de lugares emblemáticos: `tools/landmarks.py` (fichas con fuentes y confianza) → `data/landmarks.json` → `src/landmarks.js`. El sombreador de fachadas usa las plantas reales del edificio (familia 6 en `materials.js`, `facadeGrid` en `facades.js`) y pinta ladrillo visto cuando la ficha lo documenta. Siete edificios. |
+| `02faac6` | Puente del Estacio; molinos harineros (torre encalada con andén) y salineros (mampostería sin andén, canal de toma y compuerta), con distinto trapo en las velas. |
+| `0216d70` | Noche: `src/nightlight.js` pinta los charcos de luz de las farolas reales en una textura que sigue a la cámara; coches del jugador, tráfico y aparcados reciben esa luz con la misma tinta que las fachadas. Los reflejos nocturnos tienen el resplandor cálido del alumbrado. No es una luz nueva. |
+| `a5bf5a8` | Comercios: interior iluminado también de día, persianas bajadas 10 % de día y 30 % de noche, rótulos con 32 nombres genéricos inventados (`src/shopnames.js`) y fondos de rótulo habituales. **Error previo encontrado**: el rótulo del sombreador estaba dentro de un bloque `v < 3,0` y nunca se pintaba; además, la familia histórica lo repintaba de piedra. Las cadenas comerciales de OSM (Mercadona, Burger King, McDonald's, Lidl, Spar…) se muestran con el tipo de comercio, sin marca ni colores corporativos; los negocios locales conservan su nombre real de OSM. |
+| `d6b7386` | Huertos: copas de cuatro o cinco lóbulos con ramas (dos variantes por especie), sombreado de follaje, marras y desvíos; alcorques alineados con los árboles; sin monte dentro de las parcelas cultivadas, solo en la linde (2,2 m del borde). |
+| `537bdf4` | El mobiliario, los carteles y los rótulos de los trozos cuyo borde queda a más de 260 m no se dibujan. |
+
+### Lugares emblemáticos
+
+Fichas completas, fuentes y confianza en [TERRITORIAL_PLAN.md](TERRITORIAL_PLAN.md), sección 0. Se han usado solo fuentes de texto (Wikipedia, fichas de patrimonio, el estudio de Serrano Hidalgo sobre Beltrí en core.ac.uk, Guía Repsol, itrem.carm.es, structurae) y la geometría de OpenStreetMap. Ninguna foto se ha usado como textura.
+
+| Lugar | Hecho | Aproximaciones declaradas |
+|---|---|---|
+| Gran Hotel (Cartagena) | 7 plantas (24 m), ladrillo y piedra, torreón en el chaflán Jara–Aire con cúpula de cinc | altura por plantas × 3,45 m |
+| Palacio de Aguirre | 5 niveles, ladrillo rojo y piedra blanca, banda cerámica, torre de esquina con cúpula de escamas | color de las escamas estimado |
+| Casa Cervantes | 4 plantas, miradores blancos en los extremos de la fachada a la calle Mayor | tono de la piedra estimado |
+| Casa del Piñón (La Unión) | ladrillo visto, torreón con cúpula de cinc y aguja, balcón corrido de piedra, balaustrada | planta tomada de un edificio de world.json a 10 m del centroide de OSM |
+| Mercado Público de La Unión | pináculos en las cornisas, linterna octogonal acristalada con cúpula | color de los muros estimado; la linterna mide 12 m de diámetro, sin medida publicada |
+| Palacio del Barón de Benifayó (San Pedro) | ladrillo neomudéjar, almenas, dos torres en los extremos | **ubicación de confianza baja**: el nodo de OSM no coincide con la dirección publicada (avenida del Pilar 7); hay que comprobarlo con Catastro |
+| Balneario La Encarnación (Los Alcázares) | ubicación (nodo de OSM en la calle Condesa 6), dos plantas, cornisa | color y fachada sin documentar; patio interior no modelado |
+| Puente del Estacio | pilas, vigas cajón, junta de las hojas, barandillas | gálibo menor que el real; vanos de acceso con arcos sin modelar |
+| Molinos | dos tipologías documentadas | medidas de cada molino no verificadas |
+
+Capturas: `docs/img/f3d_pinon_antes.jpg` y `f3d_pinon.jpg` (misma cámara), `f3d_granhotel.jpg`, `f3d_aguirre.jpg`, `f3d_mercado_union.jpg`, `f3d_benifayo.jpg`, `f3d_encarnacion.jpg`, `f3d_estacio.jpg`, `f3d_molino_pacorro.jpg`, `f3d_molino_quintin.jpg`.
+
+### Noche, comercios y campo
+
+Capturas: `f3d_noche_coche_antes.jpg` y `f3d_noche_coche.jpg` (misma cámara, 22:30), `f3d_comercios_antes_rotulo.jpg`, `f3d_comercios_dia.jpg`, `f3d_comercios_noche.jpg`, `f3d_huerto.jpg` (compárese con `f3c_huerto.jpg`).
+
+### Llamadas de dibujo en Cartagena (investigación)
+
+Medido en SwiftShader con un contador por objeto (`onBeforeRender` y `onBeforeShadow`), dos fotogramas, punto de aparición del casco antiguo. **Son llamadas y triángulos, no tiempos de GPU.**
+
+| Categoría (pase principal) | Cartagena | Cabo de Palos |
+|---|---|---|
+| Mallas instanciadas sin etiqueta (mobiliario, farolas, carteles, toldos… una por tipo y trozo) | 86,5 | 55 |
+| Suelo de los trozos cercanos | 28,5 | 31,5 |
+| Edificios (una malla por trozo y nivel de detalle) | 27 | 6 |
+| Terreno lejano | 24 | 4,5 |
+| Aparcados, modelo ligero y cercano | 37,5 | 13,5 |
+| Mallas sueltas (monumentos, lugares emblemáticos, faros, molinos…) | 37,5 | 7 |
+| Árboles | 14 | 6 |
+| Tráfico (pintura y resto) | 13 | 2 |
+| Pase de sombras (total) | 73,5 | 58 |
+
+Conclusión: no hay un único cuello de botella. Cartagena suma más trozos con edificios, aparcados y mobiliario, y el terreno lejano visible; cada tipo de objeto de cada trozo es una llamada. El recorte del mobiliario a 260 m apenas ahorra (3 objetos ocultos en el punto medido): los trozos son de 500 m y casi todos los cercanos quedan dentro del radio. Lo que sí reduciría llamadas, por orden de rendimiento esperado: (1) fusionar por tipo el mobiliario de todos los trozos cercanos en una sola malla instanciada; (2) agrupar los aparcados por modelo en todo el radio cercano, como ya hace el tráfico; (3) fusionar las mallas sueltas de monumentos y lugares emblemáticos cercanos en una por material. No se ha hecho en esta sesión.
+
+Comparación con el inicio de la sesión (`c8d99ce`, mismas herramientas `m_ct.js` y `m_tp.js`):
+
+| Zona | `c8d99ce` | Ahora |
+|---|---|---|
+| Cartagena | 400 llamadas, 2,08 M triángulos, 418 MB | 404 llamadas, 2,09 M triángulos, 421 MB |
+| Torre-Pacheco | 351–355 llamadas, 1,40 M triángulos, 348 MB | 305–355 llamadas, 1,41–1,46 M triángulos, 351 MB |
+| La Manga | 251–283 llamadas (09/12), 295 MB | 251–283 llamadas, 1,02–1,07 M triángulos, 297 MB |
+
+Los huertos nuevos tienen más triángulos por árbol (unos 110 frente a 90) y el límite por trozo sube de 3.000 a 7.000 árboles para no dejar parcelas vacías: en las zonas de huerta habrá más triángulos que en Torre-Pacheco. Hay que medirlo en la Iris Xe.
+
+**Iris Xe**: no hay medición nueva. El objetivo de 30 fps de media en «equilibrada» sigue sin verificarse con el portátil y la pestaña visible.
+
+### Regresiones (SwiftShader)
+
+8/8 misiones completadas, los choques frenan el coche, GPS, modo foto, seis teletransportes (montón de 331–445 MB; antes 327–413 MB), 0 pérdidas de contexto, 0 errores de página. Prueba de humo en tres zonas sin errores.
+
+### Valoración crítica
+
+- Las localidades con lugar emblemático (Cartagena, La Unión, Los Alcázares, San Pedro, Lo Pagán, Torre-Pacheco, La Manga, Cabo de Palos) ya tienen algo reconocible. El resto, unos 60 núcleos, siguen siendo nivel A: se distinguen por familia, no por localidad.
+- Los torreones son cuerpos de color liso: el ladrillo visto solo lo pinta el sombreador de fachadas. A poca distancia se nota la diferencia de textura.
+- La Casa Cervantes no se ha podido comprobar bien en captura (calle muy estrecha para la cámara automática).
+- El Puente del Estacio sigue pareciendo un puente bajo genérico: le falta el perfil elevado y los arcos de los accesos.
+- Las parcelas de cultivo sin árboles siguen viéndose como tierra desnuda: los cultivos hortícolas en hilera no se han hecho, porque habría que leer la ortofoto para no inventarlos.
+- Faltan de la lista del encargo: Muralla del Mar, Museo Naval, Submarino Peral, plazas pavimentadas de Cartagena, Tomás Maestre, Plaza Bohemia, Zoco, Fuente de los Pescadores, Ayuntamientos de San Javier y Torre-Pacheco, monumentos aeronáuticos, Museo del Mar, baños de lodo, Museo y Parque Minero, terreras, Portmán, Calblanque, Escombreras, islas.
+
+### Recomendación sobre el cierre de la fase 3
+
+**No cerrar.** Se ha avanzado en lugares emblemáticos, noche, comercios y campo, y el inventario ya distingue núcleos, barrios, urbanizaciones y parajes. Pero el criterio del encargo (identificar cada localidad concreta) solo se cumple en ocho núcleos, ninguno tiene la revisión individual de nivel B, falta la mitad de los lugares emblemáticos pedidos y no hay medición en la Iris Xe. Siguiente paso propuesto: completar los lugares emblemáticos que faltan de Cartagena, La Manga y la ribera; hacer el nivel B de las pedanías con iglesias y plazas propias documentadas; fusionar llamadas de dibujo; y medir en el portátil.

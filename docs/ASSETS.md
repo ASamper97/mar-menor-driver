@@ -34,3 +34,12 @@ Estado a 9 de diciembre de 2026, tarde (rama `remaster/cabo-de-palos`). Todo lo 
 | Recurso | Motivo | Qué haría falta |
 |---|---|---|
 | Fachada de la iglesia de Santa María del Mar | No hay ninguna foto libre del exterior ni planos publicados; las fuentes de texto solo dicen que es moderna y está en el Paseo del Puerto, junto al centro de visitantes | Una foto propia o con licencia libre |
+
+## Fase 3, personalidad territorial (10/12)
+
+| Recurso | Origen | Licencia |
+|---|---|---|
+| `data/landmarks.json` | `tools/landmarks.py` con geometría de OpenStreetMap y descripciones de fuentes de texto citadas en cada ficha | ODbL 1.0 (geometría); el resto es elaboración propia |
+| Detalle de lugares emblemáticos, puente y molinos | geometría procedural propia (`src/landmarks.js`, `src/props.js`) | propia |
+| Atlas de rótulos de comercio | dibujado en tiempo de ejecución con las fuentes del juego (`src/shopnames.js`); nombres genéricos inventados | propia |
+| Textura de luz de farolas | generada en tiempo de ejecución con las farolas de OSM (`src/nightlight.js`) | propia / ODbL |

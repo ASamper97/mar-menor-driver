@@ -295,3 +295,11 @@ Fuera de Cabo de Palos, el criterio no es rehacer cada pueblo a mano. Hay un **n
 - usar las mismas paletas y piezas en todo el territorio.
 
 **Riesgo pendiente:** las zonas son círculos alrededor de cada núcleo. En los bordes entre familias, un edificio puede tomar la de su vecino. Se corrige con zonas más pequeñas o, más adelante, con polígonos de barrio.
+
+## 12. Personalidad territorial (fase 3, 10/12)
+
+- **Lugares emblemáticos**: solo lo documentado. Plantas reales (altura por número de plantas), materiales citados (ladrillo visto, piedra, cinc), torreones y cúpulas, miradores, balaustradas. Si la fuente no dice el color, tono neutro y confianza baja en la ficha.
+- **Molinos**: dos tipos, no un modelo pintado de otro color. Harinero del Campo: encalado, con andén. Salinero de San Pedro: arenisca vista, sin andén, con canal de toma.
+- **Noche**: los vehículos reciben la misma luz cálida de farola que las fachadas; la carrocería se lee, pero la escena sigue siendo nocturna.
+- **Comercios**: interior visible de día, rótulos legibles con nombres genéricos inventados, sin marcas ni colores corporativos. Los negocios locales de OSM conservan su nombre real.
+- **Campo**: dentro de las parcelas cultivadas no hay monte; la vegetación silvestre va en las lindes. Árboles de huerto con copa irregular y marras.
