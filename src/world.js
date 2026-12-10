@@ -1107,22 +1107,36 @@ export class World {
       if (ar.cls !== 'farmland' || seen.has(ar.i)) continue; seen.add(ar.i);
       const g = G[ar.i]; if (!g) continue;
       const [ang, cx, cz, bl] = g, ca = Math.cos(ang), sa = Math.sin(ang);
+      // fase 3 (cierre): menos saturación y más variación. Cada parcela con su marco de plantación (0,75–1,1 m), su
+      // altura y uno de tres tonos verdes apagados (no se sabe qué cultivo es: no se elige especie); filas partidas en
+      // tramos de 4 m con altura propia y algún hueco; 1,5 m de tierra en el borde de la parcela (la transición con el
+      // camino); a más de 260 m del trozo no se dibujan (la ortofoto ya da el verde)
+      const ph = Math.abs(Math.sin(ar.i * 3.7)) % 1, ph2 = Math.abs(Math.sin(ar.i * 9.1 + 2)) % 1;
+      const step = 0.75 + ph * 0.35, H0 = 0.18 + ph2 * 0.16, wd = step * 0.36;
+      const TONES = [[0.075, 0.13, 0.05], [0.06, 0.115, 0.07], [0.095, 0.135, 0.045]], tone = TONES[Math.floor(ph2 * 2.999)];
+      const has = new Set(); for (let q = 0; q < bl.length; q += 2) has.add(bl[q] + ',' + bl[q + 1]);
       for (let q = 0; q < bl.length; q += 2) {
         const iu = bl[q], iv = bl[q + 1], u0 = iu * BS, v0 = iv * BS;
         const mx = cx + (u0 + BS / 2) * ca - (v0 + BS / 2) * sa, mz = cz + (u0 + BS / 2) * sa + (v0 + BS / 2) * ca;
         if (mx < x0 || mx >= x1 || mz < z0 || mz >= z1) continue;
-        const hsh = Math.abs(Math.sin(ar.i * 12.9898 + iu * 78.233 + iv * 37.719)) % 1, hsh2 = Math.abs(Math.sin(ar.i * 4.1 + iu * 1.7 + iv * 9.3)) % 1;
-        const base = [0.045 + hsh * 0.03, 0.12 + hsh2 * 0.06, 0.025 + hsh * 0.015]; // lineal (≈ verde hortaliza en sRGB)
-        const h = 0.22 + hsh2 * 0.14, wd = 0.34;
-        for (let r = 0.45; r < BS; r += 0.9) {
-          const v = v0 + r, ax = cx + u0 * ca - v * sa, az = cz + u0 * sa + v * ca, bx = ax + BS * ca, bz = az + BS * sa;
-          const ya = T.heightAt(ax, az), yb = T.heightAt(bx, bz), nx = -sa, nz = ca;
-          const k2 = 0.85 + (Math.abs(Math.sin(r * 7.1 + iu)) % 1) * 0.25;
-          for (const s of [-1, 1]) {
-            const A = [ax + nx * s * wd, ya + 0.02, az + nz * s * wd], B = [bx + nx * s * wd, yb + 0.02, bz + nz * s * wd], Ta = [ax, ya + h, az], Tb = [bx, yb + h, bz];
-            const ln = Math.hypot(h, wd), Nn = [nx * s * h / ln, wd / ln, nz * s * h / ln];
-            const tri = s > 0 ? [A, B, Tb, A, Tb, Ta] : [A, Tb, B, A, Ta, Tb];
-            for (const p of tri) { P.push(...p); N.push(...Nn); const top = p === Ta || p === Tb; C.push(base[0] * k2 * (top ? 1.1 : 0.7), base[1] * k2 * (top ? 1.1 : 0.7), base[2] * k2 * (top ? 1.1 : 0.7)); }
+        const uA = has.has((iu - 1) + ',' + iv) ? 0 : 1.5, uB = has.has((iu + 1) + ',' + iv) ? BS : BS - 1.5;
+        const rA = has.has(iu + ',' + (iv - 1)) ? step / 2 : 1.5, rB = has.has(iu + ',' + (iv + 1)) ? BS : BS - 1.5;
+        const off = (((v0 + rA - step / 2) % step) + step) % step, r0 = rA + (off > 1e-6 ? step - off : 0);   // filas continuas entre bloques
+        for (let r = r0; r < rB; r += step) {
+          const v = v0 + r, nx = -sa, nz = ca;
+          for (let u = uA; u < uB - 0.5; u += 4) {
+            const ue = Math.min(uB, u + 4), hs = Math.abs(Math.sin(ar.i * 1.3 + (u0 + u) * 0.71 + v * 3.17)) % 1;
+            if (hs < 0.08) continue;                                    // hueco (marra) en la fila
+            const vig = 0.7 + 0.5 * (Math.abs(Math.sin((u0 + u) * 0.05 + v * 0.07 + ar.i)) % 1);   // vigor por zonas
+            const h = H0 * (0.75 + 0.5 * hs) * vig, k2 = 0.8 + 0.3 * vig;
+            const ax = cx + (u0 + u) * ca - v * sa, az = cz + (u0 + u) * sa + v * ca, bx = cx + (u0 + ue) * ca - v * sa, bz = cz + (u0 + ue) * sa + v * ca;
+            const ya = T.heightAt(ax, az), yb = T.heightAt(bx, bz);
+            for (const s of [-1, 1]) {
+              const A = [ax + nx * s * wd, ya + 0.02, az + nz * s * wd], B = [bx + nx * s * wd, yb + 0.02, bz + nz * s * wd], Ta = [ax, ya + h, az], Tb = [bx, yb + h, bz];
+              const ln = Math.hypot(h, wd), Nn = [nx * s * h / ln, wd / ln, nz * s * h / ln];
+              const tri = s > 0 ? [A, B, Tb, A, Tb, Ta] : [A, Tb, B, A, Ta, Tb];
+              for (const p of tri) { P.push(...p); N.push(...Nn); const top = p === Ta || p === Tb; C.push(tone[0] * k2 * (top ? 1.1 : 0.7), tone[1] * k2 * (top ? 1.1 : 0.7), tone[2] * k2 * (top ? 1.1 : 0.7)); }
+            }
           }
         }
       }
@@ -1138,13 +1152,17 @@ export class World {
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCW;\nfloat ch(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
           .replace('#include <color_fragment>', `#include <color_fragment>
             vec2 cp = vCW.xz / 0.45; vec2 ci = floor(cp), cf = fract(cp) - 0.5; float r = ch(ci);
-            float plant = smoothstep(0.5, 0.25 + 0.15 * r, length(cf));
-            diffuseColor.rgb *= mix(0.45, 1.0 + 0.35 * (r - 0.5), plant) * (0.85 + 0.3 * ch(ci * 0.37 + 3.1));
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.1, 0.07), (1.0 - plant) * 0.55);`);
+            cf -= (vec2(ch(ci + 1.7), ch(ci + 5.3)) - 0.5) * 0.4;                 // mata desplazada en su celda
+            float plant = smoothstep(0.55, 0.2 + 0.25 * r, length(cf)) * step(0.12, ch(ci + 9.1));   // y alguna marra
+            diffuseColor.rgb *= mix(0.55, 1.0 + 0.25 * (r - 0.5), plant) * (0.88 + 0.24 * ch(ci * 0.37 + 3.1));
+            float big = ch(floor(vCW.xz / 7.0)) * 0.5 + ch(floor(vCW.xz / 3.0) + 7.0) * 0.5;
+            diffuseColor.rgb *= 0.85 + 0.25 * big;
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.1, 0.07), (1.0 - plant) * 0.5);
+            float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, 0.8);`);
       };
-      this.cropMat.customProgramCacheKey = () => 'crop1';
+      this.cropMat.customProgramCacheKey = () => 'crop3';
     }
-    const m = new THREE.Mesh(geo, this.cropMat); m.receiveShadow = true; m.castShadow = false; m.userData.smallProp = false; add(m);
+    const m = new THREE.Mesh(geo, this.cropMat); m.receiveShadow = true; m.castShadow = false; m.userData.smallProp = true; add(m);
   }
 
   orchards(k, x0, z0, add) {
