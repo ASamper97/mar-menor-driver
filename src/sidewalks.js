@@ -1,6 +1,7 @@
 // Aceras en 3D: losa de baldosa a 15 cm sobre la calzada con su bordillo, y una rejilla de 0,5 m
 // para que la física sepa dónde está el escalón. Los polígonos salen de tools/sidewalks.py.
 import * as THREE from 'three';
+import { addLampPools } from './nightlight.js';
 import { PBR, PBR_GLSL } from './pbr.js';
 
 export const CURB = 0.15;          // altura del bordillo
@@ -58,6 +59,7 @@ export function sidewalkMaterials() {
         if (swPW > 0.01) { vec3 nw = normalize((vec4(normal, 0.0) * viewMatrix).xyz + swPN * 0.9 * swPW); normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); }`);
   };
   m.customProgramCacheKey = () => 'sidewalk-pbr3';
+  addLampPools(m, 'sw');
   return _mats;
 }
 

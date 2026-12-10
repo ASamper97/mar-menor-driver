@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { G } from './sky.js';
 
-const SIZE = 512, RES = 256, R = 11;
+const SIZE = 512, RES = 256, R = 13;
 const cv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
 if (cv) { cv.width = cv.height = RES; }
 const tex = cv ? new THREE.CanvasTexture(cv) : null;
@@ -30,7 +30,7 @@ export function updateNightLight(d, cx, cz) {
       const px = (x - x0) * k, pz = (z - z0) * k;
       if (px < -R || pz < -R || px > RES + R || pz > RES + R) continue;
       const gr = g.createRadialGradient(px, pz, 0, px, pz, R * k);
-      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      gr.addColorStop(0, 'rgb(255,255,255)'); gr.addColorStop(0.25, 'rgb(191,191,191)'); gr.addColorStop(0.5, 'rgb(89,89,89)'); gr.addColorStop(0.75, 'rgb(25,25,25)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr; g.fillRect(px - R * k, pz - R * k, 2 * R * k, 2 * R * k);
     }
   }
@@ -63,6 +63,29 @@ export function addNightLight(mat, key = '') {
         }`);
   };
   mat.customProgramCacheKey = () => prevKey + '|NL' + key;
+  mat.needsUpdate = true;
+  return mat;
+}
+
+// lo mismo para superficies del suelo que no tienen la máscara de su trozo (aceras): charco de farola sobre su color,
+// con la misma respuesta que el terreno en materials.js
+export function addLampPools(mat, key = '') {
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  mat.onBeforeCompile = (sh, r) => {
+    prev?.call(mat, sh, r);
+    sh.uniforms.uNLTex = NL.uNLTex; sh.uniforms.uNLo = NL.uNLo; sh.uniforms.uNightNL = G.uNight;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLPW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 nw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nnw = instanceMatrix * nw;\n#endif\nvLPW = (modelMatrix * nw).xyz; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLPW; uniform sampler2D uNLTex; uniform vec3 uNLo; uniform float uNightNL;')
+      .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+        if (uNightNL > 0.01) {
+          vec2 nuv = (vLPW.xz - uNLo.xy) / uNLo.z;
+          float g = (nuv.x > 0.0 && nuv.y > 0.0 && nuv.x < 1.0 && nuv.y < 1.0) ? texture2D(uNLTex, nuv).r * 0.78 : 0.0;
+          float Lp = 1.0 - exp(-2.4 * g * g);
+          totalEmissiveRadiance += (diffuseColor.rgb * 2.2 + 0.03) * vec3(1.0, 0.74, 0.48) * Lp * uNightNL;
+        }`);
+  };
+  mat.customProgramCacheKey = () => prevKey + '|LP' + key;
   mat.needsUpdate = true;
   return mat;
 }

@@ -727,9 +727,12 @@ export class World {
     // charcos de luz de las farolas (canal verde de la máscara)
     m.globalCompositeOperation = 'lighter';
     for (const [x, z] of d.lampsBy[k]) {
-      const g = m.createRadialGradient(x, z, 0, x, z, 11);
-      g.addColorStop(0, 'rgba(0,200,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      m.fillStyle = g; m.fillRect(x - 11, z - 11, 22, 22);
+      // caída casi gaussiana (antes lineal hasta 11 m: borde duro) y algo más de alcance, con menos pico
+      // perfil más cerrado: entre dos farolas a 19 m (mediana en Cartagena) queda un valle visible en vez de un
+      // asfalto iluminado por igual
+      const g = m.createRadialGradient(x, z, 0, x, z, 13);
+      g.addColorStop(0, 'rgba(0,200,0,1)'); g.addColorStop(0.25, 'rgba(0,150,0,1)'); g.addColorStop(0.5, 'rgba(0,70,0,1)'); g.addColorStop(0.75, 'rgba(0,20,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      m.fillStyle = g; m.fillRect(x - 13, z - 13, 26, 26);
     }
     m.globalCompositeOperation = 'source-over';
     // la lectura de la máscara (para la física y el monte bajo) solo hace falta cerca: leer un lienzo es caro

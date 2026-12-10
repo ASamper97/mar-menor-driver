@@ -215,7 +215,9 @@ export function groundMaterial(map, maskMap) {
       roughnessFactor = mix(roughnessFactor, mix(0.5, 0.08, gAsph*smoothstep(0.5,0.72,fbm3(vWPos.xz*0.12+3.))), gWetMix);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       // fase 3: con el tono neutro las manchas de las farolas perdían fuerza respecto a la fase 2 (ACES); se compensan
-      totalEmissiveRadiance += vec3(1.0,0.68,0.36)*mk.g*mk.g*uNight*2.6;`)
+      // luz de farola: ilumina el color del suelo (el asfalto oscuro devuelve poco y el bordillo claro más), con
+      // saturación suave cuando se solapan charcos, en lugar de sumar un amarillo plano
+      { float Lp = 1.0 - exp(-2.4*mk.g*mk.g); totalEmissiveRadiance += (diffuseColor.rgb*2.2 + 0.03)*vec3(1.0,0.74,0.48)*Lp*uNight; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       // relieve de los materiales de detalle: perturbación en espacio de mundo sobre la normal del terreno
       if (gPW > 0.01) { vec3 nw = normalize((vec4(normal, 0.0) * viewMatrix).xyz + gPN * 0.85); normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); }`);
