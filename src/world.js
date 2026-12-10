@@ -294,6 +294,14 @@ export class World {
       if (c._shadowNear === near) continue; c._shadowNear = near;
       for (const o of c.objs) if (o.userData.tree || o.userData.smallCaster) o.castShadow = near;
     }
+    // fase 3: el mobiliario urbano, los carteles y los rótulos de los trozos cuyo borde queda a más de 260 m no se
+    // dibujan (a esa distancia ocupan menos de un píxel o dos): en Cartagena eran decenas de llamadas por trozo lejano
+    const pd2 = this.q.propDist || 260;
+    for (const c of this.chunks.values()) {
+      const dx = Math.max(c.x0 - camPos.x, 0, camPos.x - c.x0 - CHUNK), dz = Math.max(c.z0 - camPos.z, 0, camPos.z - c.z0 - CHUNK), v = Math.hypot(dx, dz) < pd2;
+      if (c._propVis === v) continue; c._propVis = v;
+      for (const o of c.objs) if (o.userData.smallProp) o.visible = v;
+    }
     const rd = this.q.roofDist || 260;
     for (const c of this.chunks.values()) {
       const dx = Math.max(c.x0 - camPos.x, 0, camPos.x - c.x0 - CHUNK), dz = Math.max(c.z0 - camPos.z, 0, camPos.z - c.z0 - CHUNK), v = Math.hypot(dx, dz) < rd;
@@ -411,6 +419,8 @@ export class World {
     const d = this.d, x0 = d.X0 + i * CHUNK, z0 = d.Z0 + j * CHUNK, k = d.key(i, j);
     const c = { i, j, lod, objs: [], shared: [], x0, z0 };
     const add = (o) => { this.scene.add(o); c.objs.push(o); return o; };
+    // mobiliario, carteles y rótulos: objetos pequeños que se ocultan en los trozos lejanos (ver update)
+    const addSmall = (o) => { o.userData.smallProp = true; c._propVis = undefined; return add(o); };
     // terreno: pintado, texturas y malla. Al cambiar de nivel de detalle se hace por partes en los fotogramas
     // siguientes (pintar un trozo cerca de 20–50 ms y su malla 10–20 ms) mientras sigue a la vista el anterior
     const res = lod === 0 ? this.q.texNear : lod === 1 ? 256 : 96;
@@ -485,7 +495,7 @@ export class World {
         step();
       });
       T.push(() => this.lamps(k, add));
-      T.push(() => { c.knock = this.street.build(this.d.signsBy[k], this.d.propsBy[k], { heightAt: hAt }, add); });
+      T.push(() => { c.knock = this.street.build(this.d.signsBy[k], this.d.propsBy[k], { heightAt: hAt }, addSmall); });
       T.push(() => { const pk = this.parked.build(d, k, x0, z0, CHUNK, hAt, add); c.parkedObs = pk.obs; c.parkedMeshes = pk.meshes; c._roofVis = undefined; });
       T.push(() => { this.roofProps(d.buildingsBy[k], k, add); c._roofVis = undefined; c._shadowNear = undefined; });
       T.unshift(() => {
@@ -495,12 +505,12 @@ export class World {
         const step = () => { if (c.disposed) return; const r = job.step(3); if (r === undefined) c.tasks.unshift(step); else c.kit = r; };
         step();
       });
-      T.push(() => this.beachProps(x0, z0, k, add));
-      if (this.tprops.has(k)) T.push(() => this.tprops.build(k, this.T, hAt, add, d));
+      T.push(() => this.beachProps(x0, z0, k, addSmall));
+      if (this.tprops.has(k)) T.push(() => this.tprops.build(k, this.T, hAt, addSmall, d));
       T.push(() => buildSeafront(this, k, x0, z0, CHUNK, add));
-      T.push(() => this.signage.plates(k, { heightAt: hAt }, add));
-      T.push(() => this.signage.dirs(k, { heightAt: hAt }, add));
-      T.push(() => this.signage.shops(k, { heightAt: hAt }, add));
+      T.push(() => this.signage.plates(k, { heightAt: hAt }, addSmall));
+      T.push(() => this.signage.dirs(k, { heightAt: hAt }, addSmall));
+      T.push(() => this.signage.shops(k, { heightAt: hAt }, addSmall));
       T.push(() => this.signage.panels(k, this.T, add));
       if (this.quays.has(k)) T.unshift(() => this.quays.build(k, this.T, add, 0));
       if (this.marina.has(k)) T.unshift(() => { c.portObs = this.marina.build(k, add); });
