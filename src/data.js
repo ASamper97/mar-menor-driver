@@ -87,7 +87,7 @@ function applyLandmarks(world, L) {
 
 export async function loadWorld(base, progress) {
   let wb = 0, wt = 12.5e6;
-  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays, territory, landmarks] = await Promise.all([
+  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays, territory, landmarks, agri] = await Promise.all([
     fetchBytes(base + 'data/world.json', (g, t) => { wb = g; if (t) wt = t; progress?.(Math.min(1, wb / wt)); }),
     fetch(base + 'data/terrain.json').then(r => r.json()),
     loadPixels(base + 'data/elevation.png'),
@@ -98,12 +98,14 @@ export async function loadWorld(base, progress) {
     fetch(base + 'data/quays.json').then(r => r.ok ? r.json() : null).catch(() => null),
     fetch(base + 'data/territory.json').then(r => r.ok ? r.json() : null).catch(() => null),
     fetch(base + 'data/landmarks.json').then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(base + 'data/agri.json').then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
   const W = JSON.parse(new TextDecoder().decode(wbytes));
   const T = decodeTerrain(meta, elevImg, coastImg, shoreImg);
   const world = buildWorld(W, T);
   world.base = base; world.sidewalks = sidewalks?.chunks || null; world.signage = signage; world.quays = quays?.quays || []; world.slipways = quays?.slipways || []; world.territory = territory;
   world.landmarks = applyLandmarks(world, landmarks);
+  world.agri = agri;
   // iglesias documentadas: el volumen lo dibuja landmarks.js; el edificio genérico se oculta (la colisión se mantiene)
   world.churches = [];
   for (const ch of landmarks?.churches || []) {
@@ -268,7 +270,7 @@ function buildWorld(W, T) {
   const apts = decodeFeatures(A.p, A.n);
   const areas = [];
   for (let i = 0; i < apts.length; i++) {
-    const a = { cls: W.areaClasses[A.cls[i]], p: apts[i], hole: A.hole[i], name: W.names[A.name[i]], bbox: bboxOf(apts[i]), holes: [] };
+    const a = { i, cls: W.areaClasses[A.cls[i]], p: apts[i], hole: A.hole[i], name: W.names[A.name[i]], bbox: bboxOf(apts[i]), holes: [] };
     if (a.hole && areas.length) areas[areas.length - 1].holes.push(a.p); else areas.push(a);
   }
   const areasBy = buckets();

@@ -333,6 +333,8 @@ export class World {
     const pd2 = this.q.propDist || 260;
     for (const c of this.chunks.values()) {
       const dx = Math.max(c.x0 - camPos.x, 0, camPos.x - c.x0 - CHUNK), dz = Math.max(c.z0 - camPos.z, 0, camPos.z - c.z0 - CHUNK), v = Math.hypot(dx, dz) < pd2;
+      const vo = Math.hypot(dx, dz) < 170;
+      if (c._orchVis !== vo) { c._orchVis = vo; for (const o of c.objs) { if (o.userData.orchNear) o.visible = vo; else if (o.userData.orchFar) o.visible = !vo; } }
       if (c._propVis === v) continue; c._propVis = v;
       for (const o of c.objs) if (o.userData.smallProp) o.visible = v;
     }
@@ -452,7 +454,7 @@ export class World {
   buildChunk(i, j, lod, old) {
     const d = this.d, x0 = d.X0 + i * CHUNK, z0 = d.Z0 + j * CHUNK, k = d.key(i, j);
     const c = { i, j, lod, objs: [], shared: [], x0, z0 };
-    const add = (o) => { this.scene.add(o); c.objs.push(o); return o; };
+    const add = (o) => { this.scene.add(o); c.objs.push(o); if (o.userData.orchFar || o.userData.orchNear) c._orchVis = undefined; return o; };
     // mobiliario, carteles y rótulos: objetos pequeños que se ocultan en los trozos lejanos (ver update)
     const addSmall = (o) => { o.userData.smallProp = true; c._propVis = undefined; return add(o); };
     // terreno: pintado, texturas y malla. Al cambiar de nivel de detalle se hace por partes en los fotogramas
@@ -523,6 +525,7 @@ export class World {
       const hAt = (x, z) => this.T.heightAt(x, z) + (c.swGrid && onSidewalk(c.swGrid, x, z) ? CURB : 0);
       T.push(() => this.vegetation(k, add));
       T.push(() => this.orchards(k, x0, z0, add));
+      T.push(() => this.cropRows(k, x0, z0, add));
       T.push(() => {
         const job = this.scatter.job(k, x0, z0, CHUNK, c);
         const step = () => { if (c.disposed) return; const r = job.step(3); if (r === undefined) c.tasks.unshift(step); else c.scatter = r; };
@@ -1073,6 +1076,58 @@ export class World {
 
   // fase 3: frutales (cítricos y almendros) en hileras dentro de los huertos cartografiados (landuse=orchard de OSM),
   // orientados según el eje largo de la parcela; solo en los trozos cercanos y sin sombra propia (coste)
+  // Cultivos en hileras (fase 3): solo donde la ortofoto PNOA se ve verde dentro de una parcela agrícola (bloques de
+  // 16 m de tools/agri.py). Caballones de sección triangular a 0,9 m, paralelos al lado largo de la parcela, con el tono
+  // variando por bloque. No se afirma qué cultivo es: es una representación genérica de cultivo herbáceo u hortícola.
+  // Una malla por trozo, solo en los trozos cercanos.
+  cropRows(k, x0, z0, add) {
+    const G = this.d.agri?.green; if (!G) return;
+    const BS = this.d.agri.block || 16, x1 = x0 + CHUNK, z1 = z0 + CHUNK, P = [], N = [], C = [], T = this.T;
+    const seen = new Set();
+    for (const ar of this.d.areasBy[k]) {
+      if (ar.cls !== 'farmland' || seen.has(ar.i)) continue; seen.add(ar.i);
+      const g = G[ar.i]; if (!g) continue;
+      const [ang, cx, cz, bl] = g, ca = Math.cos(ang), sa = Math.sin(ang);
+      for (let q = 0; q < bl.length; q += 2) {
+        const iu = bl[q], iv = bl[q + 1], u0 = iu * BS, v0 = iv * BS;
+        const mx = cx + (u0 + BS / 2) * ca - (v0 + BS / 2) * sa, mz = cz + (u0 + BS / 2) * sa + (v0 + BS / 2) * ca;
+        if (mx < x0 || mx >= x1 || mz < z0 || mz >= z1) continue;
+        const hsh = Math.abs(Math.sin(ar.i * 12.9898 + iu * 78.233 + iv * 37.719)) % 1, hsh2 = Math.abs(Math.sin(ar.i * 4.1 + iu * 1.7 + iv * 9.3)) % 1;
+        const base = [0.045 + hsh * 0.03, 0.12 + hsh2 * 0.06, 0.025 + hsh * 0.015]; // lineal (≈ verde hortaliza en sRGB)
+        const h = 0.22 + hsh2 * 0.14, wd = 0.34;
+        for (let r = 0.45; r < BS; r += 0.9) {
+          const v = v0 + r, ax = cx + u0 * ca - v * sa, az = cz + u0 * sa + v * ca, bx = ax + BS * ca, bz = az + BS * sa;
+          const ya = T.heightAt(ax, az), yb = T.heightAt(bx, bz), nx = -sa, nz = ca;
+          const k2 = 0.85 + (Math.abs(Math.sin(r * 7.1 + iu)) % 1) * 0.25;
+          for (const s of [-1, 1]) {
+            const A = [ax + nx * s * wd, ya + 0.02, az + nz * s * wd], B = [bx + nx * s * wd, yb + 0.02, bz + nz * s * wd], Ta = [ax, ya + h, az], Tb = [bx, yb + h, bz];
+            const ln = Math.hypot(h, wd), Nn = [nx * s * h / ln, wd / ln, nz * s * h / ln];
+            const tri = s > 0 ? [A, B, Tb, A, Tb, Ta] : [A, Tb, B, A, Ta, Tb];
+            for (const p of tri) { P.push(...p); N.push(...Nn); const top = p === Ta || p === Tb; C.push(base[0] * k2 * (top ? 1.1 : 0.7), base[1] * k2 * (top ? 1.1 : 0.7), base[2] * k2 * (top ? 1.1 : 0.7)); }
+          }
+        }
+      }
+    }
+    if (!P.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    if (!this.cropMat) {
+      // matas: moteado en espacio de mundo a la escala de una planta (≈0,45 m), con huecos de tierra entre ellas
+      this.cropMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+      this.cropMat.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvCW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCW;\nfloat ch(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            vec2 cp = vCW.xz / 0.45; vec2 ci = floor(cp), cf = fract(cp) - 0.5; float r = ch(ci);
+            float plant = smoothstep(0.5, 0.25 + 0.15 * r, length(cf));
+            diffuseColor.rgb *= mix(0.45, 1.0 + 0.35 * (r - 0.5), plant) * (0.85 + 0.3 * ch(ci * 0.37 + 3.1));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.1, 0.07), (1.0 - plant) * 0.55);`);
+      };
+      this.cropMat.customProgramCacheKey = () => 'crop1';
+    }
+    const m = new THREE.Mesh(geo, this.cropMat); m.receiveShadow = true; m.castShadow = false; m.userData.smallProp = false; add(m);
+  }
+
   orchards(k, x0, z0, add) {
     const list = this.d.areasBy[k].filter(a => a.cls === 'orchard'); if (!list.length) return;
     if (!this.orchGeo) {
@@ -1105,6 +1160,43 @@ export class World {
         return mergeGeometries(parts);
       };
       this.orchGeos = [[tree(true), tree(true)], [tree(false), tree(false)]]; // dos variantes por especie (cada una es una llamada de dibujo)
+      // cerca: copa de racimos de hojas (tarjetas cruzadas con un atlas de hojas pintado por procedimiento, recorte alfa
+      // y normales esféricas para que se ilumine como un volumen); el tronco y las ramas son los mismos
+      const leafTex = (citrus) => {
+        const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d'), r2 = mulberry(citrus ? 11 : 23);
+        for (let i = 0; i < (citrus ? 1700 : 1100); i++) {
+          const a = r2() * 6.283, d = Math.sqrt(r2()) * 118 * (0.75 + 0.25 * Math.sin(a * 5 + 1)), px = 128 + Math.cos(a) * d, py = 128 + Math.sin(a) * d;
+          const sh = 0.55 + 0.45 * (1 - d / 128) * (0.7 + 0.3 * r2()), hue = citrus ? [40 + r2() * 25, 80 + r2() * 40, 30 + r2() * 15] : [95 + r2() * 30, 110 + r2() * 30, 70 + r2() * 20];
+          x.fillStyle = `rgb(${hue[0] * sh | 0},${hue[1] * sh | 0},${hue[2] * sh | 0})`;
+          x.save(); x.translate(px, py); x.rotate(r2() * 6.283); x.beginPath(); x.ellipse(0, 0, citrus ? 5.5 : 3.2, citrus ? 2.8 : 1.4, 0, 0, 6.283); x.fill(); x.restore();
+        }
+        const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+      };
+      const cards = (citrus, seed) => {
+        const r3 = mulberry(seed), P = [], N = [], U = [], idx = [];
+        const cy = citrus ? 2.25 : 2.35, R = citrus ? 1.75 : 1.55;
+        const quad = (ox, oy, oz, ax, ay, az, bx, by, bz, s) => {
+          const b0 = P.length / 3;
+          for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+            const px = ox + (u - 0.5) * ax * s + (v - 0.5) * bx * s, py = oy + (u - 0.5) * ay * s + (v - 0.5) * by * s, pz = oz + (u - 0.5) * az * s + (v - 0.5) * bz * s;
+            P.push(px, py, pz); const nx = px, ny = (py - cy) * 1.2, nz = pz, l = Math.hypot(nx, ny, nz) || 1; N.push(nx / l, ny / l, nz / l); U.push(u, v);
+          }
+          idx.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3);
+        };
+        for (let i = 0; i < 14; i++) {
+          const a = r3() * 3.14, t = (r3() - 0.5) * 0.9, ox = (r3() - 0.5) * R * 0.7, oz = (r3() - 0.5) * R * 0.7, oy = cy + (r3() - 0.45) * R * 0.6;
+          quad(ox, oy, oz, Math.cos(a), 0, Math.sin(a), -Math.sin(a) * Math.sin(t), Math.cos(t), Math.cos(a) * Math.sin(t), R * (1.1 + r3() * 0.5));
+        }
+        quad(0, cy + R * 0.35, 0, 1, 0, 0, 0, 0, 1, R * 1.6);
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(idx);
+        return g;
+      };
+      this.orchNear = [0, 1].map(t => [0, 1].map(vi => cards(t === 0, 100 + t * 10 + vi)));
+      // cuerpo interior de cerca: los mismos lóbulos encogidos y en sombra, para que manden las hojas
+      this.orchCore = this.orchGeos.map((vs, t) => vs.map(gg => { const g2 = gg.clone(), p = g2.attributes.position, c = g2.attributes.color, cy = t === 0 ? 2.25 : 2.35;
+        for (let i = 0; i < p.count; i++) if (c.getY(i) > c.getX(i) * 1.05) { p.setXYZ(i, p.getX(i) * 0.78, cy + (p.getY(i) - cy) * 0.78, p.getZ(i) * 0.78); c.setXYZ(i, c.getX(i) * 0.7, c.getY(i) * 0.7, c.getZ(i) * 0.7); }
+        return g2; }));
+      this.orchNearMat = [true, false].map(citrus => new THREE.MeshStandardMaterial({ map: leafTex(citrus), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85 }));
       this.orchMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
       // follaje: racimos de hojas en espacio de mundo (claros y huecos oscuros) y un poco de luz transmitida
       this.orchMat.onBeforeCompile = (sh) => {
@@ -1139,9 +1231,11 @@ export class World {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     P.forEach((byV, t) => byV.forEach((pts, vi) => {
       if (!pts.length) return;
-      const im = new THREE.InstancedMesh(this.orchGeos[t][vi], this.orchMat, pts.length);
-      pts.forEach(([x, z], i) => { const r = Math.abs(Math.sin(x * 12.9898 + z * 78.233)) % 1, sc = 0.72 + r * 0.5; q.setFromAxisAngle(up, r * 6.28); m4.compose(v.set(x, this.T.heightAt(x, z) - 0.05, z), q, s.set(sc, sc * (0.85 + r * 0.3), sc)); im.setMatrixAt(i, m4); });
-      im.computeBoundingSphere(); im.receiveShadow = true; im.castShadow = false; im.userData.sharedGeo = true; add(im);
+      // lejos los lóbulos; cerca un cuerpo interior en sombra y las tarjetas de hojas, que dan el contorno de follaje
+      const ims = [[this.orchGeos[t][vi], this.orchMat, 'orchFar'], [this.orchCore[t][vi], this.orchMat, 'orchNear'], [this.orchNear[t][vi], this.orchNearMat[t], 'orchNear']].map(([g, mat, tag]) => {
+        const im = new THREE.InstancedMesh(g, mat, pts.length); im.userData[tag] = true; return im; });
+      pts.forEach(([x, z], i) => { const r = Math.abs(Math.sin(x * 12.9898 + z * 78.233)) % 1, sc = 0.72 + r * 0.5; q.setFromAxisAngle(up, r * 6.28); m4.compose(v.set(x, this.T.heightAt(x, z) - 0.05, z), q, s.set(sc, sc * (0.85 + r * 0.3), sc)); for (const im of ims) im.setMatrixAt(i, m4); });
+      for (const im of ims) { im.computeBoundingSphere(); im.receiveShadow = true; im.castShadow = false; im.userData.sharedGeo = true; im.visible = !im.userData.orchNear; add(im); }
     }));
   }
 
