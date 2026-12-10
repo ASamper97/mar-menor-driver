@@ -87,7 +87,7 @@ function applyLandmarks(world, L) {
 
 export async function loadWorld(base, progress) {
   let wb = 0, wt = 12.5e6;
-  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays, territory, landmarks, agri, localkit] = await Promise.all([
+  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays, territory, landmarks, agri, localkit, shopedges] = await Promise.all([
     fetchBytes(base + 'data/world.json', (g, t) => { wb = g; if (t) wt = t; progress?.(Math.min(1, wb / wt)); }),
     fetch(base + 'data/terrain.json').then(r => r.json()),
     loadPixels(base + 'data/elevation.png'),
@@ -100,6 +100,7 @@ export async function loadWorld(base, progress) {
     fetch(base + 'data/landmarks.json').then(r => r.ok ? r.json() : null).catch(() => null),
     fetch(base + 'data/agri.json').then(r => r.ok ? r.json() : null).catch(() => null),
     fetch(base + 'data/localkit.json').then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(base + 'data/shopedges.json').then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
   const W = JSON.parse(new TextDecoder().decode(wbytes));
   const T = decodeTerrain(meta, elevImg, coastImg, shoreImg);
@@ -108,6 +109,8 @@ export async function loadWorld(base, progress) {
   world.landmarks = applyLandmarks(world, landmarks);
   world.agri = agri;
   world.localkit = localkit?.items || [];
+  // escaparates: lados a la calle y comercio de OSM cerca (tools/shopfronts.py)
+  if (shopedges) { world.shopEdges = new Map(); for (const [i, m, c] of shopedges.b) world.shopEdges.set(i, m | (c ? 0x80000000 : 0)); }
   // iglesias documentadas: el volumen lo dibuja landmarks.js; el edificio genérico se oculta (la colisión se mantiene)
   world.churches = [];
   for (const ch of landmarks?.churches || []) {

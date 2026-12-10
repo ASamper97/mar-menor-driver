@@ -409,7 +409,7 @@ export function buildingMaterial() {
           if (wb>0.42 && wb<0.58 && v>4. && v<H-3. && length(vec2((wb-0.5)*6.0, max(0.,v-(H-4.))))<0.5) fWin=1.;
         } else if (v < ground) {
           // planta baja
-          if (kind==1. || kind==6. || kind==0.) {
+          if (kind==1. || kind==6. || kind==0. || rw > 7.5) {   // rw 8: lado sin escaparate (tools/shopfronts.py)
             // misma regla que el kit 3D: puerta cada 7 m y ventanas que no la pisen, solo si caben en la pared
             float d = fract(u/7.0), dk = floor(u/7.0), dc = (dk+0.235)*7.0, dw = 0.17*7.0;
             bool dfit = dc-dw*0.5-0.15 >= vE.x && dc+dw*0.5+0.15 <= vE.y && 2.2 <= H-0.2;
@@ -471,9 +471,12 @@ export function buildingMaterial() {
                 // interior iluminado también de día (antes el cristal se veía negro): pared del fondo clara, baldas con
                 // género de colores y mostrador; varía con cada comercio
                 vec3 sl = mix(vec3(1.0,0.86,0.66), vec3(0.9,0.95,1.0), step(0.6, shopR));
-                float rowF = fract(v*2.2), gh = hsh(floor(vec2(u*6.5, v*2.2)) + shopR*17.0);
+                // género por balda con anchos distintos en cada balda y menos contraste (antes, celdas iguales de 15 cm
+                // en toda la tienda: se leía como una cuadrícula de colores)
+                float rowI = floor(v*2.2), rowF = fract(v*2.2), kw = 3.0 + 5.0*hsh(vec2(rowI, shopR*9.0));
+                float gh = hsh(floor(vec2(u*kw + rowI*0.37, rowI)) + shopR*17.0);
                 vec3 back = mix(vec3(0.8,0.75,0.66), vec3(0.74,0.77,0.8), step(0.6, shopR));
-                vec3 goods = mix(back, 0.5 + 0.3*cos(6.2831*(gh*0.6 + shopR + vec3(0.0,0.33,0.67))), 0.55);
+                vec3 goods = mix(back, 0.55 + 0.18*cos(6.2831*(gh*0.35 + shopR + vec3(0.0,0.33,0.67))), 0.4) * (0.82 + 0.18*hsh(vec2(floor(u*kw*3.1), rowI)));
                 vec3 inner = mix(back, goods, step(0.25, gh)*step(rowF, 0.7)*step(0.45, v)*step(v, 2.25)*hf);
                 inner *= 0.7 + 0.3*smoothstep(2.6, 1.6, v);                                          // techo en penumbra
                 inner = mix(inner, back*0.45, step(rowF, 0.08)*step(0.45, v)*step(v, 2.3)); // baldas

@@ -842,8 +842,13 @@ export class World {
       let u = 0;
       // azotea con peto (no en las cubiertas a cuatro aguas ni en casetas bajas)
       const par = !simple && !roofT && H >= 4.5 && b.kind !== 'industrial' ? (H > 12 ? 1.1 : 0.9) : 0;
+      // escaparates (fase 3, cierre): solo en los lados que dan a una calle, y fuera del casco y de los barrios urbanos
+      // solo si OSM tiene algún comercio a menos de 25 m (antes, todos los bajos de todos los bloques eran tiendas)
+      const se = this.d.shopEdges?.get(b.i), seCom = se !== undefined && (se & 0x80000000) !== 0;
+      const shopOK = se === undefined ? null : (seCom || b.kind === 'commercial' || fam === 1 || fam === 2);
       for (let q = 0; q < n; q++) {
         const a = ccw ? q : n - 1 - q, bq = ccw ? (q + 1) % n : (n - 2 - q + n) % n;
+        const oe = ccw ? q : (n - 2 - q + n) % n, wflag = shopOK === null ? 0 : (shopOK && oe < 31 && (se >> oe) & 1) ? 0 : 8;
         const ax = p[a * 2], az = p[a * 2 + 1], bx = p[bq * 2], bz = p[bq * 2 + 1];
         const L = Math.hypot(bx - ax, bz - az); if (L < 0.05) continue;
         // normal exterior para polígono antihorario en (x,z) con z al sur
@@ -851,7 +856,7 @@ export class World {
         const v0 = P.length / 3;
         const wallTop = top + par;
         P.push(ax, base - 0.6, az, bx, base - 0.6, bz, bx, wallTop, bz, ax, wallTop, az);
-        for (let r = 0; r < 4; r++) { N.push(-nx, 0, -nz); C.push(col.r, col.g, col.b); B.push(seed, kindIdx, H, 0); }
+        for (let r = 0; r < 4; r++) { N.push(-nx, 0, -nz); C.push(col.r, col.g, col.b); B.push(seed, kindIdx, H, wflag); }
         UV.push(u, -0.6, u + L, -0.6, u + L, H + par, u, H + par);
         for (let r = 0; r < 4; r++) E.push(u, u + L); // tramo de la pared (para que las ventanas no doblen esquinas)
         I.push(v0, v0 + 2, v0 + 1, v0, v0 + 3, v0 + 2);
