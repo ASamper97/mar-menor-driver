@@ -13,6 +13,7 @@ import { buildSeafront } from './seafront.js';
 import { buildMonuments } from './monuments.js';
 import { buildLandmarks } from './landmarks.js';
 import { PropPool } from './proppool.js';
+import { mergeStatic, mergeClusters } from './staticmerge.js';
 import { updateNightLight } from './nightlight.js';
 import { sidewalksGen, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
 import { PBR, PBR_GLSL } from './pbr.js';
@@ -272,12 +273,14 @@ export class World {
   buildLandmarks() {
     this.windmills = []; this.lighthouses = []; this.boats = [];
     this.monuments = buildMonuments(this, this.scene);
-    this.landmarks = buildLandmarks(this, this.scene);
+    // optimización 3: piezas fijas fundidas por material (ver staticmerge.js)
+    this.landmarks = this.q.mergeStatic === false ? buildLandmarks(this, this.scene) : mergeClusters(buildLandmarks(this, this.scene), this.scene);
     for (const m of this.monuments) m.layers.enable(2);
     for (const [x, z, name] of this.d.windmills) {
       // salineros: los de San Pedro y el de La Manga etiquetado «Molino Salinero» en OpenStreetMap; el resto, harineros
       const salt = /quint|calcetera|salinero/i.test(name || '');
       const m = makeWindmill(salt ? 'salinero' : 'harinero', Math.abs(Math.round(x * 7 + z))); m.position.set(x, this.T.heightAt(x, z) - 0.3, z); m.rotation.y = (x * 13 + z) % 6.28;
+      if (this.q.mergeStatic !== false) mergeStatic(m, [m.userData.rotor]);
       m.userData.name = name; this.scene.add(m); this.windmills.push(m);
     }
     for (const [x, z, name, h] of this.d.lighthouses) {
@@ -286,6 +289,7 @@ export class World {
       // el modelo propio sustituye a los edificios genéricos que ocupan su sitio
       if (real) for (const b of this.d.buildings) { const cx = (b.bbox[0] + b.bbox[2]) / 2, cz = (b.bbox[1] + b.bbox[3]) / 2; if (Math.hypot(cx - x, cz - z) < 17) b.hidden = true; }
       const m = real ? makeFaroCaboPalos() : makeLighthouse(H); m.position.set(x, this.T.heightAt(x, z), z); m.userData.name = name;
+      if (this.q.mergeStatic !== false) mergeStatic(m, [m.userData.pivot, m.userData.lantern]);
       m.traverse(o => o.layers.enable(2));
       this.scene.add(m); this.lighthouses.push(m);
     }
