@@ -11,6 +11,15 @@ const KINDS = ['shrub', 'grass', 'agave', 'rock', 'palmito']; // fase 3: «agave
 const DENS = { scrub: 1.4, forest: 1.0, bare: 0.55, rock: 0.8, park: 0.45, golf: 0.08, farmland: 0.05, orchard: 0.15, residential: 0.2, cemetery: 0.15, wetland: 0.4 };
 const AVOID = new Set(['water', 'saltpond', 'beach', 'sand', 'pitch', 'pool', 'parking', 'plaza', 'greenhouse', 'marina', 'pier', 'industrial']);
 
+function edgeDist(x, z, p) {
+  let m = 1e9;
+  for (let i = 0, n = p.length / 2; i < n; i++) {
+    const ax = p[i * 2], az = p[i * 2 + 1], bx = p[((i + 1) % n) * 2], bz = p[((i + 1) % n) * 2 + 1];
+    const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
+    m = Math.min(m, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return m;
+}
 function colored(geo, f) {
   geo = geo.index ? geo.toNonIndexed() : geo; if (geo.attributes.uv) geo.deleteAttribute('uv');
   const p = geo.attributes.position, a = new Float32Array(p.count * 3), c = new THREE.Color();
@@ -119,6 +128,8 @@ export class Scatter {
           if (tag === 'b') { if (inPoly(x, z, o.p)) { bad = true; break; } continue; }
           if (!inPoly(x, z, o.p)) continue;
           if (AVOID.has(o.cls) && !(o.cls === 'parking' && o._dirt)) { bad = true; break; }
+          // parcelas cultivadas: dentro, nada de monte (están labradas o limpias); solo vegetación de linde junto al borde
+          if (o.cls === 'farmland' || o.cls === 'orchard') { if (edgeDist(x, z, o.p) > 2.2) { bad = true; break; } dens = Math.max(dens, 0.75); continue; }
           dens = o.cls === 'parking' ? 0.08 : Math.max(dens, DENS[o.cls] ?? 0.05);
         }
         if (bad) continue;

@@ -713,8 +713,11 @@ export class World {
         for (let y = -R; y < R; y += 1.6) { a.beginPath(); a.moveTo(-R, y); a.lineTo(R, y); a.stroke(); }
       }
     } else if (cls === 'orchard') {
-      a.fillStyle = 'rgba(62,88,38,0.95)';
-      for (let y = -R; y < R; y += 5.5) for (let x = -R; x < R; x += 5) { a.beginPath(); a.arc(x + (y / 5.5 % 2) * 2.5, y, 1.7, 0, 6.3); a.fill(); }
+      // alcorque húmedo y sombra bajo cada árbol, en el mismo marco de plantación que orchards() (antes los
+      // círculos verdes iban en otra rejilla y no coincidían con los árboles)
+      const sp = 5.5 + (h % 3) * 0.5, Rt = R - 2;
+      a.fillStyle = 'rgba(74,64,44,0.9)';
+      for (let u = -Rt; u <= Rt; u += sp) for (let w = -Rt; w <= Rt; w += sp * 0.9) { a.beginPath(); a.arc(u, w, 1.9, 0, 6.3); a.fill(); }
     } else if (cls === 'greenhouse') {
       a.strokeStyle = 'rgba(170,175,170,0.9)'; a.lineWidth = 0.35;
       for (let y = -R; y < R; y += 3.5) { a.beginPath(); a.moveTo(-R, y); a.lineTo(R, y); a.stroke(); }
@@ -1029,32 +1032,73 @@ export class World {
   orchards(k, x0, z0, add) {
     const list = this.d.areasBy[k].filter(a => a.cls === 'orchard'); if (!list.length) return;
     if (!this.orchGeo) {
-      const crown = mergeVertices(new THREE.IcosahedronGeometry(1.5, 1).deleteAttribute('normal').deleteAttribute('uv')), trunk = new THREE.CylinderGeometry(0.1, 0.13, 1.1, 5);
-      const p = crown.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), j = 1 + 0.12 * Math.sin(p.getX(i) * 4.1 + p.getZ(i) * 3.3); p.setXYZ(i, p.getX(i) * j, y * 0.82 * j, p.getZ(i) * j); }
-      crown.translate(0, 2.0, 0); crown.computeVertexNormals(); trunk.translate(0, 0.55, 0);
-      const col = (g, c) => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 3); const cc = new THREE.Color(c); for (let i = 0; i < n; i++) { const yy = g.attributes.position.getY(i), k2 = 0.7 + 0.35 * Math.min(1, Math.max(0, (yy - 1.2) / 2)); a[i * 3] = cc.r * k2; a[i * 3 + 1] = cc.g * k2; a[i * 3 + 2] = cc.b * k2; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-      this.orchGeo = mergeGeometries([col(crown, '#2f5a26'), col(trunk, '#5a4632')]);
-      this.orchGeoB = mergeGeometries([col(crown.clone().scale(1.05, 0.8, 1.05), '#6b7f44'), col(trunk, '#4e3d2c')]); // almendro / olivo, más gris
-      this.orchMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+      // copas de varios lóbulos (antes una sola esfera: de lejos el huerto se veía como bolas verdes en cuadrícula):
+      // tres variantes por especie, cada lóbulo con su normal redondeada y su tono; tronco con dos ramas
+      const rnd = mulberry(4242);
+      const lobe = (cx, cy, cz, r, c, k2) => {
+        const g = new THREE.IcosahedronGeometry(r, 0).toNonIndexed(); g.deleteAttribute('uv');
+        const p = g.attributes.position, n = new Float32Array(p.count * 3), col = new Float32Array(p.count * 3), cc = new THREE.Color(c);
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i), y = p.getY(i), z = p.getZ(i), j = 1 + 0.16 * Math.sin(x * 5.1 + z * 4.3 + cx) * Math.cos(y * 4.7 + cz);
+          p.setXYZ(i, cx + x * j, cy + y * 0.85 * j, cz + z * j);
+          const l = Math.hypot(x, y, z) || 1; n[i * 3] = x / l; n[i * 3 + 1] = y / l; n[i * 3 + 2] = z / l;
+          const sh = (0.72 + 0.32 * Math.min(1, Math.max(0, (cy + y - 1.0) / 2.4))) * k2;
+          col[i * 3] = cc.r * sh; col[i * 3 + 1] = cc.g * sh; col[i * 3 + 2] = cc.b * sh;
+        }
+        g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
+      };
+      const wood = (g, c) => { g = g.toNonIndexed(); g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 3), cc = new THREE.Color(c); for (let i = 0; i < n; i++) { a[i * 3] = cc.r; a[i * 3 + 1] = cc.g; a[i * 3 + 2] = cc.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+      const tree = (citrus) => {
+        const parts = [wood(new THREE.CylinderGeometry(0.09, 0.14, 1.2, 5).translate(0, 0.6, 0), citrus ? '#5a4632' : '#6a5a4a')];
+        for (const s of [-1, 1]) parts.push(wood(new THREE.CylinderGeometry(0.05, 0.08, 1.0, 4).translate(0, 0.5, 0).rotateZ(s * 0.5 + (rnd() - 0.5) * 0.3).rotateY(rnd() * 3).translate(0, 1.0, 0), citrus ? '#5a4632' : '#6a5a4a'));
+        const nL = citrus ? 3 : 4;
+        for (let i = 0; i < nL; i++) {
+          const a = i / nL * 6.28 + rnd(), rr = citrus ? 0.55 : 0.85, y = (citrus ? 1.9 : 2.1) + (rnd() - 0.3) * 0.6;
+          const base = citrus ? (rnd() < 0.5 ? '#2c5524' : '#355f2a') : (rnd() < 0.5 ? '#6b7f44' : '#7c8a55');
+          parts.push(lobe(Math.cos(a) * rr, y, Math.sin(a) * rr, (citrus ? 0.95 : 0.8) + rnd() * 0.35, base, 0.9 + rnd() * 0.2));
+        }
+        parts.push(lobe(0, citrus ? 2.5 : 2.6, 0, citrus ? 1.0 : 0.7, citrus ? '#336128' : '#76864e', 1.05));
+        return mergeGeometries(parts);
+      };
+      this.orchGeos = [[tree(true), tree(true)], [tree(false), tree(false)]]; // dos variantes por especie (cada una es una llamada de dibujo)
+      this.orchMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+      // follaje: racimos de hojas en espacio de mundo (claros y huecos oscuros) y un poco de luz transmitida
+      this.orchMat.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOW;')
+          .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n{ vec4 w = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nw = instanceMatrix * w;\n#endif\nvOW = (modelMatrix * w).xyz; }');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOW;\nfloat oh(vec3 p){ return fract(sin(dot(floor(p), vec3(127.1, 311.7, 74.7))) * 43758.5453); }')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            if (vOW.y - floor(vOW.y) > -1.0 && diffuseColor.g > diffuseColor.r * 1.05) {
+              float a = oh(vOW * 7.0), b = oh(vOW * 3.1 + 5.0);
+              diffuseColor.rgb *= 0.72 + 0.4 * a * (0.6 + 0.4 * b);
+            }`)
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(0.05, 0.07, 0.03);');
+      };
+      this.orchMat.customProgramCacheKey = () => 'orch2';
     }
-    const P = [[], []], x1 = x0 + CHUNK, z1 = z0 + CHUNK;
+    const P = [[[], []], [[], []]], x1 = x0 + CHUNK, z1 = z0 + CHUNK;
+    let total = 0;
     for (const ar of list) {
       const h = hashPts(ar.p), sp = 5.5 + (h % 3) * 0.5, ang = longAxis(ar.p), ca = Math.cos(ang), sa = Math.sin(ang), type = h % 4 === 0 ? 1 : 0;
       const [bx0, bz0, bx1, bz1] = ar.bbox, cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, R = Math.hypot(bx1 - bx0, bz1 - bz0) / 2;
       for (let u = -R; u <= R; u += sp) for (let w = -R; w <= R; w += sp * 0.9) {
-        const x = cx + u * ca - w * sa, z = cz + u * sa + w * ca;
+        // plantación en marco real, pero con marras (árboles que faltan) y pequeños desvíos
+        const r1 = Math.abs(Math.sin(u * 12.9898 + w * 78.233 + h)) % 1, r2 = Math.abs(Math.sin(u * 39.346 + w * 11.135 + h)) % 1;
+        if (r1 < 0.05) continue;
+        const uu = u + (r1 - 0.5) * 0.7, ww = w + (r2 - 0.5) * 0.7;
+        const x = cx + uu * ca - ww * sa, z = cz + uu * sa + ww * ca;
         if (x < x0 || x >= x1 || z < z0 || z >= z1 || !pointInPoly(x, z, ar.p)) continue;
         if (ar.holes.some(hh => pointInPoly(x, z, hh))) continue;
-        P[type].push([x, z]); if (P[0].length + P[1].length > 3000) break;
+        P[type][r2 < 0.5 ? 0 : 1].push([x, z]); if (++total > 7000) break;
       }
     }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    P.forEach((pts, t) => {
+    P.forEach((byV, t) => byV.forEach((pts, vi) => {
       if (!pts.length) return;
-      const im = new THREE.InstancedMesh(t ? this.orchGeoB : this.orchGeo, this.orchMat, pts.length);
-      pts.forEach(([x, z], i) => { const r = Math.abs(Math.sin(x * 12.9898 + z * 78.233)) % 1, sc = 0.8 + r * 0.4; q.setFromAxisAngle(up, r * 6.28); m4.compose(v.set(x, this.T.heightAt(x, z) - 0.05, z), q, s.set(sc, sc * (0.9 + r * 0.2), sc)); im.setMatrixAt(i, m4); });
+      const im = new THREE.InstancedMesh(this.orchGeos[t][vi], this.orchMat, pts.length);
+      pts.forEach(([x, z], i) => { const r = Math.abs(Math.sin(x * 12.9898 + z * 78.233)) % 1, sc = 0.72 + r * 0.5; q.setFromAxisAngle(up, r * 6.28); m4.compose(v.set(x, this.T.heightAt(x, z) - 0.05, z), q, s.set(sc, sc * (0.85 + r * 0.3), sc)); im.setMatrixAt(i, m4); });
       im.computeBoundingSphere(); im.receiveShadow = true; im.castShadow = false; im.userData.sharedGeo = true; add(im);
-    });
+    }));
   }
 
   lamps(k, add) {
