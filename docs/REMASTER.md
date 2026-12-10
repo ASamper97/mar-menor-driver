@@ -1322,3 +1322,139 @@ Los huertos nuevos tienen más triángulos por árbol (unos 110 frente a 90) y e
 ### Recomendación sobre el cierre de la fase 3
 
 **No cerrar.** Se ha avanzado en lugares emblemáticos, noche, comercios y campo, y el inventario ya distingue núcleos, barrios, urbanizaciones y parajes. Pero el criterio del encargo (identificar cada localidad concreta) solo se cumple en ocho núcleos, ninguno tiene la revisión individual de nivel B, falta la mitad de los lugares emblemáticos pedidos y no hay medición en la Iris Xe. Siguiente paso propuesto: completar los lugares emblemáticos que faltan de Cartagena, La Manga y la ribera; hacer el nivel B de las pedanías con iglesias y plazas propias documentadas; fusionar llamadas de dibujo; y medir en el portátil.
+
+# Fase 3: consolidación de la identidad territorial (10/12, tarde)
+
+Encargo del 10/12 (10:47). Rama `remaster/cabo-de-palos`, desde `073e829` hasta `4df582b` y los documentos. Nada fusionado con `main` ni desplegado, sin gastos y sin empezar las fases 4 a 8. Los commits se han subido a la rama (no despliega).
+
+## Cambios y commits
+
+| Commit | Cambio |
+|---|---|
+| `f776825` | **Torreones** de los emblemáticos como edificios con el mismo sombreador de fachada (ladrillo, piedra, huecos, balcones), en la esquina documentada; **cúpulas** con tambor octogonal, óculos, nervios, linterna y aguja. Codificación de plantas hasta 15 con una familia para el ladrillo: el Gran Hotel desbordaba y salía gris. |
+| `12700d4` | **Puente del Estacio** con el gálibo real de 7 m: tablero a 8 m, rampas del 5,5 % para calzada, carril bici y acera, pilas con las cámaras de las hojas, vigas cajón, junta central, muros de los accesos con arco y barandillas. |
+| `9f62938` | **Nivel B:** seis iglesias por observación de fotos públicas (Roldán, San Javier, San Pedro del Pinatar, Torre-Pacheco, Santiago de la Ribera y Pozo Estrecho): campanario, espadaña, cúpula o cubierta de tienda, portada, óculo y colores. **Benifayó:** ubicación contrastada con tres fuentes (confianza media-alta). |
+| `899659f` | **Campo:** hileras de cultivo solo donde la ortofoto se ve verde (`tools/agri.py` → `data/agri.json`, bloques de 16 m por parcela), con moteado de matas; huertos cercanos con racimos de hojas y lóbulos a distancia (cambio a 170 m). |
+| `605496a` | **Noche:** charcos de farola de 13 m con valle entre farolas, respuesta al color del suelo en lugar de amarillo plano, y también sobre las aceras (antes oscuras junto a la calzada iluminada). |
+| `ac4c06b` | **Optimización 2:** aparcados agrupados por modelo y material en cada trozo. |
+| `a3e57b2` | **Optimización 1:** mobiliario, placas y rótulos de los trozos visibles juntos en una malla por geometría y material (`src/proppool.js`). |
+| `3b85894` | **Optimización 3:** piezas fijas de faros, molinos y emblemáticos fundidas por material (`src/staticmerge.js`). |
+| `87bb61d` | **Fuga de memoria corregida** (existía ya en `073e829`): los huertos rehacían sus geometrías, materiales y atlas en cada trozo. |
+| `31eb987` | Estacio: rellano de 5 m en lo alto de cada rampa (había un escalón de 28 cm). |
+| `601d4ae` | Rótulos genéricos solo con el oficio: «Carnicería Pepe» o «Calzados Ginés» se leían como negocios reales que no existen. |
+| `4df582b` | Clasificación de los 449 nombres como herramienta permanente (`tools/places.py`). Ver `TERRITORIAL_PLAN.md`, sección 0. |
+
+## Optimizaciones: medidas por separado
+
+Medidas en Chrome sin interfaz con SwiftShader (función y recuento; no es rendimiento de GPU), mismo punto, hora y perfil «equilibrada». Cada optimización se puede desactivar (`q.propPool = false`, `q.mergeStatic = false`) y se ha comparado con y sin ella.
+
+| Optimización | Qué se mide | Antes | Después |
+|---|---|---|---|
+| 2. Aparcados por modelo y material | llamadas de aparcados (pasada principal) | Cartagena 24, Torre-Pacheco 61 | 6 y 12 |
+| | llamadas del fotograma | 404 y 402 | 386 y 337 |
+| 1. Mobiliario entre trozos | llamadas de mobiliario, placas y rótulos | Cartagena 33, Torre-Pacheco 21 | 18 y 13 |
+| | llamadas del fotograma | 386 y 337 | 371 y 304* |
+| 3. Piezas fijas | mallas por objeto | faro de Cabo de Palos 164; faros 213; molinos 73; emblemáticos 25 | 7; 42; 46; 21 |
+| | llamadas del fotograma en Cartagena (faros del puerto a la vista) | 373 | 365 |
+
+\* En Torre-Pacheco el total varía ±10 entre tomas por el tráfico y los peatones.
+
+Comprobaciones: capturas con y sin cada optimización sin diferencias (`docs/img/f3e_fusion_estatica.jpg`; la diferencia media de píxel es 0,15–1,7 salvo el agua animada). Las colisiones no cambian (los obstáculos siguen siendo por trozo); el derribo de mobiliario marca el conjunto para rehacerlo; las sombras del conjunto se activan si algún trozo las proyecta; la distancia de dibujo del mobiliario (260 m) y la de los aparcados no cambian. Contrapartida: el conjunto de mobiliario no se descarta por trozo fuera de la vista (unas 1.000 instancias pequeñas en Cartagena).
+
+## Memoria tras teletransportes (413 → 445 MB)
+
+Se midió con recolección forzada (`gc()`) después de cada parada, en tres ciclos Cartagena → La Manga → Torre-Pacheco → San Pedro:
+
+- **Había una fuga real**, ya presente en `073e829`: cada trozo con huertos creaba otra vez 12 geometrías y 2 texturas (la guarda comprobaba `orchGeo` y se asignaba `orchGeos`). Geometrías en GPU en Cartagena: 287 → 324 → 336 en tres ciclos; texturas +2 por ciclo. Corregida en `87bb61d`: 287 → 318 → 317 y 95 → 95 → 95.
+- **Después de la corrección**, el heap tras GC crece en la primera vuelta (Cartagena 425,5 → 440,2 MB; Torre-Pacheco 351,1 → 363,5 MB) y en la segunda ya no (440,2 → 440,7; 363,5 → 363,3; San Pedro 407,8 → 407,7). Lo atribuyo a cachés que se llenan en la primera visita (ortofotos, programas de sombreado: 88 → 90), no a una fuga, con la reserva de que solo se han hecho tres ciclos.
+- En la batería de regresiones los teletransportes quedan en 332–372 MB (antes 331–445 MB).
+
+## Rendimiento en la Iris Xe (válido)
+
+Portátil con Intel Iris Xe, Chrome 158, enchufado (`getBattery`: cargando), pestaña visible y con foco, 1536 × 770, «equilibrada», resolución dinámica fijada (lienzo 1536 × 770 en las tres versiones), 11:00 despejado, coche parado con la cámara de conducción. Datos completos y protocolo en `docs/bench/irisxe_fase3e.txt`.
+
+| Escena | Fase 2 `245e8d1` | Piloto `f853ab6` | Candidato `31eb987` |
+|---|---|---|---|
+| **GPU por fotograma (mediana, ms)** | | | |
+| Cabo de Palos | 15,5 / 15,8 | 21,8 / 18,4 | 16,7 / 16,6 |
+| Cartagena | 25,3 / 22,6 | 25,1 / 24,7 | 20,2 / 22,0 |
+| La Manga | 16,6 / 17,7 | 23,0 / 24,7 | 19,4 / 18,7 |
+| **fps (tandas de 15 s)** | | | |
+| Cabo de Palos | 42,6 / 28,8 | 23,5 / no válida | 34,9 / 37,1 |
+| Cartagena | 26,6 / 28,3 | 24,5 / 21,2 | 29,0 / 22,6 |
+| La Manga | 37,2 / 35,8 | 25,6 / 22,2 | 29,1 / 26,6 |
+| **p95 / p99 (ms), peor tanda** | | | |
+| Cabo de Palos | 39,6 / 912,6 | 60,1 / 110,1 | 42,4 / 111,7 |
+| Cartagena | 61,7 / 185,7 | 68,9 / 131,2 | 95,1 / 148,6 |
+| La Manga | 41,8 / 111,2 | 79,5 / 150,2 | 76,3 / 247,2 |
+| **Llamadas / triángulos** | | | |
+| Cabo de Palos | 165 / 0,88 M | 209 / 1,03 M | 213 / 1,36 M |
+| Cartagena | 357 / 1,73 M | 439 / 1,77 M | 386 / 1,92 M |
+| La Manga | 268 / 0,97 M | 306 / 1,10 M | 302 / 1,46 M |
+| Heap (MB) | 339–471 | 351–488 | 366–550 |
+
+- **Frente al piloto**, el candidato es más barato en GPU en las tres escenas (−17 % en Cabo, −15 % en Cartagena, −20 % en La Manga) y hace menos llamadas en Cartagena (−12 %), con más triángulos (edificios singulares, hileras de cultivo, huertos cercanos).
+- **Frente a la fase 2**, el candidato cuesta +6 % de GPU en Cabo y +11 % en La Manga, y −12 % en Cartagena.
+- **Objetivo de 30 fps de media en «equilibrada»:** se cumple en Cabo de Palos (35–37). **No se cumple** en Cartagena (22,6–29,0) ni en La Manga (26,6–29,1). La GPU (19–22 ms) no lo explica sola: hay tirones de CPU (17–71 fotogramas de más de 50 ms por tanda y p99 de 95–250 ms) en las tres versiones.
+- **Incidencia:** en la primera tanda del candidato hubo **una pérdida de contexto WebGL real** a los 45 s de cargar, en Cabo de Palos, con la pestaña visible y 0 trozos pendientes. Esa tanda se descartó. Al recargar no se repitió (90 s de juego normal, fijar la resolución y medir la GPU, y la tanda completa). No se ha identificado la causa y **no se puede descartar que la provoque el código nuevo**: es un riesgo abierto.
+- Una tanda del piloto no es válida (47,8 s sin fotogramas). Varias tandas de las tres versiones tienen huecos de 250–1.000 ms que coinciden con las consultas de la herramienta de medida; no se han descartado, pero inflan el p99.
+
+## Estacio (conducción)
+
+Recorrido del perfil cada 0,5 m por las dos rampas y el tablero: altura máxima 8,0 m, mayor salto entre muestras 0,03 m (antes 0,28 m en el arranque del tablero) y pendiente máxima del 6 %. Conduciendo a fondo desde los dos lados, el coche sube pegado a la rampa (0,00–0,02 m sobre el suelo calculado) sin choques.
+
+## Regresiones (SwiftShader)
+
+8/8 misiones; choques que se detienen en Cabo (3,64 m), Cartagena (5,31 m, el bordillo, igual que antes) y La Manga (3,94 m); GPS; modo foto; tráfico 55/55; teletransportes 332–372 MB; 0 pérdidas de contexto y 0 errores. Prueba de humo en Cabo, Cartagena y La Manga sin errores. Tras la última corrección del Estacio se repitió solo la conducción por el puente.
+
+## Estructuras beige de las capturas
+
+Con un rayo desde la cámara de las capturas de la Casa del Piñón y del Gran Hotel, lo primero que se encuentra son paredes de edificios vecinos (`bld4-pbr`, a 4–6,5 m) y cornisas y balcones del kit de fachadas (`kit3`, a 1,6–6 m). Aparecen igual en `073e829`. No es geometría defectuosa: la cámara automática se colocaba a 9 m de altura pegada o dentro de las fachadas de calles estrechas. No se ha borrado nada; las capturas nuevas usan cámaras a pie de calle.
+
+## Capturas antes y después (SwiftShader, misma cámara y hora; izquierda `073e829`, derecha candidato)
+
+![antes y después](img/f3e_antes_despues_1.jpg)
+
+Gran Hotel, Palacio de Aguirre, Casa del Piñón, canal del Estacio y campo de cultivo. Las barras beige de las tres primeras son fachadas vecinas delante de la cámara (ver arriba).
+
+![antes y después](img/f3e_antes_despues_2.jpg)
+
+Iglesias de Roldán, San Javier y Torre-Pacheco; calle de Cartagena y La Manga de noche.
+
+Lectura crítica de las capturas: los torreones ya se integran en el edificio. Las iglesias se reconocen por la silueta, pero sus muros son planos y con poco relieve (la de Roldán es un paño amarillo casi liso) y la cubierta de tienda de Torre-Pacheco es un plano gris sin teja. Las hileras de cultivo son demasiado regulares y saturadas vistas de cerca: parecen un patrón repetido. La noche de Cartagena sigue con la calzada clara bajo farolas muy juntas; en La Manga la calzada ha quedado quizá demasiado oscura.
+
+Más: `f3e_estacio_canal_antes.jpg` / `f3e_estacio_canal.jpg`, `f3e_noche_antes_despues.jpg`, `f3e_iglesia_*.jpg`, `f3e_cultivo_hileras.jpg`, `f3e_huerto.jpg`.
+
+## Lugares emblemáticos pendientes o bloqueados
+
+| Lugar | Estado | Motivo |
+|---|---|---|
+| Museo Naval (antiguo CIM) | Pendiente | Documentado: Cuartel de Presidiarios y Esclavos (s. XVIII), blanco, frente a la dársena de botes; la Sala Isaac Peral está en el antiguo taller de fundición contiguo. Falta modelarlo. |
+| Submarino Peral | Bloqueado | El original está dentro del museo y no se ve desde fuera; en la glorieta (OSM 3498037679) hay una maqueta a escala reducida sin medidas publicadas. No se inventa su tamaño. |
+| Muralla del Mar, calle Mayor, plaza de San Francisco, Teatro Romano, paseo de Alfonso XII | Pendiente | Necesitan referencias de pavimento y alzados. |
+| Plaza Bohemia (La Manga) | Pendiente | Documentada (bulevar peatonal de 1.200 m² renovado en 2023, mercadillo de verano). Es el área 2606 de los datos; falta el mobiliario. |
+| Fuente de los Pescadores (Los Alcázares) | Bloqueado | No hay ninguna referencia con ese nombre. El «Monumento al Pescador» (grupo de bronce en la playa del Espejo) es figurativo y no se modela. |
+| Puerto Tomás Maestre, Zoco, ayuntamientos, Museo del Mar, baños de lodo, Parque y Museo Minero, terreras, Portmán, Calblanque, Escombreras | Pendiente | Sin trabajo nuevo en esta tanda. |
+| Palacio de Benifayó | Resuelto a nivel de manzana | Tres fuentes coinciden (agenda municipal, Guía Repsol, ruta de itrem). Catastro no es accesible desde aquí. |
+
+## Comercios
+
+Se mantienen las mejoras anteriores. Corregido: rótulos con nombres propios inventados. **Pendiente:** interiores que se leen como cuadrícula de colores, escaparates demasiado uniformes y comercios en edificios donde no corresponden (naves, viviendas aisladas). No se han tocado en esta tanda.
+
+## Valoración crítica
+
+- **Mejor:** silueta de los torreones y cúpulas; el Estacio ya no es un puente genérico; seis pueblos tienen por fin su iglesia; el campo verde tiene hileras donde la ortofoto lo justifica; la noche ya no pinta la calzada de amarillo plano ni deja las aceras a oscuras; tres optimizaciones medidas; una fuga real corregida; clasificación reproducible.
+- **Sigue mal:** 58 de 72 núcleos solo tienen la calidad común; faltan casi todos los emblemáticos de Cartagena y La Manga del encargo; Cartagena y La Manga no llegan a 30 fps en la Iris Xe; hay tirones de CPU en todas las versiones; una pérdida de contexto sin explicar; los comercios conservan interiores cuadriculados.
+- **No es «calidad GTA»** ni se afirma.
+
+## Recomendación sobre el cierre de la fase 3
+
+**No cerraría todavía la fase 3.** Están hechos y medidos los sistemas comunes, las tres optimizaciones, la corrección de memoria, el Estacio, la noche y el campo. Pero siguen sin cumplirse requisitos esenciales del encargo, que no deben pasar a la fase 7 solo para cerrar:
+
+1. Los emblemáticos prioritarios de Cartagena (Muralla del Mar, Museo Naval, calle Mayor, plaza de San Francisco) y de La Manga (Plaza Bohemia, Tomás Maestre, Zoco).
+2. Nivel B en los núcleos grandes que no tienen nada propio (El Algar, Los Belones, Los Narejos, Los Nietos, Los Urrutias, Balsicas, Dolores, Portmán…).
+3. 30 fps de media en Cartagena y La Manga en la Iris Xe, y explicar la pérdida de contexto.
+
+**Propuesta para la fase 7** (detalle secundario, justificado): pavimentos singulares de cada plaza, interiores de comercio con más variedad, terreras de colores de la Sierra Minera, maqueta del Peral cuando haya medidas, Catastro para Benifayó.
+
+**Estados por separado:** desarrollo — parcialmente completado; validación técnica — hecha en SwiftShader (regresiones, memoria, recuentos) y en la Iris Xe (tres versiones, condiciones válidas, con la incidencia anotada); autorización de publicación — no solicitada ni concedida.

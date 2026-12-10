@@ -1,0 +1,39 @@
+# Iris Xe (ANGLE / D3D11), Chrome 158, Windows, enchufado (getBattery: charging, 96 %), pestaña visible y con foco,
+# ventana 1536x770, DPR 1,25, perfil «equilibrada», resolución dinámica fijada a 1 (lienzo 1536x770 en las tres versiones),
+# 11:00, despejado, cámara de conducción por defecto con el coche parado, 10/12/2026 de 12:14 a 13:05 (hora del equipo, UTC).
+# Protocolo por versión: carga → Cabo 30 s → Cartagena 25 s (calentamiento) → por escena: teletransporte, esperar a 0 trozos
+# pendientes, 10 s, dos tandas de 15 s. GPU: mediana de EXT_disjoint_timer_query_webgl2 alrededor de todo el fotograma.
+# Columnas: escena tanda fps p50 p95 p99 max(ms) fotogramas>50ms huecos>250ms GPU(ms) muestrasGPU llamadas triángulos heapMB lienzo visibilidad pérdidas estado perfil
+# Servido por commit con raw.githack.com (proxy de solo lectura, no es un despliegue).
+
+## Fase 2 245e8d1
+cabo 0 42.6 21 33.8 130.2 288 12 1 15.5 638 165 875899 339 1536x770 visible 0 play equilibrada
+cabo 1 28.8 21.3 39.6 912.6 1042 17 5 15.81 451 164 875635 342 1536x770 visible 0 play equilibrada
+cartagena 0 26.6 30.7 61.7 185.7 326 52 2 25.34 398 357 1730742 471 1536x770 visible 0 play equilibrada
+cartagena 1 28.3 30.4 54.5 182.8 557 35 1 22.56 426 357 1731658 466 1536x770 visible 0 play equilibrada
+lamanga 0 37.2 24.8 38 95 328 15 1 16.61 559 259 968405 367 1536x770 visible 0 play equilibrada
+lamanga 1 35.8 25.7 41.8 111.2 176 16 0 17.7 544 277 979915 346 1536x770 visible 0 play equilibrada
+
+## Piloto f853ab6
+cabo 0 23.5 34.2 60.1 110.1 1045 46 2 21.81 353 207 1028971 387 1536x770 visible 0 play equilibrada
+cabo 1 3.9 40 59.1 982.2 47774 50 3 18.4 231 211 1035721 389 1536x770 visible 0 play equilibrada   <- NO VÁLIDA: 47,8 s sin fotogramas
+cartagena 0 24.5 36.4 64.8 107.8 167 71 0 25.08 367 431 1768690 475 1536x770 visible 0 play equilibrada
+cartagena 1 21.2 38.4 68.9 131.2 984 75 3 24.68 319 447 1770549 488 1536x770 visible 0 play equilibrada
+lamanga 0 25.6 34.2 67.9 135.1 345 41 1 22.95 387 298 1097098 351 1536x770 visible 0 play equilibrada
+lamanga 1 22.2 38.4 79.5 150.2 402 82 1 24.74 333 315 1107885 355 1536x770 visible 0 play equilibrada
+
+## Candidato 31eb987 (segunda sesión de la misma pestaña; ver nota)
+cabo 0 34.9 25.7 42.4 111.7 203 21 0 16.74 526 214 1361176 384 1536x770 visible 0 play equilibrada
+cabo 1 37.1 24.2 39 94.2 176 17 0 16.55 558 211 1360380 366 1536x770 visible 0 play equilibrada
+cartagena 0 29 31.1 58.3 101.8 235 35 0 20.19 436 387 1915854 527 1536x770 visible 0 play equilibrada
+cartagena 1 22.6 37.3 95.1 148.6 768 71 2 21.97 343 385 1919562 550 1536x770 visible 0 play equilibrada
+lamanga 0 29.1 30.7 62.5 105.7 198 38 0 19.35 437 292 1452162 378 1536x770 visible 0 play equilibrada
+lamanga 1 26.6 30.9 76.3 247.2 369 40 3 18.66 400 311 1465279 396 1536x770 visible 0 play equilibrada
+
+# Nota (candidato): la primera tanda del candidato tuvo una PÉRDIDA DE CONTEXTO WebGL real a los 45 s de cargar la página,
+# en Cabo de Palos (13703, 8109), pestaña visible, 0 trozos pendientes, heap 450 MB, 58 texturas, 214 geometrías; el juego
+# bajó la calidad a «baja» como está previsto. Sus resultados se descartaron (después de la pérdida ya no se dibujaba).
+# Se recargó la página: 90 s de juego normal en Cabo y Cartagena, fijar la resolución y medir la GPU 8 s no la repitieron,
+# y la tanda completa de arriba se hizo sin pérdidas. Causa no identificada: no se puede atribuir ni descartar el código nuevo.
+# Ajustes del navegador restaurados al terminar: mmd-settings = {"v":3,"quality":"baja","car":"calima","volume":0.6,"cycle":false};
+# el registro mmd-gllog que creó la pérdida se ha retirado (solo contenía esa entrada).

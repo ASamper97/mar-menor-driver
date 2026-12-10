@@ -104,3 +104,8 @@ Posiciones de chimeneas, pozos mineros, castillete, paradas de autobús y puntos
 ## Lugares emblemáticos (fase 3)
 
 Plantas de los edificios y posiciones de OpenStreetMap © colaboradores de OpenStreetMap (ODbL 1.0). Descripciones consultadas solo como observación, sin copiar textos ni usar imágenes: Wikipedia en español (Gran Hotel de Cartagena, Casa del Piñón, Mercado público de La Unión), M. C. Serrano Hidalgo y otros, estudio sobre la obra de Víctor Beltrí (core.ac.uk/download/132572342.pdf), Guía Repsol, itrem.carm.es, structurae.net, mymurcia.com, megaconstrucciones.net, Revista Murciana de Antropología y Jornadas de Patrimonio Cultural de la Región de Murcia (molinos de San Pedro del Pinatar). Los modelos son geometría propia.
+
+## Fase 3, consolidación (10/12 tarde)
+
+- Parcelas agrícolas, nombres de lugar y límites municipales: © colaboradores de OpenStreetMap, ODbL 1.0. La clasificación de las parcelas usa la ortofoto PNOA (© Instituto Geográfico Nacional, CC BY 4.0) solo para medir el verde.
+- Iglesias de Roldán, San Javier, San Pedro del Pinatar, Torre-Pacheco, Santiago de la Ribera y Pozo Estrecho; Puente del Estacio: modelos propios. Las fotos de Wikimedia Commons y los textos consultados (enlazados en cada ficha de `tools/landmarks.py`) se usaron solo como observación; no se ha copiado ninguna imagen ni texto.

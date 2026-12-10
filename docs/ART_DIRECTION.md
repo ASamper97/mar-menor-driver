@@ -303,3 +303,11 @@ Fuera de Cabo de Palos, el criterio no es rehacer cada pueblo a mano. Hay un **n
 - **Noche**: los vehículos reciben la misma luz cálida de farola que las fachadas; la carrocería se lee, pero la escena sigue siendo nocturna.
 - **Comercios**: interior visible de día, rótulos legibles con nombres genéricos inventados, sin marcas ni colores corporativos. Los negocios locales de OSM conservan su nombre real.
 - **Campo**: dentro de las parcelas cultivadas no hay monte; la vegetación silvestre va en las lindes. Árboles de huerto con copa irregular y marras.
+
+## 13. Consolidación (fase 3, 10/12 tarde)
+
+- **Silueta primero:** los torreones son edificios con la misma fachada que el cuerpo principal (no cajas de color liso) y las cúpulas llevan tambor, nervios y linterna; la proporción se toma de las plantas reales.
+- **Iglesias de pueblo:** cada una con el rasgo que se ve en las fotos (torre centrada, en esquina o exenta; espadaña; cúpula de teja; cubierta de tienda). Colores medidos a ojo de fotos públicas: confianza media.
+- **Noche:** la farola ilumina el color del suelo con caída suave y deja valles entre farolas; nada de manchas amarillas planas ni aceras negras junto a una calzada iluminada. No se busca una noche diurna.
+- **Campo:** hileras solo donde la ortofoto muestra cultivo verde; el resto, parcela labrada o en seco con su textura. Cerca, racimos de hojas; lejos, volúmenes simples.
+- **Rótulos:** solo el oficio. Un nombre propio inventado se lee como un negocio real que no existe.

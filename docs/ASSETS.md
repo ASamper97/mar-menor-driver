@@ -43,3 +43,12 @@ Estado a 9 de diciembre de 2026, tarde (rama `remaster/cabo-de-palos`). Todo lo 
 | Detalle de lugares emblemáticos, puente y molinos | geometría procedural propia (`src/landmarks.js`, `src/props.js`) | propia |
 | Atlas de rótulos de comercio | dibujado en tiempo de ejecución con las fuentes del juego (`src/shopnames.js`); nombres genéricos inventados | propia |
 | Textura de luz de farolas | generada en tiempo de ejecución con las farolas de OSM (`src/nightlight.js`) | propia / ODbL |
+
+## Fase 3, consolidación (10/12 tarde)
+
+| Recurso | Origen | Licencia |
+|---|---|---|
+| `data/agri.json` | `tools/agri.py`: parcelas agrícolas de OSM clasificadas con la ortofoto PNOA (índice de verde) | geometría ODbL 1.0; ortofoto PNOA © Instituto Geográfico Nacional, CC BY 4.0 (ya atribuida) |
+| `data/places.json`, `data/place_municipality.json` | `tools/places.py`: nombres de lugar y límites municipales de OSM | ODbL 1.0 |
+| Iglesias (`data/landmarks.json`, `churches`) | geometría de OSM; forma y colores por observación de fotos públicas de Wikimedia Commons (no se usan como textura) | ODbL 1.0 (geometría); modelo propio |
+| Atlas de hojas de los huertos | dibujado por código en tiempo de ejecución | propio |

@@ -11,7 +11,108 @@ Inventario de todo el territorio incluido en el mapa actual. Es la base de la ex
 
 No se afirma la presencia de ninguna localidad sin haberla comprobado en estos datos.
 
-## 0. Fase 3, personalidad territorial (10/12): estado real por niveles
+## 0. Fase 3, consolidación (10/12, tarde): clasificación revisada y niveles por núcleo
+
+La clasificación de los 449 nombres es ahora una herramienta del repositorio: `python3 tools/places.py` escribe `data/places.json` y `python3 tools/places.py --check` comprueba que no haya núcleos repetidos ni lugares que sean núcleo y barrio a la vez. Las reglas están en la cabecera del script. Cambios respecto a la clasificación del 10/12 por la mañana (sección siguiente, que se conserva como historial):
+
+- **Municipio** desde los límites municipales de OSM (`data/place_municipality.json`), no desde la cabecera más cercana: La Manga salía como «Los Alcázares». La franja queda como «Cartagena / San Javier (sin comprobar)» cuando el punto cae fuera de los polígonos.
+- **Barrios:** un suburb/neighbourhood/locality a menos de 4 km del centro de Cartagena o de 2 km de una villa del mismo municipio es barrio de ese núcleo. Antes Barriada San Cristóbal, Torre Mínguez, Los Cuarteros o Villa Nanitos salían como núcleos por tener más de 300 edificios en su radio.
+- **Duplicados:** el mismo nombre a menos de 3 km se queda en el punto con más edificios (OSM tiene varios «La Manga del Mar Menor»). Hay cinco.
+- **Emblemáticos:** cada uno en un solo núcleo (el que dice su ficha o el más cercano; los de la franja, en La Manga). Antes el Molino de Quintín aparecía en Lo Pagán, Los Cuarteros y Villa Nanitos, y La Encarnación también en La Manga.
+- Casos que siguen siendo discutibles: Lo Pagán queda como barrio de San Pedro del Pinatar (está a menos de 2 km del centro; administrativamente es parte del municipio, pero se percibe como localidad propia); «Punta Calera», «Punta Brava» y «Punta el Pedruchillo» son núcleos por su edificación aunque el nombre sea de un accidente.
+
+| Clase | Nombres |
+|---|---|
+| paraje o caserío | 193 |
+| barrio de un núcleo | 98 |
+| núcleo de población | 72 |
+| urbanización | 23 |
+| núcleo menor o barrio aislado | 22 |
+| núcleo menor | 17 |
+| espacio o accidente geográfico | 16 |
+| duplicado | 5 |
+| zona industrial, portuaria o militar | 3 |
+
+**Niveles por núcleo (72).** A = solo calidad común; B = rasgo propio documentado con referencias (en esta tanda, su iglesia o parroquia); C = lugar emblemático modelado. Ningún núcleo se da por «reconocible» solo por tener una pieza: la tabla dice qué hay, no que esté terminado.
+
+| Núcleo | Municipio | Edificios | Nivel | Elementos propios |
+|---|---|---|---|---|
+| Cartagena | Cartagena | 29404 | C | Gran Hotel, Palacio de Aguirre, Casa Cervantes |
+| San Pedro del Pinatar | San Pedro del Pinatar | 11952 | B + C | Palacio del Barón de Benifayó (Museo Municipal), Iglesia de San Pedro Apóstol, Molino de Quintín |
+| Torre-Pacheco | Torre Pacheco | 7184 | B + C | Iglesia de Nuestra Señora del Rosario, Molino del Tío Pacorro |
+| Los Alcázares | Los Alcázares | 6682 | C | Hotel Balneario La Encarnación |
+| San Javier | San Javier | 6280 | B | Iglesia de San Francisco Javier |
+| La Unión | La Unión | 5689 | C | Casa del Piñón, Mercado Público de La Unión |
+| El Algar | Cartagena | 2456 | A | — |
+| Roldán | Torre Pacheco | 2234 | B | Iglesia de San José |
+| Pozo Estrecho | Cartagena | 2005 | B | Parroquia de San Fulgencio |
+| La Palma | Cartagena | 1741 | C | Molino de Bolea |
+| Santiago de la Ribera | San Javier | 1676 | B | Parroquia Castrense de Nuestra Señora de Loreto |
+| Punta Calera | Los Alcázares | 1459 | A | — |
+| Islas Menores | Cartagena | 1364 | A | — |
+| Los Belones | Cartagena | 1322 | A | — |
+| Colonia Julio Ruiz de Alda | San Javier | 1278 | C | Molino de la Calcetera |
+| Los Narejos | Los Alcázares | 1245 | A | — |
+| Cabo de Palos | Cartagena | 1235 | C | Faro de Cabo de Palos |
+| Punta Brava | Cartagena | 1189 | A | — |
+| Balsicas | Torre Pacheco | 1113 | A | — |
+| Los Nietos | Cartagena | 1104 | A | — |
+| Los Urrutias | Cartagena | 1085 | A | — |
+| Dolores | Torre Pacheco | 1062 | A | — |
+| El Mojón | San Pedro del Pinatar | 1055 | A | — |
+| Alumbres | Cartagena | 1030 | A | — |
+| Llano del Beal | Cartagena | 1024 | A | — |
+| El Palmeral | Los Alcázares | 1013 | A | — |
+| El Bohío | Cartagena | 992 | A | — |
+| Ventorrillos | Cartagena | 910 | A | — |
+| Playa Honda | Cartagena | 897 | A | — |
+| El Carmolí | Cartagena | 812 | A | — |
+| Vista Alegre | Cartagena | 799 | A | — |
+| Ventaríquez | Cartagena | 792 | A | — |
+| Portmán | La Unión | 765 | A | — |
+| Cala Flores | Cartagena | 707 | A | — |
+| Roda | San Javier | 697 | A | — |
+| San Cayetano | Torre Pacheco | 674 | A | — |
+| Cala Reona | Cartagena | 646 | A | — |
+| La Aparecida | Cartagena | 618 | A | — |
+| Santa Ana | Cartagena | 618 | A | — |
+| El Mirador | San Javier | 612 | A | — |
+| Los Piñuelas | Cartagena | 607 | A | — |
+| Playa Paraíso | Cartagena | 590 | A | — |
+| La Puebla | Cartagena | 587 | C | Molino de las Casicas |
+| Los Topares | La Unión | 577 | A | — |
+| El Mojón | Cartagena | 531 | A | — |
+| Roche Alto | La Unión | 512 | A | — |
+| Barriada de Santiago | Cartagena | 498 | A | — |
+| Roche Bajo | La Unión | 495 | A | — |
+| Avileses | Murcia | 491 | A | — |
+| Punta el Pedruchillo | San Javier | 485 | A | — |
+| Lo Ferro | Torre Pacheco | 479 | A | — |
+| Los Valencianos | San Javier | 471 | A | — |
+| El Estrecho de San Ginés | Cartagena | 461 | A | — |
+| Lo Llerena | San Javier | 431 | A | — |
+| Atamaría | Cartagena | 420 | A | — |
+| Punta del Galán | Cartagena / San Javier (sin comprobar) | 414 | A | — |
+| Vereda de Roche | Cartagena | 402 | A | — |
+| Los Marines | Cartagena | 401 | A | — |
+| La Manga del Mar Menor | Cartagena | 396 | C | Molino Salinero, Puente del Estacio |
+| Los Paredes | La Unión | 396 | A | — |
+| Los Huertas | La Unión | 392 | A | — |
+| Las Casicas | Cartagena | 384 | A | — |
+| La Gloria | Cartagena | 378 | A | — |
+| Valle del Sol | Murcia | 332 | A | — |
+| Los Ingleses | Cartagena | 327 | A | — |
+| La Embestida | Cartagena / San Javier (sin comprobar) | 320 | A | — |
+| Los Benzales | Cartagena | 317 | A | — |
+| Beal | Cartagena | 311 | A | — |
+| El Lugarico | San Javier | 305 | A | — |
+| Colonia San Francisco | Torre Pacheco | 304 | A | — |
+| Los Sotos Nuevos | Torre Pacheco | 95 | A | — |
+| Los Partidarios | Cartagena | 56 | A | — |
+
+Resumen: 58 núcleos en nivel A, 4 en B, 8 en C y 2 en B + C. Los núcleos grandes sin nada propio son El Algar, Los Belones, Islas Menores, Los Narejos, Balsicas, Los Nietos, Los Urrutias, Dolores, Alumbres, Llano del Beal y Portmán.
+
+## 0b. Fase 3, personalidad territorial (10/12, mañana): primera clasificación (sustituida por la sección 0)
 
 Esta sección corrige la lectura del inventario: los 449 nombres de lugar **no son 449 localidades**. Se han clasificado con reglas explícitas (tipo `place` de OpenStreetMap, edificios dentro del radio, zona territorial y nombre); la clasificación es automática y **no está revisada a mano** caso por caso.
 
