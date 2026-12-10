@@ -1,5 +1,6 @@
 // Coches: modelo procedural con pintura metalizada y física de conducción con deslizamiento de neumáticos.
 import * as THREE from 'three';
+import { addNightLight } from './nightlight.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G } from './sky.js';
 import { carBody, splitGroups, carTexture, WHITE_UV, paintMask } from './carbody.js';
@@ -41,11 +42,12 @@ export function paintMat(color, style, opts = {}) {
   // objetos con la misma interfaz que los materiales antiguos de faros y pilotos
   const head = { set emissiveIntensity(v) { uH.value.setRGB(1.0, 0.95, 0.85).multiplyScalar(v * 0.6); }, userData: {} };
   const tail = { set emissiveIntensity(v) { uT.value.setRGB(1.0, 0.06, 0.04).multiplyScalar(v * 0.8); }, userData: {} };
+  addNightLight(m, 'pm' + (inner ? 'i' : '') + (solid ? 's' : ''));
   return { m, head, tail };
 }
 const paintCache = new Map();
 function paint(color) {
-  if (!paintCache.has(color)) paintCache.set(color, new THREE.MeshPhysicalMaterial({ color, metalness: 0.0, roughness: 0.4, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 1.0 }));
+  if (!paintCache.has(color)) paintCache.set(color, addNightLight(new THREE.MeshPhysicalMaterial({ color, metalness: 0.0, roughness: 0.4, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 1.0 }), 'pp'));
   return paintCache.get(color);
 }
 const MAT = {
@@ -407,6 +409,8 @@ function attachGltf(g, spec, color) {
       if (n === 'headlight') { m.emissive = new THREE.Color(0xfff4e0); m.emissiveMap = null; head = head || m; o.material = head; }
       if (n === 'brakelight') { m.emissive = new THREE.Color(0xff1a10); m.emissiveMap = null; m.color.multiply(new THREE.Color(1, 0.35, 0.3)); tail = tail || m; o.material = tail; }
     });
+    // luz de las farolas sobre la carrocería de noche (nightlight.js)
+    holder.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !o.material.userData.nl) { addNightLight(o.material, 'car'); o.material.userData.nl = true; } });
     // matrículas: las del modelo se sustituyen por las españolas del juego, en la misma posición
     const plates = []; holder.traverse(o => { if (o.name === 'PlateFront' || o.name === 'PlateRear') plates.push(o); });
     // modelos sin matrícula (furgoneta): placas en los paragolpes, a 0,45 m del suelo y centradas

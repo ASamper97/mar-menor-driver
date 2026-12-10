@@ -12,6 +12,7 @@ import { ParkedCars, cullParked } from './parked.js';
 import { buildSeafront } from './seafront.js';
 import { buildMonuments } from './monuments.js';
 import { buildLandmarks } from './landmarks.js';
+import { updateNightLight } from './nightlight.js';
 import { sidewalksGen, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
 import { PBR, PBR_GLSL } from './pbr.js';
 import { KIT, KitNear } from './kit.js';
@@ -351,6 +352,7 @@ export class World {
     for (const m of this.windmills) { m.visible = near(m, 2600); if (m.visible) m.userData.rotor.rotation.z = t * 0.6; }
     for (const m of this.lighthouses) m.visible = near(m, 7000) || G.uNight.value > 0.3;
     for (const m of this.landmarks) m.visible = near(m, 2000);
+    updateNightLight(this.d, cx, cz);
     for (const m of this.lighthouses) {
       m.userData.pivot.rotation.y = t * 0.9; m.userData.pivot.visible = G.uNight.value > 0.3;
       m.userData.lantern.material.emissiveIntensity = G.uNight.value * 6;

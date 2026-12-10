@@ -2,6 +2,7 @@
 // Cada modelo son dos mallas instanciadas: la pintura (con color por vehículo) y el resto (cristales, ruedas,
 // gomas, faros y pilotos, con brillo nocturno).
 import * as THREE from 'three';
+import { addNightLight } from './nightlight.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { wheelGeo } from './car.js';
@@ -267,7 +268,7 @@ function fleetPaint(style) {
         totalEmissiveRadiance = emL.r * vec3(1.0, 0.95, 0.85) * uNight * 2.5 + emL.g * vec3(1.0, 0.06, 0.04) * (0.25 + uNight * 1.6);`);
   };
   m.customProgramCacheKey = () => 'fleetpaint1m';
-  return (FP[style] = m);
+  return (FP[style] = addNightLight(m, 'fp'));
 }
 export class Fleet {
   constructor(scene, max) {
@@ -285,6 +286,7 @@ export class Fleet {
       for (const [a, b] of GLASS_GLSL) sh.fragmentShader = sh.fragmentShader.replace(a, b);
     };
     this.restMat.customProgramCacheKey = () => 'fleet2';
+    addNightLight(this.paintMat, 'fpm'); addNightLight(this.restMat, 'fr');
     // por tipo: modelo cercano y, para los turismos, el modelo ligero de los aparcados a partir de LOD_D metros
     const mkSet = (k, m, n) => {
       const a = new THREE.InstancedMesh(m.paint, KINDS[k].style in STYLED ? fleetPaint(KINDS[k].style) : this.paintMat, n), b = new THREE.InstancedMesh(m.rest, this.restMat, n);

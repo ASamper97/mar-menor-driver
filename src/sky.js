@@ -236,6 +236,9 @@ export class SkySystem {
       this.lastEnv = sig;
       const eu = this.envMat.uniforms;
       eu.uZ.value.copy(G.uZenith.value); eu.uH.value.copy(G.uHorizon.value);
+      // de noche, el resplandor cálido del alumbrado en el horizonte de los reflejos (pintura, cristales, agua):
+      // sin él la carrocería solo reflejaba un cielo casi negro y se veía mate y oscura
+      eu.uH.value.add(new THREE.Color(0.1, 0.075, 0.05).multiplyScalar(night));
       eu.uG.value.setRGB(0.26, 0.24, 0.2).multiplyScalar(day * 0.8 + 0.04);
       eu.uS.value.copy(sunCol).multiplyScalar(day * (1 - dark * 0.8)); eu.uD.value.copy(sd);
       // mezcla del HDRI: pleno de día y despejado, se apaga con el ocaso, la noche y las nubes
