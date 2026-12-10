@@ -311,3 +311,10 @@ Fuera de Cabo de Palos, el criterio no es rehacer cada pueblo a mano. Hay un **n
 - **Noche:** la farola ilumina el color del suelo con caída suave y deja valles entre farolas; nada de manchas amarillas planas ni aceras negras junto a una calzada iluminada. No se busca una noche diurna.
 - **Campo:** hileras solo donde la ortofoto muestra cultivo verde; el resto, parcela labrada o en seco con su textura. Cerca, racimos de hojas; lejos, volúmenes simples.
 - **Rótulos:** solo el oficio. Un nombre propio inventado se lee como un negocio real que no existe.
+
+## 14. Cierre de la fase 3 (10/12 noche)
+
+- **Iglesias y templos:** teja árabe con canales e hiladas en toda cubierta inclinada; muros con revoco que varía, pilastras en las esquinas y contrafuertes; huecos con jambas, dintel o arco que sobresalen para que se lean hundidos; acera perimetral y escalones para asentarlos; proyectan sombra. Un templo sin foto lleva solo lo que dice OSM (planta y uso): nave encalada, teja y portada, **sin torre**.
+- **Kit local:** piezas pequeñas y verificables antes que monumentos inventados: fuentes en su sitio de OSM, banderas en los ayuntamientos, siluetas a escala de lo que tiene medidas públicas (C-101). Lo figurativo (estatuas) no se modela.
+- **Campo:** verdes apagados, sin elegir especie; variación de vigor y marras; tierra en los bordes de parcela.
+- **Comercio:** escaparates solo en lados a la calle y donde hay comercio o es casco o barrio urbano; el resto de bajos son viviendas (puerta y ventanas).

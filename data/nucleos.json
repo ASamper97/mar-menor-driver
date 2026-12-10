@@ -15,7 +15,8 @@
 "mercado": 3,
 "molino": 1,
 "pantalan": 2,
-"paseo": 2
+"paseo": 2,
+"vía del tren": 1
 },
 "doc": [
 "Gran Hotel",
@@ -35,7 +36,8 @@
 "pantalan",
 "paseo",
 "parque",
-"plaza"
+"plaza",
+"vía del tren"
 ],
 "estado": "documentado"
 },
@@ -182,7 +184,8 @@
 "parque": 1,
 "patrimonio": 6,
 "templo": 1,
-"plaza": 24
+"plaza": 24,
+"vía del tren": 1
 },
 "doc": [
 "Casa del Piñón",
@@ -195,7 +198,8 @@
 "entradas": 6,
 "ya": [
 "parque",
-"plaza"
+"plaza",
+"vía del tren"
 ],
 "estado": "documentado"
 },
@@ -477,14 +481,16 @@
 "rasgos": {
 "monumento": 1,
 "parque": 2,
-"plaza": 1
+"plaza": 1,
+"vía del tren": 1
 },
 "doc": [],
 "low": [],
 "entradas": 0,
 "ya": [
 "parque",
-"plaza"
+"plaza",
+"vía del tren"
 ],
 "estado": "paisaje"
 },
@@ -499,7 +505,8 @@
 "parque": 3,
 "playa": 1,
 "plaza": 2,
-"templo": 1
+"templo": 1,
+"vía del tren": 1
 },
 "doc": [
 "Iglesia de Los Nietos"
@@ -512,7 +519,8 @@
 "playa",
 "paseo",
 "parque",
-"plaza"
+"plaza",
+"vía del tren"
 ],
 "estado": "documentado"
 },
@@ -590,7 +598,8 @@
 "paseo": 1,
 "plaza": 2,
 "templo": 1,
-"parque": 2
+"parque": 2,
+"vía del tren": 1
 },
 "doc": [
 "Iglesia de San Roque",
@@ -601,7 +610,8 @@
 "ya": [
 "paseo",
 "parque",
-"plaza"
+"plaza",
+"vía del tren"
 ],
 "estado": "documentado"
 },
@@ -611,7 +621,8 @@
 "nb": 1024,
 "rasgos": {
 "parque": 1,
-"plaza": 2
+"plaza": 2,
+"vía del tren": 1
 },
 "doc": [
 "Casa del Pueblo"
@@ -620,7 +631,8 @@
 "entradas": 4,
 "ya": [
 "parque",
-"plaza"
+"plaza",
+"vía del tren"
 ],
 "estado": "documentado"
 },
@@ -715,7 +727,8 @@
 "nb": 799,
 "rasgos": {
 "parque": 2,
-"templo": 1
+"templo": 1,
+"vía del tren": 1
 },
 "doc": [],
 "low": [
@@ -723,7 +736,8 @@
 ],
 "entradas": 0,
 "ya": [
-"parque"
+"parque",
+"vía del tren"
 ],
 "estado": "aproximado"
 },
@@ -1018,14 +1032,17 @@
 "mun": "Murcia",
 "nb": 491,
 "rasgos": {
-"templo": 1
+"templo": 1,
+"vía del tren": 1
 },
 "doc": [],
 "low": [
 "Templo (alzado sencillo)"
 ],
 "entradas": 0,
-"ya": [],
+"ya": [
+"vía del tren"
+],
 "estado": "aproximado"
 },
 {
@@ -1079,11 +1096,15 @@
 "name": "El Estrecho de San Ginés",
 "mun": "Cartagena",
 "nb": 461,
-"rasgos": {},
+"rasgos": {
+"vía del tren": 1
+},
 "doc": [],
 "low": [],
 "entradas": 1,
-"ya": [],
+"ya": [
+"vía del tren"
+],
 "estado": "paisaje"
 },
 {
@@ -1190,12 +1211,16 @@
 "name": "Los Huertas",
 "mun": "La Unión",
 "nb": 392,
-"rasgos": {},
+"rasgos": {
+"vía del tren": 1
+},
 "doc": [],
 "low": [],
 "entradas": 0,
-"ya": [],
-"estado": "bloqueado"
+"ya": [
+"vía del tren"
+],
+"estado": "paisaje"
 },
 {
 "name": "Las Casicas",
@@ -1338,11 +1363,15 @@
 "name": "Los Partidarios",
 "mun": "Cartagena",
 "nb": 56,
-"rasgos": {},
+"rasgos": {
+"vía del tren": 1
+},
 "doc": [],
 "low": [],
 "entradas": 0,
-"ya": [],
-"estado": "bloqueado"
+"ya": [
+"vía del tren"
+],
+"estado": "paisaje"
 }
 ]

@@ -1458,3 +1458,73 @@ Se mantienen las mejoras anteriores. Corregido: rótulos con nombres propios inv
 **Propuesta para la fase 7** (detalle secundario, justificado): pavimentos singulares de cada plaza, interiores de comercio con más variedad, terreras de colores de la Sierra Minera, maqueta del Peral cuando haya medidas, Catastro para Benifayó.
 
 **Estados por separado:** desarrollo — parcialmente completado; validación técnica — hecha en SwiftShader (regresiones, memoria, recuentos) y en la Iris Xe (tres versiones, condiciones válidas, con la incidencia anotada); autorización de publicación — no solicitada ni concedida.
+
+# Fase 3: finalización de compromisos territoriales y estabilidad (10/12, noche)
+
+Encargo del 10/12 (16:25). Rama `remaster/cabo-de-palos`, de `793416d` a `6f892ce` y los documentos. Nada fusionado con `main` ni desplegado, sin gastos, fases 4 a 8 sin empezar. Commits subidos a la rama.
+
+## Cambios
+
+| Commit | Cambio |
+|---|---|
+| `a31e5ef` | Iglesias documentadas con fotos de Commons en ocho núcleos más (El Algar, Los Urrutias, Los Belones, Los Nietos, Dolores, Alumbres, La Aparecida, La Palma). **Acabado de iglesias:** teja árabe en el sombreador (canales, hiladas, tono por pieza) en faldones, chapiteles y cúpulas; revoco con variación; pilastras de esquina, contrafuertes, ventanales y portada con jambas y dintel que sobresalen; escalones; acera perimetral que asienta el edificio; campanarios con pilastras y vanos enmarcados; ahora proyectan sombra (antes no). Inventario de rasgos de OSM por núcleo (`tools/localfeatures.py`). Kit local (`tools/localkit.py`, `src/localkit.js`): 36 fuentes de OSM, banderas en los seis ayuntamientos, CASA C-101 de Los Narejos y Torre Llagostera. Muralla del Mar con talud, cordón y parapeto en lugar de almenas genéricas. |
+| `7043a90` | Templos de OSM sin foto con alzado sencillo (nave, teja y portada, **sin torre**: no documentada) en 18 núcleos; Museo Naval (Sala Isaac Peral) con la sillería del conjunto del antiguo CIM; villa de la Torre Llagostera; bancos de la Plaza Bohemia; perfil Carlos III en los 11 tramos con ese nombre en OSM. |
+| `5ae3a2c` | Revisión por núcleo (`tools/nucleos.py`), templos de OSM dados como punto, Casa del Pueblo del Llano del Beal, vagoneta de El Palmeral. |
+| `cb1448f` | Cultivos: menos saturados (tres verdes apagados sin elegir especie), marco y altura por parcela, tramos de 4 m con altura propia y marras, matas desplazadas en su celda, vigor por zonas, 1,5 m de tierra en el borde de la parcela; a más de 260 m no se dibujan (la ortofoto da el verde). |
+| `fef6eef` | Escaparates solo donde corresponden (`tools/shopfronts.py`): lados a la calle y, fuera del casco y los barrios urbanos, solo con comercio de OSM a menos de 15 m. Baldas sin cuadrícula. |
+| `6f892ce` | Recuperación tras perder el contexto WebGL sin tocar los ajustes guardados (ver abajo). |
+
+Capturas: `docs/img/f3f_iglesias_acabado.jpg`, `f3f_kit_local.jpg`, `f3f_templos_museo_llagostera.jpg`, `f3f_cultivos_antes_despues.jpg`, `f3f_escaparates.jpg`.
+
+## Identidad local de los núcleos
+
+Los 72 núcleos tienen su revisión individual en `docs/TERRITORIAL_PLAN.md` (sección 0) y `docs/nucleos.md`: 24 documentados, 10 aproximados (confianza baja), 24 cuyo rasgo es el paisaje ya representado y 14 bloqueados (caseríos sin nada cartografiado ni fotos libres). **Siguen pendientes de una intervención propia 38**; de ellos, los mayores son Balsicas (fotos de calles y plaza, pero la «Locomotora» de OSM no tiene referencia), Playa Honda, Playa Paraíso, El Mojón y las calas de Cabo de Palos.
+
+## Lugares emblemáticos
+
+| Lugar | Estado |
+|---|---|
+| Museo Naval | Representado: edificio de la Sala Isaac Peral (OSM) con la sillería y cubierta gris del conjunto del antiguo CIM (foto «CIM Cartagena.jpg»). Confianza media en el color; la sala concreta no tiene foto propia. |
+| Muralla del Mar y tramos de Carlos III | Representados con talud, cordón y parapeto (fotos de Commons). |
+| Plaza Bohemia | Bancos a lo largo del bulevar (documentado: renovación de 2023). Las gradas y el mercadillo de verano no se modelan. |
+| Calle Mayor, plaza de San Francisco, paseo de Alfonso XII, Zoco, Puerto Tomás Maestre, Gran Vía | **Pendientes.** No hay trabajo nuevo; los pavimentos de plazas secundarias pasan a la fase 7, pero estos son principales y no deberían pasar sin más. |
+| Ayuntamientos (San Javier, Los Alcázares, Torre-Pacheco, La Unión, San Pedro, Cartagena) | Banderas en el balcón de la fachada a la calle. Las fachadas siguen siendo las genéricas salvo La Unión (Casa del Piñón). |
+| Monumento C-101 (Los Narejos) | Silueta a escala real (12,25 × 10,6 m) en la posición de OSM; peana, orientación y librea supuestas (no hay foto). |
+| Torre Llagostera (El Bohío) | Villa y torre-mirador almenada (fotos de Commons, confianza media). |
+| Parque Minero, castilletes, bahía de Portmán, Calblanque, Cabezo Gordo, Marina del Carmolí, salinas, Escombreras, baños de lodo | Sin trabajo nuevo; el paisaje existente se mantiene. |
+
+**Bloqueados** (sin cambios en las búsquedas; no se repiten): iglesia de Santa María del Mar (Cabo de Palos), maqueta exterior del Submarino Peral (sin medidas), Fuente de los Pescadores (sin identificación; el Monumento al Pescador es figurativo), Locomotora de Balsicas (sin foto), Iglesia de El Mirador (punto de OSM fuera de cualquier edificio). **Benifayó:** se mantiene la manzana entre la avenida de Orihuela y la calle Escultor Sánchez Lozán (tres fuentes); precisión de manzana, sin comprobación catastral.
+
+## Encuadre de la cámara
+
+Las estructuras beige de capturas anteriores son elementos reales de fachadas vecinas: se conservan. Prueba nueva: rayo de la cámara de conducción al coche cada 0,25 s en cuatro recorridos urbanos a 30 km/h (Cartagena, La Unión, San Pedro, casco de Cartagena): 2 de 183 muestras tapadas (1,1 %), las dos en Cartagena al doblar una esquina, por una pared de edificio. No es recurrente.
+
+## Rendimiento: CPU y GPU
+
+- **Medido en SwiftShader** (solo para repartir el tiempo de JavaScript; no es GPU real): conduciendo por Cartagena, el JavaScript del fotograma reparte 7,6 ms en `renderer.render` (envío de ~350 llamadas, principal y sombras), 0,85 ms mundo, 0,52 tráfico, 0,33 peatones, 0,29 HUD; la actualización de matrices del grafo (1.070 objetos) cuesta 0,1 ms. La carga de trozos no ha empeorado: Cartagena 38,9 s hasta 0 pendientes (antes 39,1), La Manga 6,7 (9,1), campo 16,3 (20,8).
+- **Llamadas y memoria frente a `31eb987`** (SwiftShader, mismo punto): Cartagena 361 → 371 llamadas, Torre-Pacheco 300 → 323 (fuentes, banderas e iglesia), El Algar 247 → 249, campo 222 → 220; triángulos −1 a −2 % salvo el campo (+3 %, hileras nuevas); heap +4 a +21 MB (tabla de escaparates y kit).
+- **Iris Xe:** el portátil estuvo disponible al principio. La sesión **no dio mediciones válidas**: la ventana cambió de 1920 × 945 a 1920 × 889 y la página se recargó sola una vez (navegación «back_forward», sin pérdida de contexto registrada), el juego iba a 10–20 fps con la carga de trozos sin terminar durante minutos en Cartagena y La Manga y, a los 20 minutos, la extensión de Chrome se desconectó (equipo dormido o cerrado) antes de terminar la primera versión. No se publican cifras de esa sesión. Las últimas mediciones válidas siguen siendo las de `docs/bench/irisxe_fase3e.txt` (31eb987: Cabo 35–37 fps; Cartagena 23–29; La Manga 27–29).
+- **Hipótesis con datos, no comprobada en la Iris Xe:** con 20–22 ms de GPU en Cartagena, la cadencia de 60 Hz deja muchos fotogramas en 33 ms (30 fps) y los tirones de CPU bajan la media; para llegar a 30 fps estables haría falta bajar la GPU de Cartagena por debajo de ~16,7 ms o quitar los tirones. No se ha implementado una optimización nueva para esto en esta tanda: sin la Iris Xe no se puede comprobar su efecto.
+
+## Pérdida de contexto WebGL
+
+- **Causa:** sin determinar. La pérdida real de `31eb987` ocurrió a los 45 s de cargar, con la pestaña visible y 0 trozos pendientes. Memoria de GPU estimada en Cartagena (equilibrada): geometría ~128 MB, texturas ~200–250 MB (ortofotos de 2048² sin comprimir, ~21 MB cada una, y el relieve), objetivos de render ~30 MB: unos 400 MB en memoria compartida, no extremo para una Iris Xe. La fuga de memoria de los huertos ya se corrigió en `87bb61d`. Otras candidatas sin descartar: tiempo de espera del controlador (TDR) en un pico de carga, el controlador y el estado del equipo. No se ha podido reproducir.
+- **Prevención:** ninguna medida nueva específica (no hay causa identificada); siguen la carga repartida por trozos y la liberación de recursos de cada trozo.
+- **Recuperación (`6f892ce`):** antes se bajaba la calidad guardada del usuario y había que recargar a mano. Ahora se guarda la posición, el rumbo y la hora en la sesión de la pestaña, la página se recarga sola y el jugador sigue en el mismo sitio; la calidad guardada no cambia. A la segunda pérdida en la misma sesión se usa un nivel menos **solo en esa pestaña**. Probado en SwiftShader con `WEBGL_lose_context` tres veces seguidas: vuelve a jugar en 11–13 s en la misma posición, ajustes guardados intactos, la tercera con «baja» de sesión, sin errores. Una prueba de recuperación no demuestra que la causa esté resuelta.
+
+## Regresiones (SwiftShader, `6f892ce`)
+
+8/8 misiones; choques que se detienen (Cabo 2,28 m, Cartagena 4,57 m, La Manga 2,71 m); GPS; modo foto; tráfico 55/54; teletransportes 340–453 MB; 0 pérdidas de contexto; 0 errores. Prueba de humo en Cabo, Cartagena y La Manga sin errores.
+
+## Valoración crítica
+
+- **Mejor:** 14 iglesias con referencia y 23 templos de OSM marcan por fin el centro de muchos pueblos; las iglesias ya no son volúmenes lisos; las fuentes, banderas y algunos monumentos dan pistas locales; el campo es menos artificial; los escaparates ya no salen en patios ni en urbanizaciones sin comercio; la recuperación tras perder el contexto no castiga los ajustes del usuario.
+- **Sigue mal:** 38 núcleos sin intervención propia; los templos aproximados son todos iguales (nave encalada sin torre); faltan Calle Mayor, plaza de San Francisco, paseo de Alfonso XII, Zoco, Tomás Maestre y casi todo el patrimonio minero y natural pedido; las fachadas de los ayuntamientos siguen siendo genéricas; no hay mediciones válidas nuevas en la Iris Xe; el objetivo de 30 fps sigue sin cumplirse en Cartagena y La Manga con los últimos datos válidos; la causa de la pérdida de contexto sigue abierta.
+
+## Recomendación
+
+**No declarar cerrada la fase 3 todavía.** Está hecha la revisión individual de los 72 núcleos y una parte grande de la identidad local, el acabado de iglesias, los cultivos, los escaparates y la recuperación. Faltan requisitos esenciales que no deben pasar a la fase 7: los emblemáticos principales de Cartagena y La Manga citados, una intervención en los núcleos mayores aún sin nada propio, y una sesión válida en la Iris Xe con las cuatro versiones (fase 2, piloto, `31eb987` y la candidata) con los recorridos entre municipios.
+
+**Propuesto para la fase 7:** variedad de alzados en los templos aproximados (cuando haya fotos), pavimentos de plazas secundarias, ornamentación, terreras, interiores de comercio, Catastro para Benifayó, maqueta del Peral cuando haya medidas.
+
+**Estados por separado:** desarrollo — parcialmente completado; revisión artística — pendiente del usuario; validación técnica — SwiftShader hecha, Iris Xe pendiente; incidencias abiertas — pérdida de contexto (causa), 30 fps en Cartagena y La Manga; autorización de publicación — no solicitada.

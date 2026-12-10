@@ -52,3 +52,14 @@ Estado a 9 de diciembre de 2026, tarde (rama `remaster/cabo-de-palos`). Todo lo 
 | `data/places.json`, `data/place_municipality.json` | `tools/places.py`: nombres de lugar y límites municipales de OSM | ODbL 1.0 |
 | Iglesias (`data/landmarks.json`, `churches`) | geometría de OSM; forma y colores por observación de fotos públicas de Wikimedia Commons (no se usan como textura) | ODbL 1.0 (geometría); modelo propio |
 | Atlas de hojas de los huertos | dibujado por código en tiempo de ejecución | propio |
+
+## Fase 3, cierre (10/12 noche)
+
+| Recurso | Origen | Licencia |
+|---|---|---|
+| `data/localfeatures.json` | `tools/localfeatures.py`: templos, plazas, fuentes, ayuntamientos, pantalanes, paseos, monumentos y museos de OSM por núcleo | ODbL 1.0 |
+| `data/localkit.json`, `src/localkit.js` | `tools/localkit.py`: posiciones de OSM; geometría propia (fuentes, banderas, C-101, torre, bancos, vagoneta) | ODbL 1.0 (posiciones); modelos propios |
+| `data/shopedges.json` | `tools/shopfronts.py`: comercios de OSM y lados de edificio a la calle | ODbL 1.0 |
+| `data/nucleos.json`, `docs/nucleos.md` | `tools/nucleos.py`: revisión por núcleo | elaboración propia sobre datos ODbL |
+| Iglesias nuevas (`data/landmarks.json`) | planta de OSM; forma y color observados en fotos de Wikimedia Commons citadas en cada ficha (no se usan como textura) | ODbL 1.0 (planta); modelo propio |
+| Teja y revoco de los edificios singulares | sombreador propio (`src/landmarks.js`) | propio |

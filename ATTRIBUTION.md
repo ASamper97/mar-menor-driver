@@ -109,3 +109,9 @@ Plantas de los edificios y posiciones de OpenStreetMap © colaboradores de OpenS
 
 - Parcelas agrícolas, nombres de lugar y límites municipales: © colaboradores de OpenStreetMap, ODbL 1.0. La clasificación de las parcelas usa la ortofoto PNOA (© Instituto Geográfico Nacional, CC BY 4.0) solo para medir el verde.
 - Iglesias de Roldán, San Javier, San Pedro del Pinatar, Torre-Pacheco, Santiago de la Ribera y Pozo Estrecho; Puente del Estacio: modelos propios. Las fotos de Wikimedia Commons y los textos consultados (enlazados en cada ficha de `tools/landmarks.py`) se usaron solo como observación; no se ha copiado ninguna imagen ni texto.
+
+## Fase 3, cierre (10/12 noche)
+
+- Templos, plazas, fuentes, ayuntamientos, comercios y monumentos usados para situar piezas y escaparates: © colaboradores de OpenStreetMap, ODbL 1.0.
+- Fotos de Wikimedia Commons consultadas solo como observación para las iglesias de El Algar, Los Urrutias, Los Belones, Los Nietos, Dolores de Pacheco, Alumbres, La Aparecida y La Palma, la Torre Llagostera, el antiguo CIM y la Casa del Pueblo del Llano del Beal (licencias CC BY, CC BY-SA y CC0 indicadas en cada archivo; enlaces en `tools/landmarks.py`). No se ha copiado ninguna imagen.
+- Medidas del CASA C-101 (largo y envergadura): dato público del fabricante; el modelo es propio.

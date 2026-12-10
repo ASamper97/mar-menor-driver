@@ -29,6 +29,10 @@ def owner(x, z):
 EARLIER = {'Cartagena': ['Gran Hotel', 'Palacio de Aguirre', 'Casa Cervantes', 'Palacio Consistorial (cúpulas)', 'Teatro Romano', 'murallas'],
            'La Unión': ['Casa del Piñón', 'Mercado Público'], 'San Pedro del Pinatar': ['Palacio del Barón de Benifayó', 'molinos salineros'],
            'Los Alcázares': ['Balneario La Encarnación'], 'La Manga del Mar Menor': ['Puente del Estacio'], 'Cabo de Palos': ['faro', 'puerto y pantalanes', 'roca del cabo']}
+railpts = []
+for r in W['rails']:
+    x = z = 0
+    for k in range(0, len(r['p']), 2): x += r['p'][k]; z += r['p'][k + 1]; railpts.append((x / 10, z / 10))
 out = []
 for p in sorted(cores, key=lambda p: -p['nb']):
     n = p['name']
@@ -51,6 +55,7 @@ for p in sorted(cores, key=lambda p: -p['nb']):
     if mills: doc.append(f"{len(mills)} molino{'s' if len(mills) > 1 else ''}")
     entradas = sum(1 for e in T['entries'] if e[3] == n)
     ya = [k for k in ('puerto', 'pantalan', 'playa', 'paseo', 'parque', 'plaza') if rasgos.get(k)]
+    if any(abs(x - p['x']) < 700 and abs(z - p['z']) < 700 for x, z in railpts): ya.append('vía del tren'); rasgos['vía del tren'] = 1
     st = 'documentado' if doc else 'aproximado' if low else 'paisaje' if ya or entradas else 'bloqueado'
     out.append(dict(name=n, mun=p['mun'], nb=p['nb'], rasgos=dict(rasgos), doc=doc, low=low, entradas=entradas, ya=ya, estado=st))
 json.dump(out, open(f'{ROOT}/data/nucleos.json', 'w'), ensure_ascii=False, indent=0)
