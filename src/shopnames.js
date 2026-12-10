@@ -1,16 +1,16 @@
 // Rótulos de los comercios genéricos de planta baja (los que no salen de OpenStreetMap): antes eran bloques de color
-// con «letras» de relleno. Ahora son nombres de comercio inventados y genéricos (oficio + nombre propio o apodo
-// corriente), sin marcas ni logotipos, dibujados en un atlas que el sombreador de fachadas lee por comercio.
-// Si alguno coincide con un negocio real es por casualidad: no se ha copiado de ningún sitio.
+// con «letras» de relleno. Ahora dicen solo el oficio («Panadería», «Ferretería»), sin marcas, logotipos ni nombres
+// propios: un nombre inventado («Carnicería Pepe») se leía como un negocio real que no existe en esa calle.
+// Se dibujan en un atlas que el sombreador de fachadas lee por comercio.
 import * as THREE from 'three';
 
 export const SHOP_NAMES = [
-  'Panadería Rosario', 'Ultramarinos Paco', 'Mercería La Aguja', 'Ferretería El Clavo', 'Frutería La Huerta', 'Peluquería Encarna',
-  'Calzados Ginés', 'Droguería Moderna', 'Bar El Rincón', 'Cafetería La Plaza', 'Papelería El Lápiz', 'Carnicería Pepe',
-  'Pescadería La Lonja', 'Floristería Azahar', 'Bazar El Puerto', 'Óptica Visión', 'Kiosco Prensa', 'Confitería La Dulce',
-  'Electrodomésticos Martínez', 'Tejidos Carmen', 'Estanco nº 3', 'Mueblería Hermanos Sáez', 'Librería Faro', 'Joyería Oro Fino',
-  'Heladería Polar', 'Taller de Bicis', 'Asesoría Campo', 'Lavandería Espuma', 'Zapatería Lola', 'Bodega La Barrica',
-  'Deportes Mar Menor', 'Regalos Ana',
+  'Panadería', 'Ultramarinos', 'Mercería', 'Ferretería', 'Frutas y Verduras', 'Peluquería',
+  'Calzados', 'Droguería', 'Bar', 'Cafetería', 'Papelería', 'Carnicería',
+  'Pescadería', 'Floristería', 'Bazar', 'Óptica', 'Prensa y Revistas', 'Confitería',
+  'Electrodomésticos', 'Tejidos', 'Estanco', 'Muebles', 'Librería', 'Joyería',
+  'Heladería', 'Bicicletas', 'Asesoría', 'Lavandería', 'Zapatería', 'Vinos y Licores',
+  'Deportes', 'Regalos',
 ];
 export const SHOP_COLS = 2, SHOP_ROWS = 16;
 const CW = 1024, CH = 64;
