@@ -22,6 +22,8 @@ const PAV = {
   plaza: { a: '#d9d2c4', b: '#8f887d', s: [0.8, 0.8], band: [6.4, 0.18], rough: 0.45 },
   paseo: { a: '#d2c9b8', b: '#9b9386', s: [0.5, 1.0], band: [8.0, 0.5], rough: 0.6 },
   promenade: { a: '#e5e1d8', b: '#b9b2a6', s: [0.4, 0.4], band: [6.0, 0.25], rough: 0.7 },
+  // vía del tren: balasto con traviesas cada 0,6 m (sin juntas de losa)
+  rail: { a: '#8b857b', b: '#5b4c3f', s: [0.6, 3.2], band: [0.6, 0.24], rough: 0.95, nojoint: true },
 };
 const pavMats = {};
 function pavMat(k) {
@@ -55,7 +57,8 @@ function pavMat(k) {
       col = mix(col, uPb * (0.95 + 0.1 * ph(cell + 7.0)), band * (1.0 - fade * 0.6));
       col *= 1.0 - j * 0.28;
       diffuseColor.rgb = col;`)
-      .replace('BANDY', k === 'plaza' ? 'float bq = mod(q.y, uPband.x); band = max(band, smoothstep(0.0, 0.05, bq) * (1.0 - smoothstep(bw - 0.05, bw, bq)));' : '')
+      .replace('BANDY', k === 'plaza' ? 'float bq = mod(q.y, uPband.x); band = max(band, smoothstep(0.0, 0.05, bq) * (1.0 - smoothstep(bw - 0.05, bw, bq)));'
+        : k === 'rail' ? 'band *= 1.0 - step(1.3, abs(q.y)); j = 0.0; col *= 0.9 + 0.2 * ph(floor(q * 7.0));' : '')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.95, j);');
   };
   m.customProgramCacheKey = () => 'pav-' + k;
@@ -242,7 +245,7 @@ function platform(B, p, T, h) {
   const pts = p.map(([x, z]) => new THREE.Vector2(x, z)); if (pts[0].equals(pts[pts.length - 1])) pts.pop();
   const ccw = THREE.ShapeUtils.isClockWise(pts) ? -1 : 1, top = C('#bdb8ae'), side = C('#9c978d');
   for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(pts, [])) {
-    const tri = ccw > 0 ? [pts[i], pts[k], pts[j]] : [pts[i], pts[j], pts[k]];
+    const tri = ccw > 0 ? [pts[i], pts[j], pts[k]] : [pts[i], pts[k], pts[j]];   // cara hacia arriba
     for (const v of tri) { B.P.push(v.x, y + h, v.y); B.N.push(0, 1, 0); B.Col.push(top.r, top.g, top.b); }
   }
   for (let q = 0; q < pts.length; q++) {
@@ -264,6 +267,55 @@ function buoy(B, x, y, z, col) {
   B.cone(x, y - 0.4, z, 1.0, 0.01, 10, c); B.box(x, y - 0.4, z, 1.6, 0.8, 1.6, 0.4, c);
   B.box(x, y + 0.4, z, 0.7, 2.2, 0.7, 0.4, c);
   if (col === 'red') B.box(x, y + 2.7, z, 0.6, 0.7, 0.6, 0.4, c); else B.cone(x, y + 2.7, z, 0.45, 0.9, 8, c);
+}
+
+// vías del tren de OSM (data.rails): hasta ahora no se dibujaban. Balasto con traviesas (sombreador) y dos carriles de
+// ancho ibérico (1.668 mm); una malla de balasto por tramo de 1 km y los carriles fundidos por celdas
+function buildRails(world, scene, stone) {
+  const T = world.T, cells = new Map(), groups = [];
+  const cellOf = (x, z) => Math.floor(x / 1000) + ',' + Math.floor(z / 1000);
+  for (const r of world.d.rails || []) {
+    if (r.kind !== 'rail' && r.kind !== 'narrow_gauge' && r.kind !== 'light_rail') continue;
+    const gauge = r.kind === 'narrow_gauge' ? 1.0 : 1.668, p = r.p;
+    // tramos de ~250 m, cada uno a la celda de 1 km de su punto inicial: una malla de balasto por celda
+    let piece = [[p[0], p[1], 1.6, 1.6]], acc = 0;
+    const flush = () => {
+      if (piece.length < 2) return;
+      const [P, A] = ribbonGeo(piece, T, 0.07), k = cellOf(piece[0][0], piece[0][1]);
+      const c = cells.get(k) || cells.set(k, { P: [], A: [], x0: piece[0][0], z0: piece[0][1] }).get(k);
+      for (let i = 0; i < P.length; i += 3) c.P.push(P[i] - c.x0, P[i + 1], P[i + 2] - c.z0);
+      for (const v of A) c.A.push(v);
+      // carriles: cajas de 6 m a cada lado del eje
+      const B = new Builder(), steel = C('#5e5b57'), [x0, z0] = piece[0];
+      for (let i = 1; i < piece.length; i++) {
+        const a = piece[i - 1], b = piece[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6));
+        for (let q = 0; q < n; q++) {
+          const ax = a[0] + (b[0] - a[0]) * q / n, az = a[1] + (b[1] - a[1]) * q / n, bx = a[0] + (b[0] - a[0]) * (q + 1) / n, bz = a[1] + (b[1] - a[1]) * (q + 1) / n;
+          const L = Math.hypot(bx - ax, bz - az); if (L < 0.05) continue;
+          const tx = (bx - ax) / L, tz = (bz - az) / L, ang = Math.atan2(-tz, tx), mx = (ax + bx) / 2, mz = (az + bz) / 2, y = groundY(T, mx, mz) + 0.07;
+          for (const sg of [-1, 1]) B.box(mx - tz * sg * gauge / 2 - x0, y, mz + tx * sg * gauge / 2 - z0, L + 0.02, 0.17, 0.07, ang, steel);
+        }
+      }
+      const g = new THREE.Group(); g.position.set(x0, 0, z0); g.userData.id = 'carriles'; const mm = B.mesh(stone); if (mm) { mm.castShadow = false; g.add(mm); scene.add(g); groups.push(g); }
+    };
+    for (let i = 2; i < p.length; i += 2) {
+      acc += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); piece.push([p[i], p[i + 1], 1.6, 1.6]);
+      if (acc > 250) { flush(); piece = [[p[i], p[i + 1], 1.6, 1.6]]; acc = 0; }
+    }
+    flush();
+  }
+  const out = [];
+  for (const c of cells.values()) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(c.P, 3)); g.setAttribute('pav', new THREE.Float32BufferAttribute(c.A, 2));
+    const N = new Float32Array(c.P.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, pavMat('rail')); m.receiveShadow = true; m.position.set(c.x0, 0, c.z0); m.userData.id = 'via'; m.layers.enable(2);
+    // visibilidad por el centro de la malla (puede abarcar más de 1 km)
+    m.userData.center = [c.x0 + g.boundingSphere.center.x, c.z0 + g.boundingSphere.center.z];
+    scene.add(m); out.push(m);
+  }
+  return [...out, ...mergeClusters(groups, scene, 1000)];
 }
 
 export function buildPlazas(world, scene) {
@@ -318,7 +370,7 @@ export function buildPlazas(world, scene) {
     const B = new Builder(); buoy(B, 0, 0.2, 0, b.col); add(b.x, b.z, 'boya:' + b.osm, [B.mesh(stone)]);
     if (b.lit) lights.push(b);
   }
-  out.push(...mergeClusters(groups, scene, 1000), ...pavs);
+  out.push(...mergeClusters(groups, scene, 1000), ...pavs, ...buildRails(world, scene, stone));
   // ficus: varias copas del árbol de alineación escaladas (Ficus macrophylla: copa ancha y troncos múltiples)
   if (D.ficus.length && world.treeGeos) {
     const im = new THREE.InstancedMesh(world.treeGeos[0], world.treeMat, D.ficus.length * 5);

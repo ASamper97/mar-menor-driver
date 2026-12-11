@@ -153,8 +153,20 @@ function applyPlazas(world, D) {
   // suelo pavimentado por plazas.js: la vegetación dispersa (scatter.js) no se coloca encima
   const segD = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L2)); return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
   const paved = (D.pav || []).map((pv) => { const pts = pv.r || pv.p; let b = [1e9, 1e9, -1e9, -1e9]; for (const [x, z] of pts) b = [Math.min(b[0], x - 10), Math.min(b[1], z - 10), Math.max(b[2], x + 10), Math.max(b[3], z + 10)]; return { pv, b }; });
+  // y las vías del tren que dibuja plazas.js (balasto de 3,2 m), en tramos de 200 m para que la caja sea útil
+  for (const r of world.rails || []) {
+    if (r.kind !== 'rail' && r.kind !== 'narrow_gauge' && r.kind !== 'light_rail') continue;
+    let seg = [];
+    const push = () => { if (seg.length < 2) return; let b = [1e9, 1e9, -1e9, -1e9]; for (const [x, z] of seg) b = [Math.min(b[0], x - 3), Math.min(b[1], z - 3), Math.max(b[2], x + 3), Math.max(b[3], z + 3)]; paved.push({ pv: { r: seg }, b }); };
+    for (let i = 0; i < r.p.length; i += 2) { seg.push([r.p[i], r.p[i + 1], 1.8, 1.8]); if (seg.length >= 2 && Math.hypot(seg[0][0] - r.p[i], seg[0][1] - r.p[i + 1]) > 200) { push(); seg = [seg[seg.length - 1]]; } }
+    push();
+  }
+  // rejilla de 100 m con las piezas que la tocan (la vegetación dispersa pregunta decenas de miles de veces por trozo)
+  const PG = new Map(), gk = (i, j) => i * 100000 + j;
+  for (const e of paved) for (let i = Math.floor(e.b[0] / 100); i <= Math.floor(e.b[2] / 100); i++) for (let j = Math.floor(e.b[1] / 100); j <= Math.floor(e.b[3] / 100); j++) { const k = gk(i, j); (PG.get(k) || PG.set(k, []).get(k)).push(e); }
   world.onPaved = (x, z) => {
-    for (const { pv, b } of paved) {
+    const L = PG.get(gk(Math.floor(x / 100), Math.floor(z / 100))); if (!L) return false;
+    for (const { pv, b } of L) {
       if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue;
       if (pv.p) { if (pip(x, z, pv.p.flat())) return true; continue; }
       const r = pv.r; for (let i = 0; i < r.length - 1; i++) if (segD(x, z, r[i][0], r[i][1], r[i + 1][0], r[i + 1][1]) < Math.max(r[i][2], r[i][3]) + 0.5) return true;
