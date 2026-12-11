@@ -63,7 +63,7 @@ export function sidewalkMaterials() {
   return _mats;
 }
 
-function decodeRing(a) {
+export function decodeRing(a) {
   const pts = []; let x = 0, z = 0;
   for (let i = 0; i < a.length; i += 2) { x += a[i]; z += a[i + 1]; pts.push(new THREE.Vector2(x / 10, z / 10)); }
   return pts;

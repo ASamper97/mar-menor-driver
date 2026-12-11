@@ -87,7 +87,7 @@ function applyLandmarks(world, L) {
 
 export async function loadWorld(base, progress) {
   let wb = 0, wt = 12.5e6;
-  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays, territory, landmarks, agri, localkit, shopedges] = await Promise.all([
+  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays, territory, landmarks, agri, localkit, shopedges, plazas] = await Promise.all([
     fetchBytes(base + 'data/world.json', (g, t) => { wb = g; if (t) wt = t; progress?.(Math.min(1, wb / wt)); }),
     fetch(base + 'data/terrain.json').then(r => r.json()),
     loadPixels(base + 'data/elevation.png'),
@@ -101,6 +101,7 @@ export async function loadWorld(base, progress) {
     fetch(base + 'data/agri.json').then(r => r.ok ? r.json() : null).catch(() => null),
     fetch(base + 'data/localkit.json').then(r => r.ok ? r.json() : null).catch(() => null),
     fetch(base + 'data/shopedges.json').then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(base + 'data/plazas.json').then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
   const W = JSON.parse(new TextDecoder().decode(wbytes));
   const T = decodeTerrain(meta, elevImg, coastImg, shoreImg);
@@ -109,6 +110,7 @@ export async function loadWorld(base, progress) {
   world.landmarks = applyLandmarks(world, landmarks);
   world.agri = agri;
   world.localkit = localkit?.items || [];
+  world.plazas = plazas; if (plazas) applyPlazas(world, plazas);
   // escaparates: lados a la calle y comercio de OSM cerca (tools/shopfronts.py)
   if (shopedges) { world.shopEdges = new Map(); for (const [i, m, c] of shopedges.b) world.shopEdges.set(i, m | (c ? 0x80000000 : 0)); }
   // iglesias documentadas: el volumen lo dibuja landmarks.js; el edificio genérico se oculta (la colisión se mantiene)
@@ -132,6 +134,26 @@ export async function loadWorld(base, progress) {
     }
   }
   return world;
+}
+
+// lugares prioritarios del cierre de la fase 3 (tools/plazas.py): color y teja del Zoco, árboles genéricos que ocupan el
+// sitio de los ficus de San Francisco y especie de las filas de palmeras del paseo de Alfonso XII
+function applyPlazas(world, D) {
+  const near = (cx, cz, r, fn) => { const [i, j] = world.chunkOf(cx, cz); for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) fn(world.key(i + a, j + c)); };
+  for (const [cx, cz, col, roof] of D.recolor || []) near(cx, cz, 4, (k) => {
+    for (const b of world.buildingsBy[k] || []) {
+      const p = b.p, n = p.length / 2; let x = 0, z = 0; for (let q = 0; q < n; q++) { x += p[q * 2]; z += p[q * 2 + 1]; }
+      if (Math.hypot(x / n - cx, z / n - cz) < 1.5) { b.color = col; b.roof = roof; b.rc = 0; }
+    }
+  });
+  for (const [cx, cz, r] of D.cleartrees || []) near(cx, cz, r, (k) => {
+    const L = world.treesBy[k]; if (!L) return;
+    for (let q = L.length - 1; q >= 0; q--) if (Math.hypot(L[q][0] - cx, L[q][1] - cz) < r) L.splice(q, 1);
+  });
+  for (const pm of D.palms || []) {
+    const [x0, z0, x1, z1] = pm.box;
+    near((x0 + x1) / 2, (z0 + z1) / 2, 0, (k) => { for (const t of world.treesBy[k] || []) if (t[0] > x0 && t[0] < x1 && t[1] > z0 && t[1] < z1) { t[2] = 1; t[3] = 'w'; } });
+  }
 }
 
 function pip(x, z, p) { let c = false; for (let i = 0, j = p.length / 2 - 1; i < p.length / 2; j = i++) { const xi = p[i * 2], zi = p[i * 2 + 1], xj = p[j * 2], zj = p[j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; }

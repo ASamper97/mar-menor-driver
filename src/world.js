@@ -15,6 +15,7 @@ import { buildLandmarks } from './landmarks.js';
 import { PropPool } from './proppool.js';
 import { mergeStatic, mergeClusters } from './staticmerge.js';
 import { buildLocalKit } from './localkit.js';
+import { buildPlazas, updatePlazas } from './plazas.js';
 import { updateNightLight } from './nightlight.js';
 import { sidewalksGen, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
 import { PBR, PBR_GLSL } from './pbr.js';
@@ -282,6 +283,8 @@ export class World {
     this.landmarks = this.q.mergeStatic === false ? buildLandmarks(this, this.scene) : mergeClusters(buildLandmarks(this, this.scene), this.scene);
     // kit de identidad local: fuentes, banderas de los ayuntamientos, C-101, Torre Llagostera (data/localkit.json)
     this.localkit = buildLocalKit(this, this.scene);
+    // cierre de la fase 3: pavimentos, ficus, estatuas, Zoco y boyas del Estacio (data/plazas.json)
+    this.plazas = buildPlazas(this, this.scene);
     for (const m of this.monuments) m.layers.enable(2);
     for (const [x, z, name] of this.d.windmills) {
       // salineros: los de San Pedro y el de La Manga etiquetado «Molino Salinero» en OpenStreetMap; el resto, harineros
@@ -412,6 +415,8 @@ export class World {
     for (const m of this.lighthouses) m.visible = near(m, 7000) || G.uNight.value > 0.3;
     for (const m of this.landmarks) m.visible = near(m, 2000);
     for (const m of this.localkit || []) m.visible = near(m, 1500);
+    for (const m of this.plazas || []) { const c = m.userData.center; m.visible = c ? Math.abs(c[0] - cx) < 1500 && Math.abs(c[1] - cz) < 1500 : near(m, m.userData.buoyLight ? 3000 : 1500); }
+    if (this.plazas) updatePlazas(this.plazas, t);
     updateNightLight(this.d, cx, cz);
     for (const m of this.lighthouses) {
       m.userData.pivot.rotation.y = t * 0.9; m.userData.pivot.visible = G.uNight.value > 0.3;
@@ -1076,21 +1081,24 @@ export class World {
     // fase 3: las palmeras se reparten en tres especies (canaria, datilera, Washingtonia) para el detalle cercano:
     // índices 0 árbol, 1-3 palmeras, 4 pino
     const spOf = (x, z, kind) => kind === 1 ? 1 + Math.floor((Math.abs(Math.sin(x * 3.17 + z * 1.91)) * 1000) % 100 < 45 ? 0 : (Math.abs(Math.sin(x * 3.17 + z * 1.91)) * 1000) % 100 < 80 ? 1 : 2) : kind === 2 ? 4 : 0;
-    const counts = [0, 0, 0, 0, 0]; for (const t of list) counts[spOf(t[0], t[1], t[2])]++;
+    // t[3] === 'w': especie fijada por data/plazas.json (Washingtonia del paseo de Alfonso XII)
+    const spT = (t) => t[3] === 'w' ? 3 : spOf(t[0], t[1], t[2]);
+    const counts = [0, 0, 0, 0, 0]; for (const t of list) counts[spT(t)]++;
     const meshes = counts.map((n, slot) => {
       if (!n) return null;
       const m = new THREE.InstancedMesh(this.treeGeos[slot >= 1 && slot <= 3 ? 1 : slot === 4 ? 2 : 0], this.treeMat, n);
       m.castShadow = true; m.receiveShadow = true; m.userData.sharedGeo = true; m.userData.tree = true; m.count = 0; m.layers.enable(2); return m;
     });
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    for (const [x, z, kind] of list) {
+    for (const t of list) {
+      const [x, z, kind] = t;
       const h = this.T.heightAt(x, z); if (h < 0.1) continue;
       const r = Math.abs(Math.sin(x * 12.9898 + z * 78.233)) % 1;
       q.setFromAxisAngle(up, r * 6.28);
       const sc = kind === 1 ? 0.85 + r * 0.45 : 0.75 + r * 0.55;
       s.set(sc, sc * (0.9 + r * 0.2), sc);
       mat.compose(v.set(x, h - 0.1, z), q, s);
-      const m = meshes[spOf(x, z, kind)]; m.setMatrixAt(m.count++, mat);
+      const m = meshes[spT(t)]; m.setMatrixAt(m.count++, mat);
     }
     meshes.forEach((m, slot) => {
       if (!m) return; m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); add(m);
