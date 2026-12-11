@@ -1528,3 +1528,130 @@ Las estructuras beige de capturas anteriores son elementos reales de fachadas ve
 **Propuesto para la fase 7:** variedad de alzados en los templos aproximados (cuando haya fotos), pavimentos de plazas secundarias, ornamentación, terreras, interiores de comercio, Catastro para Benifayó, maqueta del Peral cuando haya medidas.
 
 **Estados por separado:** desarrollo — parcialmente completado; revisión artística — pendiente del usuario; validación técnica — SwiftShader hecha, Iris Xe pendiente; incidencias abiertas — pérdida de contexto (causa), 30 fps en Cartagena y La Manga; autorización de publicación — no solicitada.
+
+# Fase 3: cierre territorial y validación (11/12)
+
+Intervención de cierre de la fase 3, de alcance limitado, sobre `remaster/cabo-de-palos` desde `9c98bdc`. Commits:
+`ab3464d` (lugares y núcleos prioritarios), `8051115` (banco de pruebas), `f0f28a5` (recuperación WebGL), `871080a`
+(inventario, vegetación fuera de los pavimentos, fase 7 y documentación), `f202ecd` y `63ec961` (vías del tren) y el
+commit de documentación final. **Último candidato de código: `63ec961`** (los commits posteriores solo cambian
+documentación). Nada fusionado con `main`, nada desplegado, sin gastos; fases 4 a 8 sin empezar.
+
+## Lugares prioritarios
+
+Detalle, fuentes y limitaciones en TERRITORIAL_PLAN.md, sección 0. Resumen:
+
+- **Calle Mayor**: pavimento propio (losa clara pulida, bandas transversales oscuras) en toda la calle y en la Plaza del
+  Ayuntamiento, con el ancho medido hasta las fachadas.
+- **Plaza de San Francisco**: losas con retícula, arboleda de seis ficus con copas unidas, bancos-jardinera de azulejo,
+  Isidoro Máiquez y Augusto en sus nodos de OSM. El número de ficus es estimado (OSM solo tiene dos).
+- **Paseo de Alfonso XII**: losas en el muelle y los paseos, Washingtonia en las filas junto a la calzada, Colón y Carlos III.
+- **Zoco de La Manga**: conjunto encalado con teja, arcos en los lados exteriores y torre blanca (posición y altura estimadas).
+- **Puerto Tomás Maestre**: boyas laterales del canal del Estacio y de la bocana con su destello nocturno. La luz del dique
+  no está cartografiada y no se coloca.
+
+Capturas reales (SwiftShader, `871080a`): `docs/img/f3g_lugares_prioritarios.jpg`.
+
+## Núcleos
+
+- Playa Honda, Playa Paraíso y El Mojón (San Pedro del Pinatar): paseo marítimo enlosado y farolas de farol en el
+  trazado de OSM. Balsicas: andén de la estación sobre la vía. Capturas: `docs/img/f3g_nucleos_prioritarios.jpg`
+  (Balsicas y El Estrecho en `63ec961`; el resto en `871080a`).
+- Inventario final de los 72: **28 intervención específica, 10 aproximación, 20 identidad paisajística, 14 bloqueo**
+  (antes 24/10/24/14). Sin templos genéricos como identidad y sin elementos inventados. Justificación por núcleo en
+  `docs/nucleos.md`; evidencia visual de los 20 de identidad paisajística en `docs/img/f3g_paisaje_nucleos.jpg`.
+
+## Correcciones artísticas limitadas
+
+- **Vías del tren**: `data.rails` (89 km: Chinchilla–Cartagena y la línea métrica a Los Nietos) no se dibujaba y el
+  inventario daba la vía como rasgo representado. Ahora: balasto, traviesas y carriles en el sombreador, una malla por
+  celda de 1 km (+2-3 llamadas de dibujo; las cajas de carril de la primera versión costaban unos 40 MB y se quitaron).
+- Sin vegetación dispersa sobre los pavimentos nuevos ni sobre las vías.
+- Pavimentos de polígono invisibles: la fusión estática borraba su atributo de dibujo; ahora no se funden.
+- Pavimento por debajo de la malla de suelo en plazas en cuesta: sigue la malla del trozo cercano y el bordillo.
+- Dos núcleos homónimos (El Mojón) compartían rasgos de OSM en el inventario; corregido.
+- Andén de Balsicas con la cara superior hacia abajo; corregido.
+
+## Banco de pruebas
+
+`src/bench.js` y `docs/BENCHMARK.md`. Se abre con `?bench` (y `&q=equilibrada` para fijar el perfil solo en esa carga) o
+con un marcador en versiones antiguas. Cinco rutas (Cabo de Palos, Cartagena, La Manga, Campo de Cartagena y Los Alcázares)
+con recorrido y cámara fija, hora y tiempo fijos, espera de carga y calentamiento, FPS y p50/p95/p99, tiempo de GPU si hay
+`EXT_disjoint_timer_query_webgl2`, llamadas, triángulos, memoria, errores, resolución y perfil, y exportación JSON/CSV.
+Invalida por pestaña oculta, congelación, hueco de suspensión (más de 1 s y de 5 veces la mediana), pérdida de contexto,
+cambio de tamaño o de escala; **nunca por FPS bajos**. Probado aquí sin GPU (SwiftShader, sin publicar cifras): las cinco
+rutas tienen camino, un bloqueo de 9 s invalida, un equipo a 1 FPS no, y el marcador funciona en `245e8d1`, `f853ab6` y
+`31eb987`.
+
+## WebGL
+
+- Se mantiene la recarga con reanudación y los ajustes guardados intactos.
+- **Freno anti-bucle**: con 3 pérdidas en primer plano en 5 minutos ya no recarga sola; para el bucle de dibujo y ofrece
+  «Recargar en calidad baja (solo esta pestaña)» o «Recargar igual». Las pérdidas en segundo plano ya no bajan la calidad
+  de la sesión (antes sí, al segundo aviso).
+- **Alternativa segura** si WebGL no arranca: botón «Reintentar en calidad baja» (solo la pestaña).
+- Cada pérdida queda en `mmd-gllog` con la acción tomada (`recarga`, `recarga al volver`, `freno`).
+- **La causa de la pérdida de contexto del portátil sigue sin determinar**: la validación de la recuperación no la explica
+  y sigue como riesgo antes de publicar.
+
+## Validación final (SwiftShader, renderizado por software: no equivale a una GPU física)
+
+Entorno: Chrome sin pantalla con ANGLE/SwiftShader, perfil equilibrado, servidor local, `63ec961`.
+
+- Regresiones: 8/8 misiones arrancan con ruta; choques contra fachada en Cabo de Palos, Cartagena y La Manga (se detiene a
+  1,98 / 4,57 / 2,44 m); GPS con ruta en las tres zonas; tráfico 55 coches, 53 en movimiento; modo foto entra y sale y
+  oculta el HUD; seis teletransportes (montón JS 357–470 MB; antes `871080a` 348–461, `6f892ce` 340–453); 0 pérdidas de
+  contexto; 0 errores.
+- Carga y descarga de sectores: Cabo de Palos → Cartagena → La Manga, 52–54 trozos cargados en cada zona, sin errores;
+  volver a Cabo de Palos deja el mismo número de trozos y la memoria vuelve a valores parecidos. Peatones: 90.
+- Perfiles gráficos (cámara fija en Cabo de Palos): baja 159 llamadas, equilibrada 262, media 380, alta 451; ninguno con
+  errores.
+- Recuperación WebGL (tres pérdidas simuladas seguidas): 1.ª reanuda en el mismo sitio con la calidad guardada; 2.ª reanuda
+  con «baja» solo en la pestaña; 3.ª activa el freno (sin recarga, botones); el botón seguro recarga y reanuda. El ajuste
+  guardado no cambia en ningún paso. Sin errores. Sin WebGL: mensaje y botón de reintento.
+- Puente del Estacio, teletransportes y modo foto: sin cambios de comportamiento (capturas y regresiones).
+- Coste en los lugares tocados frente a `6f892ce` (mismo método, perfil equilibrado): Calle Mayor 391 → 403 llamadas
+  (+3 % triángulos), San Francisco 350 → 360, Alfonso XII 373 → 387 (+9 % triángulos por las palmeras), Zoco 331 → 326,
+  Tomás Maestre 262 → 263, Playa Honda 265 → 273. La memoria de estas mediciones sube y baja con la recolección de basura;
+  la referencia estable son los teletransportes (+9 MB frente a `871080a`).
+
+**Sin medición nueva en la Iris Xe.** El objetivo de 30 FPS medios en perfil equilibrado **no está verificado**: los
+últimos datos válidos (`31eb987`, `docs/bench/irisxe_fase3e.txt`) daban 35–37 en Cabo, 23–29 en Cartagena y 27–29 en
+La Manga. Ninguna cifra de este informe sale del portátil ni se atribuye al último candidato.
+
+## Ajustes del portátil
+
+Restaurados en raw.githack.com solo los valores cambiados por las pruebas: calidad «baja» y volumen 0,6
+(`{"v":3,"quality":"baja","car":"calima","volume":0.6,"cycle":false}`), y borrado el progreso del banco anterior. No se
+tocó nada más. La pestaña de pruebas antigua («Mar Menor Driver», commit `6f892ce`) está en un grupo de pestañas que
+esta sesión no controla: hay que cerrarla a mano. La pestaña de Commons abierta para consultar fotos se quedó sin responder.
+
+## Fase 7
+
+Lista con la justificación en ROADMAP.md, «Fase 7: elementos aplazados desde la fase 3».
+
+## Valoración crítica
+
+- **Mejor:** los cinco lugares que se pedían ya se reconocen (pavimento de la Calle Mayor, la sombra de los ficus de San
+  Francisco, las palmeras del muelle, la torre del Zoco, las boyas del Estacio); cuatro núcleos más con algo propio; la vía
+  del tren existe por fin; hay una herramienta para medir en el portátil sin depender de mí; la recuperación WebGL no puede
+  entrar en bucle.
+- **Sigue mal o sin verificar:** 30 FPS en Cartagena y La Manga; la causa de las pérdidas de contexto; 44 núcleos sin
+  elemento propio (20 de ellos justificados por el paisaje, 14 sin datos y 10 solo con templos genéricos); las figuras de
+  las estatuas son volúmenes; los ficus son copas escaladas del árbol genérico; la torre del Zoco tiene posición estimada.
+
+## Recomendación sobre el cierre de la fase 3
+
+**Desarrollo de la fase 3: finalizado.** Lo que queda (fase 7) es acabado y no bloquea la fase 4.
+
+**Revisión artística:** pendiente del usuario, con las capturas de esta sección y de las anteriores.
+
+**Validación técnica:** completa en SwiftShader; **pendiente en GPU física**. Basta una sesión con el banco de pruebas
+(`docs/BENCHMARK.md`) en la Iris Xe sobre `63ec961` y, para comparar, `31eb987`.
+
+**Paso a la fase 4:** recomendado, sin esperar a la medición, porque la fase 4 (mundo abierto y libertad de movimiento)
+no depende de esos números y el banco de pruebas permite detectar cualquier regresión en cuanto haya datos. La medición en
+la Iris Xe y la causa de la pérdida de contexto quedan como **requisitos antes de publicar**, no antes de seguir
+desarrollando.
+
+**Autorización para publicar:** no solicitada. No se recomienda publicar hasta tener la medición válida en la Iris Xe.

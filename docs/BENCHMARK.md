@@ -39,7 +39,7 @@ llamadas de dibujo, triángulos ni tiempo de GPU (`loop_hooked: false`).
 | Fase 2 | `245e8d1` | herramienta probada por marcador (headless) |
 | Piloto | `f853ab6` | |
 | Candidato medido | `31eb987` | último dato válido en la Iris Xe: `docs/bench/irisxe_fase3e.txt` (con la herramienta anterior) |
-| Último candidato | ver docs/REMASTER.md, «Fase 3: cierre territorial y validación» | |
+| Último candidato | `63ec961` | cierre de la fase 3 (los commits posteriores solo cambian documentación) |
 
 Cada medición lleva su `commit` (de la dirección de raw.githack, o `?commit=` si se abre desde otro sitio). Un resultado
 solo vale para el commit que figura en él.
@@ -69,4 +69,4 @@ solo vale para el commit que figura en él.
 Comprobado en Chrome sin pantalla con SwiftShader (renderizado por software: **las cifras no son comparables con una
 GPU física y no se publican como mediciones**): las cinco rutas tienen camino, el perfil `q=equilibrada` se aplica sin
 guardarse, el temporizador de GPU responde, un bloqueo de 9 s en mitad de la medición la marca NO VÁLIDA, un equipo
-lento (≈1 FPS) no se marca, y el marcador funciona en `31eb987` y `245e8d1`.
+lento (≈1 FPS) no se marca, y el marcador funciona en `31eb987`, `f853ab6` y `245e8d1`.
