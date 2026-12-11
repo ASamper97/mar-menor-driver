@@ -96,6 +96,9 @@ class Game {
     // preferencia guardada del usuario no se toca
     let sessQ = null; try { sessQ = sessionStorage.getItem('mmd-sessq'); } catch { }
     if (sessQ && QUALITY[sessQ]) qn = sessQ;
+    // banco de pruebas (docs/BENCHMARK.md): «?bench&q=equilibrada» fija el perfil solo para esta carga, sin guardarlo
+    const UP = new URLSearchParams(location.search);
+    if (UP.has('bench') && QUALITY[UP.get('q')]) qn = UP.get('q');
     if (!QUALITY[qn]) {
       let gpu = '';
       try { const gl = r.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ''; } catch { }
@@ -211,6 +214,7 @@ class Game {
     this.state = 'menu'; $('menu').hidden = false;
     this.clock = new THREE.Clock();
     this.renderer.setAnimationLoop(() => this.loop());
+    if (new URLSearchParams(location.search).has('bench')) import('./bench.js').then((m) => { window.__bench = new m.Bench(this); }).catch((e) => console.warn('banco de pruebas:', e));
     // vuelta tras una pérdida del contexto (ver webglcontextlost): mismo sitio, misma hora, partida en marcha
     try {
       const rs = JSON.parse(sessionStorage.getItem('mmd-resume') || 'null'); sessionStorage.removeItem('mmd-resume');
