@@ -318,3 +318,21 @@ Fuera de Cabo de Palos, el criterio no es rehacer cada pueblo a mano. Hay un **n
 - **Kit local:** piezas pequeñas y verificables antes que monumentos inventados: fuentes en su sitio de OSM, banderas en los ayuntamientos, siluetas a escala de lo que tiene medidas públicas (C-101). Lo figurativo (estatuas) no se modela.
 - **Campo:** verdes apagados, sin elegir especie; variación de vigor y marras; tierra en los bordes de parcela.
 - **Comercio:** escaparates solo en lados a la calle y donde hay comercio o es casco o barrio urbano; el resto de bajos son viviendas (puerta y ventanas).
+
+## 15. Cierre territorial (fase 3, 11/12)
+
+- **Pavimentos de los lugares prioritarios** (`src/plazas.js`): se dibujan en el sombreador con coordenadas de la calle o
+  de la plaza, sin texturas nuevas. Cada tipo tiene su tamaño de losa, su aparejo a matajunta y sus bandas: Calle Mayor
+  (losa clara pulida de 0,4 × 0,6 m, banda oscura transversal cada 7,5 m), plazas (losa de 0,8 m con retícula de 6,4 m),
+  muelle de Alfonso XII (losa de 0,5 × 1 m) y paseos marítimos (losa clara de 0,4 m). Las juntas se apagan con la distancia
+  para que no haya muaré y son más rugosas que la losa (la Calle Mayor brilla un poco, como en las fotos).
+- **La malla del suelo manda**: el pavimento sigue la altura exacta de la malla del trozo cercano y sube el bordillo donde
+  hay acera, porque en las plazas en cuesta la malla queda hasta 0,3 m por encima de la altura bilineal.
+- **Ficus de San Francisco**: varias copas del árbol de alineación escaladas por ejemplar (copa ancha, troncos múltiples)
+  y alcorque elevado con banco de azulejo azul y blanco. No es un modelo de especie; la silueta y la sombra sí lo son.
+- **Figuras de monumentos**: volúmenes simples sobre peana (bronce o mármol), sin rasgos. Marcan la presencia y la escala del
+  monumento sin reproducir la escultura.
+- **Zoco**: encalado, alero de teja y arcos de medio punto adosados a los lados exteriores (relieve, no soportal
+  transitable), torre almenada blanca. Los escaparates de los bajos se ven a través de los arcos.
+- **Boyas del Estacio**: castillete IALA A con marca de tope (cilindro rojo, cono verde) y destello nocturno según el grupo
+  de OSM.

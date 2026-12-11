@@ -150,6 +150,17 @@ function applyPlazas(world, D) {
     const L = world.treesBy[k]; if (!L) return;
     for (let q = L.length - 1; q >= 0; q--) if (Math.hypot(L[q][0] - cx, L[q][1] - cz) < r) L.splice(q, 1);
   });
+  // suelo pavimentado por plazas.js: la vegetación dispersa (scatter.js) no se coloca encima
+  const segD = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L2)); return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
+  const paved = (D.pav || []).map((pv) => { const pts = pv.r || pv.p; let b = [1e9, 1e9, -1e9, -1e9]; for (const [x, z] of pts) b = [Math.min(b[0], x - 10), Math.min(b[1], z - 10), Math.max(b[2], x + 10), Math.max(b[3], z + 10)]; return { pv, b }; });
+  world.onPaved = (x, z) => {
+    for (const { pv, b } of paved) {
+      if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue;
+      if (pv.p) { if (pip(x, z, pv.p.flat())) return true; continue; }
+      const r = pv.r; for (let i = 0; i < r.length - 1; i++) if (segD(x, z, r[i][0], r[i][1], r[i + 1][0], r[i + 1][1]) < Math.max(r[i][2], r[i][3]) + 0.5) return true;
+    }
+    return false;
+  };
   for (const pm of D.palms || []) {
     const [x0, z0, x1, z1] = pm.box;
     near((x0 + x1) / 2, (z0 + z1) / 2, 0, (k) => { for (const t of world.treesBy[k] || []) if (t[0] > x0 && t[0] < x1 && t[1] > z0 && t[1] < z1) { t[2] = 1; t[3] = 'w'; } });

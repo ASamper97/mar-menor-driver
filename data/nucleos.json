@@ -3,6 +3,8 @@
 "name": "Cartagena",
 "mun": "Cartagena",
 "nb": 29404,
+"x": -11671,
+"z": 9896,
 "rasgos": {
 "monumento": 46,
 "patrimonio": 36,
@@ -26,7 +28,10 @@
 "Teatro Romano",
 "murallas",
 "Sala Isaac Peral - Museo Naval",
-"banderas del ayuntamiento"
+"banderas del ayuntamiento",
+"Calle Mayor (pavimento)",
+"Plaza de San Francisco (ficus, bancos de azulejo, Máiquez)",
+"Paseo de Alfonso XII (losas, Washingtonia, Colón, Carlos III)"
 ],
 "low": [
 "23 fuentes de OSM"
@@ -39,12 +44,15 @@
 "plaza",
 "vía del tren"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "San Pedro del Pinatar",
 "mun": "San Pedro del Pinatar",
 "nb": 11952,
+"x": 5703,
+"z": -14252,
 "rasgos": {
 "mercado": 1,
 "monumento": 2,
@@ -73,12 +81,15 @@
 "parque",
 "plaza"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Torre-Pacheco",
 "mun": "Torre Pacheco",
 "nb": 7184,
+"x": -8699,
+"z": -4195,
 "rasgos": {
 "molino": 1,
 "fuente": 2,
@@ -105,12 +116,15 @@
 "parque",
 "plaza"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Los Alcázares",
 "mun": "Los Alcázares",
 "nb": 6682,
+"x": 299,
+"z": -3760,
 "rasgos": {
 "templo": 4,
 "puerto": 1,
@@ -144,12 +158,15 @@
 "parque",
 "plaza"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "San Javier",
 "mun": "San Javier",
 "nb": 6280,
+"x": 1801,
+"z": -11163,
 "rasgos": {
 "monumento": 2,
 "fuente": 3,
@@ -171,12 +188,15 @@
 "ya": [
 "parque"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "La Unión",
 "mun": "La Unión",
 "nb": 5689,
+"x": -2012,
+"z": 9710,
 "rasgos": {
 "ayuntamiento": 1,
 "museo": 2,
@@ -201,12 +221,15 @@
 "plaza",
 "vía del tren"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "El Algar",
 "mun": "Cartagena",
 "nb": 2456,
+"x": -1088,
+"z": 6298,
 "rasgos": {
 "templo": 1,
 "patrimonio": 1,
@@ -220,12 +243,15 @@
 "ya": [
 "plaza"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Roldán",
 "mun": "Torre Pacheco",
 "nb": 2234,
+"x": -13344,
+"z": -10247,
 "rasgos": {
 "parque": 3,
 "templo": 1
@@ -238,12 +264,15 @@
 "ya": [
 "parque"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Pozo Estrecho",
 "mun": "Cartagena",
 "nb": 2005,
+"x": -12075,
+"z": -541,
 "rasgos": {
 "monumento": 4,
 "parque": 19,
@@ -259,12 +288,15 @@
 "parque",
 "plaza"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "La Palma",
 "mun": "Cartagena",
 "nb": 1741,
+"x": -9482,
+"z": 1741,
 "rasgos": {
 "molino": 1,
 "templo": 1,
@@ -281,12 +313,15 @@
 "parque",
 "plaza"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Santiago de la Ribera",
 "mun": "San Javier",
 "nb": 1676,
+"x": 4173,
+"z": -10963,
 "rasgos": {
 "templo": 4,
 "fuente": 2,
@@ -316,12 +351,15 @@
 "parque",
 "plaza"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Punta Calera",
 "mun": "Los Alcázares",
 "nb": 1459,
+"x": 1884,
+"z": -5862,
 "rasgos": {
 "mercado": 1,
 "parque": 2,
@@ -339,12 +377,15 @@
 "parque",
 "plaza"
 ],
-"estado": "aproximado"
+"estado": "aproximación",
+"porque": "solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular"
 },
 {
 "name": "Islas Menores",
 "mun": "Cartagena",
 "nb": 1364,
+"x": 7735,
+"z": 6788,
 "rasgos": {
 "patrimonio": 1,
 "paseo": 4,
@@ -367,12 +408,15 @@
 "paseo",
 "parque"
 ],
-"estado": "aproximado"
+"estado": "aproximación",
+"porque": "solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular"
 },
 {
 "name": "Los Belones",
 "mun": "Cartagena",
 "nb": 1322,
+"x": 6775,
+"z": 9070,
 "rasgos": {
 "templo": 1
 },
@@ -382,12 +426,15 @@
 "low": [],
 "entradas": 9,
 "ya": [],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Colonia Julio Ruiz de Alda",
 "mun": "San Javier",
 "nb": 1278,
+"x": 4934,
+"z": -11756,
 "rasgos": {
 "paseo": 3,
 "balneario": 2,
@@ -403,12 +450,15 @@
 "playa",
 "paseo"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "frente litoral: playa, paseo, pantalan, balneario ya representados; casas bajas y bloques de veraneo genéricos"
 },
 {
 "name": "Los Narejos",
 "mun": "Los Alcázares",
 "nb": 1245,
+"x": 1187,
+"z": -6289,
 "rasgos": {
 "templo": 1,
 "monumento": 1,
@@ -422,12 +472,15 @@
 "ya": [
 "parque"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Cabo de Palos",
 "mun": "Cartagena",
 "nb": 1235,
+"x": 13442,
+"z": 7918,
 "rasgos": {
 "mercado": 1,
 "templo": 2,
@@ -454,12 +507,15 @@
 "parque",
 "plaza"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Punta Brava",
 "mun": "Cartagena",
 "nb": 1189,
+"x": 1246,
+"z": 1406,
 "rasgos": {
 "balneario": 1,
 "paseo": 3,
@@ -472,19 +528,24 @@
 "playa",
 "paseo"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "frente litoral: playa, paseo, balneario ya representados; casas bajas y bloques de veraneo genéricos"
 },
 {
 "name": "Balsicas",
 "mun": "Torre Pacheco",
 "nb": 1113,
+"x": -8880,
+"z": -12381,
 "rasgos": {
 "monumento": 1,
 "parque": 2,
 "plaza": 1,
 "vía del tren": 1
 },
-"doc": [],
+"doc": [
+"andén de la estación de Balsicas-Mar Menor"
+],
 "low": [],
 "entradas": 0,
 "ya": [
@@ -492,12 +553,15 @@
 "plaza",
 "vía del tren"
 ],
-"estado": "paisaje"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Los Nietos",
 "mun": "Cartagena",
 "nb": 1104,
+"x": 6028,
+"z": 6150,
 "rasgos": {
 "pantalan": 4,
 "puerto": 1,
@@ -522,12 +586,15 @@
 "plaza",
 "vía del tren"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Los Urrutias",
 "mun": "Cartagena",
 "nb": 1085,
+"x": 2217,
+"z": 2832,
 "rasgos": {
 "puerto": 1,
 "fuente": 1,
@@ -553,12 +620,15 @@
 "parque",
 "plaza"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Dolores",
 "mun": "Torre Pacheco",
 "nb": 1062,
+"x": -1363,
+"z": -8005,
 "rasgos": {
 "templo": 1
 },
@@ -568,18 +638,23 @@
 "low": [],
 "entradas": 0,
 "ya": [],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "El Mojón",
 "mun": "San Pedro del Pinatar",
 "nb": 1055,
+"x": 7889,
+"z": -15361,
 "rasgos": {
 "paseo": 1,
 "parque": 1,
 "playa": 2
 },
-"doc": [],
+"doc": [
+"paseo marítimo (pavimento y farolas)"
+],
 "low": [],
 "entradas": 2,
 "ya": [
@@ -587,12 +662,15 @@
 "paseo",
 "parque"
 ],
-"estado": "paisaje"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Alumbres",
 "mun": "Cartagena",
 "nb": 1030,
+"x": -5255,
+"z": 10943,
 "rasgos": {
 "molino": 1,
 "paseo": 1,
@@ -613,12 +691,15 @@
 "plaza",
 "vía del tren"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Llano del Beal",
 "mun": "Cartagena",
 "nb": 1024,
+"x": 1648,
+"z": 8984,
 "rasgos": {
 "parque": 1,
 "plaza": 2,
@@ -634,12 +715,15 @@
 "plaza",
 "vía del tren"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "El Palmeral",
 "mun": "Los Alcázares",
 "nb": 1013,
+"x": 2043,
+"z": -6394,
 "rasgos": {
 "monumento": 1,
 "paseo": 2
@@ -652,12 +736,15 @@
 "ya": [
 "paseo"
 ],
-"estado": "aproximado"
+"estado": "aproximación",
+"porque": "solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular"
 },
 {
 "name": "El Bohío",
 "mun": "Cartagena",
 "nb": 992,
+"x": -12953,
+"z": 5913,
 "rasgos": {
 "paseo": 4,
 "plaza": 2,
@@ -678,12 +765,15 @@
 "parque",
 "plaza"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Ventorrillos",
 "mun": "Cartagena",
 "nb": 910,
+"x": -13812,
+"z": 4510,
 "rasgos": {
 "parque": 1
 },
@@ -693,38 +783,49 @@
 "ya": [
 "parque"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "núcleo del campo: casas bajas entre cultivos, con parque de OSM"
 },
 {
 "name": "Playa Honda",
 "mun": "Cartagena",
 "nb": 897,
+"x": 10648,
+"z": 8451,
 "rasgos": {
 "playa": 1
 },
-"doc": [],
+"doc": [
+"paseo marítimo (pavimento y farolas)"
+],
 "low": [],
 "entradas": 7,
 "ya": [
 "playa"
 ],
-"estado": "paisaje"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "El Carmolí",
 "mun": "Cartagena",
 "nb": 812,
+"x": 823,
+"z": 1439,
 "rasgos": {},
 "doc": [],
 "low": [],
 "entradas": 2,
 "ya": [],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "núcleo del campo: casas bajas entre cultivos"
 },
 {
 "name": "Vista Alegre",
 "mun": "Cartagena",
 "nb": 799,
+"x": -7767,
+"z": 10772,
 "rasgos": {
 "parque": 2,
 "templo": 1,
@@ -739,12 +840,15 @@
 "parque",
 "vía del tren"
 ],
-"estado": "aproximado"
+"estado": "aproximación",
+"porque": "solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular"
 },
 {
 "name": "Ventaríquez",
 "mun": "Cartagena",
 "nb": 792,
+"x": -9166,
+"z": 2239,
 "rasgos": {
 "parque": 1
 },
@@ -754,12 +858,15 @@
 "ya": [
 "parque"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "núcleo del campo: casas bajas entre cultivos, con parque de OSM"
 },
 {
 "name": "Portmán",
 "mun": "La Unión",
 "nb": 765,
+"x": 199,
+"z": 12585,
 "rasgos": {
 "museo": 1,
 "paseo": 2,
@@ -781,12 +888,15 @@
 "parque",
 "plaza"
 ],
-"estado": "aproximado"
+"estado": "aproximación",
+"porque": "solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular"
 },
 {
 "name": "Cala Flores",
 "mun": "Cartagena",
 "nb": 707,
+"x": 13077,
+"z": 8761,
 "rasgos": {
 "paseo": 2,
 "playa": 2
@@ -798,12 +908,15 @@
 "playa",
 "paseo"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "frente litoral: playa, paseo ya representados; casas bajas y bloques de veraneo genéricos"
 },
 {
 "name": "Roda",
 "mun": "San Javier",
 "nb": 697,
+"x": -342,
+"z": -7206,
 "rasgos": {
 "paseo": 2,
 "templo": 1,
@@ -819,12 +932,15 @@
 "paseo",
 "plaza"
 ],
-"estado": "aproximado"
+"estado": "aproximación",
+"porque": "solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular"
 },
 {
 "name": "San Cayetano",
 "mun": "Torre Pacheco",
 "nb": 674,
+"x": -3608,
+"z": -12337,
 "rasgos": {
 "parque": 1
 },
@@ -834,12 +950,15 @@
 "ya": [
 "parque"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "núcleo del campo: casas bajas entre cultivos, con parque de OSM"
 },
 {
 "name": "Cala Reona",
 "mun": "Cartagena",
 "nb": 646,
+"x": 12763,
+"z": 9120,
 "rasgos": {
 "playa": 2
 },
@@ -849,12 +968,15 @@
 "ya": [
 "playa"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "frente litoral: playa ya representados; casas bajas y bloques de veraneo genéricos"
 },
 {
 "name": "La Aparecida",
 "mun": "Cartagena",
 "nb": 618,
+"x": -8789,
+"z": 4123,
 "rasgos": {
 "parque": 5,
 "templo": 1,
@@ -868,12 +990,15 @@
 "ya": [
 "parque"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Santa Ana",
 "mun": "Cartagena",
 "nb": 618,
+"x": -13264,
+"z": 4466,
 "rasgos": {
 "molino": 1,
 "parque": 3,
@@ -889,12 +1014,15 @@
 "ya": [
 "parque"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "El Mirador",
 "mun": "San Javier",
 "nb": 612,
+"x": 66,
+"z": -15183,
 "rasgos": {
 "templo": 1
 },
@@ -902,38 +1030,49 @@
 "low": [],
 "entradas": 0,
 "ya": [],
-"estado": "bloqueado"
+"estado": "bloqueo",
+"porque": "falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada"
 },
 {
 "name": "Los Piñuelas",
 "mun": "Cartagena",
 "nb": 607,
+"x": -14273,
+"z": 4321,
 "rasgos": {},
 "doc": [],
 "low": [],
 "entradas": 0,
 "ya": [],
-"estado": "bloqueado"
+"estado": "bloqueo",
+"porque": "falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada"
 },
 {
 "name": "Playa Paraíso",
 "mun": "Cartagena",
 "nb": 590,
+"x": 11124,
+"z": 8191,
 "rasgos": {
 "playa": 1
 },
-"doc": [],
+"doc": [
+"paseo marítimo (pavimento y farolas)"
+],
 "low": [],
 "entradas": 3,
 "ya": [
 "playa"
 ],
-"estado": "paisaje"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "La Puebla",
 "mun": "Cartagena",
 "nb": 587,
+"x": -5754,
+"z": -1435,
 "rasgos": {
 "molino": 1,
 "plaza": 4,
@@ -951,53 +1090,57 @@
 "parque",
 "plaza"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Los Topares",
 "mun": "La Unión",
 "nb": 577,
+"x": -5732,
+"z": 8871,
 "rasgos": {},
 "doc": [],
 "low": [],
 "entradas": 0,
 "ya": [],
-"estado": "bloqueado"
+"estado": "bloqueo",
+"porque": "falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada"
 },
 {
 "name": "El Mojón",
 "mun": "Cartagena",
 "nb": 531,
-"rasgos": {
-"paseo": 1,
-"parque": 1,
-"playa": 2
-},
+"x": 4516,
+"z": 12666,
+"rasgos": {},
 "doc": [],
 "low": [],
 "entradas": 2,
-"ya": [
-"playa",
-"paseo",
-"parque"
-],
-"estado": "paisaje"
+"ya": [],
+"estado": "identidad paisajística",
+"porque": "núcleo del campo: casas bajas entre cultivos"
 },
 {
 "name": "Roche Alto",
 "mun": "La Unión",
 "nb": 512,
+"x": -6034,
+"z": 8793,
 "rasgos": {},
 "doc": [],
 "low": [],
 "entradas": 0,
 "ya": [],
-"estado": "bloqueado"
+"estado": "bloqueo",
+"porque": "falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada"
 },
 {
 "name": "Barriada de Santiago",
 "mun": "Cartagena",
 "nb": 498,
+"x": -14791,
+"z": 3027,
 "rasgos": {
 "parque": 3,
 "plaza": 1
@@ -1009,12 +1152,15 @@
 "parque",
 "plaza"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "núcleo del campo: casas bajas entre cultivos, con parque, plaza de OSM"
 },
 {
 "name": "Roche Bajo",
 "mun": "La Unión",
 "nb": 495,
+"x": -6037,
+"z": 8602,
 "rasgos": {
 "museo": 1,
 "plaza": 2
@@ -1025,12 +1171,15 @@
 "ya": [
 "plaza"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "núcleo del campo: casas bajas entre cultivos, con plaza, museo de OSM"
 },
 {
 "name": "Avileses",
 "mun": "Murcia",
 "nb": 491,
+"x": -7673,
+"z": -15906,
 "rasgos": {
 "templo": 1,
 "vía del tren": 1
@@ -1043,12 +1192,15 @@
 "ya": [
 "vía del tren"
 ],
-"estado": "aproximado"
+"estado": "aproximación",
+"porque": "solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular"
 },
 {
 "name": "Punta el Pedruchillo",
 "mun": "San Javier",
 "nb": 485,
+"x": 9628,
+"z": -118,
 "rasgos": {
 "pantalan": 1,
 "playa": 2
@@ -1060,12 +1212,15 @@
 "pantalan",
 "playa"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "frente litoral: playa, pantalan ya representados; casas bajas y bloques de veraneo genéricos"
 },
 {
 "name": "Lo Ferro",
 "mun": "Torre Pacheco",
 "nb": 479,
+"x": -12387,
+"z": -10457,
 "rasgos": {
 "parque": 1
 },
@@ -1075,12 +1230,15 @@
 "ya": [
 "parque"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "núcleo del campo: casas bajas entre cultivos, con parque de OSM"
 },
 {
 "name": "Los Valencianos",
 "mun": "San Javier",
 "nb": 471,
+"x": 399,
+"z": -7998,
 "rasgos": {
 "paseo": 3
 },
@@ -1090,12 +1248,15 @@
 "ya": [
 "paseo"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "frente litoral: paseo ya representados; casas bajas y bloques de veraneo genéricos"
 },
 {
 "name": "El Estrecho de San Ginés",
 "mun": "Cartagena",
 "nb": 461,
+"x": 2226,
+"z": 8298,
 "rasgos": {
 "vía del tren": 1
 },
@@ -1105,12 +1266,15 @@
 "ya": [
 "vía del tren"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "núcleo del campo: casas bajas entre cultivos, junto a la vía del tren"
 },
 {
 "name": "Lo Llerena",
 "mun": "San Javier",
 "nb": 431,
+"x": -3253,
+"z": -12429,
 "rasgos": {
 "plaza": 1
 },
@@ -1120,23 +1284,29 @@
 "ya": [
 "plaza"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "núcleo del campo: casas bajas entre cultivos, con plaza de OSM"
 },
 {
 "name": "Atamaría",
 "mun": "Cartagena",
 "nb": 420,
+"x": 3988,
+"z": 11541,
 "rasgos": {},
 "doc": [],
 "low": [],
 "entradas": 0,
 "ya": [],
-"estado": "bloqueado"
+"estado": "bloqueo",
+"porque": "falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada"
 },
 {
 "name": "Punta del Galán",
 "mun": "Cartagena / San Javier (sin comprobar)",
 "nb": 414,
+"x": 9895,
+"z": 1651,
 "rasgos": {
 "playa": 1
 },
@@ -1146,34 +1316,43 @@
 "ya": [
 "playa"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "frente litoral: playa ya representados; casas bajas y bloques de veraneo genéricos"
 },
 {
 "name": "Vereda de Roche",
 "mun": "Cartagena",
 "nb": 402,
+"x": -6399,
+"z": 8845,
 "rasgos": {},
 "doc": [],
 "low": [],
 "entradas": 0,
 "ya": [],
-"estado": "bloqueado"
+"estado": "bloqueo",
+"porque": "falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada"
 },
 {
 "name": "Los Marines",
 "mun": "Cartagena",
 "nb": 401,
+"x": -9776,
+"z": 2552,
 "rasgos": {},
 "doc": [],
 "low": [],
 "entradas": 0,
 "ya": [],
-"estado": "bloqueado"
+"estado": "bloqueo",
+"porque": "falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada"
 },
 {
 "name": "La Manga del Mar Menor",
 "mun": "Cartagena",
 "nb": 396,
+"x": 11885,
+"z": 5668,
 "rasgos": {
 "pantalan": 3,
 "playa": 3,
@@ -1183,7 +1362,9 @@
 },
 "doc": [
 "Puente del Estacio",
-"bancos de la Plaza Bohemia"
+"bancos de la Plaza Bohemia",
+"Zoco (encalado, arcos, torre)",
+"boyas del canal del Estacio y bocana de Tomás Maestre"
 ],
 "low": [],
 "entradas": 0,
@@ -1194,23 +1375,29 @@
 "parque",
 "plaza"
 ],
-"estado": "documentado"
+"estado": "intervención específica",
+"porque": ""
 },
 {
 "name": "Los Paredes",
 "mun": "La Unión",
 "nb": 396,
+"x": -5489,
+"z": 9059,
 "rasgos": {},
 "doc": [],
 "low": [],
 "entradas": 0,
 "ya": [],
-"estado": "bloqueado"
+"estado": "bloqueo",
+"porque": "falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada"
 },
 {
 "name": "Los Huertas",
 "mun": "La Unión",
 "nb": 392,
+"x": -5799,
+"z": 9303,
 "rasgos": {
 "vía del tren": 1
 },
@@ -1220,12 +1407,15 @@
 "ya": [
 "vía del tren"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "núcleo del campo: casas bajas entre cultivos, junto a la vía del tren"
 },
 {
 "name": "Las Casicas",
 "mun": "Cartagena",
 "nb": 384,
+"x": -13060,
+"z": 5747,
 "rasgos": {
 "parque": 1
 },
@@ -1235,45 +1425,57 @@
 "ya": [
 "parque"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "núcleo del campo: casas bajas entre cultivos, con parque de OSM"
 },
 {
 "name": "La Gloria",
 "mun": "Cartagena",
 "nb": 378,
+"x": 6472,
+"z": 9549,
 "rasgos": {},
 "doc": [],
 "low": [],
 "entradas": 0,
 "ya": [],
-"estado": "bloqueado"
+"estado": "bloqueo",
+"porque": "falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada"
 },
 {
 "name": "Valle del Sol",
 "mun": "Murcia",
 "nb": 332,
+"x": -15374,
+"z": -16353,
 "rasgos": {},
 "doc": [],
 "low": [],
 "entradas": 0,
 "ya": [],
-"estado": "bloqueado"
+"estado": "bloqueo",
+"porque": "falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada"
 },
 {
 "name": "Los Ingleses",
 "mun": "Cartagena",
 "nb": 327,
+"x": -9944,
+"z": 2447,
 "rasgos": {},
 "doc": [],
 "low": [],
 "entradas": 0,
 "ya": [],
-"estado": "bloqueado"
+"estado": "bloqueo",
+"porque": "falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada"
 },
 {
 "name": "La Embestida",
 "mun": "Cartagena / San Javier (sin comprobar)",
 "nb": 320,
+"x": 11080,
+"z": 3229,
 "rasgos": {
 "templo": 1,
 "playa": 2,
@@ -1288,45 +1490,57 @@
 "playa",
 "parque"
 ],
-"estado": "aproximado"
+"estado": "aproximación",
+"porque": "solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular"
 },
 {
 "name": "Los Benzales",
 "mun": "Cartagena",
 "nb": 317,
+"x": -337,
+"z": 6821,
 "rasgos": {},
 "doc": [],
 "low": [],
 "entradas": 0,
 "ya": [],
-"estado": "bloqueado"
+"estado": "bloqueo",
+"porque": "falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada"
 },
 {
 "name": "Beal",
 "mun": "Cartagena",
 "nb": 311,
+"x": 1205,
+"z": 7652,
 "rasgos": {},
 "doc": [],
 "low": [],
 "entradas": 0,
 "ya": [],
-"estado": "bloqueado"
+"estado": "bloqueo",
+"porque": "falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada"
 },
 {
 "name": "El Lugarico",
 "mun": "San Javier",
 "nb": 305,
+"x": -786,
+"z": -7616,
 "rasgos": {},
 "doc": [],
 "low": [],
 "entradas": 0,
 "ya": [],
-"estado": "bloqueado"
+"estado": "bloqueo",
+"porque": "falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada"
 },
 {
 "name": "Colonia San Francisco",
 "mun": "Torre Pacheco",
 "nb": 304,
+"x": -6627,
+"z": -3465,
 "rasgos": {
 "parque": 1,
 "templo": 1
@@ -1339,12 +1553,15 @@
 "ya": [
 "parque"
 ],
-"estado": "aproximado"
+"estado": "aproximación",
+"porque": "solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular"
 },
 {
 "name": "Los Sotos Nuevos",
 "mun": "Torre Pacheco",
 "nb": 95,
+"x": -9527,
+"z": -6295,
 "rasgos": {
 "fuente": 1,
 "templo": 1,
@@ -1357,12 +1574,15 @@
 ],
 "entradas": 0,
 "ya": [],
-"estado": "aproximado"
+"estado": "aproximación",
+"porque": "solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular"
 },
 {
 "name": "Los Partidarios",
 "mun": "Cartagena",
 "nb": 56,
+"x": -4497,
+"z": 10395,
 "rasgos": {
 "vía del tren": 1
 },
@@ -1372,6 +1592,7 @@
 "ya": [
 "vía del tren"
 ],
-"estado": "paisaje"
+"estado": "identidad paisajística",
+"porque": "núcleo del campo: casas bajas entre cultivos, junto a la vía del tren"
 }
 ]

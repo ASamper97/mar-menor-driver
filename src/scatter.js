@@ -122,6 +122,7 @@ export class Scatter {
         // máscara: nada en asfalto, aceras ni arena
         if (mask) { const px = Math.floor((x - x0) / size * mr), pz = Math.floor((z - z0) / size * mr), o = (pz * mr + px) * 4; if (mask[o] > 40 || mask[o + 2] > 40) continue; }
         if (T.sdAt(x, z) < 15) continue; // ni en la orilla ni en paseos marítimos
+        if (d.onPaved?.(x, z)) continue;  // ni en las plazas y paseos pavimentados de plazas.js
         let dens = blds.length > 60 ? 0 : 0.45, bad = false; // en ciudad solo dentro de zonas verdes cartografiadas (no en plazas sin mapear)
         for (const [tag, o] of grid.get(Math.floor((x - x0) / 25) * 1000 + Math.floor((z - z0) / 25)) || []) {
           if (x < o.bbox[0] || x > o.bbox[2] || z < o.bbox[1] || z > o.bbox[3]) continue;

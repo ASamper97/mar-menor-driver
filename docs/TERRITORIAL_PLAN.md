@@ -11,7 +11,135 @@ Inventario de todo el territorio incluido en el mapa actual. Es la base de la ex
 
 No se afirma la presencia de ninguna localidad sin haberla comprobado en estos datos.
 
-## 0. Fase 3, cierre (10/12, noche): revisión individual de los 72 núcleos
+## 0. Fase 3, cierre territorial y validación (11/12)
+
+Herramientas: `tools/plazas.py` → `data/plazas.json` → `src/plazas.js` (lugares prioritarios y núcleos prioritarios) y
+`tools/nucleos.py` (inventario). Las fuentes y la confianza de cada pieza están en `data/plazas.json` (`conf`).
+
+### Los cinco lugares prioritarios
+
+| Lugar | Qué se ha hecho | Fuente | Limitaciones |
+|---|---|---|---|
+| Calle Mayor de Cartagena | Pavimento propio en toda la calle peatonal y la Plaza del Ayuntamiento: losas claras pulidas a matajunta con bandas transversales oscuras; ancho medido hasta las fachadas | OSM 61494371 y 1563212384 (peatonal, losas); fotos de Commons de la calle | El dibujo exacto de las bandas es estimado. Sigue siendo peatonal: no se conduce por ella |
+| Plaza de San Francisco | Pavimento de losas grandes con retícula; arboleda de seis Ficus macrophylla con copas unidas y troncos múltiples; bancos-jardinera de azulejo azul y blanco; estatua de Isidoro Máiquez (1927) a un lado y Augusto en sus nodos | OSM 359184916, 2815864439/41, 2797855146, 6095916593; Región de Murcia Turismo; fotos de Commons | Seis ficus es un número estimado de las fotos (OSM solo tiene dos); las figuras son volúmenes sin rasgos, no reproducciones |
+| Paseo de Alfonso XII | Losas en las áreas peatonales del muelle y en los paseos; las dos filas de árboles junto a la calzada pasan a Washingtonia; Colón (mármol) y busto de Carlos III en sus nodos | OSM 1468605903, 1563440218, 370572920, 338459042, 626073913, 2797855141; itrem.carm.es (Washingtonia de la Muralla del Mar); foto CC0 | Especie por fila, no árbol a árbol |
+| Zoco de La Manga | 22 edificios comerciales encalados con teja, arcos de medio punto en los 43 lados exteriores y torre blanca almenada | edificios de world.json junto a la Plaza del Zoco (OSM 552463532) y las paradas «Zoco»; foto «Alcazaba Zoco» de Commons | Posición exacta y altura de la torre (24 m) estimadas |
+| Puerto Tomás Maestre | Diez boyas laterales IALA A (rojas a babor, verdes a estribor) del canal del Estacio y de la bocana, con su grupo de destellos de noche; el puerto, los pantalanes y el Estacio ya existían | OSM (seamark), avisos a navegantes | La luz verde del morro del dique no está cartografiada: no se coloca |
+
+Restricciones respetadas: la Calle Mayor, la Plaza de San Francisco y el muelle siguen siendo peatonales (sin tráfico).
+Capturas: `docs/img/f3g_lugares_prioritarios.jpg`.
+
+### Núcleos prioritarios
+
+| Núcleo | Intervención | Fuente |
+|---|---|---|
+| Playa Honda | Paseo marítimo enlosado (637 m) con farolas de farol negras | OSM 194986657; carta de servicios municipal; foto «Amanecer en el Mar Menor» |
+| Playa Paraíso | Paseo marítimo enlosado (637 m) con farolas | OSM 240050725 |
+| El Mojón (San Pedro del Pinatar) | «Paseo Marítimo Mojón» enlosado en claro con farolas negras | OSM 212723453; fotos «MOJON001-005» |
+| Balsicas | Andén de la estación de Balsicas-Mar Menor (0,55 m, borde de seguridad amarillo) | OSM 1116618492; Wikipedia |
+
+No se ha usado ningún templo genérico como identidad. En Balsicas quedan sin hacer, por falta de datos verificables, la
+locomotora monumento (modelo sin verificar), el Castillo de Ros (casona con torre almenada en la C/ Clemente Canto: sin
+planta identificable) y el busto de la Plaza Párroco Andrés Cánovas (sin posición).
+
+### Inventario final de los 72 núcleos
+
+| Estado | Núcleos | Qué significa |
+|---|---|---|
+| intervención específica | 28 | al menos un elemento propio con fotos o fuentes citadas |
+| aproximación | 10 | solo elementos genéricos de OSM (templo con alzado sencillo, fuente); no cuentan como identidad |
+| identidad paisajística | 20 | su carácter es el paisaje ya representado; justificación por núcleo y captura |
+| bloqueo | 14 | sin datos: representación rural genérica y anotado lo que falta |
+
+Antes de esta tanda: 24 documentados, 10 aproximados, 24 de paisaje y 14 bloqueados. Pasan a intervención específica
+Playa Honda, Playa Paraíso, El Mojón (San Pedro del Pinatar) y Balsicas. No se han inventado elementos para mover la
+estadística: las 38 restantes siguen como estaban.
+
+**Identidad paisajística (por qué basta):** cada fila de la tabla da la razón. Son frentes litorales con playa, paseo,
+pantalanes o balnearios ya representados y casas de veraneo, o pedanías del campo de casas bajas entre cultivos, a veces
+junto a la vía del tren. Evidencia visual: `docs/img/f3g_paisaje_nucleos.jpg` (una vista por núcleo, capturas del juego).
+
+**Bloqueo (qué falta):** El Mirador, Los Piñuelas, Los Topares, Roche Alto, Atamaría, Vereda de Roche, Los Marines, Los Paredes, La Gloria, Valle del Sol, Los Ingleses, Los Benzales, Beal, El Lugarico. En los 14 falta lo mismo: OSM no tiene en ellos templo,
+plaza ni equipamiento con nombre, y no hay una fotografía libre y localizada de un elemento singular. Se mantienen con la
+representación rural genérica (casas bajas, cultivos, caminos).
+
+| Núcleo | Municipio | Edificios | Estado | Elementos propios (documentados) | Aproximados (confianza baja) | Rasgos de OSM ya representados | Justificación o lo que falta |
+|---|---|---|---|---|---|---|---|
+| Cartagena | Cartagena | 29404 | intervención específica | Gran Hotel, Palacio de Aguirre, Casa Cervantes, Palacio Consistorial (cúpulas), Teatro Romano, murallas, Sala Isaac Peral - Museo Naval, banderas del ayuntamiento, Calle Mayor (pavimento), Plaza de San Francisco (ficus, bancos de azulejo, Máiquez), Paseo de Alfonso XII (losas, Washingtonia, Colón, Carlos III) | 23 fuentes de OSM | ayuntamiento 1, fuente 23, mercado 3, molino 1, monumento 46, museo 9, pantalan 2, parque 36, paseo 2, patrimonio 36, plaza 98, templo 24, vía del tren 1 | — |
+| San Pedro del Pinatar | San Pedro del Pinatar | 11952 | intervención específica | Palacio del Barón de Benifayó, molinos salineros, Iglesia de San Pedro Apóstol, banderas del ayuntamiento | Parroquia Santísima Trinidad (alzado sencillo) | ayuntamiento 1, mercado 1, monumento 2, museo 2, parque 4, paseo 2, patrimonio 1, playa 1, plaza 2, templo 2; entradas señalizadas | — |
+| Torre-Pacheco | Torre Pacheco | 7184 | intervención específica | Iglesia de Nuestra Señora del Rosario, banderas del ayuntamiento, 1 molino | 2 fuentes de OSM | ayuntamiento 1, fuente 2, molino 1, monumento 6, museo 2, parque 56, paseo 8, patrimonio 1, plaza 9, templo 1; entradas señalizadas | — |
+| Los Alcázares | Los Alcázares | 6682 | intervención específica | Balneario La Encarnación, Hotel Balneario La Encarnación, banderas del ayuntamiento | Iglésia Nuestra Señora de la Asunción (alzado sencillo), Iglesia Virgen de la Caridad (alzado sencillo), Virgen de la Asunción (alzado sencillo), Templo (alzado sencillo), 3 fuentes de OSM | ayuntamiento 1, balneario 1, fuente 3, monumento 5, museo 1, pantalan 5, parque 6, paseo 7, plaza 10, puerto 1, templo 4; entradas señalizadas | — |
+| San Javier | San Javier | 6280 | intervención específica | Iglesia de San Francisco Javier, banderas del ayuntamiento | 3 fuentes de OSM | ayuntamiento 1, fuente 3, mercado 1, molino 2, monumento 2, museo 1, parque 3, templo 2; entradas señalizadas | — |
+| La Unión | La Unión | 5689 | intervención específica | Casa del Piñón, Mercado Público, banderas del ayuntamiento | Templo (alzado sencillo) | ayuntamiento 1, monumento 1, museo 2, parque 1, patrimonio 6, plaza 24, templo 1, vía del tren 1; entradas señalizadas | — |
+| El Algar | Cartagena | 2456 | intervención específica | Parroquia de Nuestra Señora de los Llanos | — | patrimonio 1, plaza 3, templo 1 | — |
+| Roldán | Torre Pacheco | 2234 | intervención específica | Iglesia de San José | — | parque 3, templo 1 | — |
+| Pozo Estrecho | Cartagena | 2005 | intervención específica | Parroquia de San Fulgencio | — | monumento 4, parque 19, plaza 2, templo 1 | — |
+| La Palma | Cartagena | 1741 | intervención específica | Parroquia de Santa Florentina, 1 molino | — | molino 1, parque 2, plaza 4, templo 1 | — |
+| Santiago de la Ribera | San Javier | 1676 | intervención específica | Parroquia Castrense de Nuestra Señora de Loreto | Parroquia Santiago Apóstol (alzado sencillo), Capilla de la Virgen del Carmen (alzado sencillo), Capilla de la Virgen del Carmen (alzado sencillo), 2 fuentes de OSM | fuente 2, mercado 1, monumento 2, pantalan 8, parque 5, paseo 3, patrimonio 1, playa 2, plaza 1, templo 4; entradas señalizadas | — |
+| Punta Calera | Los Alcázares | 1459 | aproximación | — | Iglesia Los Narejos (alzado sencillo) | mercado 1, parque 2, paseo 4, plaza 2, templo 1 | solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular |
+| Islas Menores | Cartagena | 1364 | aproximación | — | Iglesia de Nuestra Señora de las Nieves (alzado sencillo), Iglesia de Nuestra Señora de la Asunción (alzado sencillo) | pantalan 4, parque 1, paseo 4, patrimonio 1, playa 3, puerto 2, templo 2; entradas señalizadas | solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular |
+| Los Belones | Cartagena | 1322 | intervención específica | Parroquia de San Isidro Labrador | — | templo 1; entradas señalizadas | — |
+| Colonia Julio Ruiz de Alda | San Javier | 1278 | identidad paisajística | — | — | balneario 2, pantalan 6, paseo 3, playa 1, templo 1 | frente litoral: playa, paseo, pantalan, balneario ya representados; casas bajas y bloques de veraneo genéricos |
+| Los Narejos | Los Alcázares | 1245 | intervención específica | C-101 (silueta) | — | monumento 1, parque 3, templo 1; entradas señalizadas | — |
+| Cabo de Palos | Cartagena | 1235 | intervención específica | faro, puerto y pantalanes, roca del cabo | — | mercado 1, pantalan 10, parque 1, paseo 10, patrimonio 1, playa 6, plaza 2, puerto 1, templo 2; entradas señalizadas | — |
+| Punta Brava | Cartagena | 1189 | identidad paisajística | — | — | balneario 1, paseo 3, playa 1 | frente litoral: playa, paseo, balneario ya representados; casas bajas y bloques de veraneo genéricos |
+| Balsicas | Torre Pacheco | 1113 | intervención específica | andén de la estación de Balsicas-Mar Menor | — | monumento 1, parque 2, plaza 1, vía del tren 1 | — |
+| Los Nietos | Cartagena | 1104 | intervención específica | Iglesia de Los Nietos | — | pantalan 4, parque 3, paseo 1, playa 1, plaza 2, puerto 1, templo 1, vía del tren 1; entradas señalizadas | — |
+| Los Urrutias | Cartagena | 1085 | intervención específica | Iglesia de Nuestra Señora del Carmen | 1 fuente de OSM | fuente 1, pantalan 5, parque 1, paseo 5, playa 2, plaza 4, puerto 1, templo 1; entradas señalizadas | — |
+| Dolores | Torre Pacheco | 1062 | intervención específica | Iglesia de Dolores de Pacheco | — | templo 1 | — |
+| El Mojón | San Pedro del Pinatar | 1055 | intervención específica | paseo marítimo (pavimento y farolas) | — | parque 1, paseo 1, playa 2; entradas señalizadas | — |
+| Alumbres | Cartagena | 1030 | intervención específica | Iglesia de San Roque, 1 molino | — | molino 1, parque 2, paseo 1, plaza 2, templo 1, vía del tren 1; entradas señalizadas | — |
+| Llano del Beal | Cartagena | 1024 | intervención específica | Casa del Pueblo | — | parque 1, plaza 2, vía del tren 1; entradas señalizadas | — |
+| El Palmeral | Los Alcázares | 1013 | aproximación | — | vagoneta de la escultura de OSM (forma genérica) | monumento 1, paseo 2 | solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular |
+| El Bohío | Cartagena | 992 | intervención específica | Torre Llagostera (villa), Torre Llagostera | Iglesia de San Cristóbal (alzado sencillo) | parque 3, paseo 4, patrimonio 1, plaza 2, templo 1 | — |
+| Ventorrillos | Cartagena | 910 | identidad paisajística | — | — | parque 1 | núcleo del campo: casas bajas entre cultivos, con parque de OSM |
+| Playa Honda | Cartagena | 897 | intervención específica | paseo marítimo (pavimento y farolas) | — | playa 1; entradas señalizadas | — |
+| El Carmolí | Cartagena | 812 | identidad paisajística | — | — | —; entradas señalizadas | núcleo del campo: casas bajas entre cultivos |
+| Vista Alegre | Cartagena | 799 | aproximación | — | Parroquia Nuestra Señora de Belén (alzado sencillo) | parque 2, templo 1, vía del tren 1 | solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular |
+| Ventaríquez | Cartagena | 792 | identidad paisajística | — | — | parque 1 | núcleo del campo: casas bajas entre cultivos, con parque de OSM |
+| Portmán | La Unión | 765 | aproximación | — | Templo (alzado sencillo), Templo (alzado sencillo), 1 fuente de OSM | fuente 1, museo 1, parque 1, paseo 2, patrimonio 2, plaza 2, templo 2; entradas señalizadas | solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular |
+| Cala Flores | Cartagena | 707 | identidad paisajística | — | — | paseo 2, playa 2; entradas señalizadas | frente litoral: playa, paseo ya representados; casas bajas y bloques de veraneo genéricos |
+| Roda | San Javier | 697 | aproximación | — | Parroquia de Nuestra Señora de los Remedios (alzado sencillo) | paseo 2, patrimonio 1, plaza 1, templo 1 | solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular |
+| San Cayetano | Torre Pacheco | 674 | identidad paisajística | — | — | parque 1 | núcleo del campo: casas bajas entre cultivos, con parque de OSM |
+| Cala Reona | Cartagena | 646 | identidad paisajística | — | — | playa 2 | frente litoral: playa ya representados; casas bajas y bloques de veraneo genéricos |
+| La Aparecida | Cartagena | 618 | intervención específica | Iglesia de Nuestra Señora de los Dolores | — | molino 4, parque 5, templo 1 | — |
+| Santa Ana | Cartagena | 618 | intervención específica | 1 molino | Templo (alzado sencillo) | molino 1, parque 3, templo 1 | — |
+| El Mirador | San Javier | 612 | bloqueo | — | — | templo 1 | falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada |
+| Los Piñuelas | Cartagena | 607 | bloqueo | — | — | — | falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada |
+| Playa Paraíso | Cartagena | 590 | intervención específica | paseo marítimo (pavimento y farolas) | — | playa 1; entradas señalizadas | — |
+| La Puebla | Cartagena | 587 | intervención específica | 1 molino | Parroquia del Sagrado Corazón de Jesús (alzado sencillo) | molino 1, parque 3, plaza 4, templo 1 | — |
+| Los Topares | La Unión | 577 | bloqueo | — | — | — | falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada |
+| El Mojón | Cartagena | 531 | identidad paisajística | — | — | —; entradas señalizadas | núcleo del campo: casas bajas entre cultivos |
+| Roche Alto | La Unión | 512 | bloqueo | — | — | — | falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada |
+| Barriada de Santiago | Cartagena | 498 | identidad paisajística | — | — | parque 3, plaza 1 | núcleo del campo: casas bajas entre cultivos, con parque, plaza de OSM |
+| Roche Bajo | La Unión | 495 | identidad paisajística | — | — | museo 1, plaza 2 | núcleo del campo: casas bajas entre cultivos, con plaza, museo de OSM |
+| Avileses | Murcia | 491 | aproximación | — | Templo (alzado sencillo) | templo 1, vía del tren 1 | solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular |
+| Punta el Pedruchillo | San Javier | 485 | identidad paisajística | — | — | pantalan 1, playa 2 | frente litoral: playa, pantalan ya representados; casas bajas y bloques de veraneo genéricos |
+| Lo Ferro | Torre Pacheco | 479 | identidad paisajística | — | — | parque 1 | núcleo del campo: casas bajas entre cultivos, con parque de OSM |
+| Los Valencianos | San Javier | 471 | identidad paisajística | — | — | paseo 3 | frente litoral: paseo ya representados; casas bajas y bloques de veraneo genéricos |
+| El Estrecho de San Ginés | Cartagena | 461 | identidad paisajística | — | — | vía del tren 1; entrada señalizada | núcleo del campo: casas bajas entre cultivos, junto a la vía del tren |
+| Lo Llerena | San Javier | 431 | identidad paisajística | — | — | plaza 1 | núcleo del campo: casas bajas entre cultivos, con plaza de OSM |
+| Atamaría | Cartagena | 420 | bloqueo | — | — | — | falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada |
+| Punta del Galán | Cartagena / San Javier (sin comprobar) | 414 | identidad paisajística | — | — | playa 1 | frente litoral: playa ya representados; casas bajas y bloques de veraneo genéricos |
+| Vereda de Roche | Cartagena | 402 | bloqueo | — | — | — | falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada |
+| Los Marines | Cartagena | 401 | bloqueo | — | — | — | falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada |
+| La Manga del Mar Menor | Cartagena | 396 | intervención específica | Puente del Estacio, bancos de la Plaza Bohemia, Zoco (encalado, arcos, torre), boyas del canal del Estacio y bocana de Tomás Maestre | — | pantalan 3, parque 1, playa 3, plaza 1, puerto 2 | — |
+| Los Paredes | La Unión | 396 | bloqueo | — | — | — | falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada |
+| Los Huertas | La Unión | 392 | identidad paisajística | — | — | vía del tren 1 | núcleo del campo: casas bajas entre cultivos, junto a la vía del tren |
+| Las Casicas | Cartagena | 384 | identidad paisajística | — | — | parque 1 | núcleo del campo: casas bajas entre cultivos, con parque de OSM |
+| La Gloria | Cartagena | 378 | bloqueo | — | — | — | falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada |
+| Valle del Sol | Murcia | 332 | bloqueo | — | — | — | falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada |
+| Los Ingleses | Cartagena | 327 | bloqueo | — | — | — | falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada |
+| La Embestida | Cartagena / San Javier (sin comprobar) | 320 | aproximación | — | Iglesia Santa María Reina de Los Apóstoles (alzado sencillo) | parque 3, playa 2, templo 1 | solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular |
+| Los Benzales | Cartagena | 317 | bloqueo | — | — | — | falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada |
+| Beal | Cartagena | 311 | bloqueo | — | — | — | falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada |
+| El Lugarico | San Javier | 305 | bloqueo | — | — | — | falta: elementos cartografiados (OSM no tiene templo, plaza ni equipamiento con nombre) y una referencia visual libre y localizada |
+| Colonia San Francisco | Torre Pacheco | 304 | aproximación | — | Templo (alzado sencillo) | parque 1, templo 1 | solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular |
+| Los Sotos Nuevos | Torre Pacheco | 95 | aproximación | — | Ermita de la Virgen del Pasico (alzado sencillo), 1 fuente de OSM | fuente 1, molino 1, templo 1 | solo elementos genéricos de OSM; falta una referencia visual libre del templo o del elemento singular |
+| Los Partidarios | Cartagena | 56 | identidad paisajística | — | — | vía del tren 1 | núcleo del campo: casas bajas entre cultivos, junto a la vía del tren |
+
+
+## 0-bis. Fase 3, cierre (10/12, noche): revisión individual de los 72 núcleos (sustituida por la sección 0)
 
 Herramientas permanentes: `tools/localfeatures.py` (qué hay en OSM dentro de cada núcleo: templos, plazas, fuentes, ayuntamientos, pantalanes, paseos, monumentos, museos, molinos… → `data/localfeatures.json`), `tools/localkit.py` (piezas pequeñas documentadas → `data/localkit.json`, dibujadas por `src/localkit.js`), `tools/landmarks.py` (iglesias y edificios singulares) y `tools/nucleos.py`, que junta todo y asigna un estado a cada núcleo (`data/nucleos.json`, tabla en `docs/nucleos.md`). La clasificación de la sección 0b sigue vigente (72 núcleos; no se han encontrado errores nuevos que cambien la cifra).
 

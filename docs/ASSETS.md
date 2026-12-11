@@ -63,3 +63,12 @@ Estado a 9 de diciembre de 2026, tarde (rama `remaster/cabo-de-palos`). Todo lo 
 | `data/nucleos.json`, `docs/nucleos.md` | `tools/nucleos.py`: revisión por núcleo | elaboración propia sobre datos ODbL |
 | Iglesias nuevas (`data/landmarks.json`) | planta de OSM; forma y color observados en fotos de Wikimedia Commons citadas en cada ficha (no se usan como textura) | ODbL 1.0 (planta); modelo propio |
 | Teja y revoco de los edificios singulares | sombreador propio (`src/landmarks.js`) | propio |
+
+## Fase 3, cierre territorial y validación (11/12)
+
+| Recurso | Origen | Licencia |
+|---|---|---|
+| `data/plazas.json`, `src/plazas.js` | `tools/plazas.py`: geometría de OSM (calle Mayor, plazas, paseos, andén, árboles, estatuas, boyas); pavimentos por sombreador propio, ficus con la copa del árbol de alineación existente, arcos y torre del Zoco, farolas, boyas y andén modelados por código | ODbL 1.0 (posiciones); modelos y sombreadores propios |
+| `src/bench.js` | banco de pruebas propio | propio |
+
+No se ha añadido ninguna textura, modelo descargado ni recurso de terceros.
