@@ -55,10 +55,12 @@ function pavMat(k) {
       float band = smoothstep(0.0, 0.05, bp) * (1.0 - smoothstep(bw - 0.05, bw, bp));
       ${'BANDY'}
       col = mix(col, uPb * (0.95 + 0.1 * ph(cell + 7.0)), band * (1.0 - fade * 0.6));
+      RAILY
       col *= 1.0 - j * 0.28;
       diffuseColor.rgb = col;`)
       .replace('BANDY', k === 'plaza' ? 'float bq = mod(q.y, uPband.x); band = max(band, smoothstep(0.0, 0.05, bq) * (1.0 - smoothstep(bw - 0.05, bw, bq)));'
         : k === 'rail' ? 'band *= 1.0 - step(1.3, abs(q.y)); j = 0.0; col *= 0.9 + 0.2 * ph(floor(q * 7.0));' : '')
+      .replace('RAILY', k === 'rail' ? 'float rd = abs(abs(q.y) - 0.834), rfw = fwidth(q.y) * 1.5; float rl = 1.0 - smoothstep(0.04, 0.04 + rfw, rd); col = mix(col, vec3(0.30, 0.29, 0.28) + 0.25 * smoothstep(0.03, 0.0, rd), rl); j = 0.0;' : '')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.95, j);');
   };
   m.customProgramCacheKey = () => 'pav-' + k;
@@ -269,8 +271,8 @@ function buoy(B, x, y, z, col) {
   if (col === 'red') B.box(x, y + 2.7, z, 0.6, 0.7, 0.6, 0.4, c); else B.cone(x, y + 2.7, z, 0.45, 0.9, 8, c);
 }
 
-// vías del tren de OSM (data.rails): hasta ahora no se dibujaban. Balasto con traviesas (sombreador) y dos carriles de
-// ancho ibérico (1.668 mm); una malla de balasto por tramo de 1 km y los carriles fundidos por celdas
+// vías del tren de OSM (data.rails): hasta ahora no se dibujaban. Balasto, traviesas y carriles en el sombreador (sin
+// geometría de carril: 89 km de carriles en cajas costaban ~30 MB de memoria); una malla por celda de 1 km
 function buildRails(world, scene, stone) {
   const T = world.T, cells = new Map(), groups = [];
   const cellOf = (x, z) => Math.floor(x / 1000) + ',' + Math.floor(z / 1000);
@@ -284,19 +286,8 @@ function buildRails(world, scene, stone) {
       const [P, A] = ribbonGeo(piece, T, 0.07), k = cellOf(piece[0][0], piece[0][1]);
       const c = cells.get(k) || cells.set(k, { P: [], A: [], x0: piece[0][0], z0: piece[0][1] }).get(k);
       for (let i = 0; i < P.length; i += 3) c.P.push(P[i] - c.x0, P[i + 1], P[i + 2] - c.z0);
-      for (const v of A) c.A.push(v);
-      // carriles: cajas de 6 m a cada lado del eje
-      const B = new Builder(), steel = C('#5e5b57'), [x0, z0] = piece[0];
-      for (let i = 1; i < piece.length; i++) {
-        const a = piece[i - 1], b = piece[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6));
-        for (let q = 0; q < n; q++) {
-          const ax = a[0] + (b[0] - a[0]) * q / n, az = a[1] + (b[1] - a[1]) * q / n, bx = a[0] + (b[0] - a[0]) * (q + 1) / n, bz = a[1] + (b[1] - a[1]) * (q + 1) / n;
-          const L = Math.hypot(bx - ax, bz - az); if (L < 0.05) continue;
-          const tx = (bx - ax) / L, tz = (bz - az) / L, ang = Math.atan2(-tz, tx), mx = (ax + bx) / 2, mz = (az + bz) / 2, y = groundY(T, mx, mz) + 0.07;
-          for (const sg of [-1, 1]) B.box(mx - tz * sg * gauge / 2 - x0, y, mz + tx * sg * gauge / 2 - z0, L + 0.02, 0.17, 0.07, ang, steel);
-        }
-      }
-      const g = new THREE.Group(); g.position.set(x0, 0, z0); g.userData.id = 'carriles'; const mm = B.mesh(stone); if (mm) { mm.castShadow = false; g.add(mm); scene.add(g); groups.push(g); }
+      // los carriles se dibujan en el sombreador a |t| = 0,834 (ancho ibérico): en vía métrica se escala t
+      const ks = 1.668 / gauge; for (let i = 0; i < A.length; i += 2) c.A.push(A[i], A[i + 1] * ks);
     };
     for (let i = 2; i < p.length; i += 2) {
       acc += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); piece.push([p[i], p[i + 1], 1.6, 1.6]);
@@ -315,7 +306,7 @@ function buildRails(world, scene, stone) {
     m.userData.center = [c.x0 + g.boundingSphere.center.x, c.z0 + g.boundingSphere.center.z];
     scene.add(m); out.push(m);
   }
-  return [...out, ...mergeClusters(groups, scene, 1000)];
+  return out;
 }
 
 export function buildPlazas(world, scene) {
