@@ -129,16 +129,33 @@ class Game {
       this.state = 'paused';
       let n = 0; try { n = +(sessionStorage.getItem('mmd-glloss') || 0) + 1; sessionStorage.setItem('mmd-glloss', String(n)); } catch { }
       const order = ['alta', 'media', 'equilibrada', 'baja'], k = Math.max(0, order.indexOf(this.qName));
+      // freno anti-bucle (cierre de la fase 3): pérdidas en primer plano de los últimos 5 minutos de esta pestaña. Con 3 o
+      // más ya no se recarga sola: se ofrece recargar en «baja» solo para la pestaña o recargar tal cual, y el registro
+      // queda en «mmd-gllog» para diagnosticar. Las pérdidas con la pestaña en segundo plano no cuentan para el freno.
+      let recent = [];
+      try { recent = JSON.parse(sessionStorage.getItem('mmd-glrecent') || '[]').filter((t) => Date.now() - t < 5 * 60 * 1000); if (!bg) recent.push(Date.now()); sessionStorage.setItem('mmd-glrecent', JSON.stringify(recent)); } catch { }
+      const stuck = recent.length >= 3;
       try {
         const p = this.player?.pos;
         sessionStorage.setItem('mmd-resume', JSON.stringify({ t: Date.now(), x: p?.x, z: p?.z, h: this.player?.heading, hour: this.sky?.hour, play: this.state === 'play' || this._wasPlaying }));
-        if (n >= 2 && k < 3) sessionStorage.setItem('mmd-sessq', order[k + 1]);
+        if (!bg && n >= 2 && k < 3) sessionStorage.setItem('mmd-sessq', order[k + 1]);
+        const log = JSON.parse(localStorage.getItem('mmd-gllog') || '[]'); if (log.length) { Object.assign(log[log.length - 1], { n, recent: recent.length, action: stuck ? 'freno: sin recarga automática' : bg ? 'recarga al volver' : 'recarga' }); localStorage.setItem('mmd-gllog', JSON.stringify(log)); }
       } catch { }
       const note = document.createElement('div'); note.className = 'glnote';
+      note.style.cssText = 'position:fixed;inset:auto 0 40% 0;margin:auto;max-width:540px;padding:16px 20px;background:#0d1b26ee;color:#fff;font:600 16px system-ui;border-radius:10px;text-align:center;z-index:99';
+      if (stuck) {
+        note.innerHTML = 'La tarjeta gráfica se ha reiniciado ' + recent.length + ' veces en pocos minutos. Para no entrar en un bucle, no recargo sola.<br><span style="font-weight:400;font-size:14px">Tu ajuste guardado no cambia. Si se repite, cierra otras pestañas o programas que usen la gráfica.</span><div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"></div>';
+        const bar = note.querySelector('div'), btn = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'font:600 15px system-ui;padding:8px 14px;border:0;border-radius:6px;background:#2d6fb0;color:#fff;cursor:pointer'; b.onclick = f; bar.appendChild(b); };
+        btn('Recargar en calidad baja (solo esta pestaña)', () => { try { sessionStorage.setItem('mmd-sessq', 'baja'); sessionStorage.setItem('mmd-glrecent', '[]'); } catch { } location.reload(); });
+        btn('Recargar igual', () => { try { sessionStorage.setItem('mmd-glrecent', '[]'); } catch { } location.reload(); });
+        document.body.appendChild(note);
+        // sin contexto no se dibuja nada: se para el bucle para no compilar sombreadores sobre un contexto perdido
+        this.renderer.setAnimationLoop(null);
+        return;
+      }
       note.textContent = bg ? 'El navegador ha liberado la tarjeta gráfica con la pestaña en segundo plano. Al volver se recargará y seguirás donde estabas (la calidad no cambia).'
         : n >= 2 ? 'La tarjeta gráfica se ha reiniciado otra vez. Recargo con la calidad «' + order[Math.min(3, k + 1)] + '» solo en esta pestaña; tu ajuste guardado no cambia.'
         : 'La tarjeta gráfica se ha reiniciado. Recargo y sigues donde estabas (la calidad no cambia).';
-      note.style.cssText = 'position:fixed;inset:auto 0 40% 0;margin:auto;max-width:520px;padding:16px 20px;background:#0d1b26ee;color:#fff;font:600 16px system-ui;border-radius:10px;text-align:center;z-index:99';
       document.body.appendChild(note);
       const go = () => setTimeout(() => location.reload(), 1200);
       if (document.visibilityState === 'visible') go();
@@ -694,7 +711,15 @@ let game;
 try { game = new Game(); }
 catch (e) {
   console.error(e);
-  $('loadlabel').textContent = 'Este navegador no puede dibujar 3D (WebGL desactivado). Prueba con Chrome, Edge o Firefox actualizados y la aceleración por hardware activada.';
+  $('loadlabel').textContent = 'Este navegador no puede dibujar 3D (WebGL desactivado o la tarjeta gráfica no responde). Prueba con Chrome, Edge o Firefox actualizados y la aceleración por hardware activada.';
+  // alternativa segura: un intento más en calidad baja solo para esta pestaña (no cambia el ajuste guardado)
+  let tried = false; try { tried = sessionStorage.getItem('mmd-sessq') === 'baja'; } catch { }
+  if (!tried) {
+    const b = document.createElement('button'); b.textContent = 'Reintentar en calidad baja';
+    b.style.cssText = 'margin-top:12px;font:600 15px system-ui;padding:8px 14px;border:0;border-radius:6px;background:#2d6fb0;color:#fff;cursor:pointer';
+    b.onclick = () => { try { sessionStorage.setItem('mmd-sessq', 'baja'); } catch { } location.reload(); };
+    $('loadlabel').after(b);
+  }
 }
 if (game) {
   window.__game = game;
