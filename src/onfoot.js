@@ -55,7 +55,7 @@ export class Walker {
     const k = 1 - Math.exp(-dt * 10), W = this._w || (this._w = { idle: 1, walk: 0, run: 0, down: 0 });
     for (const [n, t] of [['idle', wIdle], ['walk', wWalk], ['run', wRun], ['down', wDown]]) { W[n] += (t - W[n]) * k; A[n]?.setEffectiveWeight(W[n]); }
     // cadencia acorde con la velocidad: andar ≈ 1,4 m/s y correr ≈ 3,7 m/s a velocidad normal del clip
-    A.walk.timeScale = Math.max(0.4, v / 1.4) * (this.moving < 0 ? -1 : 1); A.run.timeScale = Math.max(0.6, v / 3.7);
+    A.walk.timeScale = Math.max(0.4, v / 1.4) * (this.moving < 0 ? -1 : 1) * (this.swim ? 0.7 : 1); A.run.timeScale = Math.max(0.6, v / 3.7);
     this.mixer.update(dt);
   }
 
@@ -158,7 +158,7 @@ export class Walker {
   step(dt, input, camHeading, obstacles) {
     if (this.down) return this.stepDown(dt, obstacles);
     this.health = Math.min(100, this.health + dt * 1.5);   // se recupera poco a poco
-    const run = input.run, want = input.fwd * (run ? RUN : WALK);
+    const run = input.run && !this.swim, want = input.fwd * (this.swim ? WALK * 0.6 : run ? RUN : WALK);
     // A/D giran (como el volante); con movimiento, el cuerpo se orienta hacia donde anda
     this.heading += -input.turn * dt * (run ? 2.0 : 2.6);
     const h = input.fwd < 0 ? this.heading : this.heading;
@@ -166,14 +166,17 @@ export class Walker {
     this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k;
     const ox = this.pos.x, oz = this.pos.z;
     this.pos.x += this.vx * dt; this.pos.z += this.vz * dt;
-    if (this.g.d.terrain.heightAt(this.pos.x, this.pos.z) < 0.12) { this.pos.x = ox; this.pos.z = oz; this.vx = this.vz = 0; }  // orilla
+    // agua: se cae (desde el muelle o la orilla) y nada; sale por donde el suelo está a menos de 0,9 m sobre el agua
+    const nh = this.g.d.terrain.heightAt(this.pos.x, this.pos.z);
+    if (!this.swim && nh < 0.12) { this.swim = true; this.fallH = Math.max(0, this.y); this.g.hud.toast(this.fallH > 1.2 ? '¡Al agua desde el muelle!' : 'Al agua', 1.4, true); this.g.audio.thump?.(0.25); }
+    else if (this.swim && nh >= 0.12) { if (nh < 0.9) this.swim = false; else { this.pos.x = ox; this.pos.z = oz; this.vx = this.vz = 0; } }
     this.collide(obstacles);
     const d = this.g.d;
     this.pos.x = Math.max(d.X0 + 25, Math.min(d.X1 - 25, this.pos.x)); this.pos.z = Math.max(d.Z0 + 25, Math.min(d.Z1 - 25, this.pos.z));
     this.speed = Math.hypot(this.pos.x - ox, this.pos.z - oz) / Math.max(dt, 1e-4); this.kmh = this.speed * 3.6;
     this.forward.set(Math.sin(this.heading), Math.cos(this.heading));
-    const gy = this.g.world.groundAt(this.pos.x, this.pos.z);
-    this.y += (gy - this.y) * Math.min(1, dt * 14);                // bordillos y escalones suaves
+    const gy = this.swim ? -1.15 : this.g.world.groundAt(this.pos.x, this.pos.z);
+    this.y += (gy - this.y) * Math.min(1, dt * (this.swim ? 5 : 14));   // bordillos suaves; caída al agua
     this.moving = Math.min(1.6, this.speed / WALK) * (input.fwd < 0 ? -1 : 1);
     this.ph += dt * Math.abs(this.moving) * (this.speed > 3 ? 5.2 : 4.4);
     this.pose(dt);

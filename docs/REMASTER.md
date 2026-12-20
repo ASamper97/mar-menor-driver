@@ -1708,3 +1708,29 @@ Autorizada por el usuario el 20/12 («avances»). Sin fusión con `main` ni desp
   la inclinación de la carrera y la cara que se quedaba atrás por los pesos automáticos. Captura: `docs/img/f4c_protagonista.jpg`.
 - Limitaciones: estilo sencillo de volúmenes suaves (no fotorrealista); manos sin dedos; no hay animación de levantarse
   (se endereza en 0,7 s), ni de abrir la puerta; los peatones siguen con el modelo antiguo.
+
+# Fase 4 y 5: coche propio, conductor que huye, policía, caídas al agua y radio (20/12, tarde)
+
+- **Brisa, coche propio en Blender** (`tools/blender/car_brisa.py` → `assets/models/car_brisa.glb`, unas 24.000 caras,
+  ~860 KB): utilitario de cinco puertas inventado (sin marca ni logotipos), carrocería de subdivisión a partir de 15
+  secciones, pasos de rueda recortados, ópticas, rejilla, retrovisores, tiradores, matrículas y ruedas con los nombres
+  que espera `car.js` (giran y viran). Se elige en el garaje como un coche más. **Comparado en el juego con los modelos
+  CC BY que ya había, el Brisa tiene menos detalle** (volúmenes más blandos, sin interior): se añade como coche extra y
+  no sustituye a ninguno. Capturas: `docs/img/f4d_brisa_blender.jpg` y `docs/img/f4d_brisa_juego.jpg`.
+- **El conductor sale y huye** al llevarte un coche del tráfico: aparece por la puerta del conductor, corre unos
+  segundos alejándose (sin atravesar edificios) y después se va andando. **No hay animación de puerta**: los modelos
+  CC BY son de una sola pieza, sin puertas separadas.
+- **Policía que reacciona** (`src/wanted.js`), fuera de las misiones: llevarse un coche del tráfico o embestir a una
+  patrulla suma una estrella (hasta tres). Por estrella aparece una patrulla más (estrellas + 1) a 140–220 m que te
+  persigue con sirena, también a pie. Si te quedas parado o a pie con una patrulla a menos de 8 m durante 3 s, te
+  detienen (multa de 300 € como aviso; no hay economía todavía). Si pasas 15 s + 5 s por estrella sin patrullas a menos
+  de 250 m, las despistas. Durante una misión no se suman delitos.
+- **Caídas al agua**: a pie, si pasas del muelle o la orilla al agua, caes y nadas (más despacio, sin correr) y sales
+  por donde el borde queda a menos de 0,9 m. Captura: `docs/img/f4e_agua.jpg`. Siguen sin existir caídas desde azoteas
+  o balcones: no hay sitios altos transitables.
+- **Radio** (`src/radio.js`, tecla N o botón 📻): tres emisoras inventadas (Calima FM, house tranquilo; Onda Salinera,
+  rumba con guitarra a ventilador y palmas; Faro 88, synthwave). **La música la compone y sintetiza el propio juego**
+  en tiempo real con Web Audio: cada canción sale de una semilla (orden de acordes, motivo y variaciones) y cambia cada
+  32 compases con un título inventado. Ninguna grabación ni canción de terceros. A pie suena lejos y apagada.
+  Comprobación: render sin conexión de 20 s por emisora sin saturar (pico 0,29–0,33). Es música sencilla de
+  sintetizador, no comparable a canciones comerciales actuales; esas solo se podrían usar con licencia.

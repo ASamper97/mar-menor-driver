@@ -104,6 +104,14 @@ export class People {
     return null;
   }
 
+  // fase 4: conductor que sale del coche que se lleva el jugador y huye corriendo; luego se queda parado mirando
+  addDriver(x, z, awayX, awayZ) {
+    const p = this.newPerson(false, this.rnd() < 0.2);
+    Object.assign(p, { mode: 'flee', x, z, h: Math.atan2(awayX, awayZ), sp: 3.4 + this.rnd() * 0.8, ft: 0, dodge: 0 });
+    this.list.unshift(p);   // al principio: siempre se dibuja
+    return p;
+  }
+
   spawn(P, want) {
     const r = this.rnd;
     // gente sentada en bancos
@@ -217,6 +225,14 @@ export class People {
             }
           }
         }
+      } else if (p.mode === 'flee') {
+        // corre en línea recta alejándose; si va a meterse en un edificio, gira; a los 6 s se para y mira atrás
+        p.ft += dt;
+        if (p.ft < 6) {
+          let nx = p.x + Math.sin(p.h) * p.sp * dt, nz = p.z + Math.cos(p.h) * p.sp * dt;
+          for (let k = 0; k < 6 && insideBuilding(this.w.d, nx + Math.sin(p.h) * 0.8, nz + Math.cos(p.h) * 0.8); k++) { p.h += 0.7; nx = p.x + Math.sin(p.h) * p.sp * dt; nz = p.z + Math.cos(p.h) * p.sp * dt; }
+          p.x = nx; p.z = nz; moving = p.sp;
+        } else if (p.ft < 6.6) p.h += dt * 4;
       } else if (p.mode === 'cross') {
         // cruza en línea recta; espera si viene un coche cerca y rápido
         const wait = pspd > 4 && Math.hypot(p.x - P.x, p.z - P.z) < 14 + pspd && p.ct < 0.15;

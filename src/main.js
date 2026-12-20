@@ -12,6 +12,7 @@ import { World, pointInPoly, segDist } from './world.js';
 import { CARS, Vehicle } from './car.js';
 import { collideCar } from './collide.js';
 import { Walker } from './onfoot.js';
+import { Wanted } from './wanted.js';
 import { takeParked } from './parked.js';
 import { KINDS as FK } from './fleet.js';
 import { Debris } from './debris.js';
@@ -80,6 +81,7 @@ import { loadFleetGltf } from './fleet.js';
 import { loadVeg, VEG } from './vegkit.js';
 import { loadSignFonts } from './signage.js';
 import { WaterReflection, REFL_LAYER } from './waterrefl.js';
+import { Radio } from './radio.js';
 
 const $ = (id) => document.getElementById(id);
 const QUALITY = {
@@ -216,6 +218,8 @@ class Game {
     this.missions = new MissionRunner(this);
     // fase 4: el jugador puede bajarse del coche (E) y andar (onfoot.js)
     this.walker = new Walker(this); this.footUI(); this.leftCars = [];
+    this.radio = new Radio(this.audio); this.radio.onSong = (txt) => this.hud.toast(txt, 2.6, true); this.radioUI();
+    this.wanted = new Wanted(this);   // fase 5: la policía reacciona a los delitos fuera de las misiones
     this.catalog = missionCatalog(this.d);
     this.setupReflections();
     if (this.q.wrefl) {
@@ -349,10 +353,17 @@ class Game {
   get focus() { return this.walker?.on ? this.walker : this.player; }
   footUI() {
     const b = this.footBtn = document.createElement('button'); b.type = 'button'; b.id = 'footbtn';
-    b.style.cssText = 'position:absolute;right:22px;bottom:150px;display:none;align-items:center;gap:10px;padding:9px 14px;border:0;border-radius:12px;background:#0d1b26cc;color:#fff;font:800 15px system-ui;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;pointer-events:auto;box-shadow:0 4px 14px #0006';
+    b.style.cssText = 'position:absolute;right:22px;bottom:200px;display:none;align-items:center;gap:10px;padding:9px 14px;border:0;border-radius:12px;background:#0d1b26cc;color:#fff;font:800 15px system-ui;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;pointer-events:auto;box-shadow:0 4px 14px #0006';
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.toggleFoot(); });
     $('hud').appendChild(b);
   }
+  radioUI() {
+    const b = this.radioBtn = document.createElement('button'); b.type = 'button'; b.id = 'radiobtn'; b.textContent = '📻'; b.title = 'Radio (N)';
+    b.style.cssText = 'position:absolute;right:22px;bottom:250px;width:44px;height:40px;border:0;border-radius:12px;background:#0d1b26cc;color:#fff;font:20px system-ui;cursor:pointer;pointer-events:auto;box-shadow:0 4px 14px #0006';
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.radioNext(); });
+    $('hud').appendChild(b);
+  }
+  radioNext() { if (this.state !== 'play') return; this.audio.start(); const txt = this.radio.next(); this.hud.toast(txt, 2.6, true); this.radioBtn.style.background = this.radio.station ? '#1f6f8bcc' : '#0d1b26cc'; }
   // E: bajar del coche (casi parado) o subir si estás junto a él
   toggleFoot() {
     if (this.state !== 'play') return;
@@ -373,9 +384,15 @@ class Game {
         // coche del tráfico o aparcado: un vehículo nuevo con su tipo y su color; el anterior se queda donde estaba
         const v = new Vehicle({ ...c.spec, color: c.color }, this.world);
         this.scene.add(v.mesh); v.place(c.x, c.z, c.h);
-        if (c.type === 'traffic') this.traffic.remove(c.ref); else takeParked(c.ref);
+        if (c.type === 'traffic') {
+          this.traffic.remove(c.ref);
+          // su conductor sale por la puerta izquierda y huye alejándose del jugador
+          const f = c.ref.forward, o = (c.ref.spec?.W || 1.8) / 2 + 0.5, dx = c.x - f.y * o, dz = c.z + f.x * o;
+          this.people.addDriver(dx, dz, (dx - W.pos.x) || f.y, (dz - W.pos.z) || -f.x);
+          this.wanted?.crime('robo', c.x, c.z);
+        } else takeParked(c.ref);
         this.switchVehicle(v);
-        this.hud.toast(c.type === 'traffic' ? 'Te has llevado un coche del tráfico' : 'Has cogido un coche aparcado', 2, true);
+        if (c.type === 'parked') this.hud.toast('Has cogido un coche aparcado', 2, true);
       }
       this.audio.thump?.(0.1); this.resetCamera(); this.obsAt = null;
     }
@@ -474,6 +491,7 @@ class Game {
       if (e.repeat) return;
       if (e.code === 'KeyC') this.camMode = (this.camMode + 1) % 4;
       if (e.code === 'KeyM') this.hud.openMap(!this.hud.bigOpen);
+      if (e.code === 'KeyN') this.radioNext();
       if (e.code === 'KeyF') this.photoMode(true);
       if (e.code === 'KeyE') this.toggleFoot();
       if (e.code === 'KeyR') this.respawn();
@@ -683,6 +701,7 @@ class Game {
       this.traffic.update(dt, p, (c, check) => { this.people.check(c, check); if (foot) check(W.pos.x, W.pos.z); for (const v of this.leftCars) check(v.pos.x, v.pos.z); }, foot ? W.pos : null);
       if (p.lastHitCar) { this.audio.thump(p.lastHitCar.lastHit || 0.2); this.shake = Math.max(this.shake, 0.3); p.lastHitCar = null; }
       this.people.update(dt, this.focus);
+      this.wanted.update(dt);
       this.footPrompt(dt);
       this.debris.update(dt);
       this.missions.update(dt);
@@ -705,6 +724,7 @@ class Game {
     // a pie, el motor del coche aparcado se oye según la distancia
     const away = this.walker?.on ? Math.max(0.05, 1 - Math.hypot(FO.pos.x - p.pos.x, FO.pos.z - p.pos.z) / 25) * 0.5 : 1;
     if (this.state === 'play') this.audio.update(p, { coast: Math.max(0, 1 - Math.abs(sd) / 120) * (env.night > 0.5 ? 0.8 : 1), rain: G.uRain.value, siren: this.sirenLevel, engine: away });
+    this.radio.update(!this.walker?.on && this.state === 'play', away);
     this.renderer.info.reset();
     this.updateReflections();
     let reflDid = false;

@@ -351,6 +351,9 @@ export class Traffic {
       if (c.stopT > 0) { c.stopT -= dt; tgt = 0; }
       if (c.chase) { // persecución: acelerar hacia el jugador por la red
         tgt = Math.min(36, Math.max(tgt, 18));
+        // (fase 5) frenar al llegar a su lado, sea en coche o a pie
+        const T = this.chaseTarget || player, dd = Math.hypot(T.pos.x - c.pos.x, T.pos.z - c.pos.z);
+        if (dd < 28) tgt = Math.min(tgt, Math.max(0, (dd - 7) * 1.3));
       }
       const acc = tgt > c.speed ? 3.2 : -7.5;
       c.speed = Math.max(0, c.speed + Math.sign(tgt - c.speed) * Math.min(Math.abs(tgt - c.speed), Math.abs(acc) * dt));
@@ -359,7 +362,7 @@ export class Traffic {
         c.s -= c.e.len;
         const nx = c.next || this.chooseNext(c);
         c.e = nx.e; c.dir = nx.dir; c.next = null;
-        if (c.chase || c.flee) c.next = this.steerTowards(c, player);
+        if (c.chase || c.flee) c.next = this.steerTowards(c, c.chase && this.chaseTarget ? this.chaseTarget : player);
         const lanes = Math.max(1, c.e.road.lanes ? (c.e.oneway ? c.e.road.lanes : Math.floor(c.e.road.lanes / 2)) : (c.e.road.width > 9 ? 2 : 1));
         c.lanes = lanes; c.lane = c.kind === 'bike' || c.kind === 'bus' ? lanes - 1 : Math.min(c.lane, lanes - 1);
       }

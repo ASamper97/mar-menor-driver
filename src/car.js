@@ -13,6 +13,7 @@ export const CARS = [
   { id: 'caldero', name: 'Caldero', desc: 'Furgoneta de reparto: lenta, pesada y muy útil (modelo 3D: Daniel Zhabotinsky, CC BY 4.0)', color: '#f1c232', style: 'van', gltf: 'assets/models/car_frenchvan.glb', L: 4.4, W: 1.95, belt: 1.15, roof: 2.0, wb: 3.0, power: 0.95, top: 46, drive: 'fwd', mass: 1850 },
   { id: 'mistral', name: 'Mistral GT', desc: 'Prototipo eléctrico con interior completo (modelo 3D: Eric Chadwick, CC BY 4.0)', color: '#8e1020', style: 'coupe', gltf: 'assets/models/concept-car.glb', L: 4.36, W: 2.0, belt: 0.86, roof: 1.15, wb: 2.8, power: 1.7, top: 80, drive: 'rwd', mass: 1600 },
   { id: 'flamenco', name: 'Flamenco', desc: 'Biplaza rosa salinas para el paseo de La Manga (modelo 3D: Daniel Zhabotinsky, CC BY 4.0)', color: '#e77fa0', style: 'cabrio', gltf: 'assets/models/car_lolita91.glb', L: 4.05, W: 1.8, belt: 0.88, roof: 1.25, wb: 2.5, power: 1.25, top: 64, drive: 'rwd', mass: 1200 },
+  { id: 'brisa', name: 'Brisa', desc: 'Utilitario propio del juego, modelado en Blender por código (tools/blender/car_brisa.py)', color: '#b3261e', style: 'hatch', gltf: 'assets/models/car_brisa.glb', L: 3.95, W: 1.76, belt: 0.98, roof: 1.45, wb: 2.48, power: 0.92, top: 53, drive: 'fwd', mass: 1120 },
 ];
 
 // pintura con la textura de detalle del modelo; los faros (R) y pilotos (G) del mapa de luces se encienden aparte
