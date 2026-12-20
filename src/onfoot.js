@@ -2,6 +2,8 @@
 // El jugador a pie usa el mismo cuerpo articulado que los peatones (people.js), con marcha y carrera. Choca con
 // edificios, árboles, farolas, coches aparcados, su propio coche y el tráfico; no entra en el agua. El tráfico frena
 // ante él. Se sube y se baja con E (o el botón de la pantalla) cerca de su coche y con el coche casi parado.
+// Bloque 4.3: si un coche le golpea a más de 9 km/h, cae (sale despedido, rueda por el suelo y se levanta) y pierde salud;
+// sin salud, reaparece junto a su coche.
 import * as THREE from 'three';
 import { geos } from './people.js';
 import { circlePoly } from './collide.js';
@@ -14,6 +16,7 @@ export class Walker {
     this.g = game; this.on = false;
     this.pos = new THREE.Vector3(); this.forward = new THREE.Vector2(0, 1);
     this.heading = 0; this.speed = 0; this.kmh = 0; this.y = 0; this.vx = 0; this.vz = 0; this.ph = 0; this.moving = 0;
+    this.health = 100; this.down = null; this.hitBy = null;
     // aspecto fijo del protagonista: polo azul marino, chinos claros, zapatillas, pelo oscuro
     const G0 = geos();
     const mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, vertexColors: true });
@@ -38,19 +41,20 @@ export class Walker {
   }
   exit(car) {
     const s = this.exitSpot(car); if (!s) return false;
-    this.on = true; this.root.visible = true;
+    this.on = true; this.root.visible = true; this.down = null; this.root.rotation.set(0, 0, 0);
     this.pos.set(s[0], 0, s[1]); this.heading = car.heading; this.speed = 0; this.vx = this.vz = 0;
     this.forward.set(Math.sin(this.heading), Math.cos(this.heading));
     this.y = this.g.world.groundAt(s[0], s[1]);
     return true;
   }
-  enter() { this.on = false; this.root.visible = false; this.speed = 0; this.kmh = 0; }
-  nearCar(car) {
-    // distancia al rectángulo del coche
-    const f = car.forward, dx = this.pos.x - car.pos.x, dz = this.pos.z - car.pos.z;
-    const a = Math.abs(dx * f.x + dz * f.y) - car.spec.L / 2, b = Math.abs(dx * f.y - dz * f.x) - car.spec.W / 2;
-    return Math.hypot(Math.max(0, a), Math.max(0, b)) < 1.6;
+  enter() { this.on = false; this.root.visible = false; this.speed = 0; this.kmh = 0; this.down = null; }
+  // distancia al rectángulo de un coche (x, z, rumbo, largo, ancho)
+  boxDist(x, z, h, L, W) {
+    const fx = Math.sin(h), fz = Math.cos(h), dx = this.pos.x - x, dz = this.pos.z - z;
+    const a = Math.abs(dx * fx + dz * fz) - L / 2, b = Math.abs(dx * fz - dz * fx) - W / 2;
+    return Math.hypot(Math.max(0, a), Math.max(0, b));
   }
+  nearCar(car) { return this.boxDist(car.pos.x, car.pos.z, car.heading, car.spec.L, car.spec.W) < 1.6; }
 
   // ---------------------------------------------------------------- colisiones
   free(x, z) {
@@ -85,16 +89,47 @@ export class Walker {
       const dx = this.pos.x - px, dz = this.pos.z - pz, dd = Math.hypot(dx, dz), m = R + pr;
       if (dd < m && dd > 1e-4) { this.pos.x += dx / dd * (m - dd); this.pos.z += dz / dd * (m - dd); }
     }
-    const car = this.g.player; this.pushBox(car.pos.x, car.pos.z, car.forward.x, car.forward.y, car.spec.L, car.spec.W);
+    for (const car of [this.g.player, ...(this.g.leftCars || [])]) this.pushBox(car.pos.x, car.pos.z, car.forward.x, car.forward.y, car.spec.L, car.spec.W);
     for (const c of this.g.traffic.cars) {
       if (Math.abs(c.pos.x - this.pos.x) > 8 || Math.abs(c.pos.z - this.pos.z) > 8) continue;
-      const f = c.forward; this.pushBox(c.pos.x, c.pos.z, f.x, f.y, c.spec?.L || 4.2, c.spec?.W || 1.8);
+      const f = c.forward, L = c.spec?.L || 4.2, W = c.spec?.W || 1.8;
+      // atropello: el coche llega al cuerpo moviéndose a más de 2,5 m/s (9 km/h)
+      if (!this.down && c.speed > 2.5 && this.boxDist(c.pos.x, c.pos.z, c.heading, L, W) < R * 0.6) this.knock(c.speed, f.x, f.y, c);
+      this.pushBox(c.pos.x, c.pos.z, f.x, f.y, L, W);
     }
+  }
+  // caída: sale despedido en la dirección del coche, rueda y se levanta; el coche frena y se queda parado
+  knock(v, fx, fz, c) {
+    const k = Math.min(1, v / 14);
+    this.down = { t: 0, dur: 2.2 + k * 2.2, vx: fx * v * 0.75, vz: fz * v * 0.75, vy: 1.5 + v * 0.18, h: 0, side: Math.random() < 0.5 ? -1 : 1 };
+    this.health = Math.max(0, this.health - (8 + v * 4.5));
+    if (c) { c.stopT = Math.max(c.stopT || 0, 7); c.speed *= 0.35; }
+    this.hitBy = v;
+  }
+  // sin control mientras está en el suelo
+  stepDown(dt, obstacles) {
+    const D = this.down; D.t += dt;
+    const ox = this.pos.x, oz = this.pos.z;
+    this.pos.x += D.vx * dt; this.pos.z += D.vz * dt;
+    D.h += D.vy * dt; D.vy -= 9.8 * dt; if (D.h < 0) { D.h = 0; D.vy = 0; D.vx *= Math.exp(-dt * 5); D.vz *= Math.exp(-dt * 5); }
+    if (this.g.d.terrain.heightAt(this.pos.x, this.pos.z) < 0.12) { this.pos.x = ox; this.pos.z = oz; D.vx = D.vz = 0; }
+    this.collide(obstacles);
+    this.speed = Math.hypot(this.pos.x - ox, this.pos.z - oz) / Math.max(dt, 1e-4); this.kmh = this.speed * 3.6;
+    this.y += (this.g.world.groundAt(this.pos.x, this.pos.z) - this.y) * Math.min(1, dt * 14);
+    // tumbado de espaldas (con media vuelta si va rodando) y se incorpora en el último 0,7 s
+    const up = Math.max(0, (D.t - (D.dur - 0.7)) / 0.7), lie = Math.min(1, D.t / 0.25) * (1 - up);
+    this.pose();
+    this.root.position.y = this.y + D.h + 0.12 * lie;
+    this.root.rotation.set(-Math.PI / 2 * lie, this.heading + (D.h > 0 ? D.t * 6 * D.side : 0), 0, 'YXZ');
+    if (D.t >= D.dur) { this.down = null; this.root.rotation.set(0, this.heading, 0); return this.health <= 0 ? 'ko' : 'up'; }
+    return null;
   }
 
   // ---------------------------------------------------------------- paso
   // mover: [adelante, giro, carrera]; adelante relativo a la cámara (W/S), giro con A/D
   step(dt, input, camHeading, obstacles) {
+    if (this.down) return this.stepDown(dt, obstacles);
+    this.health = Math.min(100, this.health + dt * 1.5);   // se recupera poco a poco
     const run = input.run, want = input.fwd * (run ? RUN : WALK);
     // A/D giran (como el volante); con movimiento, el cuerpo se orienta hacia donde anda
     this.heading += -input.turn * dt * (run ? 2.0 : 2.6);

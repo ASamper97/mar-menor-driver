@@ -1674,3 +1674,22 @@ Autorizada por el usuario el 20/12 («avances»). Sin fusión con `main` ni desp
   Captura: `docs/img/f4a_a_pie.jpg`.
 - Limitaciones: el cuerpo es el mismo modelo sencillo de los peatones; no se puede subir a otros coches; los coches no
   atropellan (el jugador se aparta); a pie no hay misiones. Son los bloques 4.2 a 4.4 de ROADMAP.md.
+
+# Fase 4, bloques 4.2 y 4.3: subir a otros coches y atropellos (20/12, tarde)
+
+- **Subir a otros coches** (E junto al coche, a menos de 1,6 m de su carrocería; el botón «Subir» aparece solo si se
+  puede): coches aparcados (desaparecen de la fila: modelo lejano, glTF cercano, sombra y choque) y del tráfico, parados o
+  a menos de 14 km/h. Se conduce un coche del mismo tipo y color (utilitario → Calima, berlina o familiar → Salitre,
+  todocamino → Calblanque, monovolumen o furgoneta → Caldero). No se puede con la policía, coches de misión, autobuses,
+  motos ni bicis; el aviso dice por qué. Coger un coche no cambia el coche guardado en tus ajustes.
+- **El coche anterior se queda aparcado** donde lo dejaste, choca y el tráfico frena ante él; puedes volver a subir
+  (conserva sus daños). Se guardan hasta tres; los que quedan a más de 400 m se retiran.
+- **Atropellos**: un coche que llega al jugador a más de 9 km/h lo tira: sale despedido en la dirección del coche, rueda,
+  queda tumbado y se levanta (2,2–4,4 s según el golpe); pierde salud (8 + 4,5 por m/s) y el coche se para 7 s. La barra
+  de daños pasa a «Golpes» a pie y la salud se recupera despacio. Sin salud, vuelve junto a su coche.
+- Pruebas (SwiftShader): coger un aparcado a 3,6 m (desaparece y sus choques también), volver al coche original, coger un
+  utilitario del tráfico (sale del tráfico), atropello a 43 km/h (cae, −62 de salud, el coche se para, sale despedido
+  12,6 m, se levanta) y caída sin salud con reaparición. Regresiones del coche sin cambios (8/8 misiones, choques, GPS, tráfico 55/55, modo foto,
+  teletransportes 357–449 MB, 0 errores). Captura: `docs/img/f4b_atropello.jpg`.
+- Limitaciones: no hay animación de abrir la puerta ni conductor que sale del coche robado; la policía no reacciona aún
+  (fase 5); el cuerpo sigue siendo el modelo sencillo de los peatones (bloque 4.4).

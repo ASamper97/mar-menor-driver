@@ -12,6 +12,8 @@ import { World, pointInPoly, segDist } from './world.js';
 import { CARS, Vehicle } from './car.js';
 import { collideCar } from './collide.js';
 import { Walker } from './onfoot.js';
+import { takeParked } from './parked.js';
+import { KINDS as FK } from './fleet.js';
 import { Debris } from './debris.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
@@ -213,7 +215,7 @@ class Game {
     this.hud = new HUD(this);
     this.missions = new MissionRunner(this);
     // fase 4: el jugador puede bajarse del coche (E) y andar (onfoot.js)
-    this.walker = new Walker(this); this.footUI();
+    this.walker = new Walker(this); this.footUI(); this.leftCars = [];
     this.catalog = missionCatalog(this.d);
     this.setupReflections();
     if (this.q.wrefl) {
@@ -361,9 +363,57 @@ class Game {
       if (!W.exit(car)) { this.hud.toast('No hay sitio para abrir la puerta', 1.8, true); return; }
       this.audio.thump?.(0.08); this.obsAt = null;
     } else {
-      if (!W.nearCar(car)) { this.hud.toast('Acércate a tu coche para subir', 1.6, true); return; }
-      W.enter(); this.audio.thump?.(0.1); this.resetCamera(); this.obsAt = null;
+      if (W.down) return;
+      const c = this.carNearWalker();
+      if (!c) { this.hud.toast('Acércate a un coche para subir', 1.6, true); return; }
+      if (c.no) { this.hud.toast(c.no, 1.8, true); return; }
+      if (c.type === 'own') { W.enter(); }
+      else if (c.type === 'left') { this.leftCars.splice(this.leftCars.indexOf(c.v), 1); this.switchVehicle(c.v); }
+      else {
+        // coche del tráfico o aparcado: un vehículo nuevo con su tipo y su color; el anterior se queda donde estaba
+        const v = new Vehicle({ ...c.spec, color: c.color }, this.world);
+        this.scene.add(v.mesh); v.place(c.x, c.z, c.h);
+        if (c.type === 'traffic') this.traffic.remove(c.ref); else takeParked(c.ref);
+        this.switchVehicle(v);
+        this.hud.toast(c.type === 'traffic' ? 'Te has llevado un coche del tráfico' : 'Has cogido un coche aparcado', 2, true);
+      }
+      this.audio.thump?.(0.1); this.resetCamera(); this.obsAt = null;
     }
+  }
+  // el coche que deja el jugador se queda aparcado en el sitio (hasta tres; los lejanos se retiran)
+  switchVehicle(v) {
+    const old = this.player;
+    if (old !== v) { old.light.intensity = 0; old.throttle = 0; old.vel.set(0, 0); this.leftCars.push(old); this.player = v; }
+    this.walker.enter(); this.applyReflections();
+    while (this.leftCars.length > 3) this.dropLeft(this.leftCars[0]);
+  }
+  // (las geometrías del modelo glTF se comparten con otros coches: solo se quita de la escena)
+  dropLeft(v) { this.leftCars.splice(this.leftCars.indexOf(v), 1); this.scene.remove(v.mesh); }
+  // el coche más cercano al jugador a pie: el suyo, los que ha dejado, los del tráfico y los aparcados
+  carNearWalker() {
+    const W = this.walker, best = { d: 1.6, c: null }, try_ = (d, c) => { if (d < best.d) { best.d = d; best.c = c; } };
+    try_(W.boxDist(this.player.pos.x, this.player.pos.z, this.player.heading, this.player.spec.L, this.player.spec.W), { type: 'own' });
+    for (const v of this.leftCars) try_(W.boxDist(v.pos.x, v.pos.z, v.heading, v.spec.L, v.spec.W), { type: 'left', v });
+    const SPEC = (kind) => ({ mini: CARS[0], hatch: CARS[0], sedan: CARS[1], wagon: CARS[1], combi: CARS[4], van: CARS[4], suv: CARS[3] })[kind];
+    for (const t of this.traffic.cars) {
+      if (Math.abs(t.pos.x - W.pos.x) > 10 || Math.abs(t.pos.z - W.pos.z) > 10) continue;
+      const L = t.spec?.L || 4.2, Wd = t.spec?.W || 1.8, d = W.boxDist(t.pos.x, t.pos.z, t.heading, L, Wd);
+      let no = null, spec = t.kind ? SPEC(t.kind) : t.spec;
+      if (t.police) no = 'Ese es un coche de policía'; else if (t.keep || t.chase || t.flee) no = 'Ese coche no se puede coger ahora';
+      else if (!spec) no = t.kind === 'bus' ? 'El autobús no se puede conducir' : 'Solo se puede subir a coches';
+      else if (t.speed > 4) no = 'Va demasiado rápido para subirte';
+      const col = t.color?.isColor ? '#' + t.color.getHexString() : t.color || spec?.color;
+      try_(d, { type: 'traffic', ref: t, spec, color: col, x: t.pos.x, z: t.pos.z, h: t.heading, no });
+    }
+    const d = this.d, [ci, cj] = d.chunkOf(W.pos.x, W.pos.z);
+    for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+      const ch = this.world.chunks.get(d.key(i, j)); if (!ch?.parkedCars) continue;
+      for (const p of ch.parkedCars) {
+        if (p.taken || Math.abs(p.x - W.pos.x) > 8 || Math.abs(p.z - W.pos.z) > 8) continue;
+        const K = FK[p.kind] || FK.hatch; try_(W.boxDist(p.x, p.z, p.h, K.L, K.W), { type: 'parked', ref: p, spec: SPEC(p.kind) || CARS[0], color: p.color, x: p.x, z: p.z, h: p.h });
+      }
+    }
+    return best.c;
   }
   spawnAt(x, z) {
     if (this.walker?.on) this.walker.enter();
@@ -579,13 +629,13 @@ class Game {
     this.camHeading = lerpAngle(this.camHeading ?? W.heading, W.heading, 1 - Math.exp(-dt * 5));
     this.orbitT = Math.max(0, (this.orbitT || 0) - dt); if (!this.orbitT) this.orbit *= 1 - Math.min(1, dt * 2);
     const h = this.camHeading + this.orbit, fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx;
-    const run = W.speed > 3, dist0 = this.camMode === 1 ? 6.5 : run ? 4.2 : 3.4, sh = 0.45;
+    const run = W.speed > 3 && !W.down, dist0 = (this.camMode === 1 ? 6.5 : run ? 4.2 : 3.4) + (W.down ? 1.6 : 0), sh = W.down ? 0 : 0.45;
     let dist = dist0;
     for (let s = 0.2; s <= 1.0001; s += 0.2) {
       const x = W.pos.x - fx * dist0 * s + rx * sh * s, z = W.pos.z - fz * dist0 * s + rz * sh * s;
       if (!W.free(x, z)) { dist = Math.max(0.9, dist0 * (s - 0.2)); break; }
     }
-    const want = (this._camWant || (this._camWant = new THREE.Vector3())).set(W.pos.x - fx * dist + rx * sh, W.y + 1.75, W.pos.z - fz * dist + rz * sh);
+    const want = (this._camWant || (this._camWant = new THREE.Vector3())).set(W.pos.x - fx * dist + rx * sh, W.y + 1.75 + (W.down ? 1.4 : 0), W.pos.z - fz * dist + rz * sh);
     const g = this.world.groundAt(want.x, want.z) + 0.5; if (want.y < g) want.y = g;
     this.camPos.lerp(want, 1 - Math.exp(-dt * 12));
     const tgt = (this._camTgt || (this._camTgt = new THREE.Vector3())).set(W.pos.x + fx * 2.2 + rx * sh * 0.6, W.y + 1.45, W.pos.z + fz * 2.2 + rz * sh * 0.6);
@@ -600,7 +650,7 @@ class Game {
     const W = this.walker, car = this.player;
     let txt = '';
     if (!W.on && car.speed < 1.6 && !this.missions.m) txt = 'Bajar';
-    else if (W.on && W.nearCar(car)) txt = 'Subir';
+    else if (W.on && !W.down) { this._cnT = (this._cnT || 0) - dt; if (this._cnT <= 0) { this._cnT = 0.2; const c = this.carNearWalker(); this._cn = c && !c.no ? 'Subir' : ''; } txt = this._cn; }
     if (txt !== this._fpt) { this._fpt = txt; b.style.display = txt ? 'flex' : 'none'; b.innerHTML = txt ? `<span>${txt}</span><kbd style="font:800 13px system-ui;border:1.5px solid #fff9;border-radius:5px;padding:1px 6px">E</kbd>` : ''; }
   }
 
@@ -615,7 +665,13 @@ class Game {
       const ci = foot ? (this._parkIn || (this._parkIn = { steer: 0, throttle: 0, brake: 1, handbrake: true })) : this.input;
       const steps = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / steps;
       for (let i = 0; i < steps; i++) p.step(h, ci);
-      if (foot) { const F = W; if (!this.obsAt || Math.hypot(F.pos.x - this.obsAt[0], F.pos.z - this.obsAt[1]) > 25) this.gatherObstacles(); W.step(dt, this.footIn, this.camHeading ?? W.heading, this.obstacles); }
+      if (foot) {
+        const F = W; if (!this.obsAt || Math.hypot(F.pos.x - this.obsAt[0], F.pos.z - this.obsAt[1]) > 25) this.gatherObstacles();
+        const r = W.step(dt, this.footIn, this.camHeading ?? W.heading, this.obstacles);
+        if (W.hitBy) { this.audio.thump(Math.min(1, W.hitBy / 10)); this.shake = Math.max(this.shake, Math.min(0.6, W.hitBy * 0.05)); this.hud.toast(W.health > 0 ? '¡Atropello!' : '¡Atropello grave!', 1.4, true); W.hitBy = null; }
+        if (r === 'ko') { W.health = 100; if (!W.exit(this.player)) W.enter(); this.hud.toast('Te han atropellado: vuelves junto a tu coche', 3); this.obsAt = null; }
+      }
+      for (const v of [...this.leftCars]) if (Math.hypot(v.pos.x - this.focus.pos.x, v.pos.z - this.focus.pos.z) > 400) this.dropLeft(v);
       // obstáculos cercanos (árboles, farolas)
       if (!foot && (!this.obsAt || Math.hypot(p.pos.x - this.obsAt[0], p.pos.z - this.obsAt[1]) > 25)) this.gatherObstacles();
       const hit = foot ? 0 : collideCar(p, this.world, this.obstacles, this.debris);
@@ -624,7 +680,7 @@ class Game {
       if (p.impact > 0.1) { this.audio.thump(p.impact * 0.6); this.shake = Math.max(this.shake, p.impact * 0.4); p.impact = 0; }
       if (p.inWater > 2.2) { this.hud.toast('¡Al agua! Te sacamos a la orilla.'); this.respawn(); }
       // el tráfico se genera alrededor de quien juega (coche o a pie) y frena ante el jugador a pie
-      this.traffic.update(dt, p, (c, check) => { this.people.check(c, check); if (foot) check(W.pos.x, W.pos.z); }, foot ? W.pos : null);
+      this.traffic.update(dt, p, (c, check) => { this.people.check(c, check); if (foot) check(W.pos.x, W.pos.z); for (const v of this.leftCars) check(v.pos.x, v.pos.z); }, foot ? W.pos : null);
       if (p.lastHitCar) { this.audio.thump(p.lastHitCar.lastHit || 0.2); this.shake = Math.max(this.shake, 0.3); p.lastHitCar = null; }
       this.people.update(dt, this.focus);
       this.footPrompt(dt);
@@ -699,6 +755,8 @@ class Game {
       const ch = this.world.chunks.get(k);
       if (ch) for (const arr of [ch.knock, ch.parkedObs, ch.portObs]) if (arr) for (const o of arr) if (Math.abs(o[0] - p.pos.x) < 60 && Math.abs(o[1] - p.pos.z) < 60 && (!o[3] || o[3].alive)) list.push(o);
     }
+    // coches que ha dejado el jugador: tres círculos cada uno
+    for (const v of this.leftCars || []) { const f = v.forward, o = v.spec.L / 2 - 0.9; for (const k of [o, 0, -o]) list.push([v.pos.x + f.x * k, v.pos.z + f.y * k, 0.9]); }
     this.obstacles = list; this.obsAt = [p.pos.x, p.pos.z];
   }
 

@@ -148,7 +148,8 @@ export class HUD {
     const g = this.g, onFoot = !!g.walker?.on, p = onFoot ? g.walker : g.player;
     this.speedEl.textContent = Math.round(p.kmh);
     this.gearEl.textContent = onFoot ? '🚶' : p.gear === -1 ? 'R' : p.speed < 0.5 && p.throttle < 0.05 ? 'N' : p.gear;
-    if (onFoot) { $('rpmbar').style.width = '0%'; }
+    if (onFoot) { $('rpmbar').style.width = '0%'; $('dmgbar').style.width = `${Math.round(100 - p.health)}%`; }
+    if (onFoot !== this._wasFoot) { this._wasFoot = onFoot; const l = document.querySelector('.speedo .lbl'); if (l) l.textContent = onFoot ? 'Golpes' : 'Daños'; }
     if (!onFoot) { $('rpmbar').style.width = `${Math.min(100, p.rpm / 72)}%`; $('dmgbar').style.width = `${Math.round(p.damage * 100)}%`; }
     const h = g.sky.hour; this.clockEl.textContent = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
     this.zt = (this.zt || 0) - dt;

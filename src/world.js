@@ -554,7 +554,7 @@ export class World {
       });
       T.push(() => this.lamps(k, add));
       T.push(() => { c.knock = this.street.build(this.d.signsBy[k], this.d.propsBy[k], { heightAt: hAt }, addSmall); });
-      T.push(() => { const pk = this.parked.build(d, k, x0, z0, CHUNK, hAt, add); c.parkedObs = pk.obs; c.parkedMeshes = pk.meshes; c._roofVis = undefined; });
+      T.push(() => { const pk = this.parked.build(d, k, x0, z0, CHUNK, hAt, add); c.parkedObs = pk.obs; c.parkedMeshes = pk.meshes; c.parkedCars = pk.cars; c._roofVis = undefined; });
       T.push(() => { this.roofProps(d.buildingsBy[k], k, add); c._roofVis = undefined; c._shadowNear = undefined; });
       T.unshift(() => {
         const around = []; for (let jj = j - 1; jj <= j + 1; jj++) for (let ii = i - 1; ii <= i + 1; ii++) if (ii >= 0 && jj >= 0 && ii < d.nx && jj < d.nz) around.push(...d.buildingsBy[d.key(ii, jj)]);

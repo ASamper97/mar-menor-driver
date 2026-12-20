@@ -165,7 +165,8 @@ export class ParkedCars {
       const a = new THREE.InstancedMesh(this.models[kind], this.mats[kind], arr.length);
       a.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(arr.length * 3), 3);
       const sub = {}, nr = new Uint8Array(arr.length);
-      arr.forEach(([x, z, h], i) => {
+      arr.forEach((sl, i) => {
+        const [x, z, h] = sl; sl.a = a; sl.i = i;   // para poder llevarse el coche (fase 4: el jugador sube a él)
         q.setFromAxisAngle(up, h); m.compose(v.set(x, hAt(x, z), z), q, one);
         a.setMatrixAt(i, m); a.setColorAt(i, c.set(PALETTE[Math.floor(rnd() * PALETTE.length)]));
         // variante por hueco (estable: depende de la posición)
@@ -185,6 +186,7 @@ export class ParkedCars {
       list.forEach(([x, z, h, kind], i) => { q.setFromAxisAngle(up, h); m.compose(v.set(x, hAt(x, z), z), q, sc.set(FK[kind].W * 1.18, 1, FK[kind].L * 1.1)); b.setMatrixAt(i, m); });
       b.userData.all = { m: b.instanceMatrix.array.slice(), c: null, xz: list.map(([x, z]) => [x, z]) };
       b.userData.sharedGeo = true; b.userData.blob = true; b.castShadow = false; b.renderOrder = 1; b.computeBoundingSphere(); add(b); meshes.push(b);
+      list.forEach((sl, li) => { sl.b = b; sl.bi = li; });
     }
     // obstáculos: tres círculos por coche
     const obs = [];
@@ -192,8 +194,21 @@ export class ParkedCars {
       const fx = Math.sin(h), fz = Math.cos(h), o = LEN[kind] / 2 - 0.9;
       obs.push([x + fx * o, z + fz * o, 0.9], [x, z, 0.9], [x - fx * o, z - fz * o, 0.9]);
     }
-    return { obs, meshes };
+    // coches a los que puede subir el jugador a pie: posición, rumbo, tipo, color y sus tres círculos de choque
+    const cars = list.map((sl, li) => ({ x: sl[0], z: sl[1], h: sl[2], kind: sl[3], a: sl.a, i: sl.i, b: sl.b, bi: sl.bi, obs: obs.slice(li * 3, li * 3 + 3), taken: false,
+      color: '#' + new THREE.Color().fromArray(sl.a.userData.all.c, sl.i * 3).getHexString() }));
+    return { obs, meshes, cars };
   }
+}
+
+// fase 4: el jugador se lleva un coche aparcado; desaparece de la fila (lejos, cerca con modelo glTF, sombra y choque)
+export function takeParked(car) {
+  if (car.taken) return; car.taken = true;
+  const far = [1e9, 1e9];
+  car.a.userData.all.xz[car.i] = far; car.a.userData.culled = undefined;
+  if (car.b?.userData.all) { car.b.userData.all.xz[car.bi] = far; car.b.userData.culled = undefined; }
+  for (const s of KIT.near?.sets || []) if (s.mesh === car.a && s.idx) { const j = s.idx.indexOf(car.i); if (j >= 0) s.alive[j] = 0; }
+  const dead = { alive: false }; for (const o of car.obs) o[3] = dead;
 }
 
 // deja al principio del búfer solo los coches a menos de D metros y dibuja solo esos

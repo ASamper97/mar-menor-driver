@@ -86,7 +86,7 @@ export class KitNear {
     let cols = null;
     if (src) { cols = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const j = idx ? idx[i] : i; cols[i * 3] = src[j * 3]; cols[i * 3 + 1] = src[j * 3 + 1]; cols[i * 3 + 2] = src[j * 3 + 2]; } }
     if (idx && !noHide) throw new Error('KitNear.register: idx solo con noHide');
-    const set = { mesh, kind, mats, cols, R, noHide, hidden: new Uint8Array(n), fade: new Float32Array(n), alive: new Uint8Array(n).fill(1) };
+    const set = { mesh, kind, mats, cols, R, noHide, idx, hidden: new Uint8Array(n), fade: new Float32Array(n), alive: new Uint8Array(n).fill(1) };
     this.sets.add(set); if (!mesh.userData.kitSet) mesh.userData.kitSet = set;
     const prev = mesh.userData.onDispose; mesh.userData.onDispose = () => { this.sets.delete(set); prev?.(); };
     return set;
