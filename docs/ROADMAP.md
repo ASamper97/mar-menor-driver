@@ -45,6 +45,8 @@ A esto se suma la iglesia, bloqueada. Propuesta: una tanda de datos del mapa en 
 
 ## Registro
 
+- **2026-12-20 — Garaje y pruebas previas a la fase 5.** Las misiones dejan intacto el coche elegido en el garaje. La regresión comprueba el favorito y añade choques por tiempo de simulación. El escenario 03 espera a los vehículos y deja que el juego gestione la reaparición. El vehículo de la partida puede seguir siendo distinto del favorito.
+
 - **2026-12-08** — Fase 1 fusionada y publicada con autorización. Empieza la fase 2 en `remaster/cabo-de-palos`.
 - **2026-12-08** — Medidas formales en Iris Xe de `main`, fase 1 y fase 2. Optimizaciones medidas con consultas de tiempo de GPU: pase final fusionado y sombras alternas. Reflejo suavizado. Documentación de la fase 2 en REMASTER.md. Nada fusionado ni desplegado.
 - **2026-12-08 (tarde)** — Continuación de la fase 2 desde `6f13785` hasta `5b9af8e`: kit de fachadas, coches del jugador, monte bajo, orillas, pantalanes, tirones, memoria, calidad adaptativa, capturas de 4 versiones y choques reales. Nada fusionado ni desplegado; fases 3 a 8 sin empezar.

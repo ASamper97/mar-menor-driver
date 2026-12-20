@@ -25,7 +25,7 @@ async def main():
         await pg.goto(url)
         if not await wait_menu(pg):
             print('El juego no llegó al menú'); await b.close(); sys.exit(1)
-        r = await pg.evaluate(open(path).read())
+        r = await pg.evaluate(open(path, encoding='utf-8').read())
         print('>>', json.dumps(r, ensure_ascii=False))
         await pg.screenshot(path=shot)
         wav = await pg.evaluate('window.__wav || null')

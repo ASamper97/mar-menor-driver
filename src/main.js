@@ -312,7 +312,6 @@ class Game {
     this.player = new Vehicle(spec, this.world);
     this.scene.add(this.player.mesh);
     if (old) { this.player.place(old.pos.x, old.pos.z, old.heading); this.scene.remove(old.mesh); }
-    this.settings.car = spec.id; saveSettings(this.settings);
     this.applyReflections();
   }
   // reflejos reales: cubemap de baja resolución alrededor del coche, una cara por fotograma
@@ -788,7 +787,13 @@ class Game {
       const sw = document.createElement('i'); sw.style.background = c.color;
       const n = document.createElement('b'); n.textContent = c.name; const d = document.createElement('span'); d.textContent = c.desc;
       b.append(sw, n, d);
-      b.onclick = () => { this.setCar(c); for (const x of cars.children) x.classList.remove('sel'); b.classList.add('sel'); };
+      b.onclick = () => {
+        this.setCar(c);
+        // Solo una elección en el garaje cambia el favorito. Las misiones también usan setCar.
+        this.settings.car = c.id; saveSettings(this.settings);
+        for (const x of cars.children) x.classList.remove('sel');
+        b.classList.add('sel');
+      };
       cars.append(b);
     }
     const sp = $('starts'); sp.innerHTML = '';

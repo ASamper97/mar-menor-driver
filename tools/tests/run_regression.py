@@ -27,15 +27,23 @@ async def main():
         if not await wait_menu(pg):
             print('El juego no llegó al menú'); await b.close(); sys.exit(1)
         await pg.evaluate(f"window.__skipCars = {'false' if with_cars else 'true'}")
-        await pg.evaluate(open(os.path.join(HERE, 'regress.js')).read())
+        await pg.evaluate(open(os.path.join(HERE, 'regress.js'), encoding='utf-8').read())
         for _ in range(140):
             await pg.wait_for_timeout(15000)
             r = await pg.evaluate("window.__reg ? 'done' : JSON.stringify(window.__regP)")
             if r == 'done':
                 break
             print('parcial', r[:300], flush=True)
-        print('RESULT', json.dumps(await pg.evaluate("window.__reg || window.__regP"), ensure_ascii=False), flush=True)
+        result = await pg.evaluate("window.__reg")
+        if not result:
+            await b.close()
+            sys.exit('Regresión incompleta: se agotó el tiempo de espera.')
+        print('RESULT', json.dumps(result, ensure_ascii=False), flush=True)
         print('errores', [l for l in logs if 'GPU stall' not in l][:8])
         await b.close()
+        if result['garage'] != {'chosen': 'brisa', 'changedBy': [], 'after': 'brisa'}:
+            sys.exit('Falló la conservación del coche del garaje.')
+        if len(result['wall']) != 3 or not all(d > 0 and hit > 0 for _, d, hit in result['wall']):
+            sys.exit('Falta un impacto contra una fachada o el coche la atravesó.')
 
 asyncio.run(main())

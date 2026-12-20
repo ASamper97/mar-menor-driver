@@ -1750,3 +1750,19 @@ Autorizada por el usuario el 20/12 («avances»). Sin fusión con `main` ni desp
   6 s), así que las pruebas de seguimiento se miden en tiempo de juego. Captura: `docs/img/f6a_encuentra.jpg`.
 - Limitaciones: la persona buscada usa el cuerpo sencillo de los peatones (no el del protagonista); no hay diálogos
   hablados ni animación de subir al coche (desaparece junto a la puerta); la zona de búsqueda no se dibuja en el minimapa.
+
+# Garaje y pruebas previas a la fase 5 (20/12)
+
+En `cf32f12`, empezar «Encuentra a Lucía» cambiaba el favorito de Calima a Brisa incluso al abandonar la misión.
+Ahora solo el botón de selección del garaje escribe la preferencia. El coche que se conduce puede seguir siendo el
+de la misión hasta cambiar de vehículo. No se puede deducir ni restaurar una elección sobrescrita en versiones anteriores.
+
+- Chromium con SwiftShader, sin fuentes externas y con perfiles de prueba aislados. El escenario 03 en calidad baja
+  eligió el Brisa, tomó un Calima aparcado, volvió al propio y tomó un Calima del tráfico. El favorito se mantuvo.
+  La reaparición se comprobó dejando el último paso de la caída al bucle de juego.
+- Regresión equilibrada en `tools/tests/results/regresion_2026-12-20_garaje.json`. Arrancaron 11/11 misiones sin cambiar
+  el favorito, GPS de 39/237/593 puntos, 53 de 55 vehículos en movimiento, modo foto correcto, 324–361 MB de memoria JS
+  tras los teletransportes, sin errores ni pérdidas de contexto. No se ejecutó la aceleración opcional de toda la flota.
+- Con W durante 6 s de reloj el coche no alcanzó la pared. La comprobación complementaria con 6 s simulados de física
+  contra edificios sí registró tres impactos, a 1,97 m del centro del coche a la fachada, sin cruzarla.
+  Esta segunda prueba aísla los muros de los demás obstáculos. Queda pendiente medir en la Iris Xe.

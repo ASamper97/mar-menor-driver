@@ -34,7 +34,9 @@ Comprueba (`regress.js`) y devuelve en la línea `RESULT`:
 | Clave | Qué es | Resultado esperado |
 | --- | --- | --- |
 | `cars` | velocidad (km/h) tras 3 s acelerando y nº de ruedas, por coche (solo con `--coches`) | todos aceleran y tienen 4 ruedas |
-| `crash` | choque real contra una fachada en Cabo de Palos, Cartagena y La Manga: distancia mínima a la pared (m), velocidad máxima, daño | distancia > 0 (no atraviesa) |
+| `crash` | aceleración con W durante 6 s de reloj hacia una fachada en Cabo de Palos, Cartagena y La Manga | distancia > 0. Con SwiftShader puede agotarse el tiempo antes del choque |
+| `wall` | misma aproximación con 6 s de física del coche y colisión con edificios, sin tráfico ni obstáculos puntuales | 3 localidades, distancia mínima > 0 e intensidad de impacto > 0 |
+| `garage` | se elige el Brisa en el garaje y se comprueba la preferencia en memoria y en el almacenamiento del perfil de prueba | `chosen` y `after` son `brisa`, `changedBy` está vacío |
 | `gps` | nº de puntos de tres rutas | > 0 |
 | `missions` | cada misión arranca con objetivo (`true`) y puntos de ruta | todas `true` |
 | `traffic` | coches de tráfico y cuántos se mueven | casi todos se mueven |
@@ -57,7 +59,7 @@ python3 tools/tests/run_scenario.py scenarios/07_caida_al_agua.js [URL] [captura
 | --- | --- | --- |
 | `01_a_pie_basico.js` | bajar (E), andar, correr, no entrar en edificios, no subir lejos, volver al coche | anda 8,4 m en 5 s, corre 16,5 m en 3 s, nunca dentro |
 | `02_a_pie_paredes.js` | 1.200 pasos corriendo contra fachadas | 0 fotogramas dentro de edificios |
-| `03_subir_a_otros_coches.js` | coche aparcado, del tráfico y volver al propio | los tres funcionan |
+| `03_subir_a_otros_coches.js` | coche aparcado, del tráfico, vuelta al propio, favorito y reaparición tras perder toda la salud | comprobar `favoriteParked` y `favoriteTraffic` iguales a `brisa`, y `koHandled` verdadero |
 | `04_atropello_caida.js` | caída y postura en el suelo | cae y se levanta |
 | `05_conductor_huye.js` | el conductor sale y huye al llevarte su coche | corre 24 m en 7 s sin entrar en edificios |
 | `06_policia_busqueda.js` | estrellas al robar, patrullas que persiguen, detención y despiste | 1 estrella, patrulla con sirena, detención y despiste |

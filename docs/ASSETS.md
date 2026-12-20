@@ -80,3 +80,7 @@ No se ha añadido ninguna textura, modelo descargado ni recurso de terceros.
 | `assets/models/protagonist.glb` | `tools/blender/protagonist.py`: modelado, esqueleto y animaciones por script en Blender 5.3 | propio |
 | `assets/models/car_brisa.glb` | `tools/blender/car_brisa.py`: carrocería, ópticas y ruedas por script en Blender 5.3; diseño inventado, sin marca | propio |
 | Música de la radio | `src/radio.js`: compuesta y sintetizada en tiempo real por el juego (Web Audio); no hay archivos de audio | propio |
+
+## Garaje y pruebas previas a la fase 5 (20/12)
+
+Se reutilizan los coches existentes. La corrección del guardado y las pruebas de colisiones y reaparición no añaden recursos ni modifican los modelos. El Brisa sigue siendo un coche opcional con menos detalle que los modelos CC BY.
