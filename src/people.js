@@ -112,6 +112,25 @@ export class People {
     return p;
   }
 
+  // fase 6: personaje de misión con ropa fija; pasea despacio por la acera más cercana y no desaparece por distancia
+  addNpc(x, z, look) {
+    const nr = this.g.nearest(x, z, 1, e => /residential|living|tertiary|secondary|unclassified|pedestrian|service/.test(e.road.kind));
+    const p = this.newPerson(false, !!look.old);
+    p.shirt = new THREE.Color(look.shirt); p.pants = new THREE.Color(look.pants); p.hair = new THREE.Color(look.hair);
+    p.long = !!look.long; p.bald = false; p.skirt = false; p.shorts = !!look.shorts; p.fore = look.sleeves ? p.shirt : p.skin; p.shin = p.shorts ? p.skin : p.pants;
+    p.phone = false; p.keep = true; p.look = look;
+    if (nr) {
+      const side = this.rnd() < 0.5 ? 1 : -1, off = nr.e.road.width / 2 + 1.3, pt = this.g.pointAt(nr.e, nr.s, {});
+      let px = pt.x - pt.tz * off * side, pz = pt.z + pt.tx * off * side;
+      if (insideBuilding(this.w.d, px, pz)) { px = pt.x + pt.tz * off * side; pz = pt.z - pt.tx * off * side; }
+      Object.assign(p, look.walk ? { mode: 'walk', e: nr.e, s: nr.s, dir: this.rnd() < 0.5 ? 1 : -1, side, off, sp: look.old ? 0.6 : 0.85, x: px, z: pz, h: 0, dodge: 0 }
+        : { mode: 'idle', x: px, z: pz, h: this.rnd() * 6.28, e: nr.e, s: nr.s, side, off });
+    } else Object.assign(p, { mode: 'idle', x, z, h: 0 });
+    this.list.unshift(p);
+    return p;
+  }
+  remove(p) { const i = this.list.indexOf(p); if (i >= 0) this.list.splice(i, 1); }
+
   spawn(P, want) {
     const r = this.rnd;
     // gente sentada en bancos
@@ -186,7 +205,7 @@ export class People {
 
   update(dt, player) {
     const P = player.pos;
-    this.list = this.list.filter(p => Math.hypot(p.x - P.x, p.z - P.z) < 200);
+    this.list = this.list.filter(p => p.keep || Math.hypot(p.x - P.x, p.z - P.z) < 200);
     const hr = (window.__game?.sky.hour ?? 12), late = hr < 7 || hr > 23.5 ? 0.25 : hr < 9 ? 0.6 : 1;
     const want = Math.round(this.max * late * (1 - G.uRain.value * 0.7));
     while (this.list.length > want + 6) this.list.pop();
@@ -233,6 +252,14 @@ export class People {
           for (let k = 0; k < 6 && insideBuilding(this.w.d, nx + Math.sin(p.h) * 0.8, nz + Math.cos(p.h) * 0.8); k++) { p.h += 0.7; nx = p.x + Math.sin(p.h) * p.sp * dt; nz = p.z + Math.cos(p.h) * p.sp * dt; }
           p.x = nx; p.z = nz; moving = p.sp;
         } else if (p.ft < 6.6) p.h += dt * 4;
+      } else if (p.mode === 'follow') {
+        // acompaña al jugador: anda (o corre si se queda atrás) hasta quedarse a 1,5 m
+        const dx = p.fx - p.x, dz = p.fz - p.z, d = Math.hypot(dx, dz);
+        if (d > 1.5) {
+          const sp = d > 7 ? 3.2 : 1.5; let h = Math.atan2(dx, dz);
+          for (let k = 0; k < 6 && insideBuilding(this.w.d, p.x + Math.sin(h) * 0.7, p.z + Math.cos(h) * 0.7); k++) h += 0.6;
+          p.h = lerpAngle(p.h, h, Math.min(1, dt * 8)); p.x += Math.sin(p.h) * sp * dt; p.z += Math.cos(p.h) * sp * dt; moving = sp;
+        }
       } else if (p.mode === 'cross') {
         // cruza en línea recta; espera si viene un coche cerca y rápido
         const wait = pspd > 4 && Math.hypot(p.x - P.x, p.z - P.z) < 14 + pspd && p.ct < 0.15;

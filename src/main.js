@@ -369,7 +369,7 @@ class Game {
     if (this.state !== 'play') return;
     const W = this.walker, car = this.player;
     if (!W.on) {
-      if (this.missions.m) { this.hud.toast('Durante una misión no puedes bajarte del coche', 2.2, true); return; }
+      if (this.missions.m && !this.missions.st?.foot) { this.hud.toast('Ahora no: en esta parte de la misión hay que seguir en el coche', 2.2, true); return; }
       if (car.speed > 1.6) { this.hud.toast('Para el coche para bajarte', 1.6, true); return; }
       if (!W.exit(car)) { this.hud.toast('No hay sitio para abrir la puerta', 1.8, true); return; }
       this.audio.thump?.(0.08); this.obsAt = null;
@@ -667,7 +667,7 @@ class Game {
     const b = this.footBtn; if (!b) return;
     const W = this.walker, car = this.player;
     let txt = '';
-    if (!W.on && car.speed < 1.6 && !this.missions.m) txt = 'Bajar';
+    if (!W.on && car.speed < 1.6 && (!this.missions.m || this.missions.st?.foot)) txt = 'Bajar';
     else if (W.on && !W.down) { this._cnT = (this._cnT || 0) - dt; if (this._cnT <= 0) { this._cnT = 0.2; const c = this.carNearWalker(); this._cn = c && !c.no ? 'Subir' : ''; } txt = this._cn; }
     if (txt !== this._fpt) { this._fpt = txt; b.style.display = txt ? 'flex' : 'none'; b.innerHTML = txt ? `<span>${txt}</span><kbd style="font:800 13px system-ui;border:1.5px solid #fff9;border-radius:5px;padding:1px 6px">E</kbd>` : ''; }
   }

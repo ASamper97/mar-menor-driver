@@ -1734,3 +1734,19 @@ Autorizada por el usuario el 20/12 («avances»). Sin fusión con `main` ni desp
   32 compases con un título inventado. Ninguna grabación ni canción de terceros. A pie suena lejos y apagada.
   Comprobación: render sin conexión de 20 s por emisora sin saturar (pico 0,29–0,33). Es música sencilla de
   sintetizador, no comparable a canciones comerciales actuales; esas solo se podrían usar con licencia.
+
+# Fase 6, primer bloque: misiones «Encuentra a…» (20/12, noche)
+
+- Tres misiones nuevas en el menú: **Encuentra a Lucía** (Cabo de Palos → un hotel de La Manga), **Encuentra al abuelo
+  Paco** (Los Alcázares → San Javier) y **El turista despistado** (Cartagena → el puerto). Pasos: llegar en coche a la
+  zona; bajarse (E) y buscar a pie, con 5 minutos, a la persona descrita por su ropa y su pelo dentro de unos 70 m;
+  hay otras tres personas parecidas (comparten una o dos prendas) que, si les hablas, te dan una pista; al encontrarla,
+  te sigue andando (o corriendo si se queda atrás) hasta el coche, se sube y la llevas a su destino.
+- Hablar = acercarse a menos de 2,2 m a pie. Durante estas fases sí se puede bajar del coche; en el resto de cada
+  misión, no. Las personas de la misión no desaparecen por distancia y se retiran al acabar o abandonar.
+- Comprobado sin GPU (SwiftShader): las tres misiones colocan a las 4 personas en la acera (ninguna dentro de un
+  edificio ni en el agua); la de Lucía, completa de principio a fin (pista de la persona equivocada, encuentro,
+  seguimiento, subida al coche y llegada). Con SwiftShader el juego va más lento que el reloj real (1,1 s de juego en
+  6 s), así que las pruebas de seguimiento se miden en tiempo de juego. Captura: `docs/img/f6a_encuentra.jpg`.
+- Limitaciones: la persona buscada usa el cuerpo sencillo de los peatones (no el del protagonista); no hay diálogos
+  hablados ni animación de subir al coche (desaparece junto a la puerta); la zona de búsqueda no se dibuja en el minimapa.

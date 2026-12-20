@@ -11,7 +11,7 @@ Planificación general, estado de cada fase y registro de progreso. Este documen
 | 3 | Fidelidad geográfica y transformación artística | **Desarrollo finalizado** en `remaster/cabo-de-palos` (11/12). Pendiente: revisión artística del usuario y validación técnica en una GPU física (Iris Xe, perfil equilibrado). Sin autorización para publicar |
 | 4 | Mundo abierto y libertad de movimiento | **En curso** desde el 20/12 (autorizada por el usuario: «avances»). Bloques 4.1 (bajar y andar), 4.2 (subir a otros coches) y 4.3 (atropellos y caídas) hechos en desarrollo |
 | 5 | Mundo vivo: tráfico, peatones y eventos dinámicos | **Empezada** el 20/12 (pedida por el usuario): policía con nivel de búsqueda (`src/wanted.js`) y radio con música compuesta por código (`src/radio.js`). Resto pendiente |
-| 6 | Misiones, economía y progresión | Pendiente (no empezar sin autorización) |
+| 6 | Misiones, economía y progresión | **Empezada** el 20/12 (pedida por el usuario): tres misiones «Encuentra a…» a pie. Economía y progresión pendientes |
 | 7 | Optimización y acabado profesional | Pendiente (no empezar sin autorización) |
 | 8 | Lanzamiento y promoción regional | Pendiente (no empezar sin autorización) |
 | 9 | Multijugador | Opcional |
@@ -102,6 +102,7 @@ interiores accesibles, el comercio y la economía, a sus fases propias (4 y 6).
 | Optimización avanzada | Primero hay que medir en la Iris Xe con el banco de pruebas; optimizar sin esos datos sería a ciegas |
 | Compatibilidad y pruebas en más dispositivos | Necesita equipos reales distintos del portátil del usuario |
 
+- **2026-12-20 (noche)** — Fase 6 empezada: tres misiones «Encuentra a…» (buscar a pie entre gente parecida, acompañar al coche y llevar a destino). Probado sin GPU. Nada fusionado ni desplegado.
 - **2026-12-20 (tarde, 3)** — Coche Brisa hecho en Blender (extra, menos detallado que los CC BY), conductor que huye, policía con estrellas, caídas al agua y nado, radio con tres emisoras de música compuesta por código. Probado sin GPU. Nada fusionado ni desplegado.
 - **2026-12-20 (tarde, 2)** — Fase 4.4: protagonista modelado en Blender por código (cuerpo, cara, pelo, ropa, esqueleto y cuatro animaciones) y cargado en el juego con mezcla de animaciones. Nada fusionado ni desplegado.
 - **2026-12-20 (tarde)** — Fase 4.2 y 4.3: subir a coches aparcados y del tráfico (el anterior se queda aparcado) y atropellos con caída, salud y reaparición. Probado sin GPU. Nada fusionado ni desplegado.
