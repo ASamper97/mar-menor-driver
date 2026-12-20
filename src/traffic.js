@@ -314,8 +314,9 @@ export class Traffic {
     if (c.target_override) { }
     return { e: scored[0].o.e, dir: scored[0].o.dir, n, turn: 1 - scored[0].d };
   }
-  update(dt, player, pedsFn) {
-    const P = player.pos;
+  update(dt, player, pedsFn, center = null) {
+    // center: alrededor de quién se generan y retiran coches (el jugador a pie, si se ha bajado)
+    const P = center || player.pos;
     this.fleet.begin();
     if (this.cars.length < this.max) this.spawnAround(P.x, P.z);
     for (const c of [...this.cars]) {
@@ -343,7 +344,7 @@ export class Traffic {
         if (along > 0 && along < gap && side < 2.4) gap = along;
       };
       for (const o of this.cars) if (o !== c) check(o.pos.x, o.pos.z);
-      if (!c.chase) check(P.x, P.z);
+      if (!c.chase) check(player.pos.x, player.pos.z);
       pedsFn?.(c, check);
       if (gap < 40) tgt = Math.min(tgt, Math.max(0, (gap - (c.kind === 'bike' || c.kind === 'moto' ? 4 : 7)) * 0.7));
       if (c.kind === 'bus') { c.busT = (c.busT || 0) + dt * (c.speed > 1 ? 1 : 0); if (c.busT > 45) { c.stopT = 9; c.busT = 0; } }

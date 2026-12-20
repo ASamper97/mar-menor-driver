@@ -19,8 +19,8 @@ function insideBuilding(d, x, z) {
 }
 const vcol = (g, hex) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
 
-// geometrías con el origen en la articulación de la que cuelgan
-function geos() {
+// geometrías con el origen en la articulación de la que cuelgan (también las usa el jugador a pie, onfoot.js)
+export function geos() {
   const pelvis = vcol(new THREE.CylinderGeometry(0.155, 0.15, 0.2, 10).scale(1, 1, 0.72).translate(0, 0, 0), '#fff');
   const torso = vcol(new THREE.CapsuleGeometry(0.16, 0.3, 2, 8).scale(1.22, 1, 0.74).translate(0, 0.25, 0), '#fff');
   const head = mergeGeometries([

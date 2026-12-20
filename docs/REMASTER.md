@@ -1655,3 +1655,22 @@ la Iris Xe y la causa de la pérdida de contexto quedan como **requisitos antes 
 desarrollando.
 
 **Autorización para publicar:** no solicitada. No se recomienda publicar hasta tener la medición válida en la Iris Xe.
+
+# Fase 4, bloque 4.1: bajar del coche y andar (20/12)
+
+Autorizada por el usuario el 20/12 («avances»). Sin fusión con `main` ni despliegue.
+
+- `src/onfoot.js`: el protagonista usa el cuerpo articulado de los peatones con su propio aspecto; anda (1,75 m/s) y corre
+  con Mayús o el freno de mano (5,6 m/s), con zancada, braceo e inclinación de carrera. Choca con edificios, árboles,
+  farolas, coches aparcados, su coche y el tráfico; no entra en el agua; sube los bordillos sin saltos.
+- **E** (o el botón «Bajar»/«Subir» sobre el velocímetro, que también sirve en pantallas táctiles; botón X del mando):
+  baja con el coche casi parado por la puerta del conductor (si no cabe, por la otra o por detrás) y sube a menos de
+  1,6 m del coche. Durante una misión no se puede bajar, para no romper sus etapas.
+- Cámara al hombro que no atraviesa fachadas; el minimapa, la zona, la calle, los peatones, las sombras y la generación
+  de tráfico siguen al jugador a pie; el tráfico frena ante él; el motor del coche aparcado se oye según la distancia.
+- Pruebas (SwiftShader, sin GPU): 5 s andando = 8,4 m; 3 s corriendo = 16,5 m; 1.200 pasos corriendo contra fachadas en
+  cuatro direcciones sin quedar nunca dentro de un edificio; subir lejos del coche se rechaza y junto a él funciona;
+  regresiones del coche sin cambios (8/8 misiones, choques, GPS, tráfico 55/55, modo foto, teletransportes, 0 errores).
+  Captura: `docs/img/f4a_a_pie.jpg`.
+- Limitaciones: el cuerpo es el mismo modelo sencillo de los peatones; no se puede subir a otros coches; los coches no
+  atropellan (el jugador se aparta); a pie no hay misiones. Son los bloques 4.2 a 4.4 de ROADMAP.md.

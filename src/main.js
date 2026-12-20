@@ -11,6 +11,7 @@ import { SkySystem, G } from './sky.js';
 import { World, pointInPoly, segDist } from './world.js';
 import { CARS, Vehicle } from './car.js';
 import { collideCar } from './collide.js';
+import { Walker } from './onfoot.js';
 import { Debris } from './debris.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
@@ -211,6 +212,8 @@ class Game {
     this.debris = new Debris(this.scene, this.world);
     this.hud = new HUD(this);
     this.missions = new MissionRunner(this);
+    // fase 4: el jugador puede bajarse del coche (E) y andar (onfoot.js)
+    this.walker = new Walker(this); this.footUI();
     this.catalog = missionCatalog(this.d);
     this.setupReflections();
     if (this.q.wrefl) {
@@ -340,7 +343,30 @@ class Game {
     r.setRenderTarget(prevRT); r.shadowMap.autoUpdate = auto; p.mesh.visible = true;
     if (++C.face === 6) { C.face = 0; C.rt.texture.needsPMREMUpdate = true; }
   }
+  // lo que sigue la cámara, el minimapa, los peatones y la carga del mundo: el coche o el jugador a pie
+  get focus() { return this.walker?.on ? this.walker : this.player; }
+  footUI() {
+    const b = this.footBtn = document.createElement('button'); b.type = 'button'; b.id = 'footbtn';
+    b.style.cssText = 'position:absolute;right:22px;bottom:150px;display:none;align-items:center;gap:10px;padding:9px 14px;border:0;border-radius:12px;background:#0d1b26cc;color:#fff;font:800 15px system-ui;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;pointer-events:auto;box-shadow:0 4px 14px #0006';
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.toggleFoot(); });
+    $('hud').appendChild(b);
+  }
+  // E: bajar del coche (casi parado) o subir si estás junto a él
+  toggleFoot() {
+    if (this.state !== 'play') return;
+    const W = this.walker, car = this.player;
+    if (!W.on) {
+      if (this.missions.m) { this.hud.toast('Durante una misión no puedes bajarte del coche', 2.2, true); return; }
+      if (car.speed > 1.6) { this.hud.toast('Para el coche para bajarte', 1.6, true); return; }
+      if (!W.exit(car)) { this.hud.toast('No hay sitio para abrir la puerta', 1.8, true); return; }
+      this.audio.thump?.(0.08); this.obsAt = null;
+    } else {
+      if (!W.nearCar(car)) { this.hud.toast('Acércate a tu coche para subir', 1.6, true); return; }
+      W.enter(); this.audio.thump?.(0.1); this.resetCamera(); this.obsAt = null;
+    }
+  }
   spawnAt(x, z) {
+    if (this.walker?.on) this.walker.enter();
     const nr = this.graph.nearest(x, z, 4, e => e.road.kind !== 'track' && e.road.kind !== 'service');
     if (nr) { const p = this.graph.pointAt(nr.e, nr.s); const rw = nr.e.road.width, pk = nr.e.road.park || 0; const off = nr.e.oneway ? (pk & 1 ? -1.05 : 0) : (pk === 3 ? (rw / 2 - 2.1) / 2 : rw / 4); this.player.place(p.x - p.tz * off, p.z + p.tx * off, Math.atan2(p.tx, p.tz)); }
     else this.player.place(x, z, 0);
@@ -348,6 +374,7 @@ class Game {
     this.resetCamera();
   }
   respawn() {
+    if (this.walker?.on) { this.walker.enter(); this.obsAt = null; }
     const p = this.player, s = p.lastSafe;
     const nr = this.graph.nearest(p.pos.x, p.pos.z, 3, e => e.road.kind !== 'track');
     if (nr && nr.d < 400) { const q = this.graph.pointAt(nr.e, nr.s); const h = Math.atan2(q.tx, q.tz); const o = nr.e.oneway && (nr.e.road.park & 1) ? -1.05 : 0; p.place(q.x - q.tz * o, q.z + q.tx * o, nr.e.oneway || Math.cos(h - p.heading) >= 0 ? h : h + Math.PI); }
@@ -371,7 +398,7 @@ class Game {
     return bd > 40;
   }
   roadName() {
-    const p = this.player.pos; let best = '', bd = 15;
+    const p = this.focus.pos; let best = '', bd = 15;
     for (const r of this.d.roadsNear(p.x, p.z)) {
       if (!r.name) continue;
       const q = r.p; for (let i = 0; i < q.length - 2; i += 2) { const d = segDist(p.x, p.z, q[i], q[i + 1], q[i + 2], q[i + 3]).d; if (d < bd) { bd = d; best = r.name; } }
@@ -398,6 +425,7 @@ class Game {
       if (e.code === 'KeyC') this.camMode = (this.camMode + 1) % 4;
       if (e.code === 'KeyM') this.hud.openMap(!this.hud.bigOpen);
       if (e.code === 'KeyF') this.photoMode(true);
+      if (e.code === 'KeyE') this.toggleFoot();
       if (e.code === 'KeyR') this.respawn();
       if (e.code === 'KeyT') { this.sky.hour = (this.sky.hour + 1) % 24; this.hud.toast(`Hora: ${Math.floor(this.sky.hour)}:00`, 1.4, true); }
       if (e.code === 'KeyY') { const w = ['clear', 'cloudy', 'rain'], i = (w.indexOf(this.sky.weather) + 1) % 3; this.sky.setWeather(w[i]); this.hud.toast({ clear: 'Despejado', cloudy: 'Nublado', rain: 'Lluvia' }[w[i]], 1.4, true); }
@@ -436,6 +464,10 @@ class Game {
     i.steer += Math.max(-rate * dt, Math.min(rate * dt, steer - i.steer));
     if (Math.sign(steer) !== Math.sign(i.steer) && steer !== 0) i.steer += Math.sign(steer) * dt * 4;
     i.throttle = thr; i.brake = brk; i.handbrake = hb;
+    // a pie: W/S andar, A/D girar, Mayús (o freno de mano) correr; mando: stick izquierdo
+    let fy = thr - brk, run = hb || k.has('ShiftLeft') || k.has('ShiftRight');
+    for (const p of pads) { if (!p) continue; const ay = -(p.axes[1] || 0); if (Math.abs(ay) > 0.15) fy = ay; if (p.buttons[10]?.pressed || p.buttons[1]?.pressed) run = true; if (p.buttons[2]?.pressed && !this._padE) this.toggleFoot(); this._padE = p.buttons[2]?.pressed; }
+    this.footIn = { fwd: Math.max(-0.6, Math.min(1, fy)), turn: steer, run };
   }
 
   // ---------------------------------------------------------------- cámara
@@ -491,6 +523,7 @@ class Game {
       cam.position.set(p.pos.x + Math.cos(t) * 11, p.y + 2.6 + Math.sin(t * 0.7) * 0.8, p.pos.z + Math.sin(t) * 11);
       cam.lookAt(p.pos.x, p.y + 1.0, p.pos.z); cam.fov = 50; cam.updateProjectionMatrix(); return;
     }
+    if (this.walker?.on) return this.updateFootCamera(dt);
     // el rumbo de la cámara sigue la velocidad cuando se derrapa
     let target = p.heading;
     if (p.speed > 3) { const vh = Math.atan2(p.vel.x, p.vel.y); if (p.vLong > 0) target = lerpAngle(p.heading, vh, 0.35); }
@@ -540,24 +573,61 @@ class Game {
     cam.fov = this._fov; cam.updateProjectionMatrix();
   }
 
+  // cámara a pie: tercera persona por encima del hombro, sin atravesar fachadas
+  updateFootCamera(dt) {
+    const W = this.walker, cam = this.camera;
+    this.camHeading = lerpAngle(this.camHeading ?? W.heading, W.heading, 1 - Math.exp(-dt * 5));
+    this.orbitT = Math.max(0, (this.orbitT || 0) - dt); if (!this.orbitT) this.orbit *= 1 - Math.min(1, dt * 2);
+    const h = this.camHeading + this.orbit, fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx;
+    const run = W.speed > 3, dist0 = this.camMode === 1 ? 6.5 : run ? 4.2 : 3.4, sh = 0.45;
+    let dist = dist0;
+    for (let s = 0.2; s <= 1.0001; s += 0.2) {
+      const x = W.pos.x - fx * dist0 * s + rx * sh * s, z = W.pos.z - fz * dist0 * s + rz * sh * s;
+      if (!W.free(x, z)) { dist = Math.max(0.9, dist0 * (s - 0.2)); break; }
+    }
+    const want = (this._camWant || (this._camWant = new THREE.Vector3())).set(W.pos.x - fx * dist + rx * sh, W.y + 1.75, W.pos.z - fz * dist + rz * sh);
+    const g = this.world.groundAt(want.x, want.z) + 0.5; if (want.y < g) want.y = g;
+    this.camPos.lerp(want, 1 - Math.exp(-dt * 12));
+    const tgt = (this._camTgt || (this._camTgt = new THREE.Vector3())).set(W.pos.x + fx * 2.2 + rx * sh * 0.6, W.y + 1.45, W.pos.z + fz * 2.2 + rz * sh * 0.6);
+    this.camLook.lerp(tgt, 1 - Math.exp(-dt * 14));
+    cam.position.copy(this.camPos); cam.lookAt(this.camLook);
+    const fovT = run ? 66 : 60; this._fov = (this._fov ?? fovT) + (fovT - (this._fov ?? fovT)) * (1 - Math.exp(-dt * 3));
+    cam.fov = this._fov; cam.updateProjectionMatrix();
+  }
+  // botón y aviso de bajar / subir (como el «BAJAR E» de la pantalla)
+  footPrompt(dt) {
+    const b = this.footBtn; if (!b) return;
+    const W = this.walker, car = this.player;
+    let txt = '';
+    if (!W.on && car.speed < 1.6 && !this.missions.m) txt = 'Bajar';
+    else if (W.on && W.nearCar(car)) txt = 'Subir';
+    if (txt !== this._fpt) { this._fpt = txt; b.style.display = txt ? 'flex' : 'none'; b.innerHTML = txt ? `<span>${txt}</span><kbd style="font:800 13px system-ui;border:1.5px solid #fff9;border-radius:5px;padding:1px 6px">E</kbd>` : ''; }
+  }
+
   // ---------------------------------------------------------------- bucle
   loop() {
     const dt = Math.min(0.05, this.clock.getDelta());
     const p = this.player;
     if (this.state === 'play') {
       this.readInput(dt);
+      const W = this.walker, foot = W.on;
+      // a pie, el coche queda aparcado con el freno de mano
+      const ci = foot ? (this._parkIn || (this._parkIn = { steer: 0, throttle: 0, brake: 1, handbrake: true })) : this.input;
       const steps = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / steps;
-      for (let i = 0; i < steps; i++) p.step(h, this.input);
+      for (let i = 0; i < steps; i++) p.step(h, ci);
+      if (foot) { const F = W; if (!this.obsAt || Math.hypot(F.pos.x - this.obsAt[0], F.pos.z - this.obsAt[1]) > 25) this.gatherObstacles(); W.step(dt, this.footIn, this.camHeading ?? W.heading, this.obstacles); }
       // obstáculos cercanos (árboles, farolas)
-      if (!this.obsAt || Math.hypot(p.pos.x - this.obsAt[0], p.pos.z - this.obsAt[1]) > 25) this.gatherObstacles();
-      const hit = collideCar(p, this.world, this.obstacles, this.debris);
+      if (!foot && (!this.obsAt || Math.hypot(p.pos.x - this.obsAt[0], p.pos.z - this.obsAt[1]) > 25)) this.gatherObstacles();
+      const hit = foot ? 0 : collideCar(p, this.world, this.obstacles, this.debris);
       p.settle(dt);
       if (hit > 0.05) { this.audio.thump(hit); this.shake = Math.max(this.shake, hit * 0.5); }
       if (p.impact > 0.1) { this.audio.thump(p.impact * 0.6); this.shake = Math.max(this.shake, p.impact * 0.4); p.impact = 0; }
       if (p.inWater > 2.2) { this.hud.toast('¡Al agua! Te sacamos a la orilla.'); this.respawn(); }
-      this.traffic.update(dt, p, (c, check) => this.people.check(c, check));
+      // el tráfico se genera alrededor de quien juega (coche o a pie) y frena ante el jugador a pie
+      this.traffic.update(dt, p, (c, check) => { this.people.check(c, check); if (foot) check(W.pos.x, W.pos.z); }, foot ? W.pos : null);
       if (p.lastHitCar) { this.audio.thump(p.lastHitCar.lastHit || 0.2); this.shake = Math.max(this.shake, 0.3); p.lastHitCar = null; }
-      this.people.update(dt, p);
+      this.people.update(dt, this.focus);
+      this.footPrompt(dt);
       this.debris.update(dt);
       this.missions.update(dt);
       this.hud.update(dt);
@@ -570,13 +640,15 @@ class Game {
     this.world.update(this.camera.position, dt, this.state === 'play' ? 6 : 12);
     this.signals.update();
     // sombras centradas en el coche
-    const sun = this.sky.sun; const fwd = p.forward;
-    const c = new THREE.Vector3(p.pos.x + fwd.x * 40, p.y, p.pos.z + fwd.y * 40);
+    const FO = this.focus, sun = this.sky.sun; const fwd = FO.forward, ahead = this.walker?.on ? 15 : 40;
+    const c = new THREE.Vector3(FO.pos.x + fwd.x * ahead, FO.y, FO.pos.z + fwd.y * ahead);
     sun.target.position.copy(c); sun.position.copy(c).addScaledVector(G.uSunDir.value.y > -0.03 ? G.uSunDir.value : new THREE.Vector3(0.3, 0.8, 0.2).normalize(), 400);
     const ts = 2; sun.position.x = Math.round(sun.position.x / ts) * ts; sun.position.z = Math.round(sun.position.z / ts) * ts;
     // audio
-    const sd = this.d.terrain.sdAt(p.pos.x, p.pos.z);
-    if (this.state === 'play') this.audio.update(p, { coast: Math.max(0, 1 - Math.abs(sd) / 120) * (env.night > 0.5 ? 0.8 : 1), rain: G.uRain.value, siren: this.sirenLevel });
+    const sd = this.d.terrain.sdAt(FO.pos.x, FO.pos.z);
+    // a pie, el motor del coche aparcado se oye según la distancia
+    const away = this.walker?.on ? Math.max(0.05, 1 - Math.hypot(FO.pos.x - p.pos.x, FO.pos.z - p.pos.z) / 25) * 0.5 : 1;
+    if (this.state === 'play') this.audio.update(p, { coast: Math.max(0, 1 - Math.abs(sd) / 120) * (env.night > 0.5 ? 0.8 : 1), rain: G.uRain.value, siren: this.sirenLevel, engine: away });
     this.renderer.info.reset();
     this.updateReflections();
     let reflDid = false;
@@ -617,7 +689,7 @@ class Game {
     }
   }
   gatherObstacles() {
-    const p = this.player, d = this.d, list = [];
+    const p = this.focus, d = this.d, list = [];
     const [ci, cj] = d.chunkOf(p.pos.x, p.pos.z);
     for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
       if (i < 0 || j < 0 || i >= d.nx || j >= d.nz) continue;

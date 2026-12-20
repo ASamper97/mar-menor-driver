@@ -56,10 +56,10 @@ export class Audio {
     const rpm = car.rpm, f = rpm / 60 * (car.spec.style === 'coupe' || car.spec.style === 'cabrio' ? 4 : 2);
     s(this.o1.frequency, f); s(this.o2.frequency, f * 0.5); s(this.o3.frequency, f * 2.01);
     s(this.lp.frequency, 380 + car.throttle * 2200 + rpm * 0.25);
-    s(this.eng.gain, (0.11 + car.throttle * 0.16) * (car.inWater ? 0.2 : 1));
+    s(this.eng.gain, (0.11 + car.throttle * 0.16) * (car.inWater ? 0.2 : 1) * (ctx.engine ?? 1));
     s(this.tire.gain, Math.min(0.35, car.slip * 0.4) * (car.surface === 'asphalt' ? 1 : 0.25));
     s(this.tireBp.frequency, car.surface === 'asphalt' ? 1300 + car.speed * 8 : 500);
-    s(this.wind.gain, Math.min(0.25, (car.speed / 50) ** 2 * 0.25) + (car.surface !== 'asphalt' ? Math.min(0.15, car.speed / 80) : 0));
+    s(this.wind.gain, (ctx.engine ?? 1) * Math.min(0.25, (car.speed / 50) ** 2 * 0.25) + (car.surface !== 'asphalt' ? Math.min(0.15, car.speed / 80) : 0));
     s(this.waves.gain, ctx.coast * 0.35, 0.5);
     s(this.rain.gain, ctx.rain * 0.12, 0.5);
     if (ctx.siren) { s(this.siren.gain, ctx.siren * 0.06); this.so.frequency.setValueAtTime(Math.sin(t * 5) > 0 ? 960 : 720, t); } else s(this.siren.gain, 0);

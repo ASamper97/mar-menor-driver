@@ -9,7 +9,7 @@ Planificación general, estado de cada fase y registro de progreso. Este documen
 | 1 | Auditoría técnica y primeras mejoras | Completada: fusionada en `main` y publicada con autorización (commit `070c0b9`) |
 | 2 | Remasterización gráfica (zona piloto: Cabo de Palos) | Cerrada en desarrollo (`245e8d1`, referencia estable); validación en Iris Xe parcial (ver bloque 2.8) |
 | 3 | Fidelidad geográfica y transformación artística | **Desarrollo finalizado** en `remaster/cabo-de-palos` (11/12). Pendiente: revisión artística del usuario y validación técnica en una GPU física (Iris Xe, perfil equilibrado). Sin autorización para publicar |
-| 4 | Mundo abierto y libertad de movimiento | Pendiente (no empezar sin autorización) |
+| 4 | Mundo abierto y libertad de movimiento | **En curso** desde el 20/12 (autorizada por el usuario: «avances»). Bloque 4.1 (bajar del coche y andar) hecho en desarrollo |
 | 5 | Mundo vivo: tráfico, peatones y eventos dinámicos | Pendiente (no empezar sin autorización) |
 | 6 | Misiones, economía y progresión | Pendiente (no empezar sin autorización) |
 | 7 | Optimización y acabado profesional | Pendiente (no empezar sin autorización) |
@@ -72,6 +72,16 @@ A esto se suma la iglesia, bloqueada. Propuesta: una tanda de datos del mapa en 
 
 - **2026-12-11** — Fase 3, cierre territorial y validación (de `ab3464d` a `63ec961`, último candidato de código; ver REMASTER.md): Calle Mayor, Plaza de San Francisco y Paseo de Alfonso XII con pavimento propio, ficus, estatuas y Washingtonia; Zoco de La Manga encalado con arcos y torre; boyas del canal del Estacio; paseos marítimos de Playa Honda, Playa Paraíso y El Mojón; andén de Balsicas; vías del tren dibujadas por primera vez. Inventario final de núcleos: 28 con intervención específica, 10 de aproximación, 20 de identidad paisajística y 14 bloqueados. Banco de pruebas integrado (`?bench`, docs/BENCHMARK.md). Recuperación WebGL con freno anti-bucle. Sin mediciones nuevas en la Iris Xe. Nada fusionado ni desplegado; fases 4 a 8 sin empezar.
 
+## Fase 4: bloques
+
+| Bloque | Estado |
+|---|---|
+| 4.1 Bajar del coche y andar (E / botón «Bajar»/«Subir»): marcha y carrera, choques con edificios, árboles, farolas y coches, sin entrar en el agua, el tráfico frena ante el jugador, cámara al hombro, minimapa y peatones siguen al jugador | Hecho en desarrollo (20/12). No se puede bajar durante una misión |
+| 4.2 Subir a otros coches (aparcados y del tráfico) | Pendiente |
+| 4.3 Atropellos, caídas y reaparición a pie | Pendiente |
+| 4.4 Protagonista con modelo propio (Blender, sin recursos comerciales) y animaciones | Pendiente |
+| 4.5 Interiores y zonas peatonales accesibles (los cinco lugares de la fase 3) | Pendiente |
+
 ## Fase 7: elementos aplazados desde la fase 3
 
 Se registran aquí para no perderlos; ninguno bloquea el paso a la fase 4. Los personajes pasan a las fases 4 y 5; los
@@ -90,6 +100,8 @@ interiores accesibles, el comercio y la economía, a sus fases propias (4 y 6).
 | Mejora de escaparates e interiores | Los escaparates ya solo están donde hay comercio; su variedad interior es trabajo de acabado |
 | Optimización avanzada | Primero hay que medir en la Iris Xe con el banco de pruebas; optimizar sin esos datos sería a ciegas |
 | Compatibilidad y pruebas en más dispositivos | Necesita equipos reales distintos del portátil del usuario |
+
+- **2026-12-20** — Fase 4 empezada (bloque 4.1): el jugador se baja del coche con E, anda y corre, choca con edificios, obstáculos y coches, el tráfico frena ante él y vuelve a subir junto a su coche (`src/onfoot.js`). Probado sin GPU (SwiftShader). Nada fusionado ni desplegado.
 
 ## Fase 3: bloques
 

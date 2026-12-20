@@ -47,7 +47,7 @@ export class HUD {
     return c;
   }
   drawMini() {
-    const g = this.g, p = g.player, ctx = this.mctx, W = this.mini.width, d = g.d;
+    const g = this.g, p = g.focus || g.player, ctx = this.mctx, W = this.mini.width, d = g.d;
     const scale = 1.0 / (1 + p.speed / 45) * (W / 320); // px por metro
     ctx.save();
     ctx.fillStyle = '#16212a'; ctx.fillRect(0, 0, W, W);
@@ -134,7 +134,7 @@ export class HUD {
       x.lineWidth = 3 * devicePixelRatio; x.strokeStyle = 'rgba(255,255,255,0.85)'; x.strokeText(p.name, a, b); x.fillStyle = '#1b2a33'; x.fillText(p.name, a, b);
     }
     if (this.g.route) { x.beginPath(); const r = this.g.route; for (let i = 0; i < r.length; i += 2) { const [a, b] = P(r[i], r[i + 1]); i ? x.lineTo(a, b) : x.moveTo(a, b); } x.lineWidth = 3 * devicePixelRatio; x.strokeStyle = '#0b8fd1'; x.stroke(); }
-    const [a, b] = P(this.g.player.pos.x, this.g.player.pos.z);
+    const FP = (this.g.focus || this.g.player).pos; const [a, b] = P(FP.x, FP.z);
     x.fillStyle = '#e2322b'; x.beginPath(); x.arc(a, b, 7 * devicePixelRatio, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2 * devicePixelRatio; x.stroke();
     if (this.waypoint) { const [c2, d2] = P(this.waypoint[0], this.waypoint[1]); x.fillStyle = '#ffd23f'; x.beginPath(); x.arc(c2, d2, 6 * devicePixelRatio, 0, 7); x.fill(); }
   }
@@ -145,11 +145,11 @@ export class HUD {
   }
   // ---------------------------------------------------------------- textos
   update(dt) {
-    const g = this.g, p = g.player;
+    const g = this.g, onFoot = !!g.walker?.on, p = onFoot ? g.walker : g.player;
     this.speedEl.textContent = Math.round(p.kmh);
-    this.gearEl.textContent = p.gear === -1 ? 'R' : p.speed < 0.5 && p.throttle < 0.05 ? 'N' : p.gear;
-    $('rpmbar').style.width = `${Math.min(100, p.rpm / 72)}%`;
-    $('dmgbar').style.width = `${Math.round(p.damage * 100)}%`;
+    this.gearEl.textContent = onFoot ? '🚶' : p.gear === -1 ? 'R' : p.speed < 0.5 && p.throttle < 0.05 ? 'N' : p.gear;
+    if (onFoot) { $('rpmbar').style.width = '0%'; }
+    if (!onFoot) { $('rpmbar').style.width = `${Math.min(100, p.rpm / 72)}%`; $('dmgbar').style.width = `${Math.round(p.damage * 100)}%`; }
     const h = g.sky.hour; this.clockEl.textContent = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
     this.zt = (this.zt || 0) - dt;
     if (this.zt <= 0) {

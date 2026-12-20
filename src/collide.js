@@ -4,7 +4,7 @@ import { pointInPoly } from './world.js';
 
 const tmp = new THREE.Vector2();
 
-function circlePoly(cx, cz, r, p) {
+export function circlePoly(cx, cz, r, p) {
   // devuelve {nx, nz, depth} o null
   let best = Infinity, bx = 0, bz = 0;
   const n = p.length / 2;
