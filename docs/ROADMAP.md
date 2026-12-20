@@ -102,6 +102,7 @@ interiores accesibles, el comercio y la economía, a sus fases propias (4 y 6).
 | Optimización avanzada | Primero hay que medir en la Iris Xe con el banco de pruebas; optimizar sin esos datos sería a ciegas |
 | Compatibilidad y pruebas en más dispositivos | Necesita equipos reales distintos del portátil del usuario |
 
+- **2026-12-20 (noche, 2)** — Traspaso: pruebas automáticas subidas a `tools/tests/` (regresión, 11 escenarios, capturas, últimos resultados) y resumen del proyecto en `docs/TRASPASO.md`. Nada fusionado ni desplegado.
 - **2026-12-20 (noche)** — Fase 6 empezada: tres misiones «Encuentra a…» (buscar a pie entre gente parecida, acompañar al coche y llevar a destino). Probado sin GPU. Nada fusionado ni desplegado.
 - **2026-12-20 (tarde, 3)** — Coche Brisa hecho en Blender (extra, menos detallado que los CC BY), conductor que huye, policía con estrellas, caídas al agua y nado, radio con tres emisoras de música compuesta por código. Probado sin GPU. Nada fusionado ni desplegado.
 - **2026-12-20 (tarde, 2)** — Fase 4.4: protagonista modelado en Blender por código (cuerpo, cara, pelo, ropa, esqueleto y cuatro animaciones) y cargado en el juego con mezcla de animaciones. Nada fusionado ni desplegado.
