@@ -79,7 +79,7 @@ A esto se suma la iglesia, bloqueada. Propuesta: una tanda de datos del mapa en 
 | 4.1 Bajar del coche y andar (E / botón «Bajar»/«Subir»): marcha y carrera, choques con edificios, árboles, farolas y coches, sin entrar en el agua, el tráfico frena ante el jugador, cámara al hombro, minimapa y peatones siguen al jugador | Hecho en desarrollo (20/12). No se puede bajar durante una misión |
 | 4.2 Subir a otros coches: aparcados y del tráfico (parados o a menos de 14 km/h), no a policía, autobuses, motos ni bicis; el coche anterior se queda aparcado (hasta tres, los lejanos se retiran) y se puede volver a él | Hecho en desarrollo (20/12) |
 | 4.3 Atropellos y caídas: un coche a más de 9 km/h tira al jugador (sale despedido, rueda y se levanta), resta salud según la velocidad y se para; sin salud, reaparece junto a su coche | Hecho en desarrollo (20/12). Sin caídas desde altura (el terreno no tiene desniveles bruscos transitables) |
-| 4.4 Protagonista con modelo propio (Blender, sin recursos comerciales) y animaciones | Pendiente |
+| 4.4 Protagonista con modelo propio (Blender, sin recursos comerciales) y animaciones | Protagonista hecho en desarrollo (20/12): `tools/blender/protagonist.py` → `assets/models/protagonist.glb` con reposo, andar, correr y caído. Pendiente: coches propios en Blender |
 | 4.5 Interiores y zonas peatonales accesibles (los cinco lugares de la fase 3) | Pendiente |
 
 ## Fase 7: elementos aplazados desde la fase 3
@@ -101,6 +101,7 @@ interiores accesibles, el comercio y la economía, a sus fases propias (4 y 6).
 | Optimización avanzada | Primero hay que medir en la Iris Xe con el banco de pruebas; optimizar sin esos datos sería a ciegas |
 | Compatibilidad y pruebas en más dispositivos | Necesita equipos reales distintos del portátil del usuario |
 
+- **2026-12-20 (tarde, 2)** — Fase 4.4: protagonista modelado en Blender por código (cuerpo, cara, pelo, ropa, esqueleto y cuatro animaciones) y cargado en el juego con mezcla de animaciones. Nada fusionado ni desplegado.
 - **2026-12-20 (tarde)** — Fase 4.2 y 4.3: subir a coches aparcados y del tráfico (el anterior se queda aparcado) y atropellos con caída, salud y reaparición. Probado sin GPU. Nada fusionado ni desplegado.
 - **2026-12-20** — Fase 4 empezada (bloque 4.1): el jugador se baja del coche con E, anda y corre, choca con edificios, obstáculos y coches, el tráfico frena ante él y vuelve a subir junto a su coche (`src/onfoot.js`). Probado sin GPU (SwiftShader). Nada fusionado ni desplegado.
 

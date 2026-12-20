@@ -72,3 +72,9 @@ Estado a 9 de diciembre de 2026, tarde (rama `remaster/cabo-de-palos`). Todo lo 
 | `src/bench.js` | banco de pruebas propio | propio |
 
 No se ha añadido ninguna textura, modelo descargado ni recurso de terceros.
+
+## Fase 4 (20/12)
+
+| Recurso | Origen | Licencia |
+|---|---|---|
+| `assets/models/protagonist.glb` | `tools/blender/protagonist.py`: modelado, esqueleto y animaciones por script en Blender 5.3 | propio |

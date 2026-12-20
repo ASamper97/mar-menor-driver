@@ -1693,3 +1693,18 @@ Autorizada por el usuario el 20/12 («avances»). Sin fusión con `main` ni desp
   teletransportes 357–449 MB, 0 errores). Captura: `docs/img/f4b_atropello.jpg`.
 - Limitaciones: no hay animación de abrir la puerta ni conductor que sale del coche robado; la policía no reacciona aún
   (fase 5); el cuerpo sigue siendo el modelo sencillo de los peatones (bloque 4.4).
+
+# Fase 4, bloque 4.4: protagonista hecho en Blender (20/12, tarde)
+
+- `tools/blender/protagonist.py` (Blender 5.3 por script, `pip install bpy`): cuerpo con modificador Piel sobre un
+  esqueleto de vértices y subdivisión; cabeza, mandíbula, nariz, orejas, ojos, cejas, pelo, manos, cuello del polo,
+  cinturón y zapatillas aparte; ropa por zonas (polo azul marino de manga corta, chinos, zapatillas blancas). Esqueleto
+  propio de 17 huesos con pesos automáticos (cabeza, manos y pies con pesos fijos). Animaciones por fotogramas clave:
+  reposo, andar, correr y caído. Exporta `assets/models/protagonist.glb` (6.060 caras, 397 KB). Sin recursos de terceros.
+- En el juego (`src/onfoot.js`): se carga con GLTFLoader y AnimationMixer; reposo, andar y correr se mezclan según la
+  velocidad y la cadencia sigue a la velocidad real (andar ≈ 1,4 m/s, correr ≈ 3,7 m/s por ciclo normal); en el suelo,
+  «caído». Si el modelo no carga, se usa el cuerpo articulado anterior.
+- Revisión en Blender (Cycles, render de comprobación) y en el juego: se corrigieron la rodilla que doblaba hacia delante,
+  la inclinación de la carrera y la cara que se quedaba atrás por los pesos automáticos. Captura: `docs/img/f4c_protagonista.jpg`.
+- Limitaciones: estilo sencillo de volúmenes suaves (no fotorrealista); manos sin dedos; no hay animación de levantarse
+  (se endereza en 0,7 s), ni de abrir la puerta; los peatones siguen con el modelo antiguo.

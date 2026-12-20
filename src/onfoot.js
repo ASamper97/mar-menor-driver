@@ -29,6 +29,34 @@ export class Walker {
       upperL: part(G0.upper, C.shirt), upperR: part(G0.upper, C.shirt), foreL: part(G0.fore, C.skin), foreR: part(G0.fore, C.skin),
     };
     this._e = new THREE.Euler();
+    this.loadModel();
+  }
+  // bloque 4.4: protagonista modelado en Blender (tools/blender/protagonist.py → assets/models/protagonist.glb) con
+  // esqueleto y animaciones de reposo, andar, correr y caído. Si no carga, se queda el cuerpo articulado de antes.
+  async loadModel() {
+    try {
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const gl = await new Promise((res, rej) => new GLTFLoader().load('assets/models/protagonist.glb', res, undefined, rej));
+      const m = gl.scene;
+      m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.material) o.material.envMapIntensity = 0.8; } });
+      for (const k in this.P) this.P[k].visible = false;
+      this.root.add(m); this.model = m;
+      this.mixer = new THREE.AnimationMixer(m); this.acts = {};
+      for (const c of gl.animations) { const a = this.mixer.clipAction(c); a.play(); a.setEffectiveWeight(c.name === 'idle' ? 1 : 0); this.acts[c.name] = a; }
+      this._lastT = performance.now();
+    } catch (e) { console.warn('protagonista glTF:', e); }
+  }
+  // mezcla de animaciones según la velocidad (y «caído» en el suelo)
+  animate(dt) {
+    const A = this.acts; if (!A?.walk) return;
+    const v = this.speed, down = !!this.down;
+    const wRun = down ? 0 : Math.max(0, Math.min(1, (v - 2.4) / 1.6)), wWalk = down ? 0 : Math.max(0, Math.min(1, v / 0.6)) * (1 - wRun);
+    const wDown = down ? 1 : 0, wIdle = Math.max(0, 1 - wWalk - wRun - wDown);
+    const k = 1 - Math.exp(-dt * 10), W = this._w || (this._w = { idle: 1, walk: 0, run: 0, down: 0 });
+    for (const [n, t] of [['idle', wIdle], ['walk', wWalk], ['run', wRun], ['down', wDown]]) { W[n] += (t - W[n]) * k; A[n]?.setEffectiveWeight(W[n]); }
+    // cadencia acorde con la velocidad: andar ≈ 1,4 m/s y correr ≈ 3,7 m/s a velocidad normal del clip
+    A.walk.timeScale = Math.max(0.4, v / 1.4) * (this.moving < 0 ? -1 : 1); A.run.timeScale = Math.max(0.6, v / 3.7);
+    this.mixer.update(dt);
   }
 
   // ---------------------------------------------------------------- subir y bajar
@@ -118,7 +146,7 @@ export class Walker {
     this.y += (this.g.world.groundAt(this.pos.x, this.pos.z) - this.y) * Math.min(1, dt * 14);
     // tumbado de espaldas (con media vuelta si va rodando) y se incorpora en el último 0,7 s
     const up = Math.max(0, (D.t - (D.dur - 0.7)) / 0.7), lie = Math.min(1, D.t / 0.25) * (1 - up);
-    this.pose();
+    this.pose(dt);
     this.root.position.y = this.y + D.h + 0.12 * lie;
     this.root.rotation.set(-Math.PI / 2 * lie, this.heading + (D.h > 0 ? D.t * 6 * D.side : 0), 0, 'YXZ');
     if (D.t >= D.dur) { this.down = null; this.root.rotation.set(0, this.heading, 0); return this.health <= 0 ? 'ko' : 'up'; }
@@ -148,11 +176,12 @@ export class Walker {
     this.y += (gy - this.y) * Math.min(1, dt * 14);                // bordillos y escalones suaves
     this.moving = Math.min(1.6, this.speed / WALK) * (input.fwd < 0 ? -1 : 1);
     this.ph += dt * Math.abs(this.moving) * (this.speed > 3 ? 5.2 : 4.4);
-    this.pose();
+    this.pose(dt);
   }
 
   // misma marcha que los peatones, con carrera: zancada y braceo mayores e inclinación hacia delante
-  pose() {
+  pose(dt = 1 / 60) {
+    if (this.model) { this.root.position.set(this.pos.x, this.y, this.pos.z); this.root.rotation.set(0, this.heading, 0); this.animate(dt); return; }
     const P = this.P, e = this._e, m = Math.abs(this.moving), run = this.speed > 3;
     let th = [0, 0], sh = [0, 0], up = [0, 0], fo = [0, 0], bob = 0, lean = 0;
     if (m > 0.05) {
