@@ -84,3 +84,14 @@ No se ha añadido ninguna textura, modelo descargado ni recurso de terceros.
 ## Garaje y pruebas previas a la fase 5 (20/12)
 
 Se reutilizan los coches existentes. La corrección del guardado y las pruebas de colisiones y reaparición no añaden recursos ni modifican los modelos. El Brisa sigue siendo un coche opcional con menos detalle que los modelos CC BY.
+
+## Fase 5.1 — Autobuses y paradas (21/12)
+
+| Recurso | Origen | Licencia |
+|---|---|---|
+| Paradas y planos de entorno | Posiciones y orientación de `data/territory.json` y vías de `data/world.json`, ya distribuidas. Los planos y los rótulos se dibujan en `src/territoryprops.js` | Datos © colaboradores de OpenStreetMap, ODbL 1.0. Diseño propio |
+| Cubierta, cristales, banco, apoyo de hormigón y poste | Geometría propia en `src/territoryprops.js` | Propio |
+| Cabina, conductor, puertas, ruedas y luces | Modelado original por código sobre el autobús existente en `src/fleet.js` | Propio |
+| Comparativas de Cala Flores | Capturas del juego en Chromium con SwiftShader, sin ilustraciones externas | Mismas atribuciones que el juego |
+
+Son modelos genéricos. OSM confirma cubierta en 234 paradas y ausencia de cubierta en 129. Se conserva la aproximación anterior de mostrar cubierta en las 381 sin dato. No se ha comprobado el diseño de cada parada sobre el terreno. Sin archivos de terceros nuevos, marcas ni logotipos añadidos.

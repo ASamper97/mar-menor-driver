@@ -10,7 +10,7 @@ Planificación general, estado de cada fase y registro de progreso. Este documen
 | 2 | Remasterización gráfica (zona piloto: Cabo de Palos) | Cerrada en desarrollo (`245e8d1`, referencia estable); validación en Iris Xe parcial (ver bloque 2.8) |
 | 3 | Fidelidad geográfica y transformación artística | **Desarrollo finalizado** en `remaster/cabo-de-palos` (11/12). Pendiente: revisión artística del usuario y validación técnica en una GPU física (Iris Xe, perfil equilibrado). Sin autorización para publicar |
 | 4 | Mundo abierto y libertad de movimiento | **En curso** desde el 20/12 (autorizada por el usuario: «avances»). Bloques 4.1 (bajar y andar), 4.2 (subir a otros coches) y 4.3 (atropellos y caídas) hechos en desarrollo |
-| 5 | Mundo vivo: tráfico, peatones y eventos dinámicos | **Empezada** el 20/12 (pedida por el usuario): policía con nivel de búsqueda (`src/wanted.js`) y radio con música compuesta por código (`src/radio.js`). Resto pendiente |
+| 5 | Mundo vivo: tráfico, peatones y eventos dinámicos | **En curso**. Policía, radio y bloque 5.1 de autobuses y paradas. Pendientes los pasajeros, más variedad de peatones y eventos de calle. |
 | 6 | Misiones, economía y progresión | **Empezada** el 20/12 (pedida por el usuario): tres misiones «Encuentra a…» a pie. Economía y progresión pendientes |
 | 7 | Optimización y acabado profesional | Pendiente (no empezar sin autorización) |
 | 8 | Lanzamiento y promoción regional | Pendiente (no empezar sin autorización) |
@@ -44,6 +44,8 @@ Leyenda de validación: «implementación completada» (código subido), «valid
 A esto se suma la iglesia, bloqueada. Propuesta: una tanda de datos del mapa en arrays tipados, una pasada a los coches de tráfico y una prueba en un segundo equipo.
 
 ## Registro
+
+- **2026-12-21 — Fase 5.1.** El autobús frena en paradas del sentido correcto, abre las dos puertas y reanuda la marcha. Se han asociado 588 de las 744 paradas de OSM a tramos de circulación. Las otras 156 tienen representación visual sin parada automática. Cabina y mobiliario renovados, con planos de las calles del entorno. Sin horarios, rutas de línea ni pasajeros todavía.
 
 - **2026-12-20 — Garaje y pruebas previas a la fase 5.** Las misiones dejan intacto el coche elegido en el garaje. La regresión comprueba el favorito y añade choques por tiempo de simulación. El escenario 03 espera a los vehículos y deja que el juego gestione la reaparición. El vehículo de la partida puede seguir siendo distinto del favorito.
 

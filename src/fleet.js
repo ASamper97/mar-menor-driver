@@ -8,6 +8,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { wheelGeo } from './car.js';
 import { carBody, splitGroups, carTexture, WHITE_UV, paintMask } from './carbody.js';
 import { G } from './sky.js';
+import { BUS_DOOR, BUS_DWELL } from './busstops.js';
+
+const BUS_ENTRIES = [BUS_DOOR, -0.4];
 
 // ---- fase 3: modelos glTF (Daniel Zhabotinsky, CC BY 4.0) para el tráfico y los aparcados, generados por
 // tools/buildfleet.mjs: por modelo, «paint» y «rest» (color horneado y luces) en LOD hi (~4.000 tri) y lo (~700).
@@ -186,32 +189,102 @@ export function buildModel(kind, lo = false) {
   } else if (kind === 'bus') {
     // autobús urbano de piso bajo: aristas redondeadas, ventanas con montantes, puertas a la derecha
     const L = s.L, W = s.W, H = 3.05;
-    paint.push(new RoundedBoxGeometry(W, H - 0.35, L, 3, 0.16).translate(0, 0.35 + (H - 0.35) / 2, 0));
+    // Dejar volumen detrás del parabrisas para el salpicadero, el conductor y los pasamanos.
+    paint.push(new RoundedBoxGeometry(W, H - 0.35, L - 1.26, 3, 0.16).translate(0, 0.35 + (H - 0.35) / 2, -0.63),
+      new RoundedBoxGeometry(W, 0.8, 1.65, 2, 0.12).translate(0, 0.75, 5.175),
+      new RoundedBoxGeometry(W, 0.57, 1.65, 2, 0.12).translate(0, H - 0.285, 5.175));
     const dark = '#0e151b';
     // ventanas laterales con montantes y luna delantera/trasera
     for (const x of [-1, 1]) {
-      let z = L / 2 - 1.2; const doorsZ = [L / 2 - 1.05, -0.4];
+      let z = L / 2 - 0.3;
       while (z > -L / 2 + 0.7) {
-        const len = 1.25; rest.push(colored(new THREE.BoxGeometry(0.02, 1.05, len).translate(x * (W / 2 + 0.005), 2.28, z - len / 2), dark)); z -= len + 0.12;
+        const len = 1.29;
+        rest.push(colored(box(0.02, 1.15, len, x * (W / 2 + 0.005), 2.23, z - len / 2), '#233846', -1));
+        z -= len + 0.12;
       }
-      if (x < 0) for (const dz of doorsZ) rest.push(colored(new THREE.BoxGeometry(0.025, 2.45, 1.2).translate(x * (W / 2 + 0.01), 1.6, dz), '#1a2128'));
+      for (const [y, h, color] of [[1.52, 0.2, '#0f5261'], [1.36, 0.045, '#eda533'], [2.91, 0.08, '#104858']]) {
+        rest.push(colored(box(0.024, h, L - 0.32, x * W / 2, y, 0), color));
+      }
+      for (const z of [-5.5, -1.7, 1.8, 5.85]) rest.push(colored(box(0.04, 0.07, 0.14, x * W / 2, 0.69, z), '#ffad3b'));
     }
-    rest.push(colored(new THREE.BoxGeometry(W - 0.22, 1.95, 0.03).translate(0, 1.95, L / 2 + 0.01), dark));
+    // Huecos y peldaños tras las hojas deslizantes del lado de la acera (-X).
+    for (const dz of BUS_ENTRIES) {
+      const x = -W / 2;
+      rest.push(colored(box(0.05, 2.48, 1.27, x, 1.59, dz), dark));
+      rest.push(colored(box(0.04, 0.035, 1.08, x - 0.017, 2.77, dz), '#fbe5be', 1));
+      for (const y of [0.39, 0.55]) rest.push(colored(box(0.04, 0.064, 1.19, x - 0.018, y, dz), '#e8b64e'));
+      for (const side of [-1, 1]) rest.push(colored(box(0.04, 1.65, 0.035, x - 0.018, 1.49, dz + side * 0.36), '#e0ab36'));
+    }
+    rest.push(colored(box(2.41, 1.66, 0.05, 0, 1.79, 4.77), '#142129'),
+      colored(box(2.38, 0.34, 0.44, 0, 1.27, 5.76), '#22303a'),
+      colored(box(2.39, 0.27, 0.04, 0, 1.11, 6), dark),
+      colored(box(2.34, 0.06, 0.05, 0, 2.49, 6), dark),
+      colored(box(0.55, 0.86, 0.16, 0.64, 1.63, 4.9), '#304252'));
+    for (const side of [-1, 1]) {
+      paint.push(box(0.14, 1.04, 1.22, side * 1.2, 1.36, 5.23));
+      rest.push(colored(box(0.04, 1.01, 1.18, side * 1.115, 1.385, 5.25), '#20333a'));
+      rest.push(colored(box(0.145, 1.54, 0.22, side * 1.19, 1.79, 5.87), '#14242d'));
+    }
+    for (const x of [-0.92, -0.18]) rest.push(colored(tube(V3(x, 1.32, 5.24), V3(x, 2.5, 5.24), 0.023), '#d4a348'));
+    const body = (x, y, z, w, h, depth, color) => rest.push(colored(
+      new THREE.SphereGeometry(1, 10, 7).scale(w, h, depth).translate(x, y, z), color));
+    body(0.64, 1.52, 5.11, 0.25, 0.36, 0.17, '#3c6476');
+    body(0.64, 1.84, 5.155, 0.071, 0.092, 0.07, '#a56948');
+    body(0.64, 1.802, 5.14, 0.125, 0.052, 0.128, '#25495b');
+    body(0.64, 1.975, 5.17, 0.105, 0.144, 0.113, '#b67d5e');
+    body(0.64, 2.04, 5.155, 0.112, 0.093, 0.117, '#322622');
+    body(0.64, 1.959, 5.282, 0.016, 0.026, 0.017, '#bb815f');
+    for (const side of [-1, 1]) {
+      body(0.64 + side * 0.102, 1.972, 5.16, 0.018, 0.036, 0.02, '#aa7051');
+      body(0.64 + side * 0.046, 1.993, 5.274, 0.04, 0.024, 0.013, '#121c21');
+    }
+    rest.push(colored(box(0.04, 0.009, 0.01, 0.64, 2, 5.28), dark));
+    rest.push(colored(new THREE.TorusGeometry(0.195, 0.019, 6, 18).rotateX(-0.88).translate(0.64, 1.54, 5.5), dark));
+    for (const side of [-1, 1]) {
+      const x = 0.64 + side * 0.19;
+      rest.push(colored(tube(V3(x, 1.71, 5.13), V3(x + side * 0.04, 1.47, 5.29), 0.065), '#3c6476'),
+        colored(tube(V3(x + side * 0.04, 1.47, 5.29), V3(x, 1.56, 5.5), 0.04), '#ae7553'));
+    }
+    // Paragolpes, parrilla de láminas y pilotos empotrados.
+    rest.push(colored(box(2.35, 0.13, 0.09, 0, 0.49, 5.984), '#25353b'),
+      colored(box(1.05, 0.24, 0.04, 0, 0.805, 6.01), dark),
+      colored(box(2.33, 0.053, 0.04, 0, 0.99, 6.014), '#10505f'));
+    for (const y of [0.74, 0.805, 0.87]) rest.push(colored(box(1.02, 0.014, 0.025, 0, y, 6.035), '#798993'));
+    for (const x of [-0.87, 0.1]) {
+      rest.push(colored(tube(V3(x, 1.02, 6.05), V3(x + 0.45, 1.28, 6.05), 0.014), dark));
+      rest.push(colored(box(0.84, 0.034, 0.03, x + 0.35, 1.28, 6.05), dark));
+    }
     rest.push(colored(new THREE.BoxGeometry(W - 0.4, 0.9, 0.03).translate(0, 2.25, -L / 2 - 0.01), dark));
-    rest.push(colored(new THREE.BoxGeometry(1.7, 0.28, 0.04).translate(0, 2.8, L / 2 + 0.02), '#ffb000', 1)); // letrero de destino
+    // Matriz ámbar sin número de línea ni destino ficticio.
+    rest.push(colored(box(2.26, 0.37, 0.04, 0, 2.73, 6.03), '#11171b'));
+    const led = ['11110 10001 01111', '10001 10001 10000', '11110 10001 01110', '10001 10001 00001', '11110 01110 11110'];
+    led.forEach((row, i) => [...row].forEach((v, j) => {
+      if (v === '1') rest.push(colored(box(0.045, 0.045, 0.014, (j - 8) * 0.061, 2.85 - i * 0.06, 6.056), '#ffaf28', 3));
+    }));
     rest.push(colored(new THREE.BoxGeometry(W + 0.03, 0.4, L - 0.2).translate(0, 0.58, 0), '#3a3f45')); // faldón
     rest.push(colored(new RoundedBoxGeometry(1.4, 0.3, 3.2, 2, 0.08).translate(0, H + 0.12, -1.5), '#d9dcdf')); // climatizador
     for (const z of [L / 2 - 2.6, -L / 2 + 3.0]) for (const x of [-1, 1]) {
       const arch = new THREE.Shape(); arch.absarc(0, 0, 0.62, 0, Math.PI, false); arch.lineTo(0.62, 0);
       rest.push(colored(new THREE.ShapeGeometry(arch, 10).rotateY(x * Math.PI / 2).translate(x * (W / 2 + 0.008), 0.48, z), '#0b0c0d'));
       rest.push(colored(cyl(0.48, 0.3, x * (W / 2 - 0.12), 0.48, z, 18), '#161616'), colored(cyl(0.3, 0.32, x * (W / 2 - 0.12), 0.48, z, 12), '#8d9196'));
+      rest.push(colored(cyl(0.13, 0.055, x * (W / 2 + 0.05), 0.48, z, 12), '#50565a'));
+      for (let j = 0; j < 8; j++) {
+        const a = j * Math.PI / 4;
+        rest.push(colored(cyl(0.035, 0.016, x * (W / 2 + 0.045), 0.48 + 0.21 * Math.cos(a), z + 0.21 * Math.sin(a), 6), '#353a3d'));
+      }
     }
     for (const x of [-1, 1]) {
-      rest.push(colored(new THREE.BoxGeometry(0.42, 0.16, 0.05).translate(x * 0.88, 0.85, L / 2 + 0.03), '#ffffff', 1));
+      rest.push(colored(box(0.54, 0.21, 0.09, x * 0.87, 0.8, 6), '#25343a'),
+        colored(box(0.33, 0.112, 0.048, x * 0.83, 0.8, 6.05), '#e5e9e9', 1),
+        colored(box(0.084, 0.116, 0.045, x * 1.064, 0.8, 6.05), '#ff9d24'));
       rest.push(colored(new THREE.BoxGeometry(0.22, 0.5, 0.05).translate(x * 1.08, 1.05, -L / 2 - 0.03), '#c01010', 2));
-      rest.push(colored(tube(V3(x * (W / 2 - 0.05), 2.6, L / 2 - 0.1), V3(x * (W / 2 + 0.25), 2.55, L / 2 + 0.2), 0.02), '#1a1a1a'), colored(new THREE.BoxGeometry(0.06, 0.38, 0.2).translate(x * (W / 2 + 0.28), 2.3, L / 2 + 0.22), '#1a1a1a'));
+      const mx = x * (W / 2 + 0.28);
+      rest.push(colored(tube(V3(x * (W / 2 - 0.05), 2.6, 5.9), V3(mx, 2.55, 6.22), 0.026), dark),
+        colored(box(0.05, 0.2, 0.05, mx, 2.48, 6.22), dark),
+        colored(new RoundedBoxGeometry(0.13, 0.39, 0.19, 1, 0.032).translate(mx, 2.3, 6.22), dark));
     }
-    rest.push(colored(new THREE.BoxGeometry(0.52, 0.11, 0.02).translate(0, 0.62, L / 2 + 0.02), '#f4f4f0'));
+    rest.push(colored(box(0.55, 0.14, 0.06, 0, 0.56, 6.026), dark),
+      colored(box(0.51, 0.105, 0.02, 0, 0.56, 6.06), '#e3e5e5'));
   } else {
     const cb = carBody(s, lo ? 18 : 24), [pb, gb, tb] = splitGroups(cb.geo);
     pb.userData.keepUv = true; paint.push(pb);
@@ -282,10 +355,11 @@ export class Fleet {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEmit = aEmit; vBrake = aBrake;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vEmit; varying float vBrake; uniform float uNight;')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          if (vEmit > 0.5) totalEmissiveRadiance += (vEmit < 1.5 ? vec3(1.0,0.95,0.85)*(0.3+uNight*5.0) : vec3(1.0,0.08,0.05)*(0.6+uNight*1.8+vBrake*3.0));`);
+          if (vEmit > 2.5) totalEmissiveRadiance += vec3(1.6,0.62,0.035);
+          else if (vEmit > 0.5) totalEmissiveRadiance += (vEmit < 1.5 ? vec3(1.0,0.95,0.85)*(0.3+uNight*5.0) : vec3(1.0,0.08,0.05)*(0.6+uNight*1.8+vBrake*3.0));`);
       for (const [a, b] of GLASS_GLSL) sh.fragmentShader = sh.fragmentShader.replace(a, b);
     };
-    this.restMat.customProgramCacheKey = () => 'fleet2';
+    this.restMat.customProgramCacheKey = () => 'fleet3';
     addNightLight(this.paintMat, 'fpm'); addNightLight(this.restMat, 'fr');
     // por tipo: modelo cercano y, para los turismos, el modelo ligero de los aparcados a partir de LOD_D metros
     const mkSet = (k, m, n) => {
@@ -301,6 +375,19 @@ export class Fleet {
       this.models[k] = mkSet(k, buildModel(k), n);
       if (KINDS[k].style in STYLED) this.lo[k] = mkSet(k, buildModel(k, true), n);
     }
+    // Una sola malla para las cuatro hojas de cada autobús visible.
+    const leaf = mergeGeometries([
+      colored(box(0.036, 2.44, 0.59, 0, 1.59, 0), '#263036'),
+      colored(box(0.02, 1.15, 0.51, -0.012, 2.23, 0), '#28434c'),
+      colored(box(0.02, 0.95, 0.51, -0.012, 1.03, 0), '#28434c'),
+      colored(box(0.02, 0.035, 0.5, -0.016, 1.57, 0), '#ffd16a'),
+    ]);
+    this.doors = new THREE.InstancedMesh(leaf, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.28 }), this.models.bus.n * 4);
+    this.doors.count = 0; this.doors.frustumCulled = false; scene.add(this.doors);
+    this.windshields = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.32, 1.31).translate(0, 1.85, 6.012),
+      new THREE.MeshStandardMaterial({ color: '#365869', transparent: true, opacity: 0.43, depthWrite: false, roughness: 0.09 }), this.models.bus.n);
+    this.windshields.instanceMatrix = this.models.bus.a.instanceMatrix;
+    this.windshields.count = 0; this.windshields.frustumCulled = false; scene.add(this.windshields);
     this._mkSet = mkSet; this._max = max; this.vmodels = null;
     const total = Object.values(this.models).reduce((t, m) => t + m.n, 0);
     this.blob = new THREE.InstancedMesh(blobGeo, blobMaterial(), total); this.blob.count = 0; this.blob.frustumCulled = false; this.blob.renderOrder = 1; scene.add(this.blob);
@@ -320,6 +407,7 @@ export class Fleet {
     }
   }
   begin() {
+    this.doors.count = 0;
     if (FLEETG.ready && !this.vmodels) this.buildVariants();
     for (const k in this.models) this.models[k].i = 0;
     if (this.vmodels) for (const k in this.vmodels) for (const v of this.vmodels[k]) v.hi.i = 0;
@@ -345,10 +433,23 @@ export class Fleet {
       if (!hiNow && (vv || this.lo[kind])) { m = vv ? vv.lo : this.lo[kind]; this.stats.lo++; }
     }
     if (m.i >= m.n) return;
+    if (kind === 'bus') {
+      const t = st?.dwell || 0;
+      const f = Math.max(0, Math.min(1, (BUS_DWELL - t) / 0.8, t / 0.8));
+      const open = f * f * (3 - 2 * f);
+      for (const z of BUS_ENTRIES) for (const side of [-1, 1]) {
+        this._s.makeTranslation(-KINDS.bus.W / 2 - 0.063 - 0.07 * open, 0, z + side * (0.3 + open * 0.41));
+        this.doors.setMatrixAt(this.doors.count++, this._m.multiplyMatrices(matrix, this._s));
+      }
+    }
     m.a.setMatrixAt(m.i, matrix); m.b.setMatrixAt(m.i, matrix); m.a.setColorAt(m.i, color); m.brake.array[m.i] = brake; m.i++; this.stats.drawn++;
     if (m.blob) this.blob.setMatrixAt(this.bi++, this._m.multiplyMatrices(matrix, this._s.makeScale(m.sx, 1, m.sz)));
   }
   end() {
+    this.windshields.count = this.models.bus.i;
+    this.windshields.visible = this.windshields.count > 0;
+    this.doors.visible = this.doors.count > 0;
+    if (this.doors.visible) this.doors.instanceMatrix.needsUpdate = true;
     const sets = [this.models, this.lo];
     if (this.vmodels) for (const k in this.vmodels) this.vmodels[k].forEach((v, i) => { sets.push({ [k + i + 'h']: v.hi }); });
     for (const set of sets) for (const k in set) {

@@ -68,6 +68,7 @@ python3 tools/tests/run_scenario.py scenarios/07_caida_al_agua.js [URL] [captura
 | `09_mision_lucia_completa.js` | misión «Encuentra a Lucía» de principio a fin | pista, encuentro, seguimiento, sube al coche, completada |
 | `10_npc_seguir.js` | modo «seguir» de un personaje | avanza hacia el objetivo |
 | `11_misiones_encuentra_colocacion.js` | las personas de una misión «Encuentra a…» caen en la acera | ninguna dentro de edificios ni en el agua |
+| `12_paradas_autobus.js` (21/12) | generación cerca de Cabo de Palos y colisión con el banco en Cala Flores. En ambos sentidos comprueba frenada, apertura, separación, cierre y salida, además de descartar el sentido contrario | dos maniobras con pasos de simulación de 0,05 s. Devuelve distancias en metros y espera en segundos. La foto final muestra una parada preparada para la prueba |
 
 Nota: los escenarios usan coordenadas internas del juego (x este, z sur; ver `docs/REMASTER.md`) y algunos asumen
 datos concretos del mapa (p. ej. Cabo de Palos en 13700, 8110). Si cambia el mapa, hay que ajustar esas coordenadas.

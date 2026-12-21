@@ -82,6 +82,15 @@ export class ParkedCars {
   slots(d, k, x0, z0, size, hAt) {
     const rnd = mulberry(k * 7919 + 13), out = [];
     const roads = d.roadsBy[k];
+    // Reservar el tramo de bordillo de la parada, incluso si cae justo en el trozo vecino.
+    const stops = (d.territory?.bus || []).filter(([x, z]) =>
+      x > x0 - 18 && x < x0 + size + 18 && z > z0 - 18 && z < z0 + size + 18
+    ).map(([x, z, a]) => ({ x, z, nx: Math.sin(a), nz: Math.cos(a) }));
+    const atStop = (x, z) => stops.some(s => {
+      const dx = x - s.x, dz = z - s.z;
+      const across = s.nx * dx + s.nz * dz, behind = s.nz * dx - s.nx * dz;
+      return across > 0 && across < 5 && behind > -5 && behind < 15;
+    });
     const inChunk = (x, z) => x >= x0 && x < x0 + size && z >= z0 && z < z0 + size;
     const near = (x, z, self, margin) => {
       for (const o of roads) {
@@ -113,7 +122,8 @@ export class ParkedCars {
             if (rnd() > 0.72) continue;
             const x = ax + tx * s + rx * off * side, z = az + tz * s + rz * off * side;
             if (!inChunk(x, z) || near(x, z, r, 3.5)) continue;
-            out.push([x, z, side > 0 ? head : head + Math.PI, KINDS[Math.floor(rnd() * KINDS.length)]]);
+            const kind = KINDS[Math.floor(rnd() * KINDS.length)];
+            if (!atStop(x, z)) out.push([x, z, side > 0 ? head : head + Math.PI, kind]);
           }
         }
       }

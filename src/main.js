@@ -772,7 +772,7 @@ class Game {
       for (const t of d.treesBy[k]) if (Math.abs(t[0] - p.pos.x) < 60 && Math.abs(t[1] - p.pos.z) < 60) list.push([t[0], t[1], t[2] === 1 ? 0.35 : 0.3]);
       for (const l of d.lampsBy[k]) if (Math.abs(l[0] - p.pos.x) < 60 && Math.abs(l[1] - p.pos.z) < 60) list.push([l[0], l[1], 0.14]);
       const ch = this.world.chunks.get(k);
-      if (ch) for (const arr of [ch.knock, ch.parkedObs, ch.portObs]) if (arr) for (const o of arr) if (Math.abs(o[0] - p.pos.x) < 60 && Math.abs(o[1] - p.pos.z) < 60 && (!o[3] || o[3].alive)) list.push(o);
+      if (ch) for (const arr of [ch.knock, ch.parkedObs, ch.portObs, ch.stopObs]) if (arr) for (const o of arr) if (Math.abs(o[0] - p.pos.x) < 60 && Math.abs(o[1] - p.pos.z) < 60 && (!o[3] || o[3].alive)) list.push(o);
     }
     // coches que ha dejado el jugador: tres círculos cada uno
     for (const v of this.leftCars || []) { const f = v.forward, o = v.spec.L / 2 - 0.9; for (const k of [o, 0, -o]) list.push([v.pos.x + f.x * k, v.pos.z + f.y * k, 0.9]); }

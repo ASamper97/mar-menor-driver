@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { DRIVABLE } from './data.js';
 import { CARS, buildCarMesh, buildLiteCar } from './car.js';
 import { Fleet, KINDS } from './fleet.js';
+import { indexBusStops, busSpeed } from './busstops.js';
 import { makeTrafficLightGeos } from './props.js';
 import { G, mulberry } from './sky.js';
 import { segDist, pointInPoly } from './world.js';
@@ -228,6 +229,7 @@ export class Traffic {
     this.pool = [];
     this.tmp = {};
     this.fleet = new Fleet(scene, Math.max(20, max));
+    this.busStops = indexBusStops(graph, world.d.territory?.bus || []);
     this.mtx = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.one = new THREE.Vector3(1, 1, 1); this.up = new THREE.Vector3(0, 1, 0); this.v = new THREE.Vector3();
   }
   pickKind(road) {
@@ -246,6 +248,25 @@ export class Traffic {
     return 'hatch';
   }
   spawnAround(px, pz) {
+    // Al llegar a una zona, incluir una aproximación a parada dentro del cupo de tráfico.
+    // El autobús empieza en su carril y fuera del entorno inmediato del jugador.
+    if (!this.cars.length && this.max > 0) {
+      let candidate, nearest = 320;
+      for (const e of this.g.edgesNear(px, pz, 3)) {
+        const stops = this.busStops.get(e);
+        if (!stops || e.road.width < 5.5) continue;
+        for (const b of stops) {
+          if (b.s < 32) continue;
+          const s = Math.max(6, b.s - 55);
+          const p = this.g.pointAt(e, b.dir > 0 ? s : e.len - s, this.tmp);
+          const distance = Math.hypot(p.x - px, p.z - pz);
+          if (distance > 100 && distance < nearest) {
+            candidate = { e, dir: b.dir, s }; nearest = distance;
+          }
+        }
+      }
+      if (candidate) this.add(candidate.e, candidate.dir, candidate.s, { kind: 'bus' });
+    }
     for (let tries = 0; tries < 6 && this.cars.length < this.max; tries++) {
       const a = this.rnd() * Math.PI * 2, r = 90 + this.rnd() * 260;
       const x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r;
@@ -339,15 +360,25 @@ export class Traffic {
       // distancia al de delante (otros coches y el jugador)
       const f = c.forward;
       let gap = 60;
-      const check = (ox, oz) => {
+      const check = (ox, oz, extra = 0) => {
         const dx = ox - c.pos.x, dz = oz - c.pos.z, along = dx * f.x + dz * f.y, side = Math.abs(dx * f.y - dz * f.x);
-        if (along > 0 && along < gap && side < 2.4) gap = along;
+        if (along > 0 && along - extra < gap && side < 2.4) gap = along - extra;
       };
-      for (const o of this.cars) if (o !== c) check(o.pos.x, o.pos.z);
+      // Un autobús de 12 m necesita unos 4 m más que un turismo a cada extremo.
+      for (const o of this.cars) if (o !== c) check(o.pos.x, o.pos.z, o.kind === 'bus' ? 4 : 0);
       if (!c.chase) check(player.pos.x, player.pos.z);
       pedsFn?.(c, check);
-      if (gap < 40) tgt = Math.min(tgt, Math.max(0, (gap - (c.kind === 'bike' || c.kind === 'moto' ? 4 : 7)) * 0.7));
-      if (c.kind === 'bus') { c.busT = (c.busT || 0) + dt * (c.speed > 1 ? 1 : 0); if (c.busT > 45) { c.stopT = 9; c.busT = 0; } }
+      if (gap < 40) {
+        const clearance = c.kind === 'bus' ? 11 : c.kind === 'bike' || c.kind === 'moto' ? 4 : 7;
+        tgt = Math.min(tgt, Math.max(0, (gap - clearance) * 0.7));
+      }
+      if (c.kind === 'bus') {
+        if (this.busStops.size) tgt = busSpeed(c, this.busStops, dt, tgt);
+        else { // Sin datos de territorio, conservar las pausas periódicas originales.
+          c.busT = (c.busT || 0) + dt * (c.speed > 1 ? 1 : 0);
+          if (c.busT > 45) { c.stopT = 9; c.busT = 0; }
+        }
+      }
       if (c.stopT > 0) { c.stopT -= dt; tgt = 0; }
       if (c.chase) { // persecución: acelerar hacia el jugador por la red
         tgt = Math.min(36, Math.max(tgt, 18));
@@ -362,6 +393,7 @@ export class Traffic {
         c.s -= c.e.len;
         const nx = c.next || this.chooseNext(c);
         c.e = nx.e; c.dir = nx.dir; c.next = null;
+        if (c.kind === 'bus') c.served = null;
         if (c.chase || c.flee) c.next = this.steerTowards(c, c.chase && this.chaseTarget ? this.chaseTarget : player);
         const lanes = Math.max(1, c.e.road.lanes ? (c.e.oneway ? c.e.road.lanes : Math.floor(c.e.road.lanes / 2)) : (c.e.road.width > 9 ? 2 : 1));
         c.lanes = lanes; c.lane = c.kind === 'bike' || c.kind === 'bus' ? lanes - 1 : Math.min(c.lane, lanes - 1);

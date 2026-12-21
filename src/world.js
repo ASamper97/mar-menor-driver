@@ -564,7 +564,7 @@ export class World {
         step();
       });
       T.push(() => this.beachProps(x0, z0, k, addSmall));
-      if (this.tprops.has(k)) T.push(() => this.tprops.build(k, this.T, hAt, addSmall, d));
+      if (this.tprops.has(k)) T.push(() => { c.stopObs = this.tprops.build(k, this.T, hAt, addSmall, d); });
       T.push(() => buildSeafront(this, k, x0, z0, CHUNK, add));
       T.push(() => this.signage.plates(k, { heightAt: hAt }, addSmall));
       T.push(() => this.signage.dirs(k, { heightAt: hAt }, addSmall));

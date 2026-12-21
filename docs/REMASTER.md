@@ -1766,3 +1766,51 @@ de la misión hasta cambiar de vehículo. No se puede deducir ni restaurar una e
 - Con W durante 6 s de reloj el coche no alcanzó la pared. La comprobación complementaria con 6 s simulados de física
   contra edificios sí registró tres impactos, a 1,97 m del centro del coche a la fachada, sin cruzarla.
   Esta segunda prueba aísla los muros de los demás obstáculos. Queda pendiente medir en la Iris Xe.
+
+# Fase 5.1 — Autobuses y paradas (21/12)
+
+El autobús circulaba 45 segundos y frenaba durante nueve en cualquier punto. Ahora `src/busstops.js` relaciona las
+paradas de `data/territory.json` con las calles y su sentido de marcha. Usa la orientación hacia la calzada, el ancho
+de vía y el espacio para la puerta delantera. El cálculo se hace al construir el tráfico. El autobús anticipa el siguiente
+tramo, frena, espera detenido con las puertas abiertas y continúa. Solo se conserva el temporizador antiguo si no hay
+paradas asociadas. Al generar el tráfico inicial se busca una aproximación próxima dentro del cupo de vehículos.
+
+- `src/traffic.js` deja más separación delante y detrás de un autobús. `src/parked.js` reserva el bordillo en las filas
+  de coches de la calle. Coches y jugador a pie chocan con el poste, el banco y los paneles de la marquesina.
+- `src/fleet.js` aporta cabina, parabrisas, conductor, lunas, parrilla, retrovisores, letrero ámbar y luces.
+  Las cuatro hojas correderas comparten una malla instanciada. El parabrisas comparte las matrices de la carrocería.
+- `src/territoryprops.js` añade el banco de listones, cristales con franjas, cubierta, poste y planos de entorno con la
+  posición marcada. Se usan nombres de calles o lugares reconocidos y un rótulo genérico para las demás paradas.
+  Los paneles comparten una textura por trozo, liberada al descargarlo.
+
+## Comparación en Cala Flores
+
+Capturas del juego con SwiftShader en calidad equilibrada. La primera pareja tiene la misma cámara y hora.
+Para ver el autobús se preparó la circulación y se usó el modo foto.
+
+| Antes | Después |
+|---|---|
+| ![Marquesina anterior](img/f5a_cala_antes.jpg) | ![Marquesina y plano](img/f5a_cala_despues.jpg) |
+| ![Cabina de día](img/f5a_bus.jpg) | ![Puertas abiertas desde la acera](img/f5a_bus_lado.jpg) |
+
+[Frontal e iluminación de noche](img/f5a_bus_tarde.jpg)
+
+## Pruebas y límites
+
+El escenario 12 comprobó en Chromium la generación a 236 m del punto de prueba de Cabo de Palos y el choque a pie
+contra el banco de Cala Flores. En ambos sentidos de la calle, con el autobús y el turismo de prueba, el error longitudinal
+respecto al punto de parada fue de 0,19 m, la separación mínima aproximada entre vehículos fue de 2,98 m y el hueco
+entre hojas de 0,83 m. En pasos de 0,05 s transcurrieron 9,1 s desde la parada hasta el arranque, con las puertas ya cerradas.
+Se comprobó también que no se detiene por la parada del sentido opuesto.
+
+Se asociaron 588 de 744 paradas. Las 156 restantes se representan sin parada automática. La asociación indica
+compatibilidad geométrica, sin garantizar que cada punto reciba tráfico. No hay itinerarios ni horarios de línea.
+La posición y el aspecto son aproximados. El autobús se detiene dentro del carril, sin apartarse en una dársena.
+El conductor es sencillo y fijo, las puertas dan a un hueco simulado y todavía no hay pasajeros ni interior transitable.
+Los edificios del fondo siguen teniendo un nivel de detalle desigual. La comparación visual no acredita rendimiento en una GPU.
+
+La [regresión de autobuses](../tools/tests/results/regresion_2026-12-21_autobuses.json) en Chromium con SwiftShader
+en perfil equilibrado conservó el Brisa y los 39, 237 y 593 puntos de las rutas. Arrancaron 11 de 11 misiones.
+Circularon 53 de 55 vehículos, igual que en la prueba anterior. La memoria JS osciló entre 323 y 362 MB frente a 324–361 MB.
+El modo foto volvió a la conducción. Hubo tres impactos con pasos de física controlados y ninguno en los seis segundos
+de reloj. Sin errores ni pérdidas de contexto. No se ejecutó el barrido opcional de aceleración de todos los coches.
