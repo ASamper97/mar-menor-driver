@@ -699,7 +699,7 @@ class Game {
       // el tráfico se genera alrededor de quien juega (coche o a pie) y frena ante el jugador a pie
       this.traffic.update(dt, p, (c, check) => { this.people.check(c, check); if (foot) check(W.pos.x, W.pos.z); for (const v of this.leftCars) check(v.pos.x, v.pos.z); }, foot ? W.pos : null);
       if (p.lastHitCar) { this.audio.thump(p.lastHitCar.lastHit || 0.2); this.shake = Math.max(this.shake, 0.3); p.lastHitCar = null; }
-      this.people.update(dt, this.focus);
+      this.people.update(dt, this.focus, this.traffic);
       this.wanted.update(dt);
       this.footPrompt(dt);
       this.debris.update(dt);

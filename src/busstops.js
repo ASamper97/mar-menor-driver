@@ -3,6 +3,36 @@
 export const BUS_DOOR = 4.95;
 export const BUS_DWELL = 9;
 
+// Coordenadas locales del mundo. Solo los nombres cotejados con las listas de paradas de
+// las líneas 43 y 44 llevan números. La otra acera puede tener un nombre distinto en OSM.
+export function busArea(x, z) {
+  if (x >= 9000 && x <= 12550 && z >= -8250 && z <= 7100) return 'La Manga';
+  if (x >= 12600 && x <= 14600 && z >= 7400 && z <= 9000) return 'Cabo de Palos';
+  if (x >= 10000 && x <= 10700 && z >= 7900 && z <= 8500) return 'Playa Honda';
+  if (x >= 10800 && x <= 11500 && z >= 7900 && z <= 8500) return 'Playa Paraíso';
+  return '';
+}
+
+const localLines = {
+  'Cabo de Palos': { 'Cala Flores': [43], 'Los Geranios': [43, 44], 'Cabo de Palos': [43, 44] },
+  'Playa Honda': { 'Playa Honda': [43] },
+  'Playa Paraíso': { 'Playa Paraíso': [43] },
+  'La Manga': {
+    'La Gola': [43, 44], 'Plaza Cavanna': [43, 44], 'Plaza Bohemia': [43, 44], Zoco: [43, 44],
+    Pedruchillo: [43, 44], 'Playa Príncipe': [44], 'Puerto Tomás Maestre': [44],
+    'Puente del Estacio': [44], Veneziola: [44],
+  },
+};
+
+export function stopInfo(x, z, name) {
+  const area = busArea(x, z);
+  const street = (name || '').split(/ - | \(/)[0];
+  const lines = localLines[area]?.[street] || [];
+  const geographic = /^(Calle |Plaza |Paseo |Avenida |Playa |Cala |Puente |Cabo de Palos$|La Manga del Mar Menor$|Oficina de Turismo$|La Isleta$|Isla del Ciervo$)/i;
+  const title = lines.length || geographic.test(street) ? street : area || 'Parada de autobús';
+  return { area, lines, title };
+}
+
 function bindStop(graph, stop) {
   const [x, z, a] = stop, nx = Math.sin(a), nz = Math.cos(a);
   // tools/territory.py sitúa cada parada a 2,2 m del borde, con la normal hacia el eje.

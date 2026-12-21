@@ -10,7 +10,7 @@ Planificación general, estado de cada fase y registro de progreso. Este documen
 | 2 | Remasterización gráfica (zona piloto: Cabo de Palos) | Cerrada en desarrollo (`245e8d1`, referencia estable); validación en Iris Xe parcial (ver bloque 2.8) |
 | 3 | Fidelidad geográfica y transformación artística | **Desarrollo finalizado** en `remaster/cabo-de-palos` (11/12). Pendiente: revisión artística del usuario y validación técnica en una GPU física (Iris Xe, perfil equilibrado). Sin autorización para publicar |
 | 4 | Mundo abierto y libertad de movimiento | **En curso** desde el 20/12 (autorizada por el usuario: «avances»). Bloques 4.1 (bajar y andar), 4.2 (subir a otros coches) y 4.3 (atropellos y caídas) hechos en desarrollo |
-| 5 | Mundo vivo: tráfico, peatones y eventos dinámicos | **En curso**. Policía, radio y bloque 5.1 de autobuses y paradas. Pendientes los pasajeros, más variedad de peatones y eventos de calle. |
+| 5 | Mundo vivo: tráfico, peatones y eventos dinámicos | **En curso**. Policía, radio, autobuses, señalización de paradas y pasajeros en la acera. Pendientes más variedad de peatones y eventos de calle. |
 | 6 | Misiones, economía y progresión | **Empezada** el 20/12 (pedida por el usuario): tres misiones «Encuentra a…» a pie. Economía y progresión pendientes |
 | 7 | Optimización y acabado profesional | Pendiente (no empezar sin autorización) |
 | 8 | Lanzamiento y promoción regional | Pendiente (no empezar sin autorización) |
@@ -45,6 +45,8 @@ A esto se suma la iglesia, bloqueada. Propuesta: una tanda de datos del mapa en 
 
 ## Registro
 
+- **2026-12-21 — Acera de las paradas.** En Plaza Bohemia la malla tapaba los pies de los viajeros. Se han subdividido diagonales largas a menos de 5 m de las paradas y adaptado la base a la pendiente. Comprobados cinco puntos en Plaza Bohemia. Aumenta la geometría y queda pendiente medir el coste en la Iris Xe.
+- **2026-12-21 — Fase 5.2.** [Paradas y viajeros](REMASTER.md#fase-52--señalización-local-y-pasajeros). Se identifican 26 puntos de las líneas 43 y 44 por nombre y zona. Los viajeros esperan en su acera y suben por turnos. La subida acaba en el umbral. Faltan el interior, los recorridos completos y la comprobación visual de cada parada. Próximos bloques pequeños previstos para el mundo vivo: grupos y actividades en los paseos, eventos de calle y revisión de la señalización de cada zona.
 - **2026-12-21 — Fase 5.1.** El autobús frena en paradas del sentido correcto, abre las dos puertas y reanuda la marcha. Se han asociado 588 de las 744 paradas de OSM a tramos de circulación. Las otras 156 tienen representación visual sin parada automática. Cabina y mobiliario renovados, con planos de las calles del entorno. Sin horarios, rutas de línea ni pasajeros todavía.
 
 - **2026-12-20 — Garaje y pruebas previas a la fase 5.** Las misiones dejan intacto el coche elegido en el garaje. La regresión comprueba el favorito y añade choques por tiempo de simulación. El escenario 03 espera a los vehículos y deja que el juego gestione la reaparición. El vehículo de la partida puede seguir siendo distinto del favorito.

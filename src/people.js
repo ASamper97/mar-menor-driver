@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G, mulberry } from './sky.js';
 import { pointInPoly } from './world.js';
+import { BUS_DOOR, BUS_DWELL } from './busstops.js';
 
 const SHIRTS = ['#f4f4f2', '#ffffff', '#1d2a44', '#2f5d8a', '#8fb6d9', '#e1d3b8', '#222222', '#b23a3a', '#3e7a52', '#f2c94c',
   '#e88f6b', '#7d5ba6', '#c0c7cf', '#5aa1a8', '#f2a7b5', '#9bc59d', '#d9534f', '#efe6cf'];
@@ -47,6 +48,7 @@ export function geos() {
 export class People {
   constructor(world, graph, scene, max = 70) {
     this.w = world; this.g = graph; this.max = max; this.list = []; this.rnd = mulberry(77);
+    this.elapsed = 0; this.queueAt = 0; this.nextQueue = new WeakMap();
     const G0 = geos();
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, vertexColors: true });
     const mk = (geo) => { const m = new THREE.InstancedMesh(geo, mat, max); m.castShadow = true; m.count = 0; m.frustumCulled = false; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); scene.add(m); return m; };
@@ -203,12 +205,78 @@ export class People {
     if (tgt.d > 2.5) { p.mode = 'cross'; p.cx0 = p.x; p.cz0 = p.z; p.cx1 = tgt.x; p.cz1 = tgt.z; p.ct = 0; p.cl = tgt.d; }
   }
 
-  update(dt, player) {
+  // Hasta cuatro paradas cercanas, siempre dentro del cupo de peatones.
+  waitAtStops(P, traffic, want, hour) {
+    if (!traffic || hour < 6 || hour >= 23.5 || this.list.length >= want) return;
+    const occupied = new Set(this.list.filter(p => p.station).map(p => p.station));
+    for (const edge of this.g.edgesNear(P.x, P.z, 2)) {
+      if (occupied.size >= 4 || this.list.length >= want) break;
+      const stops = traffic.busStops.get(edge);
+      if (!stops) continue;
+      for (const b of stops) {
+        const [x, z, a, cover] = b.stop, distance = Math.hypot(x - P.x, z - P.z);
+        if (occupied.size >= 4 || occupied.has(b) || distance > 155 || distance < 15 ||
+            this.nextQueue.get(b) > this.elapsed) continue;
+        const nx = Math.sin(a), nz = Math.cos(a), count = cover === 1 && hour >= 8 && hour < 20 ? 2 : 1;
+        for (let i = 0; i < count && this.list.length < want; i++) {
+          const side = i ? 0.84 : -0.46;
+          const px = x + nx * 0.85 + nz * side, pz = z + nz * 0.85 - nx * side;
+          if (insideBuilding(this.w.d, px, pz) || this.w.d.terrain.heightAt(px, pz) < 0.12) continue;
+          if (this.list.some(p => Math.hypot(p.x - px, p.z - pz) < 0.65)) continue;
+          const p = this.newPerson(false, this.rnd() < 0.22);
+          Object.assign(p, { mode: 'waitBus', station: b, x: px, z: pz, startX: px, startZ: pz,
+            h: a + 0.35, queue: i, phone: false });
+          this.list.push(p);
+          occupied.add(b);
+        }
+      }
+    }
+  }
+
+  passengerStep(p, dt, traffic, player) {
+    const bus = traffic?.cars.find(c => c.served === p.station && c.dwell > 0.85 &&
+      c.dwell < BUS_DWELL - 0.9 - p.queue * 1.15 && c.speed === 0 && c.wreck <= 0);
+    // Si se cancela la parada, vuelve a la acera. No seguir al autobús cuando arranca.
+    let x = p.startX, z = p.startZ;
+    p.stepUp = 0;
+    if (bus) {
+      const fx = Math.sin(bus.heading), fz = Math.cos(bus.heading), right = bus.spec.W / 2 + 0.09;
+      const dx = bus.pos.x + fx * BUS_DOOR - fz * right, dz = bus.pos.z + fz * BUS_DOOR + fx * right;
+      const distance = Math.hypot(dx - p.x, dz - p.z);
+      if (distance < (bus.dwell - 0.86) * 1.4 && distance < 6) {
+        x = dx; z = dz;
+        p.stepUp = Math.max(0, 1 - distance / 0.6) * 0.36;
+        if (distance < 0.12) {
+          p.boarded = true;
+          this.nextQueue.set(p.station, this.elapsed + 60);
+          return 0;
+        }
+      }
+    }
+    const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+    if (d < 0.03) {
+      p.h = lerpAngle(p.h, p.station.stop[2] + 0.35, Math.min(1, dt * 4));
+      return 0;
+    }
+    const f = Math.min(1, dt * 1.45 / d), nx = p.x + dx * f, nz = p.z + dz * f;
+    if (insideBuilding(this.w.d, nx, nz) || this.w.d.terrain.heightAt(nx, nz) < 0.12 ||
+        Math.hypot(nx - player.pos.x, nz - player.pos.z) < 1.25) return 0;
+    p.h = lerpAngle(p.h, Math.atan2(dx, dz), Math.min(1, dt * 10));
+    p.x = nx; p.z = nz;
+    return 1.45;
+  }
+
+  update(dt, player, traffic) {
     const P = player.pos;
-    this.list = this.list.filter(p => p.keep || Math.hypot(p.x - P.x, p.z - P.z) < 200);
+    this.list = this.list.filter(p => p.keep || (!p.boarded && Math.hypot(p.x - P.x, p.z - P.z) < 200));
     const hr = (window.__game?.sky.hour ?? 12), late = hr < 7 || hr > 23.5 ? 0.25 : hr < 9 ? 0.6 : 1;
     const want = Math.round(this.max * late * (1 - G.uRain.value * 0.7));
     while (this.list.length > want + 6) this.list.pop();
+    this.elapsed += dt;
+    if (!this.list.length || this.elapsed >= this.queueAt) {
+      this.waitAtStops(P, traffic, want, hr);
+      this.queueAt = this.elapsed + 1.5;
+    }
     for (let t = 0; t < 10 && this.list.length < want; t++) this.spawn(P, want);
     const pf = player.forward, pspd = player.speed;
     // solo se dibujan los que caen en pantalla; los lejanos, con el modelo simple
@@ -219,7 +287,10 @@ export class People {
     for (const p of this.list) {
       if (i >= this.max) break;
       let moving = 0;
-      if (p.mode === 'walk') {
+      if (p.mode === 'waitBus') {
+        moving = this.passengerStep(p, dt, traffic, player);
+        if (p.boarded) continue;
+      } else if (p.mode === 'walk') {
         p.s += p.sp * p.dir * dt;
         if (p.s > p.e.len || p.s < 0) { p.s = Math.max(0, Math.min(p.e.len, p.s)); this.nextEdge(p); }
         if (p.mode === 'walk') {
@@ -296,7 +367,7 @@ export class People {
   pose(p, i, moving) {
     const m = this._m, q = this._q, e = this._e, v = this._v, s = this._s, PP = this.parts;
     const sc = p.sc, h = p.h, c = Math.cos(h), sn = Math.sin(h);
-    const y0 = p.mode === 'sit' ? p.y0 : this.w.groundAt(p.x, p.z);
+    const y0 = p.mode === 'sit' ? p.y0 : this.w.groundAt(p.x, p.z) + (p.stepUp || 0);
     const T = G.uTime.value;
     const put = (mesh, lx, ly, lz, rx, color, sx = 1, rz = 0) => {
       e.set(rx, h, rz, 'YXZ'); q.setFromEuler(e);

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { DRIVABLE } from './data.js';
 import { CARS, buildCarMesh, buildLiteCar } from './car.js';
 import { Fleet, KINDS } from './fleet.js';
-import { indexBusStops, busSpeed } from './busstops.js';
+import { indexBusStops, busSpeed, busArea } from './busstops.js';
 import { makeTrafficLightGeos } from './props.js';
 import { G, mulberry } from './sky.js';
 import { segDist, pointInPoly } from './world.js';
@@ -298,6 +298,8 @@ export class Traffic {
       get forward() { return new THREE.Vector2(Math.sin(this.heading), Math.cos(this.heading)); },
     };
     this.place(c);
+    // El color se conserva durante el trayecto. El tráfico libre no anuncia un destino de línea.
+    if (kind === 'bus' && busArea(c.pos.x, c.pos.z) === 'La Manga') c.color.set('#65b237');
     this.cars.push(c);
     return c;
   }

@@ -91,7 +91,7 @@ class FBuf {
 }
 // por partes (en Cartagena un trozo de aceras costaba ~60 ms de una vez, y luego ~40 ms solo el cierre):
 // la losa y el bordillo se escriben ya sin índice en búferes tipados, y la rejilla se lee por bandas
-export function* sidewalksGen(polys, T, x0, z0, size) {
+export function* sidewalksGen(polys, T, x0, z0, size, stops) {
   if (!polys || !polys.length) return null;
   let pc = 0;
   const P = new FBuf(), N = new FBuf(), UV = new FBuf(), C = new FBuf();
@@ -108,14 +108,42 @@ export function* sidewalksGen(polys, T, x0, z0, size) {
     const contour = rings[0], holes = rings.slice(1);
     let tris;
     try { tris = THREE.ShapeUtils.triangulateShape(contour, holes); } catch (e) { continue; }
-    const all = contour.concat(...holes), hs = new Float32Array(all.length);
+    const all = contour.concat(...holes), hs = stops?.length ? new Array(all.length) : new Float32Array(all.length);
     for (let q = 0; q < all.length; q++) hs[q] = T.heightAt(all[q].x, all[q].y) + CURB;
     const vert = (q) => { const v = all[q]; P.push3(v.x, hs[q], v.y); N.push3(0, 1, 0); UV.push2(v.x / 2, v.y / 2); C.push3(1, 1, 1); };
+    // La triangulación puede unir vértices lejanos incluso con un borde densificado.
+    // Partir también las diagonales cerca del embarque para que la losa siga el relieve.
+    // La decisión depende de los dos extremos, igual para las dos caras de una arista.
+    const span = (a, b) => {
+      const p = all[a], q = all[b], n = p.distanceToSquared(q);
+      if (n <= MAXSEG * MAXSEG) return 0;
+      const dx = q.x - p.x, dz = q.y - p.y;
+      for (const [x, z] of stops) {
+        const u = x - p.x, v = z - p.y;
+        const t = Math.max(0, Math.min(1, (u * dx + v * dz) / n));
+        if ((u - t * dx) ** 2 + (v - t * dz) ** 2 <= 25) return n;
+      }
+      return 0;
+    };
+    const face = (a, b, c) => {
+      if (stops?.length) {
+        const ab = span(a, b), bc = span(b, c), ca = span(c, a);
+        if (ab || bc || ca) {
+          if (bc > ab && bc >= ca) [a, b, c] = [b, c, a];
+          else if (ca > ab && ca > bc) [a, b, c] = [c, a, b];
+          const m = all.length, p = new THREE.Vector2().lerpVectors(all[a], all[b], 0.5);
+          all.push(p); hs[m] = T.heightAt(p.x, p.y) + CURB;
+          face(a, m, c); face(m, b, c);
+          return;
+        }
+      }
+      vert(a); vert(b); vert(c);
+    };
     for (const [a, b, c] of tris) {
       // que la cara mire hacia arriba
       const A = all[a], B = all[b], D = all[c];
       const cross = (B.x - A.x) * (D.y - A.y) - (B.y - A.y) * (D.x - A.x);
-      if (cross < 0) { vert(a); vert(b); vert(c); } else { vert(a); vert(c); vert(b); }
+      if (cross < 0) face(a, b, c); else face(a, c, b);
     }
     // bordillo: cara vertical en cada lado (se ve por los dos lados)
     for (const r of rings) {

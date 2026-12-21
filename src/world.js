@@ -539,7 +539,7 @@ export class World {
       const T = [];
       { const job = this.markingsGen(x0, z0, k); const markingsStep = () => { if (c.disposed) return; const t0 = performance.now(); let r; while (!(r = job.next()).done) if (performance.now() - t0 > 3) { c.tasks.unshift(markingsStep); return; } if (r.value) add(new THREE.Mesh(r.value, this.markMat)).receiveShadow = true; }; T.push(markingsStep); }
       if (d.sidewalks) {
-        const job = sidewalksGen(d.sidewalks[`${i},${j}`], this.T, x0, z0, CHUNK);
+        const job = sidewalksGen(d.sidewalks[`${i},${j}`], this.T, x0, z0, CHUNK, this.tprops.by?.get(k)?.bus);
         const sidewalksStep = () => { if (c.disposed) return; const t0 = performance.now(); let r; while (!(r = job.next()).done) if (performance.now() - t0 > 3) { c.tasks.unshift(sidewalksStep); return; } const sw = r.value; if (sw) { add(new THREE.Mesh(sw.mesh, sidewalkMaterials().top)).receiveShadow = true; c.swGrid = sw.grid; } };
         T.push(sidewalksStep);
       }

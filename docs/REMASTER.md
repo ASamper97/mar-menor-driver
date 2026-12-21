@@ -1814,3 +1814,93 @@ en perfil equilibrado conservó el Brisa y los 39, 237 y 593 puntos de las rutas
 Circularon 53 de 55 vehículos, igual que en la prueba anterior. La memoria JS osciló entre 323 y 362 MB frente a 324–361 MB.
 El modo foto volvió a la conducción. Hubo tres impactos con pasos de física controlados y ninguno en los seis segundos
 de reloj. Sin errores ni pérdidas de contexto. No se ejecutó el barrido opcional de aceleración de todos los coches.
+
+# Fase 5.2 — Señalización local y pasajeros
+
+## Qué cambia en la calle
+
+Al acercarse a una parada se ve el pictograma de autobús y el topónimo de la zona. La relación entre los nombres
+de OSM y las [líneas 43](https://www.transportesurbanoscartagena.es/tiempos-de-espera/linea/43) y
+[44](https://www.transportesurbanoscartagena.es/tiempos-de-espera/linea/44) se define en `src/busstops.js`.
+Son 26 puntos del mapa, incluidas las dos aceras cuando existen. El juego comprueba también la zona para evitar
+rotular una plaza homónima de otro municipio. Algunos servicios tienen variantes, así que los números identifican
+líneas que pasan por la zona y no indican la frecuencia ni la dirección de la siguiente expedición.
+
+| En el mapa | Líneas representadas |
+|---|---|
+| Playa Honda, Playa Paraíso y Cala Flores | 43 |
+| Cabo de Palos, Los Geranios, La Gola, Plaza Cavanna, Plaza Bohemia, Zoco y Pedruchillo | 43 y 44 |
+| Playa Príncipe, Puerto Tomás Maestre, Puente del Estacio y Veneziola | 44 |
+
+Las marquesinas de La Manga tienen bandas azules en los cristales. El plano indica el norte y la posición de la parada.
+En las zonas identificadas, el plano usa la costa del juego y dos colores para las aguas de la laguna y del Mediterráneo.
+La textura por parada pasa de 384 × 192 a 512 × 256 píxeles. Se mantiene una textura compartida por trozo.
+Los autobuses generados en La Manga llevan carrocería verde durante todo su recorrido. El frontal muestra «BUS»
+porque el tráfico escoge los giros dinámicamente. Véanse las [referencias visuales y limitaciones](ASSETS.md#fase-52--señalización-local-y-pasajeros-2112).
+
+| Cala Flores, misma cámara y luz que en el bloque 5.1 | Plaza Bohemia |
+|---|---|
+| ![Placa de la línea 43 y plano de Cabo de Palos](img/f5b_cala.jpg) | ![Líneas 43 y 44 y plano de La Manga](img/f5b_bohemia.jpg) |
+| ![Poste en la acera opuesta de Cala Flores](img/f5b_poste.jpg) | ![Pasajera que se acerca a la puerta mientras otra espera](img/f5b_pasajeros.jpg) |
+
+## Comportamiento y prueba
+
+Los pasajeros ocupan plazas del cupo de peatones. Pueden esperar en un máximo de cuatro paradas cercanas.
+La densidad depende de la hora del juego y de si hay cubierta documentada. Cada persona comprueba el sentido,
+la parada atendida y la apertura de puertas antes de caminar. Si se interrumpe la maniobra, intenta volver a su sitio.
+Tras el embarque se deja pasar un minuto de simulación antes de formar una nueva cola en esa parada.
+
+El escenario 13 se ejecutó en Chromium con SwiftShader, perfil equilibrado, en pasos de 0,05 s. En Cala Flores
+subieron dos personas a los 2,25 y 3,40 s desde la detención. La de la acera opuesta siguió esperando.
+No reapareció la cola de inmediato. Se comprobó el color de un autobús creado en Plaza Bohemia, las tres combinaciones
+de líneas y dos casos sin número. Las capturas son de escenas preparadas en modo foto.
+
+La subida termina al alcanzar el peldaño y el personaje se retira de la escena. El autobús no tiene interior
+transitable, bajada de pasajeros ni opción de viaje para el jugador. Los peatones conservan los cuerpos sencillos
+del juego. La forma de las marquesinas, las franjas y la disposición de los rótulos son interpretaciones.
+El nivel de detalle de edificios y aceras del fondo sigue siendo desigual.
+
+## Regresión antes de ajustar la acera
+
+En la [prueba en calidad equilibrada](../tools/tests/results/regresion_2026-12-21_pasajeros.json) con Chromium
+y SwiftShader arrancaron 11 de 11 misiones, el Brisa siguió guardado y se movieron 53 de 55 vehículos.
+Se mantuvieron las rutas de 39, 237 y 593 puntos. El modo foto ocultó la interfaz y volvió a la conducción.
+Se registraron cero errores y cero pérdidas de contexto. La prueba opcional de aceleración de cada coche quedó fuera.
+
+El ensayo de seis segundos de reloj no produjo impactos. En Cartagena la velocidad máxima registrada fue 0 km/h.
+El ensayo independiente con pasos de física controlados sí registró los tres impactos, con 1,97 m de distancia
+mínima del centro del coche a la fachada en cada caso. El ensayo de reloj por sí solo resulta inconcluyente.
+
+En seis teletransportes, la memoria JS osciló entre 324 y 362 MB frente a 323–362 MB en 5.1. El máximo observado
+de geometrías pasó de 536 a 562 y el de texturas de 144 a 163. Las muestras dependen de la carga de cada zona.
+Falta medir en la Iris Xe con `?bench&q=equilibrada` antes de publicar.
+
+## Ajuste de la acera en Plaza Bohemia
+
+En la primera revisión de Plaza Bohemia la losa ocultaba los zapatos.
+Dos rayos verticales en los puntos de espera midieron la superficie visible 21,8 y 21,5 cm por encima del
+suelo usado por los personajes. La triangulación original unía puntos alejados del contorno sin seguir el relieve.
+Ahora `src/sidewalks.js` divide las aristas de más de 4 m que pasan a menos de 5 m de una parada y calcula
+la altura de los nuevos vértices. La base de hormigón sigue la pendiente y comparte la malla de los rótulos.
+La rejilla de colisión, la altura del bordillo y la posición de las paradas se conservan.
+
+Se contó la geometría de las aceras de los 258 trozos que tienen paradas y polígonos de acera. La generación
+aislada en Node con el mapa local, sin dibujar ni calcular la rejilla, pasó de 3.920.316 a 4.032.849 triángulos
+en el conjunto de esos trozos (+2,87 %). La cifra incluye trozos que están muy alejados entre sí.
+La carga real depende de los trozos activos. El ajuste es local y no garantiza que todas las aceras del mundo
+coincidan con el terreno, especialmente en límites de trozos o junto al bordillo.
+
+El escenario 14 mide el centro de la parada, los dos puestos de la cola y dos puntos hacia el bordillo.
+Con la corrección, la mayor diferencia absoluta fue de 0,3 mm entre acera y suelo en esos cinco puntos.
+El límite de 4 cm de la prueba sirve para detectar si vuelven a ocultarse los zapatos. No mide la precisión
+de los datos geográficos respecto al terreno real. Al preparar la [captura del autobús de La Manga](img/f5b_manga_bus.jpg)
+se comprobó también que los dos viajeros subían y el vehículo reanudaba la marcha.
+
+## Regresión final con aceras y base adaptadas
+
+Se repitieron los escenarios 12, 13 y 14 y la [batería de regresión](../tools/tests/results/regresion_2026-12-21_aceras.json)
+en Chromium con SwiftShader y calidad equilibrada. Arrancaron las 11 misiones, sin cambios de favorito.
+Circularon 53 de 55 vehículos. Se conservaron las tres rutas GPS y el modo foto. El ensayo corto avanzó en las
+tres ciudades sin alcanzar la pared y el de física registró tres impactos, a 1,97–1,98 m del centro del coche.
+La memoria JS registrada fue de 323–363 MB frente a 324–362 MB antes del ajuste. Los máximos de geometrías
+y texturas fueron 557 y 154. Sin errores de página ni pérdidas de contexto. No se midió la GPU física.

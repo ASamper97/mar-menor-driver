@@ -95,3 +95,16 @@ Se reutilizan los coches existentes. La corrección del guardado y las pruebas d
 | Comparativas de Cala Flores | Capturas del juego en Chromium con SwiftShader, sin ilustraciones externas | Mismas atribuciones que el juego |
 
 Son modelos genéricos. OSM confirma cubierta en 234 paradas y ausencia de cubierta en 129. Se conserva la aproximación anterior de mostrar cubierta en las 381 sin dato. No se ha comprobado el diseño de cada parada sobre el terreno. Sin archivos de terceros nuevos, marcas ni logotipos añadidos.
+
+## Fase 5.2 — Señalización local y pasajeros (21/12)
+
+| Elemento | Procedencia y alcance |
+|---|---|
+| Placa de parada y pictograma | Dibujo propio por código sobre la referencia de la [señal S-19 del catálogo español](https://www.boe.es/boe/dias/2025/06/17/pdfs/BOE-A-2025-12199.pdf#page=363). La franja inferior con línea y nombre es una adaptación para el juego. |
+| Números de línea | Correspondencias de nombres cotejadas con los listados del operador de las [líneas 43](https://www.transportesurbanoscartagena.es/tiempos-de-espera/linea/43) y [44](https://www.transportesurbanoscartagena.es/tiempos-de-espera/linea/44). No se importan tablas, horarios ni gráficos del operador. |
+| Planos del entorno | Calles, paradas y costa ya disponibles en `data/world.json`, `data/territory.json` y `data/coast.png`. Se mantienen las atribuciones del mapa en [ATTRIBUTION.md](../ATTRIBUTION.md), incluidos los datos © colaboradores de OpenStreetMap (ODbL 1.0). |
+| Colores y mobiliario | Observación de referencias de [autobuses de La Manga en Onda Regional](https://www.orm.es/noticias-2024/el-autobus-de-la-manga-tendra-siete-paradas-mas-hasta-septiembre/) y de [marquesinas de La Manga](https://www.laopiniondemurcia.es/municipios/2023/09/28/manga-convierte-municipio-smart-city-92560817.html). Las bandas azules, el verde de carrocería y los colores de las placas son aproximaciones propias. |
+| Viajeros y capturas | Peatones articulados existentes en `src/people.js`. Las imágenes `f5b_*.jpg` son capturas del juego con SwiftShader. |
+| Pavimento y base de la marquesina | Subdivisión local de la geometría en `src/sidewalks.js` y solera adaptada al relieve en `src/territoryprops.js`. Se reutilizan las aceras y las alturas del mapa. El ajuste no corrige todas las discontinuidades en pendientes o límites de trozos. |
+
+Las referencias fotográficas solo se usaron para observar. No se han incorporado fotografías, logotipos ni archivos de terceros. La rotulación carece de certificación oficial. La correspondencia por zona y nombre no verifica la ubicación precisa del poste en cada sentido.

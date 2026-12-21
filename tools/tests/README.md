@@ -44,7 +44,10 @@ Comprueba (`regress.js`) y devuelve en la línea `RESULT`:
 | `tele` | memoria JS (MB), geometrías y texturas tras dos ciclos de teletransportes | estable entre ciclos |
 | `lost`, `errs` | pérdidas de contexto WebGL y errores de la página | 0 y `[]` |
 
-Último resultado (commit `d154d0c`, 20/12/2026): `results/regresion_2026-12-20_d154d0c.json` — 11/11 misiones,
+La [regresión de paradas, viajeros y aceras del 21/12](results/regresion_2026-12-21_aceras.json) registró 11/11 arranques
+de misión, 53/55 vehículos en movimiento, 323–363 MB de memoria JS y cero errores. Tres impactos en `wall` y ninguno en `crash`.
+
+Referencia anterior (commit `d154d0c`, 20/12/2026): `results/regresion_2026-12-20_d154d0c.json` — 11/11 misiones,
 tráfico 55/55, sin atravesar fachadas, memoria 360–449 MB estable, 0 errores.
 Repetida con estos mismos scripts del repositorio: `results/regresion_2026-12-20_runner_repo.json` (11/11 misiones,
 tráfico 55/53 en movimiento, memoria 360–469 MB, 0 errores).
@@ -69,6 +72,8 @@ python3 tools/tests/run_scenario.py scenarios/07_caida_al_agua.js [URL] [captura
 | `10_npc_seguir.js` | modo «seguir» de un personaje | avanza hacia el objetivo |
 | `11_misiones_encuentra_colocacion.js` | las personas de una misión «Encuentra a…» caen en la acera | ninguna dentro de edificios ni en el agua |
 | `12_paradas_autobus.js` (21/12) | generación cerca de Cabo de Palos y colisión con el banco en Cala Flores. En ambos sentidos comprueba frenada, apertura, separación, cierre y salida, además de descartar el sentido contrario | dos maniobras con pasos de simulación de 0,05 s. Devuelve distancias en metros y espera en segundos. La foto final muestra una parada preparada para la prueba |
+| `13_pasajeros.js` (21/12) | números de línea según nombre y lugar, color de un autobús generado en La Manga, colas en ambas aceras de Cala Flores y subida escalonada con las puertas abiertas | dos subidas en el sentido correcto, una persona que espera en la acera opuesta y sin regeneración inmediata. La captura final recrea el embarque en modo foto. |
+| `14_acera_bohemia.js` (21/12) | lanza cinco rayos verticales sobre la malla de acera de Plaza Bohemia y compara la altura con la de los peatones | `gaps` en metros. Se admite una diferencia absoluta de hasta 4 cm en cada punto, frente a los 22 cm observados antes de corregir las diagonales. |
 
 Nota: los escenarios usan coordenadas internas del juego (x este, z sur; ver `docs/REMASTER.md`) y algunos asumen
 datos concretos del mapa (p. ej. Cabo de Palos en 13700, 8110). Si cambia el mapa, hay que ajustar esas coordenadas.
