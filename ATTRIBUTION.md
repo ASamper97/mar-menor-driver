@@ -28,6 +28,10 @@ Posición y tipo de las señales de tráfico, farolas, postes de tendido, papele
 
 Rejilla de elevación obtenida de Terrain Tiles (Mapzen, alojadas en AWS Open Data: https://registry.opendata.aws/terrain-tiles/). Las teselas combinan varias fuentes públicas, entre ellas SRTM (NASA), GMTED2010 (USGS), ETOPO1 (NOAA) y otras. La lista completa y el texto de atribución están en https://github.com/tilezen/joerd/blob/master/docs/attribution.md.
 
+## Texturas de detalle (`assets/tex`)
+
+Asfalto, enlucido, hormigón, teja, tierra, loseta, chapa y ladrillo: calculadas por `tools/textures.py`, sin fotos ni recursos de terceros.
+
 ## Software
 
 - three.js r170 — MIT — https://github.com/mrdoob/three.js

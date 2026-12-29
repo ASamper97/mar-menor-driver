@@ -46,14 +46,16 @@ import { People } from './people.js';
 import { Audio } from './audio.js';
 import { HUD } from './hud.js';
 import { missionCatalog, MissionRunner } from './missions.js';
+import { garbageRoutes } from './recogida.js';
 import { loadSignFonts } from './signage.js';
+import { loadDetail } from './detail.js';
 
 const $ = (id) => document.getElementById(id);
 const QUALITY = {
-  baja: { pr: 0.7, msaa: 0, shadows: 0, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, ao: 0, reflect: 0, farBuildings: false },
-  media: { pr: 1, msaa: 2, shadows: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, parkDist: 280, ao: 0.5, reflect: 128, farBuildings: true },
-  equilibrada: { pr: 1, msaa: 0, shadows: 1024, bloom: false, radius: 4, near: 520, mid: 1200, far: 2050, texNear: 640, traffic: 55, people: 90, parkDist: 140, ao: 0.5, reflect: 0, shadowR: 75, roofDist: 160, farBuildings: true },
-  alta: { pr: 1.5, msaa: 4, shadows: 2048, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, parkDist: 450, ao: 0.75, reflect: 256, farBuildings: true },
+  baja: { pr: 0.8, msaa: 0, shadows: 0, tex: 256, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, ao: 0, reflect: 0, farBuildings: false },
+  media: { pr: 1.35, msaa: 2, shadows: 2048, tex: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, parkDist: 280, ao: 0.5, reflect: 128, farBuildings: true },
+  equilibrada: { pr: 1.25, msaa: 0, shadows: 1024, tex: 512, bloom: false, radius: 4, near: 520, mid: 1200, far: 2050, texNear: 640, traffic: 55, people: 90, parkDist: 140, ao: 0.5, reflect: 0, shadowR: 75, roofDist: 160, farBuildings: true },
+  alta: { pr: 2, msaa: 4, shadows: 4096, tex: 1024, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, parkDist: 450, ao: 0.75, reflect: 256, farBuildings: true },
 };
 
 class Game {
@@ -107,7 +109,7 @@ class Game {
     const base = new URL('.', location.href).href;
     loadSignFonts(base);
     this.d = await loadWorld(base, (f) => { bar.style.width = `${Math.round(f * 80)}%`; lab.textContent = `Descargando el mapa abierto de la comarca… ${Math.round(f * 100)} %`; });
-    await loadSignFonts(base);
+    await Promise.all([loadSignFonts(base), loadDetail(base, this.q.tex, this.renderer.capabilities.getMaxAnisotropy())]);
     lab.textContent = 'Levantando calles y edificios…'; bar.style.width = '84%';
     await frame();
     this.world = new World(this.d, this.scene, this.renderer, this.q);
@@ -120,7 +122,7 @@ class Game {
     this.debris = new Debris(this.scene, this.world);
     this.hud = new HUD(this);
     this.missions = new MissionRunner(this);
-    this.catalog = missionCatalog(this.d);
+    this.catalog = missionCatalog(this.d); this.routes = garbageRoutes(this.d);
     this.setupReflections();
     this.setCar(CARS.find(c => c.id === this.settings.car) || CARS[0]);
     // posición de partida para el menú: La Manga al atardecer
@@ -165,14 +167,18 @@ class Game {
     this.composer.addPass(new OutputPass());
     // gradación de color: contraste, saturación, sombras frías y luces cálidas, viñeta y algo de grano contra el bandeado
     this.grade = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uSat: { value: 1.1 }, uCon: { value: 1.07 }, uTone: { value: 1 }, uVig: { value: 0.32 } },
+      uniforms: { tDiffuse: { value: null }, uSat: { value: 1.1 }, uCon: { value: 1.04 }, uTone: { value: 0.6 }, uVig: { value: 0.16 }, uPx: { value: new THREE.Vector2(1 / size.x, 1 / size.y) }, uShp: { value: 0.35 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat, uCon, uTone, uVig; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat, uCon, uTone, uVig, uShp; uniform vec2 uPx; varying vec2 vUv;
         void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
+          // enfoque suave: realza el detalle fino sin halos (limitado al rango de los vecinos)
+          vec3 n1 = texture2D(tDiffuse, vUv + vec2(uPx.x, 0.)).rgb, n2 = texture2D(tDiffuse, vUv - vec2(uPx.x, 0.)).rgb, n3 = texture2D(tDiffuse, vUv + vec2(0., uPx.y)).rgb, n4 = texture2D(tDiffuse, vUv - vec2(0., uPx.y)).rgb;
+          vec3 lo = min(c, min(min(n1, n2), min(n3, n4))), hi = max(c, max(max(n1, n2), max(n3, n4)));
+          c = clamp(c + (c - (n1 + n2 + n3 + n4) * 0.25) * uShp, lo - 0.02, hi + 0.02);
           float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
           c = mix(vec3(l), c, uSat);
           c = (c - 0.5) * uCon + 0.5;
-          c += (vec3(0.028, 0.012, -0.022) * smoothstep(0.45, 1.0, l) + vec3(-0.018, 0.0, 0.026) * (1.0 - smoothstep(0.0, 0.4, l))) * uTone;
+          c += (vec3(0.028, 0.012, -0.022) * smoothstep(0.45, 1.0, l) + vec3(-0.008, 0.0, 0.012) * (1.0 - smoothstep(0.0, 0.4, l))) * uTone;
           vec2 d = vUv - 0.5; c *= 1.0 - uVig * dot(d, d) * 1.7;
           c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
           gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }`,
@@ -188,6 +194,7 @@ class Game {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dyn);
     this.renderer.setSize(innerWidth, innerHeight);
     this.composer?.setSize(innerWidth, innerHeight); this.composer?.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dyn);
+    if (this.grade) { const z = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.grade.uniforms.uPx.value.set(1 / z.x, 1 / z.y); }
     if (this.aa?.fxaa) { const sz = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.aa.uniforms.resolution.value.set(1 / sz.x, 1 / sz.y); }
     if (this.hud?.bigOpen) this.hud.drawBig();
   }
@@ -282,6 +289,7 @@ class Game {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       if (e.code === 'KeyC') this.camMode = (this.camMode + 1) % 4;
+      if (e.code === 'KeyE') this.missions.rec?.action();
       if (e.code === 'KeyM') this.hud.openMap(!this.hud.bigOpen);
       if (e.code === 'KeyR') this.respawn();
       if (e.code === 'KeyT') { this.sky.hour = (this.sky.hour + 1) % 24; this.hud.toast(`Hora: ${Math.floor(this.sky.hour)}:00`, 1.4, true); }
@@ -297,6 +305,7 @@ class Game {
     tb('tl', () => this.touch.l = 1, () => this.touch.l = 0); tb('tr', () => this.touch.r = 1, () => this.touch.r = 0);
     tb('tg', () => this.touch.g = 1, () => this.touch.g = 0); tb('tbk', () => this.touch.b = 1, () => this.touch.b = 0);
     tb('th', () => this.touch.h = 1, () => this.touch.h = 0);
+    tb('te', () => this.missions.rec?.action(), () => { });
     // ratón: arrastrar para mirar alrededor
     this.orbit = 0; let drag = null;
     addEventListener('pointerdown', (e) => { if (this.state === 'play' && e.target === this.renderer.domElement) drag = e.clientX; });
@@ -315,39 +324,42 @@ class Game {
       thr = Math.max(thr, p.buttons[7]?.value || 0, p.buttons[0]?.pressed ? 1 : 0); brk = Math.max(brk, p.buttons[6]?.value || 0);
       hb = hb || p.buttons[1]?.pressed || p.buttons[2]?.pressed;
       if (p.buttons[3]?.pressed && !this._padC) { this.camMode = (this.camMode + 1) % 4; } this._padC = p.buttons[3]?.pressed;
+      if (p.buttons[5]?.pressed && !this._padE) this.missions.rec?.action(); this._padE = p.buttons[5]?.pressed;
     }
     // suavizado del volante con teclado
     const i = this.input, rate = steer === 0 ? 7 : 4.5;
     i.steer += Math.max(-rate * dt, Math.min(rate * dt, steer - i.steer));
     if (Math.sign(steer) !== Math.sign(i.steer) && steer !== 0) i.steer += Math.sign(steer) * dt * 4;
+    if (this.missions.rec?.op || this.missions.rec?.dump) { thr = brk = 0; hb = true; }
     i.throttle = thr; i.brake = brk; i.handbrake = hb;
   }
 
   // ---------------------------------------------------------------- cámara
   resetCamera() {
     const p = this.player, f = p.forward;
-    this.camPos.set(p.pos.x - f.x * 9, p.y + 3.5, p.pos.z - f.y * 9); this.camLook.set(p.pos.x, p.y + 1, p.pos.z);
+    const bk = p.spec.L > 6 ? 15 : 9; this.camPos.set(p.pos.x - f.x * bk, p.y + bk * 0.39, p.pos.z - f.y * bk); this.camLook.set(p.pos.x, p.y + 1, p.pos.z);
     this.camHeading = p.heading;
   }
   updateCamera(dt) {
     const p = this.player, cam = this.camera;
     if (this.state === 'menu') {
       const t = G.uTime.value * 0.06;
-      cam.position.set(p.pos.x + Math.cos(t) * 11, p.y + 2.6 + Math.sin(t * 0.7) * 0.8, p.pos.z + Math.sin(t) * 11);
-      cam.lookAt(p.pos.x, p.y + 1.0, p.pos.z); cam.fov = 50; cam.updateProjectionMatrix(); return;
+      const R = p.spec.L > 6 ? 17 : 11; cam.position.set(p.pos.x + Math.cos(t) * R, p.y + R * 0.24 + Math.sin(t * 0.7) * 0.8, p.pos.z + Math.sin(t) * R);
+      cam.lookAt(p.pos.x, p.y + (p.spec.L > 6 ? 1.9 : 1.0), p.pos.z); cam.fov = 50; cam.updateProjectionMatrix(); return;
     }
     // el rumbo de la cámara sigue la velocidad cuando se derrapa
     let target = p.heading;
     if (p.speed > 3) { const vh = Math.atan2(p.vel.x, p.vel.y); if (p.vLong > 0) target = lerpAngle(p.heading, vh, 0.35); }
     if (p.gear === -1 && p.speed > 1) target = p.heading;
     this.camHeading = lerpAngle(this.camHeading ?? target, target, 1 - Math.exp(-dt * 4.5));
-    this.orbitT = Math.max(0, (this.orbitT || 0) - dt); if (!this.orbitT) this.orbit *= 1 - Math.min(1, dt * 2);
+    this.orbitT = Math.max(0, (this.orbitT || 0) - dt); if (!this.orbitT) this.orbit += ((this.camHint || 0) - this.orbit) * Math.min(1, dt * 2);
     const h = this.camHeading + this.orbit;
     const fx = Math.sin(h), fz = Math.cos(h);
-    const modes = [[6.6, 2.05, 1.15], [11.5, 3.9, 1.4], [-0.4, 1.25, 1.2], [6, 1.4, 0.8]];
+    const big = p.spec.L > 6;
+    const modes = big ? [[12.5, 5.0, 1.9], [17, 9.5, 1.6], [0, 2.5, 1.9], [13, 3.4, 1.8]] : [[6.6, 2.05, 1.15], [11.5, 3.9, 1.4], [-0.4, 1.25, 1.2], [6, 1.4, 0.8]];
     let [dist, height, look] = modes[this.camMode];
     if (this.camMode === 2) {
-      const f = p.forward; cam.position.set(p.pos.x + f.x * 0.6, p.y + height, p.pos.z + f.y * 0.6);
+      const f = p.forward; const fo = big ? p.spec.L / 2 + 0.1 : 0.6; cam.position.set(p.pos.x + f.x * fo, p.y + height, p.pos.z + f.y * fo);
       cam.rotation.set(0, 0, 0); cam.rotation.order = 'YXZ'; cam.rotation.y = p.heading + Math.PI; cam.rotation.x = p.pitch * 0.8; cam.rotation.z = p.roll * 0.8;
       cam.fov = 72 + p.speed * 0.12; cam.updateProjectionMatrix(); return;
     }
@@ -364,7 +376,7 @@ class Game {
       if (blocked) { const k = Math.max(0.2, s - 0.2); want.set(p.pos.x - fx * dist * k, p.y + height + (1 - k) * 2, p.pos.z - fz * dist * k); break; }
     }
     const g = this.world.groundAt(want.x, want.z) + 0.6; if (want.y < g) want.y = g;
-    if (this.camMode === 3) { const t = G.uTime.value * 0.2; want.set(p.pos.x + Math.cos(t) * 9, p.y + 1.6, p.pos.z + Math.sin(t) * 9); }
+    if (this.camMode === 3) { const t = G.uTime.value * 0.2; const R = big ? 14 : 9; want.set(p.pos.x + Math.cos(t) * R, p.y + (big ? 4 : 1.6), p.pos.z + Math.sin(t) * R); }
     const k = 1 - Math.exp(-dt * (this.camMode === 3 ? 2 : 10));
     this.camPos.lerp(want, k);
     // anticipación de curvas: el punto de mira se adelanta hacia el lado al que gira el coche
@@ -421,7 +433,7 @@ class Game {
     const ts = 2; sun.position.x = Math.round(sun.position.x / ts) * ts; sun.position.z = Math.round(sun.position.z / ts) * ts;
     // audio
     const sd = this.d.terrain.sdAt(p.pos.x, p.pos.z);
-    if (this.state === 'play') this.audio.update(p, { coast: Math.max(0, 1 - Math.abs(sd) / 120) * (env.night > 0.5 ? 0.8 : 1), rain: G.uRain.value, siren: this.sirenLevel });
+    if (this.state === 'play') this.audio.update(p, { coast: Math.max(0, 1 - Math.abs(sd) / 120) * (env.night > 0.5 ? 0.8 : 1), rain: G.uRain.value, siren: this.sirenLevel, hydro: this.missions.rec?.hydro });
     this.renderer.info.reset();
     this.updateReflections();
     this.composer.render();
@@ -430,7 +442,7 @@ class Game {
     if (this.fpsAcc > 2) {
       const fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0;
       const old = this.dyn;
-      if (fps < 30 && this.dyn > 0.7) this.dyn = Math.max(0.7, this.dyn - 0.1);
+      if (fps < 34 && this.dyn > 0.6) this.dyn = Math.max(0.6, this.dyn - 0.1);
       else if (fps > 50 && this.dyn < 1) this.dyn = Math.min(1, this.dyn + 0.05);
       if (old !== this.dyn) this.resize();
       $('fps').textContent = `${Math.round(fps)} fps`;
@@ -447,6 +459,7 @@ class Game {
       const ch = this.world.chunks.get(k);
       if (ch) for (const arr of [ch.knock, ch.parkedObs]) if (arr) for (const o of arr) if (Math.abs(o[0] - p.pos.x) < 60 && Math.abs(o[1] - p.pos.z) < 60 && (!o[3] || o[3].alive)) list.push(o);
     }
+    if (this.missions.rec) for (const o of this.missions.rec.obstacles) if (Math.abs(o[0] - p.pos.x) < 60 && Math.abs(o[1] - p.pos.z) < 60) list.push(o);
     this.obstacles = list; this.obsAt = [p.pos.x, p.pos.z];
   }
 
@@ -478,6 +491,15 @@ class Game {
       b.prepend(z); b.append(n, d);
       b.onclick = () => { this.play(); this.missions.start(m); };
       ml.append(b);
+    }
+    const rl = $('rlist'); rl.innerHTML = '';
+    for (const m of this.routes) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'mis';
+      const z = document.createElement('small'); z.textContent = `${m.zone} · ${String(Math.floor(m.hour)).padStart(2, '0')}:${String(Math.round(m.hour % 1 * 60)).padStart(2, '0')}`;
+      const n = document.createElement('b'); n.textContent = m.title; const d = document.createElement('span'); d.textContent = m.brief; b.append(z, n, d);
+      if (this.missions.best[m.id] !== undefined) { const r = document.createElement('em'); r.textContent = `${this.missions.best[m.id]} puntos`; b.append(r); }
+      b.onclick = () => { this.play(); this.missions.start(m); };
+      rl.append(b);
     }
     // ajustes
     const q = $('quality'); q.value = this.settings.quality;

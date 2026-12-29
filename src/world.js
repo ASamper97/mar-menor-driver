@@ -1,9 +1,10 @@
 // Gestor del mundo por trozos: terreno pintado, edificios, marcas viales, árboles, farolas, agua y puentes.
 import * as THREE from 'three';
 import { CHUNK, DRIVABLE } from './data.js';
-import { groundMaterial, buildingMaterial, waterMaterial } from './materials.js';
+import { groundMaterial, buildingMaterial, waterMaterial, NOISE } from './materials.js';
+import { uDet, DETAIL_GLSL } from './detail.js';
 import { makeTreeGeos, treeMaterial } from './trees.js';
-import { makeLampGeos, makeWindmill, makeLighthouse, makeSailboat, makeMotorboat, makeParasolGeo } from './props.js';
+import { makeLampGeos, lampMaterials, makeWindmill, makeLighthouse, makeSailboat, makeMotorboat, makeParasolGeo, parasolMaterials, pieceMaterial, piece, box, rev, bar, join, K } from './props.js';
 import { G, mulberry } from './sky.js';
 import { StreetProps } from './streetprops.js';
 import { ParkedCars, cullParked } from './parked.js';
@@ -12,7 +13,6 @@ import { buildMonuments } from './monuments.js';
 import { buildSidewalks, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
 import { Signage } from './signage.js';
 import { Quays } from './harbour.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const URBAN = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified', 'primary_link', 'secondary_link', 'tertiary_link']);
 const ASPH = { motorway: '#38393b', trunk: '#3a3b3d', primary: '#3c3d3f', secondary: '#3f4042', tertiary: '#424345', residential: '#47484a',
@@ -50,10 +50,9 @@ export class World {
     this.street.skipDir = !!data.signage?.dirs;
     this.quays = new Quays(data.quays, data, CHUNK);
     this.parked = new ParkedCars();
-    this.lampMetal = new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.6 });
-    this.lampHead = new THREE.MeshStandardMaterial({ color: 0xdedede, emissive: 0xffc27a, emissiveIntensity: 0, roughness: 0.4 });
-    this.markMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide });
-    this.slabMat = new THREE.MeshStandardMaterial({ color: 0xb2ada2, roughness: 0.9, side: THREE.DoubleSide, vertexColors: true });
+    ({ metal: this.lampMetal, head: this.lampHead } = lampMaterials());
+    this.markMat = markingMaterial();
+    this.slabMat = slabMaterial();
     this.rockMat = new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 1, flatShading: true });
     this.pondMats = {
       water: new THREE.MeshStandardMaterial({ color: 0x3f6f73, roughness: 0.06, metalness: 0.2, side: THREE.DoubleSide }),
@@ -61,8 +60,8 @@ export class World {
       pool: new THREE.MeshStandardMaterial({ color: 0x3bc3d6, roughness: 0.04, metalness: 0.1, emissive: 0x0a3f48, emissiveIntensity: 0.4, side: THREE.DoubleSide }),
     };
     this.paraGeo = makeParasolGeo();
-    this.beachMats = { skin: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }), towel: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }) };
-    this.paraMats = [new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.5 }), new THREE.MeshStandardMaterial({ vertexColors: false, color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide })];
+    this.beachMats = beachMaterials();
+    this.paraMats = parasolMaterials();
     this.decks = []; // puentes y pantalanes por los que se puede circular
     this.deckGrid = new Map();
     this.buildDecks();
@@ -662,7 +661,7 @@ export class World {
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     items.forEach((arr, type) => {
       if (!arr.length) return;
-      const m = new THREE.InstancedMesh(this.roofGeos[type], this.roofMat || (this.roofMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })), arr.length);
+      const m = new THREE.InstancedMesh(this.roofGeos[type], this.roofMat || (this.roofMat = roofMaterial()), arr.length);
       if (type === 0) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(arr.length * 3), 3);
       arr.forEach(([x, y, z, a, b], i) => {
         q.setFromAxisAngle(up, a); mat.compose(v.set(x, y, z), q, one); m.setMatrixAt(i, mat);
@@ -704,15 +703,17 @@ export class World {
 
   // ---------------------------------------------------------------- marcas viales
   markingsGeo(x0, z0, k) {
-    const d = this.d, P = [], C = [], I = [], NN = [];
-    const white = [0.92, 0.92, 0.9], yellow = [0.95, 0.75, 0.2];
+    const d = this.d, P = [], C = [], I = [], NN = [], Q = [];
+    const white = [0.5, 0.49, 0.455];
     const inChunk = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
+    // luz de las farolas cercanas: los mismos círculos que pinta paint() en la máscara del suelo
+    const glow = (x, z) => { let g = 0; for (const l of d.lampsBy[k]) { const r = Math.hypot(x - l[0], z - l[1]); if (r < 11) g += (1 - r / 11) * 0.78; } return Math.min(1, g); };
     const quad = (ax, az, bx, bz, w, col, lift = 0.07) => {
       const L = Math.hypot(bx - ax, bz - az); if (L < 0.01) return;
       const nx = -(bz - az) / L * w / 2, nz = (bx - ax) / L * w / 2;
       const v0 = P.length / 3;
-      for (const [x, z] of [[ax + nx, az + nz], [ax - nx, az - nz], [bx - nx, bz - nz], [bx + nx, bz + nz]]) {
-        P.push(x, this.groundAt(x, z) + lift, z); C.push(...col); NN.push(0, 1, 0);
+      for (const [x, z, s] of [[ax + nx, az + nz, 1], [ax - nx, az - nz, -1], [bx - nx, bz - nz, -1], [bx + nx, bz + nz, 1]]) {
+        P.push(x, this.groundAt(x, z) + lift, z); C.push(...col); NN.push(0, 1, 0); Q.push(s * w / 2, w / 2, glow(x, z));
       }
       I.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
     };
@@ -774,6 +775,7 @@ export class World {
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(NN, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.setAttribute('aQ', new THREE.Float32BufferAttribute(Q, 3)); // metros desde el eje de la franja, medio ancho y luz de farola
     g.setIndex(I);
     return g;
   }
@@ -846,7 +848,7 @@ export class World {
     const pole = new THREE.InstancedMesh(this.paraGeo.pole, this.paraMats[0], pts.length);
     const top = new THREE.InstancedMesh(this.paraGeo.top, this.paraMats[1], pts.length);
     pole.userData.sharedGeo = top.userData.sharedGeo = true; top.castShadow = true;
-    const cols = ['#e8543a', '#f2c230', '#2f7bd8', '#f4f4f0', '#2aa198', '#e86fa0'];
+    const cols = ['#b34a38', '#c79b38', '#3a679b', '#d6d4ca', '#46857d', '#b06f86'];
     const mat = new THREE.Matrix4(), c = new THREE.Color();
     pts.forEach(([x, z], i) => {
       mat.makeRotationY(rnd() * 6.28); mat.setPosition(x, T.heightAt(x, z) - 0.1, z);
@@ -923,26 +925,27 @@ export class World {
     }
     // espigones y pantalanes con volumen
     const chunkX0 = d.X0 + (k % d.nx) * CHUNK, chunkZ0 = d.Z0 + Math.floor(k / d.nx) * CHUNK;
-    const P = [], I = [];
+    const P = [], I = [], S = []; // S: metros a lo largo, metros a lo ancho, tipo (0 muelle, 1 puente de coches, 2 pasarela) y profundidad bajo la cara de arriba
     for (const dk of this.decks) {
       if (dk.kind !== 'pier') continue;
       const p = dk.poly; const [ci, cj] = d.chunkOf(p[0], p[1]); if (d.key(ci, cj) !== k) continue;
       const n = p.length / 2 - (p[0] === p[p.length - 2] && p[1] === p[p.length - 1] ? 1 : 0);
       const contour = []; for (let q = 0; q < n; q++) contour.push(new THREE.Vector2(p[q * 2], p[q * 2 + 1]));
       let tris; try { tris = THREE.ShapeUtils.triangulateShape(contour, []); } catch { continue; }
-      const v0 = P.length / 3;
-      for (const v of contour) P.push(v.x, dk.top, v.y);
+      const v0 = P.length / 3, ax = longAxis(p), ca = Math.cos(ax), sa = Math.sin(ax), s = (v, h) => S.push(v.x * ca + v.y * sa, v.y * ca - v.x * sa, 0, h);
+      for (const v of contour) { P.push(v.x, dk.top, v.y); s(v, 0); }
       for (const t of tris) I.push(v0 + t[0], v0 + t[2], v0 + t[1]);
       for (let q = 0; q < n; q++) {
         const a = contour[q], b = contour[(q + 1) % n]; const w0 = P.length / 3;
-        P.push(a.x, dk.top, a.y, b.x, dk.top, b.y, b.x, -3, b.y, a.x, -3, a.y);
+        P.push(a.x, dk.top, a.y, b.x, dk.top, b.y, b.x, -3, b.y, a.x, -3, a.y); s(a, 0); s(b, 0); s(b, dk.top + 3); s(a, dk.top + 3);
         I.push(w0, w0 + 1, w0 + 2, w0, w0 + 2, w0 + 3, w0, w0 + 2, w0 + 1, w0, w0 + 3, w0 + 2);
       }
     }
     for (const dk of this.decks) {
       if (dk.kind !== 'bridge') continue;
-      const p = dk.p; const n = p.length / 2;
+      const p = dk.p, n = p.length / 2, tp = DRIVABLE.has(dk.road.kind) ? 1 : 2; let acc = 0;
       for (let q = 0; q < n - 1; q++) {
+        const l0 = acc; acc += Math.hypot(p[q * 2 + 2] - p[q * 2], p[q * 2 + 3] - p[q * 2 + 1]);
         const mx = (p[q * 2] + p[q * 2 + 2]) / 2, mz = (p[q * 2 + 1] + p[q * 2 + 3]) / 2;
         if (mx < chunkX0 || mx >= chunkX0 + CHUNK || mz < chunkZ0 || mz >= chunkZ0 + CHUNK) continue;
         const ax = p[q * 2], az = p[q * 2 + 1], bx = p[q * 2 + 2], bz = p[q * 2 + 3];
@@ -952,13 +955,14 @@ export class World {
         const v0 = P.length / 3;
         P.push(ax + nx, ha, az + nz, ax - nx, ha, az - nz, bx - nx, hb, bz - nz, bx + nx, hb, bz + nz);
         P.push(ax + nx, ha - 1.1, az + nz, ax - nx, ha - 1.1, az - nz, bx - nx, hb - 1.1, bz - nz, bx + nx, hb - 1.1, bz + nz);
+        for (const h of [0, 1.1]) for (const [l, w] of [[l0, 1], [l0, -1], [acc, -1], [acc, 1]]) S.push(l, w * dk.w / 2, tp + (dk.w / 2) / 100, h);
         I.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
         I.push(v0, v0 + 3, v0 + 7, v0, v0 + 7, v0 + 4, v0 + 1, v0 + 5, v0 + 6, v0 + 1, v0 + 6, v0 + 2);
         I.push(v0 + 4, v0 + 6, v0 + 5, v0 + 4, v0 + 7, v0 + 6);
       }
     }
     if (I.length) {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(S, 4)); g.setIndex(I);
       const ng = g.toNonIndexed(); ng.computeVertexNormals();
       // pantalanes de madera en el Mar Menor, piedra y hormigón en el resto
       { const pp = ng.attributes.position, cc = new Float32Array(pp.count * 3);
@@ -969,7 +973,6 @@ export class World {
         }
         ng.setAttribute('color', new THREE.BufferAttribute(cc, 3)); }
       const m = add(new THREE.Mesh(ng, this.slabMat)); m.castShadow = true; m.receiveShadow = true; out.push(m);
-      // superficie del puente con asfalto: se pinta con un material oscuro encima
       g.dispose();
     }
     return out;
@@ -994,34 +997,159 @@ export class World {
   }
 }
 
+// ---------------------------------------------------------------- pintura de las marcas viales
+// Gastada sobre el mismo árido que pinta groundMaterial: el asfalto asoma por los granos altos, las grietas y los bordes.
+function markingMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uDet = uDet; sh.uniforms.uWet = G.uWet; sh.uniforms.uNight = G.uNight;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aQ; varying vec3 vQ; varying vec3 vWPos;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix*vec4(transformed,1.)).xyz; vQ = aQ;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vQ; varying vec3 vWPos; uniform float uWet, uNight; ${NOISE} ${DETAIL_GLSL} vec2 gRel; float gCov;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        vec2 q = vWPos.xz; float fw = length(fwidth(q));
+        vec3 as = det2(q/2.5, 0.0, smoothstep(0.35, 0.65, vnoise(q*0.21)));
+        vec3 ac = vec3(0.084,0.082,0.079)*mix(1.0, as.z, 0.75)*(0.86 + 0.28*vnoise(q*0.13 + 9.0));
+        // desgaste por zonas; donde más, solo queda pintura entre los granos
+        float z = vnoise(q*0.31 + 5.0)*0.55 + vnoise(q*1.7)*0.3 + vnoise(q*6.1)*0.15;
+        gCov = 1.0 - 0.92*smoothstep(-0.02, 0.4, (as.z - 1.0)*0.75 + (z - 0.66)*1.5);
+        // grietas finas (de ancho constante: distancia = valor / pendiente) y borde irregular
+        float cv = vnoise(q*vec2(1.3, 0.8) + 3.0 + 0.3*vec2(vnoise(q*9.0), vnoise(q*9.0 + 17.0))) - 0.52, cr = abs(cv)*fw/max(fwidth(cv), 1e-4);
+        gCov *= 1.0 - (1.0 - smoothstep(0.0015, 0.003 + fw, cr))*0.8*smoothstep(0.42, 0.56, z)*(1.0 - smoothstep(0.008, 0.03, fw));
+        float e = vQ.y - abs(vQ.x) - vnoise(q*31.0)*0.012 - vnoise(q*8.0)*0.01*step(0.0, z - 0.45);
+        gCov *= mix(smoothstep(-0.002, 0.005 + fw*0.5, e), 1.0, smoothstep(0.012, 0.03, fw));
+        vec3 pc = diffuseColor.rgb*(0.8 + 0.26*vnoise(q*0.8 + 2.0))*mix(1.0, as.z, 0.22)*mix(vec3(1.0), vec3(0.78,0.765,0.74), smoothstep(0.55, 0.85, vnoise(q*vec2(2.3, 3.1))));
+        diffuseColor.rgb = mix(ac, pc, gCov)*(1.0 - uWet*mix(0.45, 0.15, gCov));
+        gRel = as.xy*mix(0.8, 0.45, gCov);
+      }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      normal = normalize(normal*faceDirection + (viewMatrix*vec4(gRel.x, 0.0, gRel.y, 0.0)).xyz*(1.0 - uWet*0.5)); // las franjas se ven por su cara de abajo: la normal sigue hacia arriba`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(0.9, 0.62, gCov), 0.3, uWet);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0,0.66,0.34)*vQ.z*vQ.z*uNight*1.5*mix(0.8, 1.2, gCov);');
+  };
+  m.customProgramCacheKey = () => 'marcas1';
+  return m;
+}
+
+// Espigones, pantalanes y tableros de puente: tablas sobre pilotes en el Mar Menor, hormigón en el resto y asfalto en los puentes.
+function slabMaterial() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xb2ada2, roughness: 0.9, side: THREE.DoubleSide, vertexColors: true });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uDet = uDet;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aS; varying vec4 vS; varying vec3 vWPos, vWN;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix*vec4(transformed,1.)).xyz; vS = aS; vWN = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec4 vS; varying vec3 vWPos, vWN; ${NOISE} ${DETAIL_GLSL} vec3 gRel; float gRo;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        bool top = abs(vWN.y) > 0.5, madera = vColor.b < 0.6; float tipo = floor(vS.z + 0.001), half_ = (vS.z - tipo)*100.0;
+        vec2 s = vS.xy; float fw = length(fwidth(s)), nr = 1.0 - smoothstep(0.02, 0.09, fw);
+        vec3 h = det(top ? vWPos.xz/3.0 : vec2(s.x, vWPos.y)/3.0, 2.0); float n = vnoise(vWPos.xz*0.4 + vWPos.y);
+        gRel = vec3(h.x, 0.0, h.y)*0.6; gRo = 0.9;
+        vec3 conc = diffuseColor.rgb/max(vColor.rgb, vec3(0.01))*h.z*(0.82 + 0.3*n);
+        vec3 col = conc;
+        if (tipo > 0.5 && top) {
+          if (tipo < 1.5) {
+            // calzada con junta y bordillo de hormigón
+            vec3 as = det2(vWPos.xz/2.5, 0.0, smoothstep(0.35, 0.65, vnoise(vWPos.xz*0.21)));
+            float b = smoothstep(0.0, 0.02 + fw, half_ - 0.45 - abs(s.y));
+            col = mix(conc*0.9, vec3(0.084,0.082,0.079)*mix(1.0, as.z, 0.75)*(0.86 + 0.28*vnoise(vWPos.xz*0.13 + 9.0)), b); gRel = mix(gRel, vec3(as.x, 0.0, as.y)*0.8, b);
+          } else col *= 1.0 - 0.3*nr*(1.0 - smoothstep(0.01, 0.02 + fw, abs(fract(s.x/1.5) - 0.5)*1.5));
+        } else if (madera && top) {
+          // tablones atravesados, con su veta, su tono y la junta oscura
+          float t = s.x/0.145, id = floor(t), j = abs(fract(t) - 0.5); float r = hsh(vec2(id, 3.0));
+          vec3 g = det(vec2(s.y*0.25 + r*7.0, s.x*2.6), 2.0), g2 = det(vec2(s.y*0.8 + r*3.0, s.x*11.0), 2.0);
+          col = mix(vec3(0.27,0.2,0.14), vec3(0.33,0.31,0.28), clamp(r*0.6 + n*0.6, 0.0, 1.0))*(0.8 + 0.4*r)*clamp(1.0 + ((g.z - 1.0)*2.2 + (g2.z - 1.0)*1.6)*mix(0.3, 1.0, nr), 0.3, 1.6);
+          col *= 1.0 - 0.82*smoothstep(0.455, 0.475, j)*mix(0.4, 1.0, nr);
+          vec2 cl = vec2(abs(j - 0.3)*0.145, abs(fract(s.y/0.9) - 0.5)*0.9); col = mix(col, vec3(0.1), (1.0 - smoothstep(0.005, 0.006 + fw, length(cl)))*nr);
+          gRel = vec3(g2.y*0.4, 0.0, g2.x*0.4); gRo = 0.88;
+        } else if (madera) {
+          // de lado: viga de canto y pilotes; el hueco entre ellos queda en sombra
+          float u = abs(vWN.x) > abs(vWN.z) ? vWPos.z : vWPos.x;
+          float p = abs(fract(u/2.4) - 0.5)*2.4, pil = 1.0 - smoothstep(0.11, 0.12 + fw, p), viga = 1.0 - smoothstep(0.24, 0.25 + fw, vS.w);
+          vec3 g = det(vec2(vWPos.y*0.4, u*4.0), 2.0); col = vec3(0.25,0.19,0.135)*g.z*g.z;
+          col = mix(vec3(0.012,0.016,0.015), col*mix(1.0, 0.75 + 0.35*sqrt(max(0.0, 1.0 - p*p/0.0144)), pil*(1.0 - viga)), max(pil, viga));
+        }
+        if (!top) {
+          float agua = tipo < 0.5 ? smoothstep(0.5, 0.05, vWPos.y) : 0.0; col = mix(col*(1.0 - agua*0.4), vec3(0.09,0.12,0.07), agua*0.55*step(0.02, col.r));
+          col *= mix(1.0, det(vec2(s.x*0.9, vWPos.y*0.08), 2.0).z, madera ? 0.0 : 1.0);
+        }
+        diffuseColor.rgb = col;
+      }`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (abs(vWN.y) > 0.5) normal = normalize(normal + (viewMatrix*vec4(gRel, 0.0)).xyz);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRo;');
+  };
+  m.customProgramCacheKey = () => 'losa1';
+  return m;
+}
+
 // ---------------------------------------------------------------- objetos de azotea
+const roofMaterial = () => pieceMaterial({ key: 'azotea', dirt: 0.35, dirtTop: 0.5, dust: 0.3, extra: `
+      if (mk == ${K.pintura} && vOP.z > 1.5 && vOP.y < 2.05) c *= 1.0 - 0.45*ln(fract(vOP.y*11.0) - 0.5, 0.12, fw*11.0)*near*step(1.1, vOP.y); // lamas de la puerta` });
 function makeRoofGeos() {
-  const vc = (g, hex) => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-  const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-  // 0) casetón de escalera (color de la fachada por instancia), con puerta y remate
-  const cas = mergeGeometries([vc(box(2.6, 2.5, 3.0, 0, 1.25, 0), '#ffffff'), vc(box(0.9, 2.0, 0.04, 0.6, 1.0, 1.52), '#3b3e42')]);
-  // 1) depósito de agua sobre soporte (o extractor en las naves)
-  const tank = mergeGeometries([vc(new THREE.CylinderGeometry(0.55, 0.55, 1.1, 7).translate(0, 0.85, 0), '#dcdcd6'), vc(box(1.1, 0.3, 1.1, 0, 0.15, 0), '#8a8d90')]);
-  // 2) aire acondicionado con rejilla
-  const ac = mergeGeometries([vc(box(0.9, 0.62, 0.34, 0, 0.36, 0), '#d6d8d9'), vc(new THREE.CircleGeometry(0.22, 7).translate(-0.15, 0.36, 0.172), '#4a4d50')]);
-  // 3) antena de televisión
-  const ant = mergeGeometries([vc(new THREE.CylinderGeometry(0.025, 0.03, 3.2, 5).translate(0, 1.6, 0), '#8c8f92'), vc(box(1.2, 0.025, 0.025, 0, 2.9, 0), '#8c8f92'), vc(box(0.8, 0.025, 0.025, 0, 2.55, 0), '#8c8f92'), vc(new THREE.CircleGeometry(0.32, 7).rotateX(-0.4).translate(0, 1.6, 0.1), '#d0d2d0')]);
-  // 4) termo solar: placa inclinada y depósito horizontal
-  const sol = mergeGeometries([vc(box(1.0, 0.05, 2.0, 0, 0.75, 0).rotateX(-0.6), '#1b2a44'), vc(new THREE.CylinderGeometry(0.25, 0.25, 1.1, 6).rotateZ(Math.PI / 2).translate(0, 1.25, -0.7), '#e2e2de')]);
+  const P = Math.PI, G_ = 0x8a8e90;
+  // 0) casetón de escalera (color de la fachada por instancia): puerta con marco, forjado volado y tubo de ventilación
+  const cas = join([
+    piece(box(2.6, 2.4, 3.0, 0, 1.2, 0, 'tb'), 0xffffff, K.enlucido), piece(box(2.86, 0.16, 3.26, 0, 2.48, 0), 0xb9b3a8, K.hormigon),
+    piece(box(1.06, 2.08, 0.05, 0.6, 1.04, 1.52, 'kb'), 0x9c968a, K.hormigon), piece(box(0.88, 1.98, 0.03, 0.6, 0.99, 1.55, 'krltb'), 0x5a6468, K.pintura),
+    piece(rev([[0.07, 2.56], [0.07, 3.1], [0, 3.14]], 5, -0.8, -0.9), 0xa9a49a, K.plastico),
+  ]);
+  // 1) depósito de agua de polietileno sobre bancada, con tapa y bajante
+  const tank = join([
+    piece(rev([[0.53, 0.3], [0.56, 0.36], [0.56, 1.14], [0.24, 1.36]], 8), 0xbfc0b8, K.nervado), piece(rev([[0.24, 1.34], [0.24, 1.42], [0, 1.45]], 5), 0x34474f, K.plastico),
+    piece(box(1.1, 0.3, 1.1, 0, 0.15, 0, 'b'), 0x9a968c, K.hormigon),
+  ]);
+  // 2) aire acondicionado: carcasa sobre dos perfiles, rejilla con ventilador y tubos
+  const ac = join([
+    piece(box(0.9, 0.62, 0.34, 0, 0.36, 0, 'b'), 0xc4c3b9, K.pintura, 0.5, 0.05), piece(new THREE.CircleGeometry(0.245, 8).translate(-0.15, 0.36, 0.174), 0x4a4d50, K.rejilla),
+    ...[-0.3, 0.3].map(x => piece(box(0.05, 0.05, 0.46, x, 0.025, 0, 'bk'), G_, K.galva)),
+  ]);
+  // 3) antena de televisión con su mástil, y parabólica con el brazo del receptor
+  const dish = (inv) => { const g = rev([[0.34, 0.09], [0.0, 0.0]], 8), n = g.attributes.normal, p = g.attributes.position; for (let i = 0; i < n.count; i++) { const v = new THREE.Vector3(-p.getX(i), 0.9, -p.getZ(i)).normalize(); if (inv) v.negate(); n.setXYZ(i, v.x, v.y, v.z); }
+    if (inv) for (let i = 0; i < p.count; i += 3) { const a = new THREE.Vector3().fromBufferAttribute(p, i), b = new THREE.Vector3().fromBufferAttribute(p, i + 1); p.setXYZ(i, b.x, b.y - 0.006, b.z); p.setXYZ(i + 1, a.x, a.y - 0.006, a.z); }
+    return piece(g.rotateX(P / 2 - 0.5).translate(0, 1.6, 0.09), 0xb9bab4, K.pintura, 0.5, 0.1); };
+  const ant = join([
+    piece(rev([[0.028, 0], [0.024, 3.2], [0, 3.21]], 5), G_, K.galva), piece(bar([-0.6, 2.95, 0], [0.65, 2.95, 0], 0.025, 0.025), G_, K.galva),
+    ...[-0.5, -0.24, 0, 0.22, 0.42].map((x, i) => piece(bar([x, 2.95, -0.3 + i * 0.03], [x, 2.95, 0.3 - i * 0.03], 0.014, 0.014), 0xa4a8a9, K.galva)),
+    dish(false), dish(true), piece(bar([0, 1.33, 0.12], [0, 1.47, 0.55], 0.02, 0.02), G_, K.galva), piece(box(0.06, 0.06, 0.1, 0, 1.5, 0.55, 'b'), 0x6b6e6c, K.plastico),
+  ]);
+  // 4) termo solar: captador con marco de aluminio, soporte y depósito horizontal
+  const sol = join([
+    piece(box(1.06, 0.07, 2.06, 0, 0.74, 0, 'tb').rotateX(-0.6), 0x9fa3a5, K.galva), piece(box(0.98, 0.02, 1.98, 0, 0.768, 0, 'rlbfk').rotateX(-0.6), 0x16202f, K.vidrio), piece(box(1.06, 0.02, 2.06, 0, 0.765, 0, 'rlbfk').rotateX(-0.6), 0x9fa3a5, K.galva),
+    piece(rev([[0.0, -0.56], [0.24, -0.53], [0.24, 0.53], [0, 0.56]], 7).rotateZ(P / 2).translate(0, 1.27, -0.72), 0xc9c9c2, K.pintura, 0.4, 0.1),
+    ...[-0.45, 0.45].map(x => piece(bar([x, 0, -0.75], [x, 1.1, -0.75], 0.04, 0.04), G_, K.galva)),
+  ]);
   return [cas, tank, ac, ant, sol];
 }
 
-// ---------------------------------------------------------------- gente de playa
+// ---------------------------------------------------------------- gente de playa: cuerpo en piel (color por instancia), bañador y pelo
+const beachMaterials = () => ({
+  skin: pieceMaterial({ key: 'playa', dirt: 0, dust: 0, extra: `
+      if (mk == ${K.tela}) c = (vI.z < 0.25 ? vec3(0.05,0.08,0.17) : vI.z < 0.5 ? vec3(0.32,0.06,0.06) : vI.z < 0.75 ? vec3(0.03) : vec3(0.08,0.2,0.2))*g2.z;` }),
+  towel: pieceMaterial({ key: 'toalla', dirt: 0, dust: 0.1, polygonOffset: true, polygonOffsetFactor: -1, extra: `
+      { float b = abs(vOP.z - 0.1); c = mix(c, vec3(0.6,0.58,0.53), max(step(0.72, b)*step(b, 0.8), step(0.84, b)*step(b, 0.87)) + (vI.z > 0.5 ? step(0.5, fract(vOP.x*4.0))*step(b, 0.68) : 0.0)); }` }),
+});
 function beachPeopleGeos() {
-  const g = (geo) => { geo = geo.index ? geo.toNonIndexed() : geo; geo.deleteAttribute('uv'); return geo; };
-  const body = new THREE.CapsuleGeometry(0.17, 1.15, 3, 8).rotateX(Math.PI / 2).translate(0, 0.17, 0);
-  const head = new THREE.SphereGeometry(0.12, 10, 8).translate(0, 0.2, 0.82);
-  const towel = new THREE.PlaneGeometry(0.95, 1.9).rotateX(-Math.PI / 2).translate(0, 0.01, 0.1);
-  const st = new THREE.CapsuleGeometry(0.17, 1.1, 3, 8).translate(0, 0.72, 0);
-  const sth = new THREE.SphereGeometry(0.12, 10, 8).translate(0, 1.52, 0);
-  const sw = new THREE.SphereGeometry(0.12, 10, 8).translate(0, 0.12, 0);
-  const sws = new THREE.SphereGeometry(0.2, 10, 6).scale(1.3, 0.45, 0.8).translate(0, -0.02, 0);
-  return { lying: mergeGeometries([g(body), g(head)]), towel: g(towel), standing: mergeGeometries([g(st), g(sth)]), swim: mergeGeometries([g(sw), g(sws)]) };
+  const S = 0xffffff, HAIR = 0x2a1c12;
+  const head = (y) => [piece(new THREE.SphereGeometry(0.1, 9, 7).scale(0.86, 1.12, 0.95).translate(0, y, 0.01), S, K.plastico, 0.6), piece(new THREE.SphereGeometry(0.107, 9, 4, 0, Math.PI * 2, 0, 1.75).rotateX(-0.45).scale(0.9, 1.1, 1).translate(0, y + 0.012, -0.004), HAIR, K.plastico, 0.85)];
+  const body = () => {
+    const parts = [
+      piece(rev([[0.145, 0.8], [0.15, 0.88], [0.122, 1.04], [0.155, 1.24], [0.165, 1.33], [0.06, 1.4], [0.052, 1.46]], 9, 0, 0, true).scale(1, 1, 0.68), S, K.plastico, 0.6),
+      piece(rev([[0.16, 0.7], [0.163, 0.82], [0.152, 0.92]], 9, 0, 0, true).scale(1.02, 1, 0.74), S, K.tela),
+    ];
+    for (const s of [-1, 1]) {
+      parts.push(piece(rev([[0.036, 0.05], [0.055, 0.32], [0.05, 0.45], [0.078, 0.78]], 6, s * 0.082, 0, true), S, K.plastico, 0.6), piece(box(0.07, 0.055, 0.16, s * 0.085, 0.028, 0.03, 'b'), S, K.plastico, 0.6));
+      parts.push(piece(rev([[0.0, 0], [0.032, 0.06], [0.036, 0.3], [0.045, 0.6], [0, 0.63]], 5, 0, 0, true).rotateZ(s * 0.16).translate(s * 0.28, 0.72, 0), S, K.plastico, 0.6));
+    }
+    return parts;
+  };
+  const standing = join([...body(), ...head(1.53)]);
+  const lying = standing.clone().rotateY(Math.PI).rotateX(Math.PI / 2).translate(0, 0.12, -0.7);
+  const towel = piece(new THREE.PlaneGeometry(0.95, 1.9).rotateX(-Math.PI / 2).translate(0, 0.01, 0.1), S, K.tela);
+  const swim = join([...head(0.12), piece(rev([[0.0, -0.16], [0.16, -0.1], [0.17, -0.03], [0.06, 0.03]], 9, 0, 0, true).scale(1.25, 1, 0.75), S, K.plastico, 0.35)]);
+  return { lying, towel, standing, swim };
 }
 
 // ---------------------------------------------------------------- utilidades geométricas

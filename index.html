@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mar Menor Driver</title>
+<title>Mar Menor Driver: camión de la basura</title>
+<meta name="claude:search" content="Juego 3D en el navegador: conduce un camión de la basura de carga lateral por calles reales de San Pedro del Pinatar, San Javier, Los Alcázares, Torre-Pacheco, La Unión y Cartagena. Seis rutas con GPS, contenedores por colores, brazo elevador, descarga y puntuación. Incluye también los coches y las misiones de Mar Menor Driver.">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <meta name="description" content="Juego de conducción de código abierto por el Mar Menor, La Manga, Cartagena y el Campo de Cartagena, construido con datos de OpenStreetMap.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -74,6 +75,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .chk{display:flex!important;align-items:center;gap:10px}.chk input{width:22px;height:22px}
 .keys{font-size:13px;color:var(--mute);display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
 kbd{font:600 12px Archivo,sans-serif;background:#ffffff18;border:1px solid #ffffff2a;border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--ink);white-space:nowrap}
+.note{font-size:14px;color:var(--mute);margin:12px 0 0;max-width:60ch}
 .credits{font-size:13px;color:var(--mute);margin-top:auto;line-height:1.5}
 .credits a{color:var(--lag)}
 #reloadnote{color:var(--salt);font-size:13px}
@@ -86,12 +88,18 @@ kbd{font:600 12px Archivo,sans-serif;background:#ffffff18;border:1px solid #ffff
       <h1 class="brand">MAR MENOR<br><em>DRIVER</em></h1>
     </div>
     <div class="tabs" role="tablist">
-      <button class="tab on" data-p="p-drive" type="button">Conducir</button>
+      <button class="tab on" data-p="p-basura" type="button">Camión de la basura</button>
+      <button class="tab" data-p="p-drive" type="button">Conducir</button>
       <button class="tab" data-p="p-missions" type="button">Misiones</button>
       <button class="tab" data-p="p-settings" type="button">Ajustes</button>
       <button class="tab" data-p="p-help" type="button">Controles</button>
     </div>
-    <div class="pane" id="p-drive">
+    <div class="pane" id="p-basura">
+      <h2>Elige tu ruta</h2>
+      <div class="mlist" id="rlist"></div>
+      <p class="note">Sigue el GPS, para con el contenedor de tu color a la derecha y pulsa <kbd>E</kbd> para usar el brazo. Las calles y la mayoría de los edificios son reales; la posición de los contenedores es inventada.</p>
+    </div>
+    <div class="pane" id="p-drive" hidden>
       <h2>Tu coche</h2>
       <div class="grid" id="cars"></div>
       <h2 style="margin-top:16px">¿Dónde empiezas?</h2>
@@ -126,6 +134,7 @@ kbd{font:600 12px Archivo,sans-serif;background:#ffffff18;border:1px solid #ffff
         <span><kbd>M</kbd></span><span>Mapa: clic para marcar destino, mayúsculas + clic para viajar</span>
         <span><kbd>R</kbd></span><span>Volver a la carretera</span>
         <span><kbd>T</kbd> <kbd>Y</kbd></span><span>Avanzar una hora · cambiar el tiempo</span>
+        <span><kbd>E</kbd></span><span>Camión: brazo elevador y descarga</span>
         <span><kbd>H</kbd></span><span>Claxon</span>
         <span><kbd>Esc</kbd></span><span>Pausa</span>
       </div>
@@ -155,6 +164,13 @@ kbd{font:600 12px Archivo,sans-serif;background:#ffffff18;border:1px solid #ffff
 .bar span{display:block;height:100%;background:linear-gradient(90deg,var(--lag),var(--salt) 70%,var(--coral))}
 .bar.dmg span{background:var(--coral)}
 .lbl{font-size:13px;color:#dfe7ea;margin-top:4px}
+#gar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(430px,46vw);background:#0b2230e0;border-radius:14px;padding:12px 16px;display:grid;gap:8px}
+#garh{font-size:18px;font-weight:800;line-height:1.2;text-align:center}#garh.ok{color:var(--salt)}
+#garr{position:relative;height:16px;border-radius:8px;background:linear-gradient(90deg,#ffffff1f 0 45%,#38c4b4 45% 55%,#ffffff1f 55%)}
+#garn{position:absolute;top:-3px;width:6px;height:22px;margin-left:-3px;border-radius:3px;background:var(--salt)}
+.garrow{display:flex;align-items:center;gap:10px;font-size:14px;color:#dfe7ea}.garrow i{width:16px;height:16px;border-radius:4px;border:1px solid #ffffff55}
+.garload{flex:1;height:8px;border-radius:4px;background:#ffffff2e;overflow:hidden}#garb{display:block;height:100%;width:0;background:var(--lag)}
+@media (max-width:900px),(max-height:520px){#gar{bottom:auto;top:96px;width:min(360px,70vw);padding:8px 12px}#toast{top:190px}}
 #toast{position:absolute;left:50%;top:104px;transform:translate(-50%,-8px);opacity:0;background:#0b2230e6;padding:10px 18px;border-radius:10px;font-weight:700;transition:.3s;max-width:80vw;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #toast.quiet{background:transparent;font-size:28px;font-weight:900;font-stretch:72%;text-shadow:0 2px 14px #000c}
@@ -179,12 +195,17 @@ kbd{font:600 12px Archivo,sans-serif;background:#ffffff18;border:1px solid #ffff
     <div class="bar dmg"><span id="dmgbar" style="width:0"></span></div>
     <div class="lbl">Daños</div>
   </div>
+  <div id="gar" hidden>
+    <div id="garh"></div>
+    <div id="garr" hidden><span id="garn"></span></div>
+    <div class="garrow"><i id="gari"></i><span id="garm"></span><span id="garc"></span><span class="garload"><span id="garb"></span></span><span id="gart"></span></div>
+  </div>
   <div id="toast"></div>
   <div id="banner"><h2 id="btitle"></h2><p id="btext"></p></div>
 </section>
 <section id="touch" hidden>
   <div><button id="tl" type="button" aria-label="Izquierda">◀</button><button id="tr" type="button" aria-label="Derecha">▶</button></div>
-  <div><button id="th" type="button" aria-label="Freno de mano">⤓</button><button id="tbk" type="button" aria-label="Frenar">▼</button><button id="tg" type="button" aria-label="Acelerar">▲</button></div>
+  <div><button id="te" type="button" aria-label="Brazo elevador" hidden>E</button><button id="th" type="button" aria-label="Freno de mano">⤓</button><button id="tbk" type="button" aria-label="Frenar">▼</button><button id="tg" type="button" aria-label="Acelerar">▲</button></div>
 </section>
 
 <style>

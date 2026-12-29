@@ -2,48 +2,22 @@
 // (y en las de doble sentido muy anchas). Son estáticos, se dibujan por trozo con mallas instanciadas
 // y chocan como obstáculos.
 import * as THREE from 'three';
-import { buildModel, KINDS as FK } from './fleet.js';
-import { carTexture, WHITE_UV, paintMask } from './carbody.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { carModel, carShader } from './carbody.js';
 import { DRIVABLE } from './data.js';
 import { mulberry } from './sky.js';
 
 const KINDS = ['hatch', 'hatch', 'hatch', 'sedan', 'sedan', 'suv', 'suv'];
 const LEN = { hatch: 4.05, sedan: 4.7, suv: 4.55, van: 4.9 };
-const PALETTE = ['#f2f2f0', '#f2f2f0', '#d9dadc', '#1c1c1e', '#1c1c1e', '#7d8084', '#a7a9ad', '#8a1c1c', '#1f3d6b', '#3c4d5e',
-  '#2f4a36', '#c9b48a', '#5a3b2a', '#b53a1d', '#e0c341', '#4a6c8f'];
+// colores del parque español: mandan el blanco, los grises, la plata y el negro; el resto, apagados y pocos
+const PALETTE = [['#dcddda', 30], ['#e3e1d8', 4], ['#a9acaf', 14], ['#7b7f83', 9], ['#4a4d51', 11], ['#17181a', 12], ['#1b2a44', 6], ['#34506e', 3], ['#5a1518', 4], ['#7d1f1b', 3], ['#8d8574', 2], ['#38443a', 1], ['#6e8794', 1]]
+  .flatMap(([c, n]) => new Array(n).fill(c));
 export class ParkedCars {
   constructor() {
-    this.models = {};
-    // una sola malla por modelo: la pintura toma el color de la instancia, el resto (cristales, ruedas) su propio color
-    this.mats = {};
-    const mk = (style) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: carTexture(style).map, roughness: 0.42, metalness: 0.1 }); m.onBeforeCompile = onb; m.customProgramCacheKey = () => 'parked3'; return m; };
-    const onb = (sh) => {
-      paintMask(sh);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPaint;')
-        .replace('#include <color_vertex>', `#if defined( USE_COLOR_ALPHA )
-            vColor = vec4( 1.0 );
-          #elif defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR ) || defined( USE_BATCHING_COLOR )
-            vColor = vec3( 1.0 );
-          #endif
-          #ifdef USE_COLOR
-            vColor *= color;
-          #endif
-          #ifdef USE_INSTANCING_COLOR
-            vColor.xyz = mix(vColor.xyz, vColor.xyz * instanceColor.xyz, aPaint);
-          #endif`);
-    };
+    // una sola malla y un material por modelo: el color de la instancia solo tiñe la chapa
+    this.models = {}; this.mats = {};
     for (const k of new Set(KINDS)) {
-      const m = buildModel(k, true);
-      const paint = m.paint.index ? m.paint.toNonIndexed() : m.paint.clone();
-      const n0 = paint.attributes.position.count, n1 = m.rest.attributes.position.count;
-      paint.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n0 * 3).fill(1), 3));
-      paint.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(n0).fill(1), 1));
-      const rest = m.rest.clone(); rest.deleteAttribute('aEmit');
-      rest.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(n1), 1));
-      { const a = new Float32Array(n1 * 2); for (let i = 0; i < n1; i++) { a[i * 2] = WHITE_UV[0]; a[i * 2 + 1] = WHITE_UV[1]; } rest.setAttribute('uv', new THREE.BufferAttribute(a, 2)); }
-      this.models[k] = mergeGeometries([paint, rest]);
-      this.mats[k] = mk(FK[k].style);
+      this.models[k] = carModel(k, 0);
+      this.mats[k] = carShader(new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0.45, transparent: true }), k, 'quieto');
     }
   }
 
@@ -137,7 +111,7 @@ export class ParkedCars {
       });
       // copia de todas las instancias: cada poco se dejan delante solo las cercanas a la cámara (ver cull)
       a.userData.all = { m: a.instanceMatrix.array.slice(), c: a.instanceColor.array.slice(), xz: arr.map(([x, z]) => [x, z]) };
-      a.userData.sharedGeo = true; a.castShadow = true; a.receiveShadow = true; a.computeBoundingSphere(); add(a); meshes.push(a);
+      a.userData.sharedGeo = true; a.renderOrder = -1; a.castShadow = true; a.receiveShadow = true; a.computeBoundingSphere(); add(a); meshes.push(a);
     }
     // obstáculos: tres círculos por coche
     const obs = [];

@@ -27,7 +27,7 @@ function circlePoly(cx, cz, r, p) {
 export function collideCar(car, world, extraCircles = [], debris = null) {
   const sp = car.spec, f = car.forward;
   const rad = sp.W / 2 + 0.05;
-  const offs = [sp.L / 2 - rad, 0, -(sp.L / 2 - rad)];
+  const e0 = sp.L / 2 - rad, offs = sp.L > 6 ? [e0, e0 / 2, 0, -e0 / 2, -e0] : [e0, 0, -e0];
   let hit = 0;
   for (const o of offs) {
     const cx = car.pos.x + f.x * o, cz = car.pos.z + f.y * o;
@@ -66,12 +66,12 @@ function resolve(car, nx, nz, depth, e, lever, px, pz) {
   if (vn >= 0) return 0;
   car.vel.x -= (1 + e) * vn * nx; car.vel.y -= (1 + e) * vn * nz;
   // rozamiento tangencial y giro por el golpe
-  car.vel.multiplyScalar(0.92);
+  car.vel.multiplyScalar(car.spec.L > 6 ? 0.985 : 0.92); // el camión toca con más puntos a la vez
   const f = car.forward;
   const cross = f.x * nz - f.y * nx;
   car.yawRate += cross * vn * 0.08 * Math.sign(lever || 1) * (lever ? 1 : 0.3);
   const impact = Math.min(1, -vn / 14);
-  car.damage = Math.min(1, car.damage + impact * 0.08);
+  car.damage = Math.min(1, car.damage + impact * (car.spec.L > 6 ? 0.035 : 0.08)); // un camión encaja mejor los golpes
   if (impact > 0.07 && px !== undefined && car.dent) car.dent(px, pz, nx, nz, impact);
   return impact;
 }

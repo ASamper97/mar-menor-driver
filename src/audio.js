@@ -47,19 +47,26 @@ export class Audio {
     this.siren = c.createGain(); this.siren.gain.value = 0;
     this.so = c.createOscillator(); this.so.type = 'square'; const sl = c.createBiquadFilter(); sl.type = 'lowpass'; sl.frequency.value = 1800;
     this.so.connect(sl).connect(this.siren).connect(comp); this.so.start();
+    // camión: hidráulico del brazo y aviso de marcha atrás
+    this.hyd = c.createGain(); this.hyd.gain.value = 0; const ho = c.createOscillator(); ho.type = 'sawtooth'; ho.frequency.value = 118; const hl = c.createBiquadFilter(); hl.type = 'lowpass'; hl.frequency.value = 520;
+    ho.connect(hl).connect(this.hyd).connect(comp); ho.start();
+    this.bip = c.createGain(); this.bip.gain.value = 0; const bo = c.createOscillator(); bo.type = 'square'; bo.frequency.value = 1180; const bl = c.createBiquadFilter(); bl.type = 'lowpass'; bl.frequency.value = 2200;
+    bo.connect(bl).connect(this.bip).connect(comp); bo.start();
     this.comp = comp;
   }
   setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v; }
   update(car, ctx) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, s = (p, v, k = 0.05) => p.setTargetAtTime(v, t, k);
-    const rpm = car.rpm, f = rpm / 60 * (car.spec.style === 'coupe' || car.spec.style === 'cabrio' ? 4 : 2);
+    const truck = car.spec.style === 'truck', rpm = car.rpm, f = rpm / 60 * (truck ? 1.1 : car.spec.style === 'coupe' || car.spec.style === 'cabrio' ? 4 : 2);
     s(this.o1.frequency, f); s(this.o2.frequency, f * 0.5); s(this.o3.frequency, f * 2.01);
     s(this.lp.frequency, 380 + car.throttle * 2200 + rpm * 0.25);
     s(this.eng.gain, (0.11 + car.throttle * 0.16) * (car.inWater ? 0.2 : 1));
     s(this.tire.gain, Math.min(0.35, car.slip * 0.4) * (car.surface === 'asphalt' ? 1 : 0.25));
     s(this.tireBp.frequency, car.surface === 'asphalt' ? 1300 + car.speed * 8 : 500);
     s(this.wind.gain, Math.min(0.25, (car.speed / 50) ** 2 * 0.25) + (car.surface !== 'asphalt' ? Math.min(0.15, car.speed / 80) : 0));
+    s(this.hyd.gain, (ctx.hydro || 0) * 0.09, 0.08);
+    s(this.bip.gain, truck && car.gear === -1 && t % 1 < 0.5 ? 0.035 : 0, 0.008);
     s(this.waves.gain, ctx.coast * 0.35, 0.5);
     s(this.rain.gain, ctx.rain * 0.12, 0.5);
     if (ctx.siren) { s(this.siren.gain, ctx.siren * 0.06); this.so.frequency.setValueAtTime(Math.sin(t * 5) > 0 ? 960 : 720, t); } else s(this.siren.gain, 0);

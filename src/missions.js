@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G } from './sky.js';
 import { makePoliceMesh } from './traffic.js';
 import { CARS } from './car.js';
+import { Recogida, planRoute, dumpSite, truckRoute } from './recogida.js';
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -72,22 +73,46 @@ export class MissionRunner {
   start(m) {
     const g = this.g;
     this.stop(true);
+    const plan = m.garbage ? m.plan || (m.plan = planRoute(g, m.start.x, m.start.z, m.n, m.target, m.seed)) : null;
+    if (m.garbage && !plan) { g.hud.toast('No he encontrado una ruta válida en esta zona'); return; }
     this.m = m; this.si = -1; this.t = 0; this.money = 0; this.fares = 0;
     g.sky.hour = m.hour; g.sky.setWeather(m.weather);
     const spec = CARS.find(c => c.id === m.car); if (spec) g.setCar(spec);
     const st = m.start; const nr = g.graph.nearest(st.x, st.z, 3, e => e.road.kind !== 'track');
     let x = st.x, z = st.z, h = 0;
     if (nr) { const p = g.graph.pointAt(nr.e, nr.s); x = p.x; z = p.z; h = Math.atan2(p.tx, p.tz); if (st.toward) { const d = Math.atan2(st.toward[0] - x, st.toward[1] - z); if (Math.cos(d - h) < 0) h += Math.PI; } }
-    g.player.place(x, z, h); g.resetCamera();
+    if (plan) { const a = plan.pts; h = Math.atan2(a[2] - a[0], a[3] - a[1]); const e = g.graph.nearest(a[0], a[1], 1), o = e && !e.e.oneway ? Math.max(0, e.e.road.width / 4) : 0; x = a[0] - Math.cos(h) * o + Math.sin(h) * 6; z = a[1] + Math.sin(h) * o + Math.cos(h) * 6; }
+    g.player.place(x, z, h); g.player.damage = 0; g.resetCamera();
     g.traffic.clear(); g.people.list.length = 0;
-    this.next();
-    g.hud.banner(m.title, m.brief, 6);
+    if (plan) { this.rec = new Recogida(g, plan, m.target); this.marker.scale.set(0.24, 1, 0.24); this.recNext(); } else this.next();
+    g.hud.banner(m.title, m.brief, plan ? 4 : 6);
   }
   stop(silent) {
     if (!this.m) return;
     for (const c of this.extra || []) if (this.g.traffic.cars.includes(c)) this.g.traffic.remove(c);
+    this.endRec();
     this.extra = []; this.m = null; this.marker.visible = false; this.g.setRoute(null); this.g.hud.objective(null);
     if (!silent) this.g.hud.toast('Misión abandonada');
+  }
+  endRec() { if (this.rec) { this.rec.dispose(); this.rec = null; this.marker.scale.set(1, 1, 1); } }
+  // siguiente parada de la ruta de la basura, o la descarga si ya no quedan
+  recNext() {
+    const g = this.g, r = this.rec, I = r.plan.islands[r.done];
+    if (I) { this.tx = I.x; this.tz = I.z; g.hud.objective(`Contenedor de ${r.current.kind === "papel" ? "papel y cartón" : r.current.kind} · parada ${r.done + 1} de ${r.plan.islands.length}`); }
+    else {
+      const S = dumpSite(g, g.player.pos.x, g.player.pos.z, g.player.heading); if (!S) return this.finishRec();
+      r.startDump(S); this.tx = S.x; this.tz = S.z; this.marker.scale.set(1, 1, 1);
+      g.hud.objective('Descarga en la zona industrial'); g.hud.toast('¡Ruta completa! Ahora, a vaciar el camión.');
+    }
+    this.marker.position.set(this.tx, g.world.groundAt(this.tx, this.tz), this.tz); this.marker.visible = true; r.drawBox(); this.recRoute();
+    if (!I && g.route) { let l = 0; const q = g.route; for (let i = 2; i < q.length; i += 2) l += Math.hypot(q[i] - q[i - 2], q[i + 1] - q[i - 1]); r.dumpLen = l; }
+  }
+  recRoute() { const g = this.g, r = this.rec; this.lastRoute = this.t; g.setRoute(r.site ? truckRoute(g, g.player.pos.x, g.player.pos.z, g.player.heading, r.site.x, r.site.z) : r.route(), this.tx, this.tz); }
+  finishRec() {
+    const s = this.rec.score(this.t), id = this.m.id, old = this.best[id], pc = (v) => `${Math.round(v * 100)} %`;
+    if (!(old >= s.total)) { this.best[id] = s.total; saveBest(this.best); }
+    const w = this.rec.wrong; this.endRec();
+    this.finish(true, null, `${s.total} puntos de 100 en ${fmt(this.t)}. Alineación ${pc(s.pr)}, puntualidad ${pc(s.tm)}, camión intacto ${pc(s.dm)}${w ? `, ${w} contenedor${w > 1 ? 'es' : ''} equivocado${w > 1 ? 's' : ''}` : ''}.${old && s.total > old ? ' Nuevo récord.' : ''}`);
   }
   next() {
     const g = this.g, m = this.m;
@@ -150,13 +175,14 @@ export class MissionRunner {
     g.setRoute(g.graph.route(g.player.pos.x, g.player.pos.z, x, z), x, z);
     this.lastRoute = this.t;
   }
-  finish(ok, why) {
+  finish(ok, why, text) {
     const g = this.g, m = this.m, t = this.t;
     let txt = ok ? `¡Misión completada en ${fmt(t)}!` : `Misión fallida${why ? ': ' + why : ''}`;
     if (ok && m.stages.some(s => s.type === 'checkpoints')) {
       const b = this.best[m.id];
       if (!b || t < b) { this.best[m.id] = t; saveBest(this.best); txt += ' Nuevo récord.'; } else txt += ` Récord: ${fmt(b)}.`;
     }
+    if (text) txt = text;
     for (const c of this.extra || []) if (g.traffic.cars.includes(c)) { c.keep = false; c.flee = false; c.chase = false; c.wreck = c.wreck || 0; }
     this.extra = []; this.m = null; this.marker.visible = false; g.setRoute(null);
     g.hud.objective(null); g.hud.banner(ok ? 'Misión completada' : 'Misión fallida', txt, 5);
@@ -165,6 +191,16 @@ export class MissionRunner {
   update(dt) {
     const g = this.g; if (!this.m) return;
     this.t += dt;
+    if (this.rec) {
+      const r = this.rec, P = g.player.pos;
+      const far = Math.hypot(this.tx - P.x, this.tz - P.z);
+      // de cerca manda el recuadro del suelo: la baliza se apaga para no tapar el contenedor ni el brazo
+      this.marker.rotation.y += dt; this.marker.children[1].material.opacity = 0.4 * Math.min(1, Math.max(0, (far - 22) / 30)); this.marker.visible = far > 22 || (!!r.site && !r.dump);
+      if (this.t - this.lastRoute > 1.2) this.recRoute();
+      if (r.update(dt)) return this.finishRec();
+      g.hud.mission({ time: this.t, left: null, dist: Math.hypot(this.tx - P.x, this.tz - P.z), money: null });
+      return;
+    }
     const s = this.st, P = g.player.pos;
     const dist = this.tx !== undefined ? Math.hypot(this.tx - P.x, this.tz - P.z) : 0;
     this.marker.rotation.y += dt; this.marker.children[1].material.opacity = 0.35 + Math.sin(G.uTime.value * 3) * 0.1;

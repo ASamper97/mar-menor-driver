@@ -24,13 +24,14 @@ export class SkySystem {
     this.hour = 18.6; this.weather = 'clear'; this.timeSpeed = 0; // horas de juego por segundo real
     this.cloudCover = 0.25; this.targetCover = 0.25; this.rainTarget = 0;
 
-    this.sky = new Sky(); this.sky.scale.setScalar(20000); this.sky.frustumCulled = false; this.sky.renderOrder = -3;
+    this.sky = new Sky(); this.sky.geometry.dispose(); this.sky.geometry = new THREE.SphereGeometry(0.5, 32, 20); // en cubo, sus caras enormes se interpolaban mal al mirar hacia arriba
+    this.sky.scale.setScalar(20000); this.sky.frustumCulled = false; this.sky.renderOrder = -3;
     const u = this.sky.material.uniforms;
     // ganancia del cielo: el modelo de Preetham sale muy brillante para la exposición del resto de la escena
     u.skyGain = { value: 0.6 };
     this.sky.material.fragmentShader = this.sky.material.fragmentShader
       .replace('uniform float mieDirectionalG;', 'uniform float mieDirectionalG;\nuniform float skyGain;')
-      .replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( retColor * skyGain, 1.0 );');
+      .replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( max(mix(vec3(dot(retColor, vec3(0.2126,0.7152,0.0722))), retColor, 1.35), 0.0) * skyGain, 1.0 );');
     u.turbidity.value = 4; u.rayleigh.value = 1.4; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.86;
     scene.add(this.sky);
 
@@ -79,12 +80,12 @@ export class SkySystem {
           if(vDir.y<0.01) discard;
           vec2 p = vDir.xz/(vDir.y+0.08)*1.6 + vec2(uTime*0.004, uTime*0.0015);
           float f = fbm(p);
-          float c = smoothstep(1.0-uCover, 1.15-uCover*0.5, f);
+          float c = smoothstep(mix(0.66,0.02,uCover), mix(0.82,0.3,uCover), f);
           float fade = smoothstep(0.01,0.18,vDir.y);
           float lit = clamp(dot(normalize(vDir), uSunDir)*0.5+0.5,0.,1.);
           vec3 base = mix(vec3(1.0), vec3(0.42,0.45,0.5), uDark);
           vec3 col = base*mix(vec3(0.75,0.78,0.85), uSunColor*1.1+0.15, lit*(1.-uDark*0.7));
-          col *= mix(1.0, 0.12, uNight);
+          col = mix(col, vec3(0.016,0.02,0.032), uNight);
           col *= 1.0 - (f-0.5)*0.35*(1.-uDark);
           gl_FragColor = vec4(col, c*fade*0.95);
         }`,
@@ -165,7 +166,7 @@ export class SkySystem {
     G.uSunColor.value.copy(sunCol);
     const day = clamp01(elev / 0.12 + 0.15);
     this.sun.color.copy(sunCol);
-    this.sun.intensity = day * lerp(4.4, 0.3, dark);
+    this.sun.intensity = day * lerp(3.9, 0.3, dark);
     const moonUp = night > 0;
     const md = new THREE.Vector3(-sd.x * 0.8 + 0.2, Math.abs(sd.y) * 0.9 + 0.25, -sd.z).normalize();
     this.moon.position.copy(camPos).addScaledVector(md, 12000);
@@ -173,13 +174,13 @@ export class SkySystem {
     const ldir = elev > -0.03 ? sd : md;
     this.sun.position.copy(camPos).addScaledVector(ldir, 400);
     this.sun.target.position.copy(camPos);
-    if (elev <= -0.03) { this.sun.color.setRGB(0.55, 0.65, 1.0); this.sun.intensity = 0.35 * (1 - dark * 0.7); }
+    if (elev <= -0.03) { this.sun.color.setRGB(0.74, 0.8, 0.95); this.sun.intensity = 0.55 * (1 - dark * 0.7); }
 
-    const sky = new THREE.Color().setRGB(lerp(0.55, 0.03, night), lerp(0.72, 0.05, night), lerp(1.0, 0.11, night));
-    const ground = new THREE.Color().setRGB(lerp(0.45, 0.04, night), lerp(0.38, 0.04, night), lerp(0.3, 0.06, night));
+    const sky = new THREE.Color().setRGB(lerp(0.88, 0.1, night), lerp(0.93, 0.098, night), lerp(1.0, 0.11, night));
+    const ground = new THREE.Color().setRGB(lerp(0.56, 0.06, night), lerp(0.5, 0.055, night), lerp(0.42, 0.06, night));
     this.hemi.color.copy(sky).lerp(new THREE.Color(0.6, 0.63, 0.68), dark * (1 - night));
     this.hemi.groundColor.copy(ground);
-    this.hemi.intensity = lerp(0.27, 0.45, night) * lerp(1, 2.2, dark);
+    this.hemi.intensity = lerp(1.35, 0.95, night) * lerp(1, 1.25, dark);
 
     const hz = new THREE.Color().setRGB(lerp(0.78, 0.05, night), lerp(0.84, 0.07, night), lerp(0.92, 0.13, night));
     hz.lerp(new THREE.Color(0.98, 0.62, 0.42), warm * (1 - night) * 0.55 * (1 - dark));
@@ -188,7 +189,7 @@ export class SkySystem {
     this.scene.fog.density = lerp(0.00042, 0.0011, dark * 0.6 + G.uRain.value * 0.4) * (1 - night * 0.3);
     G.uHorizon.value.copy(hz);
     G.uZenith.value.setRGB(lerp(0.18, 0.01, night), lerp(0.38, 0.02, night), lerp(0.78, 0.06, night)).lerp(new THREE.Color(0.45, 0.48, 0.52).multiplyScalar(1 - night * 0.85), dark);
-    this.renderer.toneMappingExposure = lerp(0.9, 1.1, night) * lerp(1, 1.15, dark * (1 - night));
+    this.renderer.toneMappingExposure = lerp(0.87, 1.35, night) * lerp(1, 1.12, dark * (1 - night));
 
     this.haze.material.uniforms.uCol.value.copy(hz); this.haze.material.uniforms.uAmt.value = 0.5 + dark + G.uRain.value; this.haze.position.copy(camPos);
     this.stars.material.opacity = night * (1 - dark);
@@ -205,13 +206,14 @@ export class SkySystem {
     if (sig !== this.lastEnv) {
       this.lastEnv = sig;
       const eu = this.envMat.uniforms;
-      eu.uZ.value.copy(G.uZenith.value); eu.uH.value.copy(G.uHorizon.value);
-      eu.uG.value.setRGB(0.26, 0.24, 0.2).multiplyScalar(day * 0.8 + 0.04);
+      eu.uZ.value.copy(G.uZenith.value).lerp(new THREE.Color(0.66, 0.74, 0.86), 0.7 * (1 - night) * (1 - dark)); eu.uH.value.copy(G.uHorizon.value);
+      if (night > 0) { eu.uZ.value.lerp(new THREE.Color(0.035, 0.04, 0.055), night); eu.uH.value.lerp(new THREE.Color(0.1, 0.09, 0.085), night); }
+      eu.uG.value.setRGB(0.42, 0.38, 0.32).multiplyScalar(day * 0.8 + 0.04);
       eu.uS.value.copy(sunCol).multiplyScalar(day * (1 - dark * 0.8)); eu.uD.value.copy(sd);
       const old = this.envRT;
       this.envRT = this.pmrem.fromScene(this.envScene, 0.02);
       this.scene.environment = this.envRT.texture;
-      this.scene.environmentIntensity = lerp(0.34, 0.3, night) * lerp(1, 1.8, dark);
+      this.scene.environmentIntensity = lerp(0.5, 0.5, night) * lerp(1, 1.4, dark);
       old?.dispose();
     }
     return { night, dark, elev };

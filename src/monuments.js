@@ -2,12 +2,13 @@
 // Palacio Consistorial (cúpulas de zinc), Teatro Romano (cávea y escena), murallas (OpenStreetMap),
 // crucero atracado en el muelle de Alfonso XII y buques de la Armada en el Arsenal.
 import * as THREE from 'three';
-import { Builder } from './seafront.js';
+import { Builder, tint } from './seafront.js';
+import { K, pieceMaterial } from './props.js';
 import { pointInPoly } from './world.js';
 
 const LAT0 = 37.705, LON0 = -0.855, KX = 111320 * Math.cos(LAT0 * Math.PI / 180), KZ = 110574;
 const at = (lat, lon) => [(lon - LON0) * KX, (LAT0 - lat) * KZ];
-const col = (h) => new THREE.Color(h);
+const col = (h, kind = K.pintura, rough = 0.7, metal = 0) => tint(h, kind, rough, metal), piedra = (h) => tint(h, K.sillar, 0.93);
 
 export function buildMonuments(world, scene) {
   const d = world.d, T = world.T, B = new Builder();
@@ -29,10 +30,10 @@ export function buildMonuments(world, scene) {
     let cx = 0, cz = 0; for (let i = 0; i < n; i++) { cx += p[i * 2]; cz += p[i * 2 + 1]; } cx /= n; cz /= n;
     for (const [x, z] of corners.slice(0, 4)) {
       const ix = x + (cx - x) * 0.12, iz = z + (cz - z) * 0.12;
-      B.box(ix, top, iz, 5.2, 2.4, 5.2, Math.atan2(cx - x, cz - z), col('#efe9dc'));
-      dome(B, ix, top + 2.4, iz, 2.6, col('#7f8a90'));
-      B.box(ix, top + 4.9, iz, 0.9, 1.6, 0.9, 0, col('#efe9dc'));
-      dome(B, ix, top + 6.5, iz, 0.6, col('#7f8a90'));
+      B.box(ix, top, iz, 5.2, 2.4, 5.2, Math.atan2(cx - x, cz - z), piedra('#d8d0c0'));
+      dome(B, ix, top + 2.4, iz, 2.6, col('#6f7a80', K.galva, 0.55, 0.5));
+      B.box(ix, top + 4.9, iz, 0.9, 1.6, 0.9, 0, piedra('#d8d0c0'));
+      dome(B, ix, top + 6.5, iz, 0.6, col('#6f7a80', K.galva, 0.55, 0.5));
     }
   }
   // ------------------------------------------------------------ Teatro Romano: cávea excavada en el cerro de la Concepción
@@ -41,7 +42,7 @@ export function buildMonuments(world, scene) {
     const h0 = T.heightAt(ox, oz) + 0.2;
     // la cávea se abre hacia el noroeste; los graderíos suben hacia el sureste
     const dir = Math.atan2(-1, -1); // ángulo de la escena vista desde la orquesta (hacia el noroeste)
-    const stone = col('#d7c3a1'), stone2 = col('#c9b28c');
+    const stone = col('#c4b192', K.hormigon, 0.95), stone2 = col('#a8956f', K.hormigon, 0.95);
     for (let r = 0; r < 26; r++) {
       const r0 = 8 + r * 1.35, h = h0 + 0.45 * (r + 1);
       const seg = 28;
@@ -54,20 +55,20 @@ export function buildMonuments(world, scene) {
       }
     }
     // orquesta (losas) y escena: dos órdenes de columnas de mármol rosado
-    B.box(ox, h0 - 0.3, oz, 15, 0.32, 15, dir, col('#c7b9a5'));
+    B.box(ox, h0 - 0.3, oz, 15, 0.32, 15, dir, piedra('#b9ab97'));
     const sx = Math.cos(dir), sz = -Math.sin(dir), fx = Math.sin(dir), fz = Math.cos(dir);
     const ex = ox + fx * 9, ez = oz + fz * 9;
-    B.box(ex, h0 - 0.3, ez, 60, 1.4, 6, dir + Math.PI / 2, col('#bfae92'));
+    B.box(ex, h0 - 0.3, ez, 60, 1.4, 6, dir + Math.PI / 2, piedra('#b3a288'));
     for (let i = -11; i <= 11; i++) {
       const x = ex + sx * i * 2.5, z = ez + sz * i * 2.5;
       for (const lv of [0, 1]) {
         const y = h0 + 1.1 + lv * 6.4;
-        B.box(x, y, z, 0.7, 5.6, 0.7, dir, col('#d19a8d'));
-        B.box(x, y + 5.6, z, 1.0, 0.45, 1.0, dir, col('#e6dccb'));
+        B.box(x, y, z, 0.7, 5.6, 0.7, dir, col('#b98a7e', K.hormigon, 0.5));
+        B.box(x, y + 5.6, z, 1.0, 0.45, 1.0, dir, col('#d3c9b8', K.hormigon, 0.8));
       }
     }
-    B.box(ex, h0 + 7.1, ez, 58, 0.5, 2.2, dir + Math.PI / 2, col('#e6dccb'));
-    B.box(ex - fx * 1.6, h0 + 1.1, ez - fz * 1.6, 58, 12.4, 1.2, dir + Math.PI / 2, col('#cdb99a'));
+    B.box(ex, h0 + 7.1, ez, 58, 0.5, 2.2, dir + Math.PI / 2, col('#d3c9b8', K.hormigon, 0.8));
+    B.box(ex - fx * 1.6, h0 + 1.1, ez - fz * 1.6, 58, 12.4, 1.2, dir + Math.PI / 2, piedra('#bca98c'));
   }
   // ------------------------------------------------------------ murallas (barrier=city_wall en OSM)
   for (const w of d.walls || []) {
@@ -77,14 +78,14 @@ export function buildMonuments(world, scene) {
       if (L < 0.5) continue;
       const ang = Math.atan2(bx - ax, bz - az) - Math.PI / 2, mx = (ax + bx) / 2, mz = (az + bz) / 2;
       const y = Math.min(T.heightAt(ax, az), T.heightAt(bx, bz)) - 1;
-      B.box(mx, y, mz, L + 0.3, H + 1, 2.6, ang, col('#c8b088'));
-      B.box(mx, y + H + 1, mz, L + 0.3, 0.3, 2.9, ang, col('#d9c4a0'));
+      B.box(mx, y, mz, L + 0.3, H + 1, 2.6, ang, piedra('#b8a07a'));
+      B.box(mx, y + H + 1, mz, L + 0.3, 0.3, 2.9, ang, piedra('#c4b08d'));
       // almenas
       const nm = Math.floor(L / 1.8);
       const ux = (bx - ax) / L, uz = (bz - az) / L, nx = -uz * 1.2, nz = ux * 1.2;
       for (let k = 0; k < nm; k++) {
         const t = (k + 0.5) / nm, x = ax + (bx - ax) * t + nx, z = az + (bz - az) * t + nz;
-        B.box(x, y + H + 1.3, z, 0.9, 0.9, 0.45, ang, col('#c8b088'));
+        B.box(x, y + H + 1.3, z, 0.9, 0.9, 0.45, ang, piedra('#b8a07a'));
       }
     }
   }
@@ -107,7 +108,7 @@ export function buildMonuments(world, scene) {
     const nv = findWater(lat, lon, 12);
     if (nv) frigate(ships, nv[0], nv[1], nv[2]);
   }
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
+  const mat = pieceMaterial({ local: true, key: 'monumento', dirt: 0.3, dirtTop: 1.5, dust: 0.2, wear: 0.5, side: THREE.DoubleSide });
   const out = [];
   for (const b of [B, ships]) { const m = b.mesh(mat); if (m) { scene.add(m); out.push(m); } }
   return out;
@@ -122,8 +123,8 @@ function dome(B, x, y, z, r, c) {
       const v = (a, p) => [x + Math.cos(a) * Math.cos(p) * r, y + Math.sin(p) * r * 1.15, z + Math.sin(a) * Math.cos(p) * r];
       const A = v(a0, p0), Bv = v(a1, p0), Cv = v(a1, p1), D = v(a0, p1);
       for (const q of [A, Cv, Bv, A, D, Cv]) {
-        B.P.push(...q); const nx = q[0] - x, ny = (q[1] - y) / 1.15, nz = q[2] - z, l = Math.hypot(nx, ny, nz) || 1;
-        B.N.push(nx / l, ny / l, nz / l); B.Col.push(c.r, c.g, c.b);
+        const nx = q[0] - x, ny = (q[1] - y) / 1.15, nz = q[2] - z, l = Math.hypot(nx, ny, nz) || 1;
+        B.vert(q, nx / l, ny / l, nz / l, c, nx, q[1] - y, nz);
       }
     }
   }
@@ -143,12 +144,12 @@ function cruise(B, x, z, ang) {
   for (let k = 0; k < 7; k++) {
     const len = L * (0.78 - k * 0.045), w = W * (0.92 - k * 0.02), [px, pz] = at(-6 - k * 3, 0);
     B.box(px, 10 + k * 3, pz, w, 3, len, ang, k % 2 ? col('#f6f6f3') : col('#e9eef2'));
-    B.box(px, 11.2 + k * 3, pz, w + 0.15, 0.9, len * 0.98, ang, col('#27405e'));
+    B.box(px, 11.2 + k * 3, pz, w + 0.15, 0.9, len * 0.98, ang, col('#22364d', K.vidrio, 0.12));
   }
   const [fx, fz] = at(-60, 0);
   B.box(fx, 31, fz, 9, 12, 14, ang, col('#f3f3f0')); B.box(fx, 41, fz, 9.2, 3, 14.2, ang, col('#c0392b'));
   const [bx, bz] = at(62, 0);
-  B.box(bx, 28, bz, W * 0.96, 3.2, 9, ang, col('#f3f3f0')); B.box(bx, 29.1, bz, W * 0.97, 1.2, 9.1, ang, col('#1d2a3a'));
+  B.box(bx, 28, bz, W * 0.96, 3.2, 9, ang, col('#f3f3f0')); B.box(bx, 29.1, bz, W * 0.97, 1.2, 9.1, ang, col('#1d2a3a', K.vidrio, 0.12));
 }
 
 function frigate(B, x, z, ang) {

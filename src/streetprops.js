@@ -1,7 +1,8 @@
 // Señales de tráfico y mobiliario urbano reales, situados con los objetos que Mapillary detecta en sus fotos
 // (CC BY-SA 4.0). Las caras de las señales se dibujan en un atlas de canvas; el orden coincide con tools/mapillary.py.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { K, piece, box, rev, tube, bar, join, pieceMaterial } from './props.js';
+import { uDet, DETAIL_GLSL } from './detail.js';
 
 const SPEEDS = [20, 30, 40, 50, 60, 70, 80, 90, 100, 120];
 const FACES = ['stop', 'yield', 'noentry', 'crossing', 'roundabout', 'noparking', 'noovertaking', 'warning', 'warnround',
@@ -14,14 +15,14 @@ const SHAPE = { stop: 'oct', yield: 'tridown', crossing: 'square', info: 'square
   priority: 'square', motorway: 'square', end_motorway: 'square', deadend: 'square', disabled: 'square' };
 for (const f of FACES) if (f.startsWith('w_')) SHAPE[f] = 'tri';
 const BACK = { circle: FACES.length, tri: FACES.length + 1, tridown: FACES.length + 2, oct: FACES.length + 3, square: FACES.length + 4 };
-const COLS = 16, ROWS = 8, CELL = 128;
+const COLS = 12, ROWS = 6, CELL = 192; // se dibuja en una rejilla de 128 y se amplía
 
-const RED = '#c8102e', BLUE = '#1d4f9c', WHITE = '#f6f6f2', BLACK = '#1a1a1a', GREY = '#8d9196';
+const RED = '#b01c2c', BLUE = '#1f4a8a', WHITE = '#e9e8e2', BLACK = '#1a1a1a', GREY = '#8d9196';
 
 export function drawAtlas() {
   const c = document.createElement('canvas'); c.width = COLS * CELL; c.height = ROWS * CELL;
   const x = c.getContext('2d');
-  const cell = (i, fn) => { x.save(); x.translate((i % COLS) * CELL + CELL / 2, Math.floor(i / COLS) * CELL + CELL / 2); fn(); x.restore(); };
+  const cell = (i, fn) => { x.save(); x.translate((i % COLS) * CELL + CELL / 2, Math.floor(i / COLS) * CELL + CELL / 2); x.scale(CELL / 128, CELL / 128); fn(); x.restore(); };
   const circle = (r, fill, stroke, lw) => { x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); x.fillStyle = fill; x.fill(); if (stroke) { x.lineWidth = lw; x.strokeStyle = stroke; x.stroke(); } };
   const poly = (pts, fill, stroke, lw) => { x.beginPath(); pts.forEach(([a, b], k) => k ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fillStyle = fill; x.fill(); if (stroke) { x.lineJoin = 'round'; x.lineWidth = lw; x.strokeStyle = stroke; x.stroke(); } };
   const tri = (down) => { const r = 58, s = down ? -1 : 1; return [[0, -s * r * 0.95], [r, s * r * 0.75], [-r, s * r * 0.75]]; };
@@ -106,45 +107,104 @@ export function drawAtlas() {
   }));
   cell(BACK.circle, () => circle(60, GREY)); cell(BACK.tri, () => poly(tri(false), GREY, GREY, 14)); cell(BACK.tridown, () => poly(tri(true), GREY, GREY, 14));
   cell(BACK.oct, () => poly(oct(62), GREY)); cell(BACK.square, () => { x.fillStyle = GREY; x.fillRect(-60, -60, 120, 120); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true;
   return t;
 }
 
 function shapeOf(f) { const n = FACES[f]; return SHAPE[n] || 'circle'; }
 
+// contorno de cada forma trasera (en el orden de BACK) con 12 puntos, para el canto doblado de la placa
+const RIM = 12;
+function rims() {
+  const px = 0.7 / (128 * 0.96), out = [];
+  const corners = (pts, r) => pts.flatMap(([x, y, a0, a1]) => Array.from({ length: RIM / pts.length }, (_, k) => { const t = a0 + (a1 - a0) * k / (RIM / pts.length - 1); return [x + Math.cos(t) * r, y + Math.sin(t) * r]; }));
+  const P = Math.PI, tri = [[58, -43.5, -P / 2, P / 6], [0, 55.1, P / 6, P * 5 / 6], [-58, -43.5, P * 5 / 6, P * 1.5]];
+  out.push(Array.from({ length: RIM }, (_, k) => [Math.cos(k / RIM * 2 * P) * 60, Math.sin(k / RIM * 2 * P) * 60]));
+  out.push(corners(tri, 6.5));
+  out.push(corners(tri, 6.5).map(([x, y]) => [-x, -y]));
+  out.push(Array.from({ length: 8 }, (_, k) => { const a = P / 8 + k * P / 4; return [Math.cos(a) * 61, Math.sin(a) * 61]; }).flatMap((p, k, l) => k % 2 ? [p, p.map((v, c) => (v + l[(k + 1) % 8][c]) / 2)] : [p]));
+  out.push(corners([[57, -57, -P / 2, 0], [57, 57, 0, P / 2], [-57, 57, P / 2, P], [-57, -57, P, P * 1.5]], 2.5));
+  const lim = v => Math.max(-61.3, Math.min(61.3, v)) * px; // la placa recorta el dibujo por ahí
+  return out.flat().map(([x, y]) => new THREE.Vector2(lim(x), lim(y)));
+}
+
+const cellVert = (sh) => {
+  sh.uniforms.uDet = uDet;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCell; varying vec2 vPl; flat varying float vSd;')
+    .replace('#include <uv_vertex>', `#include <uv_vertex>
+      vMapUv = (vec2(mod(aCell, ${COLS}.0), ${ROWS - 1}.0 - floor(aCell / ${COLS}.0)) + uv * 0.96 + 0.02) / vec2(${COLS}.0, ${ROWS}.0);
+      vPl = uv; vSd = fract(instanceMatrix[3].x*0.137 + instanceMatrix[3].z*0.211);`);
+};
+
 export class StreetProps {
   constructor() {
     this.atlas = null;
     // placa: cuadrado de 0.7 m; los paneles de dirección se estiran por instancia
-    const plate = new THREE.PlaneGeometry(0.7, 0.7);
-    this.plateGeo = plate;
-    this.plateMat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.05, alphaTest: 0.5, side: THREE.FrontSide });
+    this.plateGeo = new THREE.PlaneGeometry(0.7, 0.7);
+    this.plateMat = new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.05, alphaTest: 0.5, side: THREE.FrontSide });
     this.plateMat.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCell;')
-        .replace('#include <uv_vertex>', `#include <uv_vertex>
-          vMapUv = (vec2(mod(aCell, ${COLS}.0), ${ROWS - 1}.0 - floor(aCell / ${COLS}.0)) + uv * 0.96 + 0.02) / vec2(${COLS}.0, ${ROWS}.0);`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.12;');
+      cellVert(sh);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vPl; flat varying float vSd; float gW; ${DETAIL_GLSL}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        { // lámina reflectante: algo comida por el sol, con regueros y polvo
+          vec2 q = vPl*0.7 + vSd*7.0; vec3 a = det(q*1.3, 2.0); float st = det(vec2(q.x*3.1, q.y*0.25), 2.0).z, old = 0.06 + vSd*0.16;
+          vec3 c = diffuseColor.rgb; c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15)))*0.7 + 0.12, old*(0.8 + (1.0 - a.z)));
+          c *= mix(1.0, st, 0.7)*mix(1.0, a.z, 0.5);
+          float esc = smoothstep(0.72, 0.62, det(q*4.0, 2.0).z); c = mix(c, vec3(0.3, 0.3, 0.29), esc*0.6*vSd);
+          gW = clamp((1.0 - a.z)*2.0 + (1.0 - st)*1.5, 0.0, 0.6); diffuseColor.rgb = mix(c, vec3(0.33, 0.3, 0.25), gW*0.2);
+        }`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness + gW*0.5;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.12;');
     };
-    this.plateMat.customProgramCacheKey = () => 'signplate1';
-    // poste de señal
-    this.poleGeo = new THREE.CylinderGeometry(0.035, 0.035, 2.6, 6).translate(0, 1.3, 0);
-    this.poleMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.4, metalness: 0.7 });
+    this.plateMat.customProgramCacheKey = () => 'signplate2';
+    // reverso de aluminio con el canto doblado hacia atrás: aK = punto del contorno (−1: la chapa), con dos anillos en z
+    const back = { p: [], n: [], uv: [], k: [] }, pl = this.plateGeo.toNonIndexed().attributes;
+    for (let i = 0; i < 6; i++) { back.p.push(pl.position.getX(i), pl.position.getY(i), 0); back.n.push(0, 0, 1); back.uv.push(pl.uv.getX(i), pl.uv.getY(i)); back.k.push(-1); }
+    for (let i = 0; i < RIM; i++) for (const [k, z] of [[i, -0.0175], [i + 1, -0.0175], [i + 1, 0.014], [i, -0.0175], [i + 1, 0.014], [i, 0.014]]) { back.p.push(0, 0, z); back.n.push(0, 0, 1); back.uv.push(0.5, 0.5); back.k.push(k % RIM); }
+    this.backGeo = new THREE.BufferGeometry();
+    for (const [n, a, s] of [['position', back.p, 3], ['normal', back.n, 3], ['uv', back.uv, 2], ['aK', back.k, 1]]) this.backGeo.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
+    this.backGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0.55);
+    this.backMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.45, alphaTest: 0.5, side: THREE.DoubleSide });
+    const uRim = { value: rims() };
+    this.backMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uRim = uRim;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute float aK; uniform vec2 uRim[${RIM * 5}]; varying float vK;
+          vec2 rim(){ return uRim[int(aCell - ${FACES.length}.0 + 0.5)*${RIM} + int(aK + 0.5)]; }`)
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvK = aK; if (aK > -0.5) objectNormal = vec3(normalize(rim()), 0.0);')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (aK > -0.5) transformed.xy = rim();');
+      cellVert(sh);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vPl; varying float vK; flat varying float vSd; float gW; ${DETAIL_GLSL}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        { vec2 q = vPl*0.7 + vSd*7.0; vec3 a = det(q*1.6, 2.0); float fw = length(fwidth(vPl)); vec3 c = vec3(0.36, 0.37, 0.375);
+          c *= mix(1.0, a.z, 0.8)*mix(1.0, det(vec2(q.x*0.3, q.y*3.0), 2.0).z, 0.6);
+          gW = clamp((1.0 - a.z)*2.0, 0.0, 0.4);
+          if (vK < -0.5) {
+            // sombra del canto, remaches de las guías y etiqueta del fabricante
+            c *= 0.86; vec2 r = abs(vec2(vPl.x - 0.5, abs(vPl.y - 0.5) - 0.17)); c *= 1.0 - 0.45*(1.0 - smoothstep(0.045, 0.05 + fw, abs(r.y - 0.02) + 0.02))*step(r.x, 0.22);
+            c = mix(c, vec3(0.62), (1.0 - smoothstep(0.011, 0.011 + fw, length(vec2(r.x - 0.16, r.y)))));
+            vec2 e = (vPl - vec2(0.62, 0.52))/vec2(0.075, 0.035); if (max(abs(e.x), abs(e.y)) < 1.0) { c = mix(vec3(0.6, 0.59, 0.54), vec3(0.12), step(0.5, fract(e.y*2.5 + 0.2))*step(abs(e.x), 0.8)*0.6*(1.0 - smoothstep(0.004, 0.02, fw))); gW = 0.4; }
+          }
+          diffuseColor.rgb = c; }`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness + gW;');
+    };
+    this.backMat.customProgramCacheKey = () => 'signback1';
+    // poste de señal: tubo galvanizado con tapón, casquillo y dos abrazaderas a la altura de la placa
+    this.poleGeo = join([piece(rev([[0.036, 0], [0.036, 2.59], [0, 2.605]], 5), 0xa3a7a8, K.galva), ...[2.13, 2.37].map(y => piece(box(0.12, 0.035, 0.06, 0, y, 0.004, 'tbk'), 0x8f9495, K.galva))]);
+    this.poleMat = pieceMaterial({ key: 'poste', dirt: 0.7, dirtTop: 0.7, extra: `
+      c *= 1.0 - 0.6*smoothstep(0.07, 0.05, vOP.y); { float ox = smoothstep(0.28, 0.04, vOP.y)*smoothstep(1.0, 0.85, g1.z); c = mix(c, vec3(0.2, 0.1, 0.055), ox*0.75); gMetal *= 1.0 - ox; }` });
     // mobiliario: poste de tendido, papelera, banco, hidrante
-    const pole = new THREE.CylinderGeometry(0.09, 0.14, 8.5, 6).translate(0, 4.25, 0);
-    const cross = new THREE.BoxGeometry(1.4, 0.08, 0.08).translate(0, 8.0, 0);
-    const bin = new THREE.CylinderGeometry(0.22, 0.2, 0.8, 10).translate(0, 0.55, 0);
-    const binPost = new THREE.CylinderGeometry(0.03, 0.03, 0.6, 5).translate(0, 0.3, -0.24);
-    const seat = new THREE.BoxGeometry(1.7, 0.06, 0.42).translate(0, 0.45, 0);
-    const back = new THREE.BoxGeometry(1.7, 0.42, 0.05).translate(0, 0.72, -0.2).rotateX(0);
-    const legs = [-0.7, 0.7].map(lx => new THREE.BoxGeometry(0.06, 0.45, 0.4).translate(lx, 0.22, 0));
-    const hyd = new THREE.CylinderGeometry(0.11, 0.13, 0.7, 8).translate(0, 0.35, 0);
-    const strip = g => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); return g; };
-    this.propGeos = [mergeGeometries([pole, cross].map(strip)), mergeGeometries([bin, binPost].map(strip)), mergeGeometries([seat, back, ...legs].map(strip)), strip(hyd)];
+    this.propGeos = [poleWood(), binGeo(), benchGeo(), hydrantGeo()];
     this.propMats = [
-      new THREE.MeshStandardMaterial({ color: 0x5b4a3a, roughness: 0.9 }),
-      new THREE.MeshStandardMaterial({ color: 0x2f5d3a, roughness: 0.6, metalness: 0.3 }),
-      new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.8 }),
-      new THREE.MeshStandardMaterial({ color: 0xb8221c, roughness: 0.5, metalness: 0.2 }),
+      pieceMaterial({ key: 'tendido', dirt: 0.5, dirtTop: 1.2, extra: `
+      if (mk == ${K.maderaY}) { c *= 0.8 + 0.35*smoothstep(0.4, 2.5, vOP.y); // creosota más oscura al pie, y chapa de identificación
+        if (vOP.z > 0.0 && abs(vOP.y - 2.6) < 0.07 && abs(vOP.x) < 0.045) { c = vec3(0.4, 0.4, 0.37)*g1.z; gRough = 0.5; c *= 1.0 - 0.7*near*step(0.45, fract(vOP.x*40.0))*step(abs(vOP.y - 2.6), 0.025); } }` }),
+      pieceMaterial({ key: 'papelera', dirt: 0.45, dirtTop: 0.6, dust: 0.3 }),
+      pieceMaterial({ key: 'banco', dirt: 0.5, dirtTop: 0.35, dust: 0.12, extra: `
+      if (mk == ${K.maderaX}) { // tornillos pasantes sobre las patas y barniz perdido en el asiento
+        float r = gAx == 1 ? abs(mod(vOP.z + 0.191, 0.132) - 0.066) : (vOP.y > 0.5 ? abs(mod(vOP.y - 0.5525, 0.185) - 0.0925) : 0.05);
+        c *= 1.0 - 0.9*(1.0 - smoothstep(0.0045, 0.0055 + fw, r)); float t = length(vec2(abs(vOP.x) - 0.7, r - 0.032));
+        c = mix(c, vec3(0.2), (1.0 - smoothstep(0.008, 0.008 + fw, t))*step(0.5, near + 0.4)); c *= 1.0 - ln(t - 0.012, 0.003, fw)*0.4*near; }` }),
+      pieceMaterial({ key: 'hidrante', dirt: 0.6, dirtTop: 0.35, wear: 0.9 }),
     ];
   }
 
@@ -153,10 +213,10 @@ export class StreetProps {
     const obs = [];
     if (this.skipDir && signs) signs = signs.filter(sg => FACES[sg[2]] !== 'direction');
     if (signs?.length) {
-      if (!this.atlas) { this.atlas = drawAtlas(); this.plateMat.map = this.atlas; this.plateMat.needsUpdate = true; }
+      if (!this.atlas) { this.atlas = drawAtlas(); this.plateMat.map = this.backMat.map = this.atlas; this.plateMat.needsUpdate = this.backMat.needsUpdate = true; }
       const n = signs.length;
       const front = new THREE.InstancedMesh(this.plateGeo, this.plateMat, n);
-      const backM = new THREE.InstancedMesh(this.plateGeo, this.plateMat, n);
+      const backM = new THREE.InstancedMesh(this.backGeo, this.backMat, n);
       const poles = new THREE.InstancedMesh(this.poleGeo, this.poleMat, n);
       const cf = new Float32Array(n), cb = new Float32Array(n);
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), qb = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -171,7 +231,7 @@ export class StreetProps {
         cf[i] = f; cb[i] = BACK[shapeOf(f)];
         obs.push([x, z, 0.09, { type: 'sign', meshes: [front, backM, poles], i, x, z, y, a, f, dir, alive: true, mass: 25 }]);
       });
-      front.geometry = this.plateGeo.clone(); backM.geometry = this.plateGeo.clone();
+      front.geometry = this.plateGeo.clone(); backM.geometry = this.backGeo.clone();
       front.geometry.setAttribute('aCell', new THREE.InstancedBufferAttribute(cf, 1));
       backM.geometry.setAttribute('aCell', new THREE.InstancedBufferAttribute(cb, 1));
       poles.userData.sharedGeo = true; poles.userData.smallCaster = front.userData.smallCaster = true; poles.castShadow = true; front.castShadow = true;
@@ -203,12 +263,12 @@ export class StreetProps {
     if (ref.type === 'sign') {
       const dir = ref.dir, h = dir ? 2.75 : 2.25, fx = Math.sin(ref.a) * 0.045, fz = Math.cos(ref.a) * 0.045;
       sc.set(dir ? 2.4 : 1, dir ? 1.1 : 1, 1);
-      const mk = (cell, ry, k) => {
-        const g = this.plateGeo.clone(); g.setAttribute('aCell', new THREE.InstancedBufferAttribute(new Float32Array([cell]), 1));
-        const im = new THREE.InstancedMesh(g, this.plateMat, 1);
+      const mk = (cell, ry, k, geo, mat) => {
+        const g = geo.clone(); g.setAttribute('aCell', new THREE.InstancedBufferAttribute(new Float32Array([cell]), 1));
+        const im = new THREE.InstancedMesh(g, mat, 1);
         m.compose(v.set(fx * k, h, fz * k), new THREE.Quaternion().setFromAxisAngle(up, ref.a + ry), sc); im.setMatrixAt(0, m); im.castShadow = true; return im;
       };
-      inner.add(mk(ref.f, 0, 1), mk(BACK[shapeOf(ref.f)], Math.PI, 0.6));
+      inner.add(mk(ref.f, 0, 1, this.plateGeo, this.plateMat), mk(BACK[shapeOf(ref.f)], Math.PI, 0.6, this.backGeo, this.backMat));
       const pole = new THREE.Mesh(this.poleGeo, this.poleMat); pole.scale.y = dir ? 1.2 : 1; pole.position.y = -0.05; pole.castShadow = true; inner.add(pole);
       com = 1.6;
     } else {
@@ -225,4 +285,40 @@ export class StreetProps {
     for (const o of ref.meshes) { o.setMatrixAt(ref.i, z); o.instanceMatrix.needsUpdate = true; }
     ref.alive = false;
   }
+}
+
+// ---------------------------------------------------------------- mobiliario
+// poste de madera creosotada con cruceta, tirantes y aisladores
+function poleWood() {
+  const iso = (x) => piece(rev([[0.046, 8.05], [0.036, 8.15], [0, 8.2]], 4, x, 0.07), 0x6d7a72, K.vidrio, 0.2, 0);
+  return join([
+    piece(rev([[0.142, 0], [0.09, 8.46], [0, 8.5]], 7), 0x6b5845, K.maderaY), piece(bar([-0.75, 8.0, 0.07], [0.75, 8.0, 0.07], 0.09, 0.1, true), 0x6f6152, K.maderaX),
+    ...[-0.64, -0.24, 0.24].map(iso),
+  ]);
+}
+// papelera de chapa perforada, abatible, colgada de un poste
+function binGeo() {
+  const G = 0x35503f;
+  return join([
+    piece(rev([[0.19, 0.16], [0.225, 0.93], [0.236, 0.965]], 10), G, K.perforada),
+    piece(rev([[0.236, 0.965], [0.208, 0.965], [0.19, 0.62]], 10), 0x222a26, K.pintura, 0.8, 0),
+    piece(new THREE.CircleGeometry(0.192, 8).rotateX(-Math.PI / 2).translate(0, 0.62, 0), 0x17191a, K.plastico, 0.9),
+    piece(rev([[0.03, 0], [0.03, 1.06], [0, 1.08]], 4, 0, -0.255), 0x3b4240, K.pintura), piece(box(0.09, 0.05, 0.05, 0, 0.84, -0.235, 'fkb'), 0x3b4240, K.pintura),
+  ]);
+}
+// banco de listones sobre dos pies de fundición (cada tabla lleva en el sombreador la ranura que la parte en dos)
+function benchGeo() {
+  const W = 0x7c5f44, parts = [];
+  for (let i = 0; i < 3; i++) parts.push(piece(box(1.7, 0.036, 0.118, 0, 0.448 - (i === 2 ? 0.005 : 0), -0.125 + i * 0.132, 'b'), W, K.maderaX));
+  for (let i = 0; i < 2; i++) parts.push(piece(box(1.7, 0.16, 0.032, 0, 0, 0, 'b').rotateX(-0.16).translate(0, 0.645 + i * 0.185, -0.196 - i * 0.03), W, K.maderaX));
+  for (const x of [-0.7, 0.7]) parts.push(piece(join([bar([x, 0, -0.14], [x, 0.92, -0.258], 0.05, 0.045), bar([x, 0, 0.2], [x, 0.43, 0.15], 0.05, 0.045), box(0.05, 0.05, 0.36, x, 0.405, -0.01, 'tbfk')]), 0x2c3130, K.fundicion));
+  return join(parts);
+}
+// hidrante de columna: brida, cuerpo, tapa y boca lateral con racor
+function hydrantGeo() {
+  const R = 0x8f221c;
+  return join([
+    piece(rev([[0.16, 0.02], [0.1, 0.11], [0.098, 0.56]], 6), R, K.pintura, 0.5, 0.1), piece(rev([[0.13, 0.55], [0.12, 0.63], [0, 0.7]], 6), R, K.pintura, 0.5, 0.1),
+    piece(rev([[0.052, 0.07], [0.052, 0.17], [0, 0.18]], 5).rotateX(Math.PI / 2).translate(0, 0.42, 0), 0x9a9c98, K.galva),
+  ]);
 }

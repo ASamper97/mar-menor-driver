@@ -4,8 +4,10 @@
 //   blanca genérica en los demás municipios;
 // - paneles azules de autovía con el número de salida, los destinos y las placas de carretera con su color.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G } from './sky.js';
+import { uDet, DETAIL_GLSL } from './detail.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { K, piece, box, rev, bar, join, pieceMaterial } from './props.js';
 
 let fontsP = null;
 export function loadSignFonts(base = '') {
@@ -16,7 +18,7 @@ export function loadSignFonts(base = '') {
   return fontsP;
 }
 
-const BLUE_CT = '#00387b', WHITE = '#f4f2ec', SIGN_BLUE = '#0b4ea2';
+const BLUE_CT = '#123a70', WHITE = '#e6e3da', SIGN_BLUE = '#174f94';
 const REFCOL = { a: ['#0b4ea2', '#ffffff'], e: ['#0a8f3c', '#ffffff'], n: ['#d0202a', '#ffffff'], o: ['#ef8a1c', '#111111'], g: ['#0a8f3c', '#ffffff'], y: ['#f2c400', '#111111'] };
 
 // ---------------------------------------------------------------- placas de calle: atlas compartido
@@ -37,13 +39,13 @@ function drawPlate(x, ox, oy, sub, main, style) {
   roundRect(x, X, Y, w, h, 9); x.fillStyle = ct ? BLUE_CT : WHITE; x.fill();
   // filete a 10 mm del borde
   const ins = w * 0.018 + 1.5;
-  roundRect(x, X + ins, Y + ins, w - 2 * ins, h - 2 * ins, 6); x.lineWidth = 2.2; x.strokeStyle = ct ? '#ffffff' : '#1d3260'; x.stroke();
-  const fg = ct ? '#ffffff' : '#1d3260';
+  roundRect(x, X + ins, Y + ins, w - 2 * ins, h - 2 * ins, 6); x.lineWidth = 2.2; x.strokeStyle = ct ? '#ecebe5' : '#1d3260'; x.stroke();
+  const fg = ct ? '#ecebe5' : '#1d3260';
   let left = X + ins + 6;
   if (ct) {
     // escudo esquemático (85×106 mm) arriba a la izquierda
     const sw = w * 0.13, sh = h * 0.34, sx = X + ins + 5, sy = Y + ins + 5;
-    x.fillStyle = '#ffffff';
+    x.fillStyle = '#ecebe5';
     x.fillRect(sx + sw * 0.15, sy, sw * 0.7, sh * 0.16); // corona
     for (let k = 0; k < 3; k++) x.fillRect(sx + sw * (0.18 + k * 0.27), sy - sh * 0.1, sw * 0.12, sh * 0.12);
     x.beginPath(); x.moveTo(sx, sy + sh * 0.22); x.lineTo(sx + sw, sy + sh * 0.22); x.lineTo(sx + sw, sy + sh * 0.7);
@@ -68,6 +70,12 @@ function drawPlate(x, ox, oy, sub, main, style) {
   let y = Y + h / 2 - total / 2 + size * 0.84;
   for (const l of lines) { x.fillText(l, cx, y); y += size * 0.98; }
   if (sub) { fitFont(x, sub, 'Antonio, "Arial Narrow", sans-serif', 19, mw); x.fillText(sub, cx, y - size * 0.98 + subH + 2); }
+  // tornillos de las esquinas con su cerco de óxido, y el filo de la chapa
+  for (const [a, b] of [[8, 8], [w - 8, 8], [8, h - 8], [w - 8, h - 8]]) {
+    const g = x.createRadialGradient(X + a, Y + b, 1, X + a, Y + b, 6); g.addColorStop(0, 'rgba(95,55,30,0.75)'); g.addColorStop(1, 'rgba(95,55,30,0)');
+    x.fillStyle = g; x.fillRect(X + a - 6, Y + b - 6, 12, 12); x.beginPath(); x.arc(X + a, Y + b, 2.4, 0, 7); x.fillStyle = '#8b8c88'; x.fill();
+  }
+  roundRect(x, X + 0.8, Y + 0.8, w - 1.6, h - 1.6, 8); x.lineWidth = 1.6; x.strokeStyle = ct ? 'rgba(10,20,45,0.6)' : 'rgba(90,85,75,0.6)'; x.stroke();
 }
 
 class PlateAtlas {
@@ -96,15 +104,37 @@ class PlateAtlas {
   flush() { if (this.dirty) { this.tex.needsUpdate = true; this.dirty = false; } }
 }
 
-function atlasMaterial(atlas, key, extra = {}) {
+// placa plana con canto inferior de fondo d (lo único que se ve del grueso desde la calle)
+function slab(w, h, d) {
+  const g = new THREE.BufferGeometry(), P = [], N = [], U = [], q = (vs, n) => { for (const k of [0, 1, 2, 0, 2, 3]) { P.push(...vs[k][0]); N.push(...n); U.push(...vs[k][1]); } }, a = w / 2, b = h / 2;
+  q([[[-a, -b, 0], [0, 0]], [[a, -b, 0], [1, 0]], [[a, b, 0], [1, 1]], [[-a, b, 0], [0, 1]]], [0, 0, 1]);
+  q([[[-a, -b, -d], [0, 0]], [[a, -b, -d], [1, 0]], [[a, -b, 0], [1, 0]], [[-a, -b, 0], [0, 0]]], [0, -1, 0]);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  return g;
+}
+
+// old: cuánto han castigado el sol y la lluvia a la placa
+function atlasMaterial(atlas, key, extra = {}, old = 0.5) {
   const { cols, cw, ch } = atlas;
   const m = new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.4, metalness: 0.0, alphaTest: 0.5, ...extra });
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCell;')
+    sh.uniforms.uDet = uDet;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCell; varying vec3 vPl;')
       .replace('#include <uv_vertex>', `#include <uv_vertex>
         float pc = mod(aCell, ${cols}.0), pr = floor(aCell / ${cols}.0);
-        vMapUv = vec2((pc * ${cw}.0 + 2.0 + uv.x * ${cw - 4}.0) / ${AW}.0, 1.0 - (pr * ${ch}.0 + 2.0 + (1.0 - uv.y) * ${ch - 4}.0) / ${AH}.0);`);
-    if (extra.side === THREE.DoubleSide) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = vec3(0.5, 0.52, 0.54);');
+        vMapUv = vec2((pc * ${cw}.0 + 2.0 + uv.x * ${cw - 4}.0) / ${AW}.0, 1.0 - (pr * ${ch}.0 + 2.0 + (1.0 - uv.y) * ${ch - 4}.0) / ${AH}.0);
+        vPl = vec3(position.xy * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz)), fract(instanceMatrix[3].x*0.137 + instanceMatrix[3].z*0.211));`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vPl; float gW; ${DETAIL_GLSL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { // regueros de lluvia, polvo, color comido por el sol y algún desconchón
+        vec2 q = vPl.xy + vPl.z*9.0; vec3 a = det(q*1.1, 2.0); float st = det(vec2(q.x*2.9, q.y*0.2), 2.0).z; vec3 c = diffuseColor.rgb;
+        c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15)))*0.75 + 0.1, ${old.toFixed(2)}*(0.12 + vPl.z*0.22));
+        c *= mix(1.0, st, ${(old * 1.3).toFixed(2)})*mix(1.0, a.z, ${old.toFixed(2)});
+        float esc = smoothstep(0.73, 0.64, det(q*3.3, 2.0).z)*${old.toFixed(2)}; c = mix(c, vec3(0.3, 0.27, 0.23), esc);
+        gW = clamp((1.0 - a.z)*2.0 + esc, 0.0, 0.5); diffuseColor.rgb = c;
+      }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness + gW;');
+    if (extra.side === THREE.DoubleSide) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = vec3(0.4, 0.41, 0.42);');
   };
   m.customProgramCacheKey = () => key;
   return m;
@@ -120,7 +150,7 @@ function drawArrowPlate(x, ox, oy, name, _u, side, cw, ch) {
     else { x.moveTo(X + w - ins, Y + ins); x.lineTo(X + t + ins * 0.4, Y + ins); x.lineTo(X + ins * 1.4, Y + h / 2); x.lineTo(X + t + ins * 0.4, Y + h - ins); x.lineTo(X + w - ins, Y + h - ins); }
     x.closePath();
   };
-  shape(0); x.fillStyle = '#f7f7f4'; x.fill();
+  shape(0); x.fillStyle = '#e4e3dc'; x.fill();
   shape(5); x.lineWidth = 3.5; x.strokeStyle = '#151515'; x.lineJoin = 'round'; x.stroke();
   x.fillStyle = '#151515'; x.textBaseline = 'middle'; x.textAlign = 'center';
   const left = r ? X + 14 : X + t + 6, right = r ? X + w - t - 6 : X + w - 14;
@@ -188,7 +218,7 @@ export class Signage {
     const bucket = (list, getXZ) => { const m = new Map(); for (const p of list || []) { const [x, z] = getXZ(p); const k = d.key(Math.floor((x - d.X0) / chunk), Math.floor((z - d.Z0) / chunk)); let a = m.get(k); if (!a) m.set(k, a = []); a.push(p); } return m; };
     this.shopsBy = bucket(data?.shops, p => p); this.terrBy = bucket(data?.terraces, p => p);
     this.atlas = null;
-    this.plateGeo = new THREE.PlaneGeometry(PW, PH);
+    this.plateGeo = slab(PW, PH, 0.02);
     this.mat = null;
   }
 
@@ -196,7 +226,7 @@ export class Signage {
     const list = this.byChunk.get(k); if (!list?.length) return;
     if (!this.atlas) {
       this.atlas = new PlateAtlas();
-      this.mat = atlasMaterial(this.atlas, 'streetplate3', { roughness: 0.35 });
+      this.mat = atlasMaterial(this.atlas, 'streetplate4', { roughness: 0.35 });
     }
     const names = this.data.plateNames, keys = [], cells = [], mats = [];
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
@@ -224,7 +254,7 @@ export class Signage {
     const names = this.data.shopNames, kinds = this.data.shopKinds;
     if (!this.satlas) {
       this.satlas = new PlateAtlas(512, 96, drawShopSign);
-      this.smat = atlasMaterial(this.satlas, 'shopsign1', { roughness: 0.5 });
+      this.smat = atlasMaterial(this.satlas, 'shopsign1', { roughness: 0.5 }, 0.35);
       const om = this.smat.onBeforeCompile;
       this.smat.onBeforeCompile = (sh) => {
         om(sh);
@@ -233,8 +263,8 @@ export class Signage {
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; varying float vGlow;')
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow * uNight * 1.4;');
       };
-      this.smat.customProgramCacheKey = () => 'shopsign2';
-      this.sgeo = new THREE.PlaneGeometry(1, 1);
+      this.smat.customProgramCacheKey = () => 'shopsign3';
+      this.sgeo = slab(1, 1, 0.1);
     }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     if (list?.length) {
@@ -266,23 +296,35 @@ export class Signage {
 
   terraces(list, T, add) {
     if (!this.tgeo) {
-      const merge = (parts) => mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g));
+      const L = Math.PI / 4, AL = 0xa9adaf;
       this.tgeo = {
-        table: merge([new THREE.CylinderGeometry(0.36, 0.36, 0.03, 14).translate(0, 0.74, 0), new THREE.CylinderGeometry(0.025, 0.025, 0.72, 6).translate(0, 0.37, 0), new THREE.CylinderGeometry(0.22, 0.22, 0.02, 10).translate(0, 0.01, 0)]),
-        chair: merge([new THREE.BoxGeometry(0.42, 0.04, 0.42).translate(0, 0.45, 0), new THREE.BoxGeometry(0.42, 0.4, 0.03).translate(0, 0.66, -0.2),
-          ...[[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]].map(([a, b]) => new THREE.CylinderGeometry(0.015, 0.015, 0.45, 5).translate(a, 0.225, b))]),
-        canopy: merge([new THREE.ConeGeometry(1.55, 0.45, 4, 1, true).rotateY(Math.PI / 4).translate(0, 2.45, 0), new THREE.CylinderGeometry(0.03, 0.03, 2.45, 6).translate(0, 1.22, 0)]),
-        awning: new THREE.PlaneGeometry(1, 1.7).rotateX(-Math.PI / 2 + 0.32).translate(0, 0, 0.8),
+        // mesa de aluminio con canto y pie central
+        table: join([piece(rev([[0.33, 0.715], [0.36, 0.72], [0.36, 0.745], [0, 0.75]], 14), AL, K.galva, 0.35), piece(rev([[0.24, 0], [0.22, 0.03], [0.03, 0.06], [0.026, 0.72]], 10), 0x6d7173, K.galva, 0.5)]),
+        // silla de tubo de aluminio con asiento y respaldo de médula
+        chair: join([piece(box(0.4, 0.03, 0.4, 0, 0.45, 0.01), 0x7b6a52, K.tela, 0.8), piece(box(0.38, 0.27, 0.02, 0, 0.71, -0.21), 0x7b6a52, K.tela, 0.8),
+          ...[-0.2, 0.2].flatMap(x => [bar([x, 0, -0.24], [x, 0.87, -0.215], 0.024, 0.024), bar([x, 0, 0.22], [x, 0.65, 0.2], 0.024, 0.024), bar([x, 0.65, 0.21], [x, 0.66, -0.22], 0.034, 0.02)]).map(g => piece(g, AL, K.galva, 0.35))]),
+        // sombrilla cuadrada con faldón, mástil y base de hormigón
+        canopy: join([piece(rev([[1.56, 2.1], [1.55, 2.26], [0.0, 2.72]], 4).rotateY(L), 0xffffff, K.tela), piece(bar([0, 0.1, 0], [0, 2.7, 0], 0.045, 0.045), 0x8f9496, K.galva), piece(box(0.44, 0.1, 0.44, 0, 0.05, 0, 'b'), 0x8d897f, K.hormigon)]),
+        awning: (() => { const g = new THREE.PlaneGeometry(1, 1.7).rotateX(-Math.PI / 2 + 0.32).translate(0, 0, 0.8).toNonIndexed(), f = new THREE.PlaneGeometry(1, 0.22), p = g.attributes.position; let y = 9, z = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) < y) { y = p.getY(i); z = p.getZ(i); }
+          const u = f.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, -0.2 * (1 - u.getY(i))); return mergeGeometries([g, f.translate(0, y - 0.11, z).toNonIndexed()]); })(),
       };
-      this.tmat = new THREE.MeshStandardMaterial({ color: 0xc4c8cc, roughness: 0.45, metalness: 0.55 });
-      this.cmat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide });
-      this.amat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, side: THREE.DoubleSide });
+      this.tmat = pieceMaterial({ key: 'terraza', dirt: 0.35, dirtTop: 0.3, dust: 0.12, extra: `
+        if (mk == ${K.tela}) { vec2 w = fract(ouv*vec2(45.0)) - 0.5; float t = step(0.0, w.x*w.y); c *= mix(1.0, 0.62 + 0.55*t, near); } // trenzado` });
+      this.cmat = pieceMaterial({ key: 'parasol', dirt: 0.4, dirtTop: 0.3, dust: 0.1, side: THREE.DoubleSide, extra: `
+        if (mk == ${K.tela}) { if (!gl_FrontFacing) c *= 0.8; } else c = (mk == ${K.galva} ? vec3(0.42) : vec3(0.27, 0.26, 0.235))*g1.z; // mástil y base no toman el color de la lona` });
+      this.amat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide });
       this.amat.onBeforeCompile = (sh) => {
+        sh.uniforms.uDet = uDet;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAw; attribute float aW;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvAw = vec2(uv.x*aW, uv.y);');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAw;')
-          .replace('#include <color_fragment>', '#include <color_fragment>\nfloat st = step(0.5, fract(vAw.x/0.5));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94,0.93,0.9), st*0.85);\nif (vAw.y < 0.12) diffuseColor.rgb *= 0.85;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vAw; ${DETAIL_GLSL}`)
+          .replace('#include <color_fragment>', `#include <color_fragment>
+          float st = step(0.5, fract(vAw.x/0.5)); vec3 a1 = det(vAw*vec2(0.6, 0.8), 2.0); float a2 = det(vec2(vAw.x*1.9, vAw.y*0.3), 2.0).z;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.7,0.68,0.62), st*0.9)*mix(1.0, a1.z, 0.8)*mix(1.0, a2, 0.7);
+          // faldón con ondas, barra de carga y brazos marcados bajo la lona
+          if (vAw.y < 0.0 && vAw.y < -0.14 - 0.05*abs(sin(vAw.x*12.566))) discard;
+          diffuseColor.rgb *= 1.0 - 0.35*(1.0 - smoothstep(0.012, 0.03, abs(vAw.y - 0.02))); if (!gl_FrontFacing) diffuseColor.rgb *= 0.75;`);
       };
-      this.amat.customProgramCacheKey = () => 'awning1';
+      this.amat.customProgramCacheKey = () => 'awning2';
     }
     const AW = ['#1f5f4a', '#8b1e22', '#1e3f73', '#6b4a2b', '#c2502a', '#2b2b2b', '#4b7a2a'];
     const PAR = ['#efe9dc', '#f3f1ea', '#d8c9a8', '#20406e', '#7a1d1d', '#e9e2cf', '#3a6b4f'];
@@ -324,10 +366,10 @@ export class Signage {
     const list = this.dirsBy.get(k); if (!list?.length) return;
     if (!this.datlas) {
       this.datlas = new PlateAtlas(340, 92, drawArrowPlate);
-      this.dmat = atlasMaterial(this.datlas, 'dirplate1', { side: THREE.DoubleSide, roughness: 0.5 });
-      this.dgeo = new THREE.PlaneGeometry(1.45, 0.38);
-      this.dpole = new THREE.CylinderGeometry(0.045, 0.045, 3.0, 6).translate(0, 1.5, 0);
-      this.poleMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.4, metalness: 0.7 });
+      this.dmat = atlasMaterial(this.datlas, 'dirplate2', { side: THREE.DoubleSide, roughness: 0.5 });
+      this.dgeo = slab(1.45, 0.38, 0.03);
+      this.dpole = join([piece(rev([[0.045, 0], [0.045, 2.98], [0, 3.0]], 6), 0xa3a7a8, K.galva), ...[2.18, 2.62].map(y => piece(box(0.13, 0.05, 0.1, 0, y, 0, 'tb'), 0x8f9495, K.galva))]);
+      this.poleMat = pieceMaterial({ key: 'flecha', dirt: 0.7, dirtTop: 0.7 });
     }
     const keys = [], cells = [], mats = [], pm = [];
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
@@ -357,8 +399,7 @@ export class Signage {
   // ------------------------------------------------------------ paneles de autovía
   panels(k, T, add) {
     const list = this.panelsBy.get(k); if (!list?.length) return;
-    const postMat = this.postMat || (this.postMat = new THREE.MeshStandardMaterial({ color: 0xa9aeb3, roughness: 0.45, metalness: 0.75 }));
-    const backMat = this.backMat || (this.backMat = new THREE.MeshStandardMaterial({ color: 0x8e9398, roughness: 0.6, metalness: 0.5 }));
+    const backMat = this.backMat || (this.backMat = pieceMaterial({ key: 'panel', dirt: 0.6, dirtTop: 0.8 }));
     for (const p of list) {
       const { canvas, w, h, arrow } = drawPanel(p);
       const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
@@ -366,12 +407,15 @@ export class Signage {
       const grp = new THREE.Group();
       const y0 = T.heightAt(p.x, p.z), base = p.t === 'gore' ? 1.0 : 2.2;
       const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); face.position.set(0, base + h / 2, 0.04);
-      const back = new THREE.Mesh(arrow ? arrowShape(w, h) : new THREE.BoxGeometry(w, h, 0.06), backMat); back.position.set(0, base + h / 2, 0);
-      grp.add(face, back);
+      // reverso: lamas de aluminio, dos correas y postes de perfil en doble T, todo en una malla
+      const parts = [piece((arrow ? arrowShape(w, h) : new THREE.BoxGeometry(w, h, 0.06)).translate(0, base + h / 2, 0), 0x9a9fa2, K.galva, 0.6, 0.25)];
+      for (const t of [0.22, 0.78]) parts.push(piece(box(w * 0.9, 0.08, 0.05, -(arrow ? w * 0.05 : 0), base + h * t, -0.055, 'f'), 0x7f8487, K.galva));
       for (const sx of p.t === 'gore' ? [-w * 0.3, w * 0.25] : [-w * 0.32, w * 0.32]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, base + h - 0.1, 8), postMat);
-        post.position.set(sx, (base + h - 0.1) / 2 - 0.3, -0.12); grp.add(post);
+        const H = base + h + 0.2, y = H / 2 - 0.3;
+        for (const [ww, d, z] of [[0.12, 0.014, -0.087], [0.12, 0.014, -0.213], [0.012, 0.12, -0.15]]) parts.push(piece(box(ww, H, d, sx, y, z, 'b'), 0x8d9295, K.galva));
+        parts.push(piece(box(0.5, 0.3, 0.5, sx, 0, -0.15, 'b'), 0x8f8a80, K.hormigon));
       }
+      grp.add(face, new THREE.Mesh(join(parts), backMat));
       grp.position.set(p.x, y0, p.z); grp.rotation.y = p.a;
       grp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       grp.userData.ownTex = tex; grp.userData.onDispose = () => { tex.dispose(); mat.dispose(); grp.traverse(o => o.isMesh && o.geometry.dispose()); };
@@ -443,6 +487,11 @@ function drawPanel(p) {
     x.font = '700 54px Overpass, Arial, sans-serif'; x.textAlign = 'right'; x.fillStyle = '#fff';
     x.fillText(`${p.dist} m`, W - 40, H - 44);
   }
+  // lamas de aluminio de 17,5 cm, regueros y suciedad leve
+  x.save(); x.globalCompositeOperation = 'source-atop';
+  for (let yy = 19; yy < H; yy += 19.25) { x.fillStyle = 'rgba(0,0,0,0.13)'; x.fillRect(0, yy, c.width, 1.2); x.fillStyle = 'rgba(255,255,255,0.05)'; x.fillRect(0, yy + 1.2, c.width, 1); }
+  for (let i = 0; i < W / 14; i++) { const h0 = Math.sin(i * 127.1 + W) * 43758.5453 % 1, h1 = Math.abs(Math.sin(i * 311.7 + H) * 43758.5453 % 1); x.fillStyle = `rgba(70,62,50,${0.03 + h1 * 0.05})`; x.fillRect(Math.abs(h0) * c.width, h1 * H * 0.5, 3 + h1 * 12, H); }
+  x.restore();
   return { canvas: c, w: c.width / PX, h: c.height / PX, arrow: gore };
 }
 

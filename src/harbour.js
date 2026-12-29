@@ -2,17 +2,19 @@
 // tools/shores.py a partir de OpenStreetMap), con albardilla, losa de borde y norays.
 // La línea de costa de OSM deja la tierra a la izquierda: el agua queda a la derecha del sentido de la línea.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { K, piece, rev, pieceMaterial } from './props.js';
+import { uDet, DETAIL_GLSL } from './detail.js';
 
 let MAT = null, BOLLARD = null, BMAT = null;
 function materials() {
   if (MAT) return;
   MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   MAT.onBeforeCompile = (sh) => {
+    sh.uniforms.uDet = uDet;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQW; varying vec2 vQUv;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvQW = (modelMatrix*vec4(transformed,1.)).xyz; vQUv = uv;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vQW; varying vec2 vQUv;
+      varying vec3 vQW; varying vec2 vQUv; vec3 qD; float qR; ${DETAIL_GLSL}
       float qh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       float qn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(qh(i),qh(i+vec2(1,0)),f.x),mix(qh(i+vec2(0,1)),qh(i+1.),f.x),f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -20,17 +22,23 @@ function materials() {
       vec2 bq = vec2(vQUv.x/2.0 + floor(vQUv.y)*0.5, vQUv.y);
       float j = max(step(0.97, fract(bq.x)), step(0.95, fract(bq.y)));
       float n = qn(vQW.xz*0.6 + vQW.y*1.3) * 0.6 + qn(vQW.xz*3.1 + vQW.y*4.0) * 0.4;
+      // hormigón con su poro y chorreones de óxido y salitre desde la albardilla
+      vec3 d1 = det2(vQUv/2.6, 2.0, smoothstep(0.35, 0.65, qn(vQUv*0.3))), d2 = det(vQUv*vec2(0.5, 0.05), 2.0); qD = d1;
+      diffuseColor.rgb *= mix(1.0, d1.z, 0.95)*mix(1.0, d2.z, 0.8);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3,0.2,0.13)*d1.z, smoothstep(0.86, 0.74, d2.z)*0.5);
       diffuseColor.rgb *= (0.86 + n*0.2) * (1.0 - j*0.22) * (0.94 + qh(floor(bq))*0.1);
       float wet = smoothstep(0.9, 0.2, vQW.y), alg = smoothstep(0.45, 0.0, vQW.y);
       diffuseColor.rgb *= 1.0 - wet*0.32;
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.12,0.16,0.09), alg*0.75);`);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.12,0.16,0.09), alg*0.75);
+      qR = mix(0.88, 0.45, wet);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = qR;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec3 qn3 = inverseTransformDirection(normal, viewMatrix), qt = abs(qn3.y) > 0.5 ? vec3(qD.x, 0.0, qD.y) : vec3(-qn3.z*qD.x, -qD.y, qn3.x*qD.x); normal = normalize(normal + (viewMatrix*vec4(qt*0.6, 0.0)).xyz); }');
   };
-  MAT.customProgramCacheKey = () => 'quay1';
-  BOLLARD = mergeGeometries([
-    new THREE.CylinderGeometry(0.13, 0.16, 0.42, 10).translate(0, 0.21, 0),
-    new THREE.CylinderGeometry(0.2, 0.15, 0.08, 10).translate(0, 0.44, 0),
-  ]);
-  BMAT = new THREE.MeshStandardMaterial({ color: 0x2b2d2f, roughness: 0.55, metalness: 0.6 });
+  MAT.customProgramCacheKey = () => 'quay2';
+  // noray de fundición: basa, caña y cabeza en seta, con la pintura comida donde rozan los cabos
+  BOLLARD = piece(rev([[0.21, 0], [0.21, 0.035], [0.15, 0.06], [0.115, 0.26], [0.2, 0.36], [0.2, 0.43], [0, 0.48]], 12, 0, 0, true), 0x2e3133, K.fundicion);
+  BMAT = pieceMaterial({ key: 'noray', dirt: 0.4, dirtTop: 0.15, extra: `
+      { float roce = smoothstep(0.16, 0.24, vOP.y)*smoothstep(0.36, 0.3, vOP.y); c = mix(c, vec3(0.2,0.115,0.07)*g1.z, roce*0.75 + smoothstep(0.95, 0.82, g1.z)*0.6); }` });
 }
 
 export class Quays {

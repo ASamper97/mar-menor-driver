@@ -1,0 +1,343 @@
+// Ruta de la basura: planifica un recorrido por calles reales, coloca islas de contenedores a la derecha
+// de la marcha y gestiona la recogida con el brazo, la carga del camión y la descarga final.
+import * as THREE from 'three';
+import { mulberry } from './sky.js';
+import { pointInPoly, segDist } from './world.js';
+import { ARM_Z, BIN, FRACTIONS, buildBin } from './truck.js';
+
+const STREETS = new Set(['residential', 'living_street', 'unclassified', 'tertiary', 'secondary']);
+const KINDS = Object.keys(FRACTIONS);
+const DUMP_R = 25;                 // radio de la zona de descarga
+const STEP = 2.15;                 // separación entre contenedores de una isla
+const $ = (id) => document.getElementById(id);
+const smooth = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+const inBuilding = (d, x, z) => { for (const b of d.buildingsNear(x, z)) if (x >= b.bbox[0] && x <= b.bbox[2] && z >= b.bbox[1] && z <= b.bbox[3] && pointInPoly(x, z, b.p)) return true; return false; };
+const freeWidth = (e) => e.road.width - 2.1 * ((e.road.park & 1) + (e.road.park >> 1 & 1)); // calzada que dejan los coches aparcados
+const passable = (e) => STREETS.has(e.road.kind) && !e.road.tunnel && !e.road.unpaved && e.road.width >= (e.road.park ? 6.4 : 4);
+
+// sitio libre para una isla de tres contenedores en la arista e (sentido dir), a s metros del comienzo del sentido
+function islandAt(g, o, s, rnd, target) {
+  const d = g.d, e = o.e, r = e.road;
+  if (r.park || r.bridge || r.ring) return null;
+  const p = g.graph.pointAt(e, o.dir > 0 ? s : e.len - s, {}), tx = p.tx * o.dir, tz = p.tz * o.dir;
+  const off = r.width / 2 + 0.4 + BIN.w / 2, h = Math.atan2(tx, tz), bins = [];
+  const trees = [], [ci, cj] = d.chunkOf(p.x, p.z);
+  if (ci >= 0 && cj >= 0 && ci < d.nx && cj < d.nz) trees.push(...d.treesBy[d.key(ci, cj)], ...d.lampsBy[d.key(ci, cj)]);
+  const kinds = KINDS.filter(k => k !== target).sort(() => rnd() - 0.5).slice(0, 2); kinds.splice(Math.floor(rnd() * 3), 0, target);
+  for (let i = 0; i < 3; i++) {
+    const a = (i - 1) * STEP, x = p.x + tx * a - tz * off, z = p.z + tz * a + tx * off;
+    for (const [u, v] of [[-1, -1], [-1, 1], [1, -1], [1, 1], [0, 0]]) {
+      const qx = x + tx * u * 0.95 - tz * v * 0.75, qz = z + tz * u * 0.95 + tx * v * 0.75;
+      if (inBuilding(d, qx, qz) || d.terrain.sdAt(qx, qz) < 4) return null;
+    }
+    for (const q of d.roadsNear(x, z)) {
+      if (['footway', 'path', 'steps', 'pedestrian', 'cycleway', 'track'].includes(q.kind)) continue;
+      const w = q === r ? r.width / 2 + 0.3 : q.width / 2 + 1.1;
+      for (let k = 0; k < q.p.length - 2; k += 2) if (segDist(x, z, q.p[k], q.p[k + 1], q.p[k + 2], q.p[k + 3]).d < w) return null;
+    }
+    for (const t of trees) if (Math.hypot(t[0] - x, t[1] - z) < 1.35) return null;
+    bins.push({ x, z, kind: kinds[i] });
+  }
+  return { h, bins, x: bins.find(b => b.kind === target).x, z: bins.find(b => b.kind === target).z };
+}
+
+// Paseo por el grafo que prefiere calles sin repetir. Prueba varias semillas y se queda con la mejor.
+export function planRoute(g, x, z, n, target, seed) {
+  // en los cascos hay muchas calles sin salida o demasiado estrechas: cada intento sale de una calle distinta
+  const starts = [...new Set(g.graph.edgesNear(x, z, 4))].filter(e => passable(e) && e.len > 25).map(e => { const p = g.graph.pointAt(e, e.len / 2); return { e, d: Math.hypot(p.x - x, p.z - z) }; }).filter(q => q.d < 420).sort((a, b) => a.d - b.d);
+  if (!starts.length) return null;
+  let best = null;
+  for (let t = 0; t < 140; t++) {
+    const start = starts[Math.floor(t * starts.length / 140)];
+    const rnd = mulberry(seed * 977 + t * 131), seen = new Map(), islands = [], pts = [];
+    let cur = { e: start.e, dir: start.e.oneway || rnd() < 0.5 ? 1 : -1 }, len = 0, since = 0, rep = 0;
+    for (let k = 0; k < 160 && islands.length < n; k++) {
+      const e = cur.e, was = seen.get(e.id) || 0; seen.set(e.id, was + 1); if (was) rep += e.len;
+      const m = e.pts.length / 2; const base = len;
+      for (let i = 0; i < m; i++) { const q = cur.dir > 0 ? i : m - 1 - i; if (pts.length && i === 0) continue; pts.push(e.pts[q * 2], e.pts[q * 2 + 1]); }
+      if (!was) for (let s = 22; s < e.len - 9 && islands.length < n; s += 5) {
+        if (base + s - since < 85) continue;
+        if (!islands.length && base + s < 45) continue;
+        const I = islandAt(g, cur, s, rnd, target);
+        if (I && islands.every(o => Math.hypot(o.x - I.x, o.z - I.z) > 45)) { I.along = base + s; islands.push(I); since = base + s; }
+      }
+      len += e.len;
+      const node = cur.dir > 0 ? e.b : e.a, end = g.graph.pointAt(e, cur.dir > 0 ? e.len - 0.1 : 0.1, {}), hx = end.tx * cur.dir, hz = end.tz * cur.dir;
+      let bo = null, bs = -Infinity;
+      for (const o of node.out) {
+        if (o.e === e || !passable(o.e) || o.to.out.length < 2) continue;
+        const q = g.graph.pointAt(o.e, o.dir > 0 ? 0.1 : o.e.len - 0.1, {}), c = q.tx * o.dir * hx + q.tz * o.dir * hz;
+        if (c < -0.55) continue;
+        const far = Math.hypot(o.to.x - x, o.to.z - z), sc = -(seen.get(o.e.id) || 0) * 6 + c * 0.6 + rnd() * 2.2 + Math.min(0, o.e.road.width - 5.5) * 0.7 - Math.max(0, far - 520) / 90;
+        if (sc > bs) { bs = sc; bo = o; }
+      }
+      if (!bo) break;
+      cur = { e: bo.e, dir: bo.dir };
+    }
+    const score = islands.length * 1000 - rep * 1.5 - len * 0.35 - start.d * 0.5;
+    if (!best || score > best.score) best = { score, islands, pts, len, rep };
+  }
+  if (!best || best.islands.length < 3) return null;
+  // distancia acumulada del trazado
+  best.cum = [0]; for (let i = 2; i < best.pts.length; i += 2) best.cum.push(best.cum[best.cum.length - 1] + Math.hypot(best.pts[i] - best.pts[i - 2], best.pts[i + 1] - best.pts[i - 1]));
+  return best;
+}
+
+// GPS de camión: sale en el sentido de la marcha, sin medias vueltas ni giros cerrados, y evita calles muy estrechas.
+// Dijkstra sobre aristas con sentido. Si así no hay camino, usa la ruta normal del juego.
+export function truckRoute(g, x, z, h, bx, bz) {
+  const G = g.graph, road = e => e.road.kind !== 'track' && !/motorway/.test(e.road.kind), A = G.nearest(x, z, 3, road), B = G.nearest(bx, bz, 3, road);
+  if (!A || !B) return null;
+  const a = G.pointAt(A.e, A.s, {}), dir0 = A.e.oneway || a.tx * Math.sin(h) + a.tz * Math.cos(h) >= 0 ? 1 : -1;
+  const line = (e, dir, s0, s1) => { // puntos de la arista entre dos distancias, en el sentido de la marcha
+    const out = [], n = e.pts.length / 2; for (let i = 0; i < n; i++) { const k = dir > 0 ? i : n - 1 - i; if (e.cum[k] >= Math.min(s0, s1) && e.cum[k] <= Math.max(s0, s1)) out.push(e.pts[k * 2], e.pts[k * 2 + 1]); } return out;
+  };
+  if (A.e === B.e && (B.s - A.s) * dir0 > 0) return [x, z, ...line(A.e, dir0, A.s, B.s), bx, bz];
+  const key = (e, d) => e.id * 2 + (d > 0 ? 1 : 0), cost = new Map(), came = new Map(), open = [], done = new Set();
+  const push = (k, v) => { let i = open.length; open.push([k, v]); while (i) { const p = (i - 1) >> 1; if (open[p][0] <= open[i][0]) break; [open[p], open[i]] = [open[i], open[p]]; i = p; } };
+  const pop = () => { const t = open[0], l = open.pop(); if (open.length) { open[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= open.length) break; if (c + 1 < open.length && open[c + 1][0] < open[c][0]) c++; if (open[i][0] <= open[c][0]) break; [open[c], open[i]] = [open[i], open[c]]; i = c; } } return t; };
+  cost.set(key(A.e, dir0), 0); push(0, { e: A.e, dir: dir0 }); let end = null, it = 0;
+  while (open.length && it++ < 40000) {
+    const [c, o] = pop(), k = key(o.e, o.dir); if (done.has(k)) continue; done.add(k);
+    if (o.e === B.e && it > 1) { end = o; break; }
+    const n = o.dir > 0 ? o.e.b : o.e.a, q = G.pointAt(o.e, o.dir > 0 ? o.e.len - 0.1 : 0.1, {}), hx = q.tx * o.dir, hz = q.tz * o.dir;
+    for (const t of n.out) {
+      if (t.e === o.e || !road(t.e)) continue;
+      const u = G.pointAt(t.e, t.dir > 0 ? 0.1 : t.e.len - 0.1, {}), cs = (u.tx * hx + u.tz * hz) * t.dir; if (cs < -0.6) continue;
+      const kk = key(t.e, t.dir), nc = c + t.e.cost * (freeWidth(t.e) < 3.6 ? 5 : freeWidth(t.e) < 5 ? 2 : 1) + (cs < 0.4 ? 3 : 0);
+      if (nc < (cost.get(kk) ?? Infinity)) { cost.set(kk, nc); came.set(kk, o); push(nc, { e: t.e, dir: t.dir }); }
+    }
+  }
+  if (!end) return G.route(x, z, bx, bz);
+  const path = []; for (let o = end; o; o = came.get(key(o.e, o.dir))) path.unshift(o);
+  const out = [x, z]; path.forEach((o, i) => out.push(...(i === 0 ? line(o.e, o.dir, A.s, o.dir > 0 ? o.e.len : 0) : i === path.length - 1 ? line(o.e, o.dir, o.dir > 0 ? 0 : o.e.len, B.s) : line(o.e, o.dir, 0, o.e.len))));
+  out.push(bx, bz); return out;
+}
+
+// punto de descarga: la calle más próxima al centro de un área industrial real, la que quede más cerca por carretera
+export function dumpSite(g, x, z, h) {
+  const list = [];
+  for (const a of g.d.areas) {
+    if (a.cls !== 'industrial') continue;
+    const cx = (a.bbox[0] + a.bbox[2]) / 2, cz = (a.bbox[1] + a.bbox[3]) / 2, size = (a.bbox[2] - a.bbox[0]) * (a.bbox[3] - a.bbox[1]), dist = Math.hypot(cx - x, cz - z);
+    if (size > 12000 && dist > 350 && dist < 6000) list.push({ a, cx, cz, dist });
+  }
+  let best = null, bl = Infinity;
+  for (const { a, cx, cz, dist } of list.sort((p, q) => p.dist - q.dist).slice(0, 14)) {
+    if (dist > bl) break;
+    const nr = g.graph.nearest(cx, cz, 2, e => e.road.kind !== 'track' && !/motorway|trunk/.test(e.road.kind) && freeWidth(e) >= 5); if (!nr || nr.d > 220) continue;
+    const p = g.graph.pointAt(nr.e, nr.s, {}), w = truckRoute(g, x, z, h, p.x, p.z); if (!w) continue;
+    let l = 0; for (let i = 2; i < w.length; i += 2) l += Math.hypot(w[i] - w[i - 2], w[i + 1] - w[i - 1]);
+    if (l < bl) { bl = l; best = { x: p.x, z: p.z, name: a.name }; }
+  }
+  return best;
+}
+
+// residuos sueltos: cajitas con gravedad
+class Bits {
+  constructor(scene) {
+    this.n = 140; this.m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 0.17, 0.2), new THREE.MeshStandardMaterial({ roughness: 0.8 }), this.n);
+    this.m.frustumCulled = false; this.m.castShadow = true; this.p = []; this.i = 0; this.o = new THREE.Object3D(); this.c = new THREE.Color(); scene.add(this.m);
+    this.o.scale.setScalar(0); this.o.updateMatrix(); for (let i = 0; i < this.n; i++) { this.m.setMatrixAt(i, this.o.matrix); this.m.setColorAt(i, this.c); }
+  }
+  add(x, y, z, vx, vy, vz, floor, life, col) {
+    const i = this.i; this.i = (i + 1) % this.n;
+    this.p[i] = { x, y, z, vx, vy, vz, floor, life, r: Math.random() * 6, s: 0.6 + Math.random() * 1.1 };
+    this.m.setColorAt(i, this.c.set(col)); this.m.instanceColor.needsUpdate = true;
+  }
+  update(dt) {
+    let any = false;
+    for (let i = 0; i < this.n; i++) {
+      const b = this.p[i]; if (!b) continue; any = true;
+      b.life -= dt; b.vy -= 9.8 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+      if (b.y < b.floor) { b.y = b.floor; b.vy = 0; b.vx *= 0.6; b.vz *= 0.6; } else b.r += dt * 4;
+      this.o.position.set(b.x, b.y, b.z); this.o.rotation.set(b.r, b.r * 0.7, 0); this.o.scale.setScalar(b.life > 0 ? b.s * Math.min(1, b.life * 3) : 0); this.o.updateMatrix(); this.m.setMatrixAt(i, this.o.matrix);
+      if (b.life <= 0) this.p[i] = null;
+    }
+    if (any) this.m.instanceMatrix.needsUpdate = true;
+  }
+  dispose(scene) { scene.remove(this.m); this.m.geometry.dispose(); this.m.material.dispose(); }
+}
+const BITC = { resto: ['#2c2f33', '#5b5f55', '#1d1f22', '#7b7468'], envases: ['#e8e8e8', '#e34b3f', '#3fa7e3', '#f2c230'], papel: ['#b98d5b', '#d9c8a4', '#f1efe8'], vidrio: ['#2e8b4f', '#6d4a22', '#b9d8cf'] };
+
+const PH = [['out', 0.9], ['grab', 0.4], ['lift', 1.6], ['tip', 0.9], ['shake', 1.0], ['back', 0.8], ['down', 1.4], ['in', 0.8]];
+
+export class Recogida {
+  constructor(g, plan, target) {
+    this.g = g; this.plan = plan; this.target = target; this.done = 0; this.load = 0; this.prec = []; this.wrong = 0; this.op = null; this.dump = null;
+    this.group = new THREE.Group(); g.scene.add(this.group); this.bits = new Bits(g.scene);
+    this.obstacles = []; this.bins = [];
+    plan.islands.forEach((I, k) => I.bins.forEach(b => {
+      const m = buildBin(b.kind), y = g.world.groundAt(b.x, b.z); m.position.set(b.x, y, b.z); m.rotation.y = I.h; this.group.add(m);
+      const o = { ...b, k, y, h: I.h, mesh: m, full: true }; this.bins.push(o); this.obstacles.push([b.x, b.z, 0.72]);
+    }));
+    this.box = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.85, side: THREE.DoubleSide, fog: false, depthWrite: false })); g.scene.add(this.box);
+    $('gar').hidden = false; $('garm').textContent = FRACTIONS[target].name; $('gari').style.background = FRACTIONS[target].body;
+    if ($('te')) $('te').hidden = false;
+    this.truck().beacon = true; this.setLoad(0); g.obsAt = null;
+  }
+  truck() { return this.g.player.mesh.userData.arm; }
+  get current() { return this.bins.find(b => b.k === this.done && b.kind === this.target); }
+  setLoad(kg) { const p = this.g.player, s = p.spec; this.load = kg; p.m = s.mass + kg; p.Iz = p.m * (s.L * s.L + s.W * s.W) / 12 * 1.15; $('garb').style.width = `${Math.min(100, kg / this.capacity * 100)}%`; $('gart').textContent = `${(kg / 1000).toFixed(1).replace('.', ',')} t`; }
+  get capacity() { return this.plan.islands.length * FRACTIONS[this.target].kg; }
+  // GPS: el trazado de la ruta si se va por él; si no, camino hasta la calle del siguiente contenedor
+  route() {
+    const g = this.g, P = g.player.pos, r = this.plan, I = r.islands[this.done]; if (!I) return null;
+    let bi = -1, bd = 14, bs = 0;
+    for (let i = 0; i < r.cum.length - 1; i++) {
+      if (r.cum[i] > I.along) break;
+      const q = segDist(P.x, P.z, r.pts[i * 2], r.pts[i * 2 + 1], r.pts[i * 2 + 2], r.pts[i * 2 + 3]);
+      if (q.d < bd - 0.01 || (bi >= 0 && q.d < bd + 1.5)) { bd = Math.min(bd, q.d); bi = i; bs = q.t; }
+    }
+    const c = this.stopPoint(I);
+    if (bi >= 0) { const out = [P.x, P.z]; for (let i = bi + 1; i < r.cum.length && r.cum[i] < I.along; i++) out.push(r.pts[i * 2], r.pts[i * 2 + 1]); out.push(c.x, c.z); return out; }
+    const b = this.pointAlong(Math.max(0, I.along - 40)), way = truckRoute(g, P.x, P.z, g.player.heading, b.x, b.z); return way ? [...way, c.x, c.z] : null;
+  }
+  pointAlong(s) { const r = this.plan; let i = 0; while (i < r.cum.length - 2 && r.cum[i + 1] < s) i++; const k = (s - r.cum[i]) / (r.cum[i + 1] - r.cum[i] || 1); return { x: r.pts[i * 2] + (r.pts[i * 2 + 2] - r.pts[i * 2]) * k, z: r.pts[i * 2 + 1] + (r.pts[i * 2 + 3] - r.pts[i * 2 + 1]) * k }; }
+  // centro del camión cuando el brazo queda frente al contenedor, a 0,9 m
+  stopPoint(I) { const fx = Math.sin(I.h), fz = Math.cos(I.h), W = this.g.player.spec.W, off = W / 2 + BIN.w / 2 + 0.9; return { x: I.x + fz * off - fx * ARM_Z, z: I.z - fx * off - fz * ARM_Z }; }
+  drawBox() {
+    const I = this.plan.islands[this.done]; this.box.visible = !!I && !this.op; if (!I) return;
+    const c = this.stopPoint(I), fx = Math.sin(I.h), fz = Math.cos(I.h), sp = this.g.player.spec, hw = sp.W / 2 + 0.25, hl = sp.L / 2 + 0.3, w = 0.16, pos = [];
+    const at = (u, v) => { const x = c.x + fx * u - fz * v, z = c.z + fz * u + fx * v; return [x, this.g.world.groundAt(x, z) + 0.07, z]; };
+    const strip = (u0, v0, u1, v1) => { // tira de 16 cm pegada al suelo
+      const n = Math.ceil(Math.hypot(u1 - u0, v1 - v0) / 0.5), du = (u1 - u0) / n, dv = (v1 - v0) / n, l = Math.hypot(du, dv), pu = -dv / l * w, pv = du / l * w;
+      for (let i = 0; i < n; i++) { const a = [u0 + du * i, v0 + dv * i], b = [a[0] + du, a[1] + dv]; pos.push(...at(a[0], a[1]), ...at(b[0], b[1]), ...at(a[0] + pu, a[1] + pv), ...at(b[0], b[1]), ...at(b[0] + pu, b[1] + pv), ...at(a[0] + pu, a[1] + pv)); }
+    };
+    strip(-hl, -hw, hl, -hw); strip(hl, -hw, hl, hw); strip(hl, hw, -hl, hw); strip(-hl, hw, -hl, -hw);
+    strip(ARM_Z, hw, ARM_Z, hw + 0.7); // flecha del brazo
+    this.box.geometry.dispose(); this.box.geometry = new THREE.BufferGeometry(); this.box.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); this.box.geometry.computeBoundingSphere();
+  }
+  // posición de un contenedor respecto al brazo: along (+ hay que avanzar), gap (hueco lateral), ang
+  rel(b) {
+    const p = this.g.player, f = p.forward, dx = b.x - p.pos.x, dz = b.z - p.pos.z;
+    return { along: dx * f.x + dz * f.y - ARM_Z, gap: -dx * f.y + dz * f.x - p.spec.W / 2 - BIN.w / 2, ang: Math.abs(angDiff(p.heading, b.h)) };
+  }
+  hint() {
+    const b = this.current, p = this.g.player; if (!b) return null;
+    const r = this.rel(b), far = Math.hypot(b.x - p.pos.x, b.z - p.pos.z);
+    if (far > 28) return { t: `Sigue el GPS · ${Math.round(far)} m`, ok: false };
+    const m = (v) => `${Math.abs(v).toFixed(1).replace('.', ',')} m`;
+    if (r.ang > 0.45) return { t: 'Ponte paralelo a la acera, con los contenedores a tu derecha', ok: false, r };
+    if (r.gap < 0.15) return { t: 'Demasiado cerca: sepárate un poco de la acera', ok: false, r };
+    if (Math.abs(r.along) > 0.6) return { t: r.along > 0 ? `Avanza ${m(r.along)}` : `Te has pasado: retrocede ${m(r.along)}`, ok: false, r };
+    if (r.gap > 3.1) return { t: `Arrímate ${m(r.gap - 2.6)} a la acera`, ok: false, r };
+    if (p.speed > 0.6) return { t: 'Alineado: frena del todo', ok: false, r };
+    return { t: 'Alineado: pulsa E para usar el brazo', ok: true, r };
+  }
+  action() {
+    const g = this.g; if (this.op || this.dump) return;
+    if (this.done >= this.plan.islands.length) return this.tryDump();
+    const h = this.hint(); if (!h) return;
+    if (!h.ok) {
+      // ¿ha apuntado a otro contenedor de la isla?
+      const w = this.bins.find(b => b.k === this.done && b.kind !== this.target && Math.abs(this.rel(b).along) < 0.6 && g.player.speed < 0.6 && this.rel(b).gap < 3.1);
+      if (w) { this.wrong++; g.hud.toast(`Ese es el de ${FRACTIONS[w.kind].name}. Hoy toca ${FRACTIONS[this.target].name}.`); } else g.hud.toast(h.t, 1.8);
+      return;
+    }
+    const b = this.current, q = Math.max(0, 1 - Math.max(0, Math.abs(h.r.along) - 0.12) / 0.6) * (1 - Math.min(0.3, h.r.ang));
+    this.prec.push(q);
+    g.player.mesh.updateMatrixWorld(true); g.player.mesh.attach(b.mesh);
+    const o = b.mesh; this.op = { b, i: 0, t: 0, from: { p: o.position.clone(), ry: Math.atan2(Math.sin(b.h - g.player.heading), Math.cos(b.h - g.player.heading)) } };
+    o.rotation.set(0, this.op.from.ry, 0, 'ZYX');
+    this.truck().working = true; g.camHint = 0.42; g.hud.toast(q > 0.9 ? '¡Alineación perfecta!' : q > 0.6 ? 'Buena alineación' : 'Justito, pero vale', 1.6, true);
+  }
+  animate(dt) {
+    const O = this.op, arm = this.truck(), o = O.b.mesh, W = this.g.player.spec.W, H = BIN.h - 0.15;
+    O.t += dt; let [name, dur] = PH[O.i];
+    while (O.t > dur) { O.t -= dur; O.i++; if (O.i >= PH.length) return this.finishOp(); [name, dur] = PH[O.i]; if (name === 'shake') this.g.audio.thump(0.5); if (name === 'grab') this.g.audio.thump(0.25); }
+    const t = smooth(O.t / dur), F = O.from.p, T = { x: -W / 2 - BIN.w / 2 - 0.1, y: 1.95, z: ARM_Z }, stowX = -W / 2 - 0.14 - BIN.w / 2;
+    const mix = (a, b, k) => a + (b - a) * k;
+    // pose del contenedor: k = recorrido de subida; a = vuelco alrededor de su borde superior interior
+    const bin = (k, a) => {
+      const x = mix(F.x, T.x, smooth(k * 1.4)), y = mix(F.y, T.y, k), z = mix(F.z, T.z, k), px = BIN.w / 2, py = H, c = Math.cos(a), s = Math.sin(a);
+      o.position.set(x + px - (px * c - py * s), y + py - (px * s + py * c), z); o.rotation.set(0, mix(O.from.ry, 0, k), a, 'ZYX');
+      const gy = 0.95; arm.pose(o.position.x - gy * s, o.position.y + gy * c, o.position.z, a, o.rotation.y, 1);
+      o.userData.hinge.rotation.z = Math.min(1.9, Math.max(0, -a - 0.5) * 1.3);
+    };
+    const A = -2.35;
+    if (name === 'out') { arm.reach(t); arm.pose(mix(stowX, F.x, t), mix(1.15, F.y + 0.95, t), mix(ARM_Z, F.z, t), 0, O.from.ry * t, 1 - Math.min(1, t * 2)); }
+    else if (name === 'grab') { arm.reach(1); arm.pose(F.x, F.y + 0.95, F.z, 0, O.from.ry, t); }
+    else if (name === 'lift') bin(t, 0);
+    else if (name === 'tip') bin(1, A * t);
+    else if (name === 'shake') { bin(1, A + Math.sin(O.t * 22) * 0.07); this.spill(); }
+    else if (name === 'back') bin(1, A * (1 - t));
+    else if (name === 'down') bin(1 - t, 0);
+    else { arm.reach(1 - t); arm.pose(mix(F.x, stowX, t), mix(F.y + 0.95, 1.15, t), mix(F.z, ARM_Z, t), 0, O.from.ry * (1 - t), Math.max(0, 1 - Math.abs(t * 2 - 1))); }
+    this.hydro = name === 'grab' || name === 'shake' ? 0.25 : 1;
+  }
+  spill() {
+    const p = this.g.player, m = p.mesh; for (let i = 0; i < 2; i++) {
+      const v = new THREE.Vector3(-0.35 + Math.random() * 0.9, 3.5, ARM_Z + (Math.random() - 0.5) * 1.1); m.localToWorld(v);
+      const c = BITC[this.target]; this.bits.add(v.x, v.y, v.z, 0, -0.5, 0, p.y + 1.7, 0.75, c[Math.floor(Math.random() * c.length)]);
+    }
+  }
+  finishOp() {
+    const g = this.g, b = this.op.b; this.group.attach(b.mesh); b.mesh.position.set(b.x, b.y, b.z); b.mesh.rotation.set(0, b.h, 0); b.mesh.userData.hinge.rotation.z = 0; b.full = false;
+    this.op = null; this.hydro = 0; this.truck().stow(); this.truck().working = false; g.camHint = 0; this.setLoad(this.load + FRACTIONS[this.target].kg);
+    this.done++; g.audio.chime(); g.missions.recNext();
+  }
+  startDump(site) { this.site = site; }
+  tryDump() {
+    const p = this.g.player, S = this.site; if (!S) return;
+    if (Math.hypot(S.x - p.pos.x, S.z - p.pos.z) > DUMP_R) return this.g.hud.toast('Acércate más a la zona de descarga', 1.8);
+    if (p.speed > 0.6) return this.g.hud.toast('Frena del todo antes de abrir el portón', 1.8);
+    this.dump = { t: 0, load: this.load }; this.truck().working = true; this.g.camHint = 0.35;
+  }
+  // devuelve true cuando la ruta ha terminado
+  update(dt) {
+    // la acera se carga por zonas: los contenedores se asientan sobre ella cuando ya existe
+    if ((this.seatT = (this.seatT || 0) - dt) <= 0) {
+      this.seatT = 0.5; const P = this.g.player.pos;
+      for (const b of this.bins) if (this.op?.b !== b && Math.hypot(b.x - P.x, b.z - P.z) < 400) { const y = this.g.world.groundAt(b.x, b.z); if (Math.abs(y - b.y) > 0.01) { b.y = y; b.mesh.position.y = y; } }
+    }
+    const g = this.g, p = g.player; this.bits.update(dt);
+    if (this.op) this.animate(dt);
+    if (this.dump) {
+      const D = this.dump, t = D.t += dt; this.hydro = t < 7 ? 1 : 0.3; this.truck().gate(t < 1.6 ? smooth(t / 1.6) : t > 6.2 ? 1 - smooth((t - 6.2) / 1.6) : 1);
+      if (t > 1.4 && t < 5.4) {
+        this.setLoad(D.load * (1 - (t - 1.4) / 4));
+        for (let i = 0; i < 2; i++) { const v = new THREE.Vector3((Math.random() - 0.5) * 1.8, 1.4 + Math.random() * 1.6, -p.spec.L / 2 + 0.5); p.mesh.localToWorld(v); const f = p.forward, k = 1.5 + Math.random() * 2, c = BITC[this.target]; this.bits.add(v.x, v.y, v.z, -f.x * k, 0.4, -f.y * k, g.world.groundAt(v.x - f.x * 1.5, v.z - f.y * 1.5) + 0.1 + Math.random() * 0.5, 9, c[Math.floor(Math.random() * c.length)]); }
+      } else if (t >= 5.4 && this.load) this.setLoad(0);
+      if (t > 7.9) { this.hydro = 0; this.truck().working = false; g.camHint = 0; return true; }
+    }
+    if (this.op || this.dump) { p.vel.set(0, 0); p.yawRate = 0; }
+    const n = this.plan.islands.length, h = this.done < n ? this.hint() : null, el = $('garh');
+    if (!this.op && !this.dump) g.camHint = h?.r && h.r.ang < 0.45 ? 0.3 : 0; // al arrimarse, la cámara se abre para ver los contenedores
+    const S = this.site, near = S && Math.hypot(S.x - p.pos.x, S.z - p.pos.z) < DUMP_R;
+    const txt = this.op ? 'Recogiendo…' : this.dump ? 'Descargando…' : h ? h.t : near ? 'Frena y pulsa E para descargar' : 'Camión lleno: ve a descargar';
+    if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('ok', !!(h?.ok || (near && p.speed < 0.6) || this.op || this.dump));
+    // regla de alineación: la aguja se centra cuando el brazo queda frente al contenedor
+    const gr = $('garr'), show = !!h?.r && !this.op; gr.hidden = !show; if (show) $('garn').style.left = `${50 + Math.max(-48, Math.min(48, h.r.along * 8))}%`;
+    $('garc').textContent = `${this.done} de ${n}`;
+    return false;
+  }
+  score(time) {
+    // ritmo de referencia: 5 m/s de media más 20 s por parada; el trayecto de descarga cuenta a 9 m/s
+    const n = this.plan.islands.length, par = this.plan.len / 5 + n * 20 + (this.dumpLen || 0) / 9 + 25;
+    const pr = this.prec.reduce((a, b) => a + b, 0) / Math.max(1, this.prec.length), tm = Math.max(0, Math.min(1, 1 - (time - par) / par)), dm = Math.max(0, 1 - (this.g.player.damage) * 2.5);
+    return { total: Math.max(0, Math.round(pr * 40 + tm * 35 + dm * 25 - this.wrong * 3)), pr, tm, dm };
+  }
+  dispose() {
+    const g = this.g; if (this.op) { this.group.attach(this.op.b.mesh); this.op = null; }
+    g.scene.remove(this.group, this.box); this.box.geometry.dispose(); this.bits.dispose(g.scene);
+    const a = this.truck(); if (a) { a.stow(); a.gate(0); a.working = a.beacon = false; }
+    g.player.m = g.player.spec.mass; g.camHint = 0; $('gar').hidden = true; if ($('te')) $('te').hidden = true; g.obsAt = null; this.hydro = 0;
+  }
+}
+
+// Rutas del menú. La de San Pedro sale del centro del mapa de San Pedro del simulador de ALTIUS.
+export function garbageRoutes(data) {
+  const at = (n) => data.places.find(p => p.name === n);
+  const R = [
+    ['San Pedro del Pinatar', 'envases', 18.4, 'clear', 8, 'El mismo barrio del mapa de ALTIUS, ahora a ras de suelo.', { x: 5570, z: -14511 }],
+    ['San Javier', 'papel', 7.9, 'clear', 8, 'Primera ronda de la mañana, con el pueblo despertando.'],
+    ['Los Alcázares', 'resto', 22.5, 'clear', 10, 'Turno de noche cerca del paseo. Rotativos encendidos y poco ruido.'],
+    ['Torre-Pacheco', 'vidrio', 17.2, 'cloudy', 8, 'Vidrio: el contenedor más pesado. Notarás el camión al frenar.'],
+    ['La Unión', 'envases', 9.5, 'clear', 8, 'Cuestas y calles estrechas en la sierra minera.'],
+    ['Cartagena', 'resto', 23.3, 'rain', 10, 'Noche de lluvia en la ciudad. Frena con tiempo.'],
+  ];
+  return R.map(([name, target, hour, weather, n, brief, start], i) => { const p = start || at(name); return p && { id: `basura-${i}`, title: name, zone: `Hoy toca ${FRACTIONS[target].name}`, target, hour, weather, car: 'salicornia', brief, n, garbage: true, seed: i + 3, start: { x: p.x, z: p.z }, stages: [] }; }).filter(Boolean);
+}

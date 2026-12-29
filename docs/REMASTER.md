@@ -42,7 +42,7 @@ Para regresiones también hay un banco automático sin gráfica (`SwiftShader`, 
 | `src/materials.js` (suelo) | Roca en la costa rocosa y en laderas de más de unos 25°; losa de hormigón en los muelles; matas de monte bajo y piedras sobre la ortofoto; orilla mojada. |
 | `src/materials.js` (edificios) | Noche: las farolas bañan las plantas bajas en manchas; interiores con lámpara de techo, muebles, tonos cálidos y fríos, alguna televisión; escaparates con estanterías. |
 | `tools/signage.py`, `src/signage.js` | 1.023 rótulos con el nombre real del local (OSM) en la fachada que da a la calle, con estilo por tipo de negocio y retroiluminados de noche, y cruz verde de farmacia en bandera. 332 terrazas con toldo de rayas, mesas, sillas y sombrillas cuando hay acera suficiente. |
-| `src/people.js` | Solo se dibujan los peatones que caen en pantalla; a más de 55 m se usa un modelo de unos 60 triángulos. |
+| `src/people.js` | Solo se dibujan los peatones que caen en pantalla; a más de 26 m se usa un modelo de unos 300 triángulos. |
 | `src/main.js` | Cámara con anticipación de curvas según la velocidad de giro, campo de visión suavizado y sin reservas de memoria en cada fotograma. |
 
 Pruebas de regresión ejecutadas (navegador sin gráfica): conducción recta de 4 s en tres puntos (Cabo de Palos, Cartagena), sin `NaN` y sin hundirse en el suelo (desviación de −0,02 a +0,16 m); la ruta del GPS se calcula (46 puntos hasta el faro); una misión arranca, está activa y tiene ruta (108 puntos); la consola queda limpia en las cinco vistas.

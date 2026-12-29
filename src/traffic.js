@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { DRIVABLE } from './data.js';
 import { CARS, buildCarMesh, buildLiteCar } from './car.js';
 import { Fleet, KINDS } from './fleet.js';
-import { makeTrafficLightGeos } from './props.js';
+import { makeTrafficLightGeos, trafficLightMaterial } from './props.js';
 import { G, mulberry } from './sky.js';
 import { segDist, pointInPoly } from './world.js';
 
@@ -150,7 +150,7 @@ export class Signals {
     const nearReal = (x, z, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const l of rgrid.get((Math.floor(x / 50) + i) * 100000 + Math.floor(z / 50) + j) || []) if (Math.hypot(l[0] - x, l[1] - z) < r) return true; return false; };
     const osm = d.signals.filter(([x, z]) => !nearReal(x, z, 40));
     const N = real.length + osm.length;
-    const metal = new THREE.MeshStandardMaterial({ color: 0x2d3033, roughness: 0.6, metalness: 0.5 });
+    const metal = trafficLightMaterial();
     this.pole = new THREE.InstancedMesh(geos.metal, metal, Math.max(1, N));
     this.lamps = ['red', 'amber', 'green'].map((k) => new THREE.InstancedMesh(geos[k], new THREE.MeshStandardMaterial({ color: 0x151515, emissive: 0xffffff, roughness: 0.3, emissiveIntensity: 2.2 }), Math.max(1, N)));
     this.pole.castShadow = true;
@@ -286,7 +286,7 @@ export class Traffic {
   place(c) {
     const p = this.g.pointAt(c.e, c.dir > 0 ? c.s : c.e.len - c.s, this.tmp);
     let tx = p.tx * c.dir, tz = p.tz * c.dir;
-    const off = this.laneOffset(c);
+    const off = this.laneOffset(c) + (c.yld || 0);
     // a la derecha del sentido de marcha: (-tz, tx)
     const x = p.x - tz * off, z = p.z + tx * off;
     const h = Math.atan2(tx, tz);
@@ -333,12 +333,22 @@ export class Traffic {
       // distancia al de delante (otros coches y el jugador)
       const f = c.forward;
       let gap = 60;
-      const check = (ox, oz) => {
+      // un vehículo grande de frente en una calle estrecha: subirse a la acera para dejarle pasar
+      const big = player.spec.L > 6 && !c.chase;
+      if (big || c.yld) {
+        const pf = player.forward, dx = P.x - c.pos.x, dz = P.z - c.pos.z, al = dx * f.x + dz * f.y, sd = Math.abs(dx * f.y - dz * f.x);
+        const want = big && !c.e.oneway && c.e.road.width < 8.5 && f.x * pf.x + f.y * pf.y < -0.4 && al > -7 && al < 26 && sd < 6 ? 1.35 : 0;
+        c.yld = (c.yld || 0) + Math.sign(want - (c.yld || 0)) * Math.min(Math.abs(want - (c.yld || 0)), 1.1 * dt);
+      }
+      const check = (ox, oz, lim = 2.4) => {
         const dx = ox - c.pos.x, dz = oz - c.pos.z, along = dx * f.x + dz * f.y, side = Math.abs(dx * f.y - dz * f.x);
-        if (along > 0 && along < gap && side < 2.4) gap = along;
+        if (along > 0 && along < gap && side < lim) gap = along;
       };
-      for (const o of this.cars) if (o !== c) check(o.pos.x, o.pos.z);
-      if (!c.chase) check(P.x, P.z);
+      // dos coches cruzados o de frente que se esperan mutuamente: tras 7 s parado deja de esperarlos (a los de su fila, sí)
+      if (big) { c.jam = c.speed < 0.3 ? (c.jam || 0) + dt : 0; if (c.jam > 7) { c.free = 4; c.jam = 0; } }
+      c.free = Math.max(0, (c.free || 0) - dt);
+      for (const o of this.cars) if (o !== c && !(c.free > 0 && Math.cos(o.heading - c.heading) < 0.7)) check(o.pos.x, o.pos.z);
+      if (!c.chase) { const lim = c.yld > 1 ? 2.25 : 2.4; check(P.x, P.z, lim); if (player.spec.L > 6) { const pf = player.forward, k = player.spec.L / 2 - 2; check(P.x - pf.x * k, P.z - pf.y * k, lim); check(P.x + pf.x * k, P.z + pf.y * k, lim); } }
       pedsFn?.(c, check);
       if (gap < 40) tgt = Math.min(tgt, Math.max(0, (gap - (c.kind === 'bike' || c.kind === 'moto' ? 4 : 7)) * 0.7));
       if (c.kind === 'bus') { c.busT = (c.busT || 0) + dt * (c.speed > 1 ? 1 : 0); if (c.busT > 45) { c.stopT = 9; c.busT = 0; } }
@@ -411,7 +421,7 @@ export function makePoliceMesh() {
   const spec = { ...CARS[1], color: '#f5f5f5' };
   const m = buildCarMesh(spec, { color: '#f4f4f4', plate: '0091 PLC' });
   // franja azul y rotativos
-  const band = new THREE.Mesh(new THREE.BoxGeometry(spec.W + 0.04, 0.18, spec.L * 0.8), new THREE.MeshStandardMaterial({ color: 0x0f3b8c, roughness: 0.4 }));
+  const band = new THREE.Mesh(new THREE.BoxGeometry(spec.W + 0.02, 0.145, spec.L * 0.53), new THREE.MeshStandardMaterial({ color: 0x0f3b8c, roughness: 0.4 }));
   band.position.y = spec.belt * 0.72; m.add(band);
   const bar = new THREE.Group(); bar.position.set(0, spec.roof + 0.1, -0.1);
   const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.25), new THREE.MeshStandardMaterial({ color: 0x0a1a66, emissive: 0x2050ff, emissiveIntensity: 1 }));

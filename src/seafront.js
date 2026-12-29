@@ -4,19 +4,25 @@
 import * as THREE from 'three';
 import { mulberry } from './sky.js';
 import { DRIVABLE } from './data.js';
+import { K, pieceMaterial } from './props.js';
 
+// color con acabado (ver K en props.js): [acabado, rugosidad, metal]
+export const tint = (hex, kind = K.pintura, rough = 0.6, metal = 0) => { const c = new THREE.Color(hex); c.fin = [kind, rough, metal]; return c; };
 const C = {
-  rail: new THREE.Color('#e9ece8'), post: new THREE.Color('#d9ddd9'), wood: new THREE.Color('#8a6a48'), woodL: new THREE.Color('#a88760'),
-  white: new THREE.Color('#f1efe8'), blue: new THREE.Color('#2d6fb0'), straw: new THREE.Color('#b9995d'), table: new THREE.Color('#e7e3da'),
-  red: new THREE.Color('#c8402e'), metal: new THREE.Color('#9aa0a5'),
+  rail: tint('#c3c7c4', K.pintura, 0.45, 0.2), post: tint('#b4b9b6', K.pintura, 0.5, 0.2), wood: tint('#7a6046', K.maderaX, 0.85), woodL: tint('#94795a', K.maderaX, 0.85),
+  white: tint('#d9d6cc', K.enlucido, 0.9), blue: tint('#3d6891', K.pintura, 0.6), straw: tint('#9a8255', K.maderaX, 1), table: tint('#cfccc3', K.plastico, 0.5),
+  red: tint('#a5402f', K.tela, 0.9), metal: tint('#9aa0a5', K.galva, 0.45, 0.6), sail: tint('#d5d2c6', K.tela, 0.9), door: tint('#3f5a72', K.maderaY, 0.8), dark: tint('#1a1c1d', K.plastico, 0.9),
 };
+const PLAIN = [K.pintura, 0.75, 0];
 
 export class Builder {
-  constructor() { this.P = []; this.N = []; this.Col = []; }
+  constructor() { this.P = []; this.N = []; this.Col = []; this.L = []; this.R = []; this.M = []; }
+  // vértice con su color y acabado; (lx, ly, lz) son sus coordenadas dentro de la pieza y (rx, rz) el eje x de esta en planta
+  vert(p, nx, ny, nz, col, lx, ly, lz, rx = 1, rz = 0) { this.P.push(...p); this.N.push(nx, ny, nz); this.Col.push(col.r, col.g, col.b); this.L.push(lx, ly, lz); this.R.push(rx, rz); this.M.push(...(col.fin || PLAIN)); }
   // caja orientada: centro, medidas, ángulo en Y
   box(x, y, z, w, h, d, ang, col) {
     const c = Math.cos(ang), s = Math.sin(ang);
-    const hw = w / 2, hd = d / 2;
+    const hw = w / 2, hd = d / 2, o = Math.abs(x * 0.71 + z * 0.37) % 13; // desfase para que dos piezas no repitan la misma mancha
     const corner = (dx, dy, dz) => [x + dx * c + dz * s, y + dy, z - dx * s + dz * c];
     const faces = [
       [[-hw, 0, hd], [hw, 0, hd], [hw, h, hd], [-hw, h, hd], [0, 0, 1]],
@@ -26,9 +32,8 @@ export class Builder {
       [[-hw, h, hd], [hw, h, hd], [hw, h, -hd], [-hw, h, -hd], [0, 1, 0]],
     ];
     for (const [a, b, cc, d2, n] of faces) {
-      const A = corner(...a), B = corner(...b), Cc = corner(...cc), D = corner(...d2);
-      const nx = n[0] * c + n[2] * s, nz = -n[0] * s + n[2] * c;
-      for (const v of [A, B, Cc, A, Cc, D]) { this.P.push(...v); this.N.push(nx, n[1], nz); this.Col.push(col.r, col.g, col.b); }
+            const nx = n[0] * c + n[2] * s, nz = -n[0] * s + n[2] * c;
+      for (const v of [a, b, cc, a, cc, d2]) this.vert(corner(...v), nx, n[1], nz, col, v[0] + o, v[1], v[2], c, -s);
     }
   }
   // tejadillo a dos aguas o cono
@@ -37,7 +42,7 @@ export class Builder {
       const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
       const A = [x + Math.cos(a0) * r, y, z + Math.sin(a0) * r], B = [x + Math.cos(a1) * r, y, z + Math.sin(a1) * r], T = [x, y + h, z];
       const nx = Math.cos((a0 + a1) / 2), nz = Math.sin((a0 + a1) / 2);
-      for (const v of [A, T, B]) { this.P.push(...v); this.N.push(nx * 0.7, 0.7, nz * 0.7); this.Col.push(col.r, col.g, col.b); }
+      for (const v of [A, T, B]) this.vert(v, nx * 0.7, 0.7, nz * 0.7, col, v[0] - x, v[1] - y, v[2] - z);
     }
   }
   // barandilla entre dos puntos a una altura base
@@ -45,10 +50,10 @@ export class Builder {
     const L = Math.hypot(bx - ax, bz - az); if (L < 0.3) return;
     const ang = Math.atan2(bx - ax, bz - az) - Math.PI / 2, mx = (ax + bx) / 2, mz = (az + bz) / 2;
     const n = Math.max(1, Math.round(L / 1.6));
-    for (let i = 0; i <= n; i++) { const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; this.box(x, y0 + (y1 - y0) * t, z, 0.06, 1.0, 0.06, ang, C.post); }
+    for (let i = 0; i <= n; i++) { const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; this.box(x, y0 + (y1 - y0) * t, z, 0.05, 1.0, 0.07, ang, C.post); }
     const ym = (y0 + y1) / 2;
     this.box(mx, ym + 0.96, mz, L, 0.06, 0.07, ang, C.rail);
-    this.box(mx, ym + 0.5, mz, L, 0.04, 0.04, ang, C.rail);
+    for (const h of [0.26, 0.5, 0.74]) this.box(mx, ym + h, mz, L, 0.025, 0.025, ang, C.rail);
   }
   mesh(mat) {
     if (!this.P.length) return null;
@@ -56,6 +61,7 @@ export class Builder {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.N, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.Col, 3));
+    g.setAttribute('aL', new THREE.Float32BufferAttribute(this.L, 3)); g.setAttribute('aR', new THREE.Float32BufferAttribute(this.R, 2)); g.setAttribute('aM', new THREE.Float32BufferAttribute(this.M, 3));
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
     return m;
@@ -89,7 +95,7 @@ export function buildSeafront(world, k, x0, z0, size, add) {
       const ex = p[best * 2] * 0.75 + mx * 0.25, ez = p[best * 2 + 1] * 0.75 + mz * 0.25, ang = Math.atan2(ex - mx, ez - mz);
       B.box(ex, dk.top, ez, 3.2, 2.5, 3.2, ang, C.white);
       for (let i = 0; i < 5; i++) B.box(ex, dk.top + 2.5, ez, 3.6 - i * 0.7, 0.18, 3.6 - i * 0.7, ang, i % 2 ? C.white : C.blue);
-      B.box(ex + Math.sin(ang) * 1.61, dk.top + 0.1, ez + Math.cos(ang) * 1.61, 0.9, 2.0, 0.03, ang, new THREE.Color('#3a5d80'));
+      B.box(ex + Math.sin(ang) * 1.61, dk.top + 0.1, ez + Math.cos(ang) * 1.61, 0.9, 2.0, 0.03, ang, C.door);
     }
   }
   // 2) paseos marítimos: barandilla del lado del mar
@@ -129,15 +135,16 @@ export function buildSeafront(world, k, x0, z0, size, add) {
         if (y < 0.2) continue;
         // chiringuito: caseta de madera, barra, tejado de brezo y terraza
         B.box(x, y, z, 5, 2.7, 3.6, ang, C.wood);
-        B.box(x + ux * 1.9, y, z + uz * 1.9, 4.6, 1.1, 0.5, ang, C.woodL);
+        B.box(x + ux * 1.9, y, z + uz * 1.9, 4.6, 1.05, 0.5, ang, C.woodL); B.box(x + ux * 1.95, y + 1.05, z + uz * 1.95, 4.75, 0.06, 0.68, ang, C.wood);
+        B.box(x + ux * 1.8, y + 1.15, z + uz * 1.8, 4.2, 1.15, 0.03, ang, C.dark); // hueco de la barra
         B.box(x, y + 2.7, z, 6.2, 0.25, 4.8, ang, C.straw);
         B.cone(x, y + 2.95, z, 3.6, 0.9, 6, C.straw);
         for (let i = 0; i < 6; i++) {
           const tx = x + ux * (4.5 + (i % 2) * 2.6) + uz * ((i >> 1) - 1) * 2.8, tz = z + uz * (4.5 + (i % 2) * 2.6) - ux * ((i >> 1) - 1) * 2.8, ty = T.heightAt(tx, tz);
-          B.box(tx, ty, tz, 0.8, 0.74, 0.8, 0, C.table);
+          B.box(tx, ty + 0.7, tz, 0.8, 0.04, 0.8, 0, C.table);
           B.box(tx, ty, tz, 0.05, 2.3, 0.05, 0, C.metal);
-          B.cone(tx, ty + 2.0, tz, 1.4, 0.45, 8, i % 3 ? C.white : C.red);
-          for (const s of [-1, 1]) B.box(tx + s * 0.6, ty, tz, 0.4, 0.45, 0.4, 0, C.metal);
+          B.cone(tx, ty + 2.0, tz, 1.4, 0.45, 8, i % 3 ? C.sail : C.red);
+          for (const s of [-1, 1]) { B.box(tx + s * 0.62, ty + 0.42, tz, 0.36, 0.05, 0.36, 0, C.woodL); B.box(tx + s * 0.62, ty, tz, 0.07, 0.42, 0.07, 0, C.metal); }
         }
         bars++;
       } else if (sd > 18 && sd < 45 && walks < 3 && rnd() < 0.6) {
@@ -153,7 +160,7 @@ export function buildSeafront(world, k, x0, z0, size, add) {
       }
     }
   }
-  if (!MAT) MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
+  if (!MAT) MAT = pieceMaterial({ local: true, key: 'paseo', dirt: 0.35, dirtTop: 0.4, dust: 0.15, wear: 0.9, side: THREE.DoubleSide });
   const m = B.mesh(MAT);
   if (m) add(m);
 }
