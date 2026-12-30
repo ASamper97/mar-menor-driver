@@ -6,10 +6,10 @@
   "acera": {"loseta_gris": 60, "loseta_rojiza": 20, "adoquin_ocre": 20},
   "ruta": {
     "objetivo": "resto",
-    "hora": 23.3,
-    "tiempo": "rain",
+    "hora": 8.6,
+    "tiempo": "clear",
     "cubos": 10,
-    "texto": "Noche de lluvia entre el Arsenal, la plaza de los Héroes de Cavite y la muralla del puerto. Frena con tiempo.",
+    "texto": "A primera hora, por el Arsenal, la plaza de los Héroes de Cavite y la muralla del puerto.",
     "inicio": [-11811, 11355],
     "via": [[-11811, 11355, 0.1], [-11761, 11552], [-11699, 11708], [-11629, 11727], [-11592, 11842], [-11475, 11848], [-11262, 11843], [-11334, 11834]]},
   "orto": ["6_56", "6_57", "7_56", "7_57", "8_56", "8_57", "9_56", "9_57"],

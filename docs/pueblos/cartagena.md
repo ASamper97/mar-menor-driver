@@ -23,9 +23,8 @@ La ronda baja por la calle Real junto a la tapia del Arsenal, pasa por su puerta
 
 ## Lo que todavía no se parece
 
-- El motor dibuja su propia muralla con almenas detrás de la nuestra y asoma por encima. La real no tiene almenas. También tapa parte de la fachada que hay sobre la escalinata.
 - El juego planta por su cuenta árboles de copa redonda en el bordillo de la plaza de los Héroes de Cavite. En la foto aérea no están, y desde el camión tapan el monumento.
-- De noche, las plazas quedan más oscuras que en las fotos.
+- De noche, las plazas solo se iluminan junto a las farolas; la ronda pasa ahora a primera hora de la mañana.
 - La Autoridad Portuaria, la Aduana y el Palacio Riquelme siguen siendo edificios genéricos.
 - El Gran Hotel no se ve desde la ruta: está en la zona peatonal.
 
