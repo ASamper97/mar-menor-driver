@@ -16,12 +16,12 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 const inBuilding = (d, x, z) => { for (const b of d.buildingsNear(x, z)) if (x >= b.bbox[0] && x <= b.bbox[2] && z >= b.bbox[1] && z <= b.bbox[3] && pointInPoly(x, z, b.p)) return true; return false; };
 const freeWidth = (e) => e.road.width - 2.1 * ((e.road.park & 1) + (e.road.park >> 1 & 1)); // calzada que dejan los coches aparcados
-const passable = (e) => STREETS.has(e.road.kind) && !e.road.tunnel && !e.road.unpaved && e.road.width >= (e.road.park ? 6.4 : 4);
+const passable = (e) => STREETS.has(e.road.kind) && !e.road.tunnel && !e.road.unpaved && e.road.width >= (e.road.park || e.road.libre ? 6.4 : 4);
 
 // sitio libre para una isla de tres contenedores en la arista e (sentido dir), a s metros del comienzo del sentido
 function islandAt(g, o, s, rnd, target) {
   const d = g.d, e = o.e, r = e.road;
-  if (r.park || r.bridge || r.ring) return null;
+  if (r.park || r.libre || r.bridge || r.ring) return null;
   const p = g.graph.pointAt(e, o.dir > 0 ? s : e.len - s, {}), tx = p.tx * o.dir, tz = p.tz * o.dir;
   const off = r.width / 2 + 0.4 + BIN.w / 2, h = Math.atan2(tx, tz), bins = [];
   const trees = [], [ci, cj] = d.chunkOf(p.x, p.z);
@@ -352,6 +352,12 @@ export class Recogida {
     const a = this.truck(); if (a) { a.stow(); a.gate(0); a.working = a.beacon = false; }
     g.player.m = g.player.spec.mass; g.camHint = 0; $('gar').hidden = true; if ($('te')) $('te').hidden = true; document.body.classList.remove('basura'); g.obsAt = null; this.hydro = 0;
   }
+}
+
+// En las calles estrechas por las que pasa un recorrido no se aparca: con un coche en el cordón no quedan ni los 2,5 m del camión
+export function despejaRutas(g) {
+  for (const { via } of g.routes) if (via?.length > 1) { let [x, z, h = 0] = via[0];
+    for (let i = 1; i < via.length; i++) { const w = truckRoute(g, x, z, h, via[i][0], via[i][1]), l = w?.length; if (!w?.aristas) break; for (const { e } of w.aristas) if (e.road.park && freeWidth(e) < 4.2) { e.road.park = 0; e.road.libre = true; } x = w[l - 2]; z = w[l - 1]; h = Math.atan2(x - w[l - 4], z - w[l - 3]); } }
 }
 
 // Rutas del menú: una por pueblo, escrita en su ficha (data/pueblos/<id>.json)

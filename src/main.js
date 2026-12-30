@@ -52,7 +52,7 @@ import { People } from './people.js';
 import { Audio } from './audio.js';
 import { HUD } from './hud.js';
 import { missionCatalog, MissionRunner } from './missions.js';
-import { garbageRoutes } from './recogida.js';
+import { garbageRoutes, despejaRutas } from './recogida.js';
 import { loadSignFonts } from './signage.js';
 import { loadDetail } from './detail.js';
 
@@ -134,7 +134,7 @@ class Game {
     this.debris = new Debris(this.scene, this.world);
     this.hud = new HUD(this);
     this.missions = new MissionRunner(this);
-    this.catalog = missionCatalog(this.d); this.routes = garbageRoutes(this.d);
+    this.catalog = missionCatalog(this.d); this.routes = garbageRoutes(this.d); despejaRutas(this);
     this.setupReflections();
     this.setCar(CARS.find(c => c.id === this.settings.car) || CARS[0]);
     // posición de partida para el menú: La Manga al atardecer
