@@ -40,8 +40,8 @@ export function groundMaterial(map, maskMap) {
         vec4 ax = detC(vWPos.xz/2.5, 0.0); gRo = mix(0.95, ax.a, 0.7);
         float patchy = smoothstep(0.6, 0.64, vnoise(floor(vWPos.xz*vec2(0.11, 0.16)) + 4.0)*0.6 + vnoise(vWPos.xz*0.05)*0.5);
         vec3 ac = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.333)))*vec3(1.05,1.0,0.93), 0.8)*1.8;   // claridad medida en fotos de la zona
-        ac *= mix(1.0, as.z, 0.9) * ax.rgb * (0.86 + 0.28*vnoise(vWPos.xz*0.13 + 9.0)) * (1.0 - patchy*0.16);
-        ac *= 1.0 - smoothstep(0.66, 0.8, vnoise(vWPos.xz*0.55))*0.2;
+        ac *= mix(1.0, as.z, 0.9) * ax.rgb * (0.93 + 0.14*vnoise(vWPos.xz*0.13 + 9.0)) * (1.0 - patchy*0.1);
+        { float gf = 1.0 - smoothstep(0.006, 0.03, length(fwidth(vWPos.xz))); ac *= 1.0 + (vnoise(vWPos.xz*71.0) - 0.5)*0.34*gf + step(0.93, hsh(floor(vWPos.xz*58.0)))*0.55*gf; }   // árido: chinas claras sueltas
         diffuseColor.rgb = mix(diffuseColor.rgb, ac, gAsph); gRel += as.xy*0.8*gAsph;
       }
       // acera: baldosa de 40 cm con juntas (se desvanece a distancia)
@@ -49,12 +49,27 @@ export function groundMaterial(map, maskMap) {
       // copas de los árboles y sus sombras: en la ortofoto manchan el suelo de negro; a ras de suelo hay tierra y pasto
       { float lu = dot(diffuseColor.rgb, vec3(0.2126,0.7152,0.0722)), copa = smoothstep(0.085, 0.03, lu)*(1.0 - gAsph)*(1.0 - side)*(1.0 - smoothstep(0.72, 0.8, mk.b))*step(0.4, vWPos.y)*(1.0 - smoothstep(0.4, 1.6, length(fwidth(vWPos.xz))));
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.2,0.162,0.105), vec3(0.105,0.122,0.05), smoothstep(0.38, 0.62, fbm3(vWPos.xz*0.12 + 3.0)))*(0.82 + 0.36*dn), copa*0.92); }
-      if (side > 0.01) { vec3 bd = det(vWPos.xz*0.5, 5.0);
-        // plazas: losa gris y tostada con cintas más oscuras cada 6 m, y algo de la foto aérea para no perder sus dibujos
-        vec2 pq = vWPos.xz/6.0, pf = abs(fract(pq) - 0.5), pw = fwidth(pq); float cinta = max(smoothstep(0.462 - pw.x, 0.468 + pw.x, pf.x), smoothstep(0.462 - pw.y, 0.468 + pw.y, pf.y));
-        vec3 losa = mix(vec3(0.245,0.222,0.19), vec3(0.205,0.165,0.13), step(0.5, hsh(floor(pq + 0.5)*0.37)))*(0.86 + 0.28*fbm3(vWPos.xz*0.3)); losa = mix(losa, vec3(0.125,0.115,0.108), cinta*0.8);
-        diffuseColor.rgb = mix(diffuseColor.rgb, losa*mix(0.8, 1.15, smoothstep(0.1, 0.5, dot(diffuseColor.rgb, vec3(0.333)))), side*0.85); gRo = mix(gRo, 0.8, side);
-        diffuseColor.rgb *= mix(vec3(1.0), bd.z*detC(vWPos.xz*0.5, 5.0).rgb, side*0.9); gRel += bd.xy*0.8*side; }
+      if (side > 0.01) {
+        // tres pavimentos: damero claro y tostado de 60 cm (ayuntamiento de San Pedro), losa gris azulada y ocre a rompejunta (plaza de la iglesia) y adoquín rojizo (cine y paseos); en el resto, por barrios
+        vec2 gp = vWPos.xz; float zona = hsh(floor(gp/170.0) + 2.0), pav = zona < 0.45 ? 1.0 : zona < 0.75 ? 0.0 : 2.0; vec2 ej = vec2(0.8290, 0.5592);
+        if (distance(gp, vec2(5592.0, -14478.0)) < 48.0) pav = 0.0; else if (distance(gp, vec2(5610.0, -14372.0)) < 62.0) pav = 1.0; else if (distance(gp, vec2(5592.0, -14836.0)) < 75.0) { pav = 2.0; ej = vec2(0.927, 0.375); }
+        gp -= vec2(5600.0, -14500.0); vec2 r = vec2(dot(gp, ej), dot(gp, vec2(-ej.y, ej.x)));
+        vec2 tm = pav < 0.5 ? vec2(0.6) : pav < 1.5 ? vec2(0.6, 0.4) : vec2(0.2, 0.1), b = r/tm; b.x += pav > 0.5 ? 0.5*mod(floor(b.y), 2.0) : 0.0;
+        vec2 id = floor(b), f = (fract(b) - 0.5)*tm; float hw = length(fwidth(r)), h = hsh(id + 0.5), h2 = hsh(id.yx + 31.7), lejos = smoothstep(0.2*tm.x, 0.9*tm.x, hw);
+        vec2 bor = tm*0.5 - abs(f); float d = min(bor.x, bor.y), jun = (1.0 - smoothstep(0.0015, 0.004 + hw*0.7, d))*(1.0 - lejos);
+        vec3 losa, med;
+        if (pav < 0.5) { losa = mix(vec3(0.335,0.29,0.25), vec3(0.17,0.128,0.1), mod(id.x + id.y, 2.0)); med = vec3(0.25,0.208,0.174); }
+        else if (pav < 1.5) { losa = h < 0.62 ? vec3(0.178,0.186,0.19) : h < 0.82 ? vec3(0.25,0.247,0.235) : vec3(0.262,0.205,0.142); med = vec3(0.206,0.202,0.19); }
+        else { losa = mix(vec3(0.255,0.125,0.084), vec3(0.225,0.1,0.07), h); med = vec3(0.24,0.113,0.077); }
+        losa = mix(losa*(0.88 + 0.24*h2), med, lejos); vec3 gt = det(r*0.7, 12.0);
+        losa *= mix(1.0, gt.z, 0.75)*(0.86 + 0.24*fbm3(vWPos.xz*0.22))*(1.0 - 0.16*smoothstep(0.52, 0.8, fbm3(vWPos.xz*0.9 + 40.0)));   // suciedad y desgaste
+        losa = mix(losa, vec3(0.07,0.062,0.053), jun*0.7);
+        diffuseColor.rgb = mix(diffuseColor.rgb, losa, side*0.94); gRo = mix(gRo, pav < 1.5 ? 0.74 : 0.88, side);
+        vec2 bis = -sign(f)*vec2(step(bor.x, bor.y), step(bor.y, bor.x))*(1.0 - smoothstep(0.002, 0.008, d))*(1.0 - lejos)*0.25; bis = ej*bis.x + vec2(-ej.y, ej.x)*bis.y;
+        gRel += (gt.xy*0.4 - bis + (vec2(h, h2) - 0.5)*0.02*(1.0 - lejos))*side; }
+      // sombras azuladas y suelos grises de la ortofoto: a ras de suelo es tierra apisonada y polvo, no una lámina de agua
+      { float lu = dot(diffuseColor.rgb, vec3(0.2126,0.7152,0.0722)), az = smoothstep(-0.02, 0.012, diffuseColor.b - diffuseColor.r*0.93)*(1.0 - gAsph)*(1.0 - side)*(1.0 - smoothstep(0.72, 0.8, mk.b))*step(0.4, vWPos.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(lu), vec3(0.185), 0.45)*mix(vec3(1.2,1.0,0.76), vec3(1.09,1.0,0.87), smoothstep(0.4, 0.62, fbm3(vWPos.xz*0.09 + 21.0))), az); }
       // detalle de suelo sin asfaltar: matas de monte bajo y piedras sobre la ortofoto (que a ras de suelo es borrosa)
       float soil = (1.0 - gAsph) * (1.0 - side) * smoothstep(0.02, 0.1, diffuseColor.r - diffuseColor.b) * step(0.4, vWPos.y);
       if (soil > 0.01) {
@@ -84,7 +99,7 @@ export function groundMaterial(map, maskMap) {
         diffuseColor.rgb = mix(diffuseColor.rgb, gc*vd.z*mix(vec3(1.0), detC(vWPos.xz/2.2, 11.0).rgb, 0.6), verde); gRel += vd.xy*0.8*verde; }
       float gris = (1.0 - verde)*(1.0 - gAsph)*(1.0 - side)*(1.0 - soil)*(1.0 - arena)*step(0.4, vWPos.y);
       if (gris > 0.01) { vec3 hd = det2(vWPos.xz*0.25, 2.0, smoothstep(0.35, 0.65, vnoise(vWPos.xz*0.19))), g2 = det(vWPos.xz/2.5, 0.0);
-        diffuseColor.rgb *= mix(1.0, hd.z*mix(1.0, g2.z, 0.45), gris); gRel += (hd.xy*0.7 + g2.xy*0.4)*gris; }
+        diffuseColor.rgb *= mix(1.0, mix(1.0, hd.z, 0.45)*mix(1.0, g2.z, 0.6), gris); gRel += (hd.xy*0.7 + g2.xy*0.4)*gris; }
       // la ortofoto quema los descampados claros: ningún suelo seco refleja más de un tercio de la luz
       { float lu = dot(diffuseColor.rgb, vec3(0.2126,0.7152,0.0722)), cl = (1.0 - gAsph)*(1.0 - arena); diffuseColor.rgb *= mix(1.0, min(1.0, (0.2 + 0.13*(1.0 - exp(-max(lu - 0.2, 0.0)*4.0)))/max(lu, 0.001)), cl*step(0.2, lu)); }
       // tipo de orilla (muelle / roca) y pendiente del terreno
@@ -131,7 +146,7 @@ export function groundMaterial(map, maskMap) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += vec3(1.0,0.66,0.34)*mk.g*mk.g*uNight*1.5;`);
   };
-  m.customProgramCacheKey = () => 'ground13';
+  m.customProgramCacheKey = () => 'ground15';
   return m;
 }
 

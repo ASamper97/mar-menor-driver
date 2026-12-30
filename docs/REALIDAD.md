@@ -38,6 +38,19 @@ Los bloques de ladrillo rojo frente a la Trinidad y el bloque pegado a la iglesi
 
 Bibliografía, leída solo en resúmenes: vivienda rural del Campo de Cartagena ([1](https://revistas.um.es/rmu/article/view/108601), [2](https://revistas.um.es/imafronte/article/view/200801)), [cubiertas de láguena](https://e-spacio.uned.es/entities/publication/ef844b22-cb9c-4010-8a05-50c6ac9ea397/full) y [modernismo en La Unión](https://www.coupdefouet.eu/en/city.php?id=166).
 
+### Suelos
+
+Las piezas del suelo (`src/calle.js`, atlas de `tools/calle.py`) imitan lo que se ve en las fotos de calles de San Pedro del Pinatar de la web municipal: árido pulido en las rodadas, grietas selladas con betún, zanjas reasfaltadas, bordillo claro de hormigón y adoquín ocre, salmón y rojizo.
+
+| Suelo | Qué es dato | Qué es estimación |
+|---|---|---|
+| Plaza del ayuntamiento de San Pedro | damero claro y tostado: se ve en la ortofoto PNOA | tamaño de la pieza (60 cm, medido sobre la foto aérea) y orientación |
+| Plaza de la iglesia de San Pedro | losa gris azulada con piezas ocres | despiece de 60 × 40 cm a rompejunta |
+| Templo de la avenida El Pilar | pavimento rojizo pegado al edificio | formato del adoquín |
+| Pasos de cebra | su sitio (OpenStreetMap y Mapillary) | la baldosa de botones y la franja de encaminamiento, que se ponen en todos |
+| Tapas, arquetas, imbornales, parches, grietas y hojas | nada: no hay un censo público | todo; su sitio sale de un cálculo fijo, así que siempre están en el mismo lugar |
+| Alcorques | el árbol, donde consta en los datos | el alcorque |
+
 ## Fotos consultadas
 
 Solo como referencia de proporciones, materiales y color. Ninguna se ha copiado al repositorio ni se usa como textura.

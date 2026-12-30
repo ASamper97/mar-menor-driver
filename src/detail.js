@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 const LAYERS = ['asfalto', 'enlucido', 'hormigon', 'teja', 'tierra', 'baldosa', 'chapa', 'ladrillo', 'asfalto2', 'desconchado', 'arena', 'cesped', 'muro', 'seco'];
 // ajuste de escala por capa: los materiales escaneados no miden lo mismo que los primeros, y las coordenadas ya estaban puestas
-const ESC = [0.625, 1.5, 1, 0.8, 1.5, 1, 1, 1.4286, 1, 1, 1, 1, 1, 1];
+const ESC = [1.25, 1.5, 1, 0.8, 1.5, 1, 1, 1.4286, 1, 1, 1, 1, 1, 1];
 export const L = Object.fromEntries(LAYERS.map((n, i) => [n, i]));
 const neutral = () => { const t = new THREE.DataArrayTexture(new Uint8Array(LAYERS.length * 4).fill(128), 1, 1, LAYERS.length); t.needsUpdate = true; return t; };
 export const uDet = { value: neutral() }, uDetC = { value: neutral() };   // uDetC: R,B relativos al verde medio y rugosidad

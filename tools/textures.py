@@ -125,7 +125,7 @@ def ladrillo():     # 2 m: cara vista, 8 x 30 hiladas a soga
     save('ladrillo', h, lum, 2.0)
 
 # --- materiales escaneados de Poly Haven (CC0): capa -> (material, girar 90 grados, contraste de color, relieve)
-FOTOS = {'asfalto': ('asphalt_04', 0, 1.25, 1.2), 'enlucido': ('plastered_wall', 0, 1.6, 1.3), 'teja': ('clay_roof_tiles_02', 0, 0.85, 1.0), 'tierra': ('brown_mud_dry', 0, 1.0, 1.0),
+FOTOS = {'asfalto': ('asphalt_pit_lane', 0, 1.15, 1.1), 'enlucido': ('plastered_wall', 0, 1.6, 1.3), 'teja': ('clay_roof_tiles_02', 0, 0.85, 1.0), 'tierra': ('brown_mud_dry', 0, 1.0, 1.0),
          'baldosa': ('floor_pavement', 0, 1.3, 1.0), 'chapa': ('painted_metal_shutter', 0, 1.1, 1.0), 'ladrillo': ('red_brick', 0, 1.0, 1.0), 'asfalto2': ('asphalt_02', 0, 1.0, 1.0),
          'desconchado': ('white_rough_plaster', 0, 1.0, 1.0), 'arena': ('sand_01', 0, 1.0, 1.0), 'cesped': ('grass_ground', 0, 1.0, 1.0), 'muro': ('concrete_wall_008', 0, 1.3, 1.2), 'seco': ('withered_grass', 0, 1.0, 1.0)}
 

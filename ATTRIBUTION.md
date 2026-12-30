@@ -34,7 +34,9 @@ Materiales escaneados de Poly Haven (https://polyhaven.com), dominio público (C
 
 | Capa | Material | Autores |
 |---|---|---|
-| asfalto | [asphalt_04](https://polyhaven.com/a/asphalt_04) | Jenelle van Heerden, Sergej Majboroda |
+| asfalto | [asphalt_pit_lane](https://polyhaven.com/a/asphalt_pit_lane) | Dimitrios Savva |
+| calle (tierra de los alcorques) | [dirt_floor](https://polyhaven.com/a/dirt_floor) | eye-candy.xyz |
+| calle (hojas) | [dry_decay_leaves](https://polyhaven.com/a/dry_decay_leaves) | Amal Kumar |
 | asfalto2 (agrietado) | [asphalt_02](https://polyhaven.com/a/asphalt_02) | Rob Tuytel |
 | enlucido | [plastered_wall](https://polyhaven.com/a/plastered_wall) | Amal Kumar |
 | desconchado | [white_rough_plaster](https://polyhaven.com/a/white_rough_plaster) | Rob Tuytel |

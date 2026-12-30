@@ -11,6 +11,7 @@ import { ParkedCars, cullParked } from './parked.js';
 import { buildSeafront } from './seafront.js';
 import { buildMonuments } from './monuments.js';
 import { buildSidewalks, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
+import { buildCalle, calleMaterial } from './calle.js';
 import { Signage } from './signage.js';
 import { Quays } from './harbour.js';
 import { Fachadas, Relieve, paredes, rectangulo, baseDe, semilla } from './fachadas.js';
@@ -369,10 +370,15 @@ export class World {
     if (lod === 0) {
       // el detalle de cerca se construye por partes en fotogramas siguientes (evita tirones al conducir)
       const T = [];
-      T.push(() => { const mg = this.markingsGeo(x0, z0, k); if (mg) add(new THREE.Mesh(mg, this.markMat)).receiveShadow = true; });
+      T.push(() => { const mg = this.markingsGeo(x0, z0, k); c.cebras = this.chunkCebras; if (mg) add(new THREE.Mesh(mg, this.markMat)).receiveShadow = true; });
       T.push(() => {
         const sw = d.sidewalks ? buildSidewalks(d.sidewalks[`${i},${j}`], this.T, x0, z0, CHUNK, (x, z) => { const r = c.maskRes, px = Math.floor((x - x0) / CHUNK * r), pz = Math.floor((z - z0) / CHUNK * r); return px < 0 || pz < 0 || px >= r || pz >= r || c.maskData[(pz * r + px) * 4] > 60; }) : null;
-        if (sw) { add(new THREE.Mesh(sw.mesh, sidewalkMaterials().top)).receiveShadow = true; c.swGrid = sw.grid; }
+        if (sw) { add(new THREE.Mesh(sw.mesh, sidewalkMaterials().top)).receiveShadow = true; c.swGrid = sw.grid; c.bordes = sw.bordes; }
+      });
+      T.push(() => {
+        const cg = buildCalle({ roads: d.roadsBy[k], trees: d.treesBy[k], lamps: d.lampsBy[k], grid: c.swGrid, bordes: c.bordes, cebras: c.cebras, cruces: this.cruces(k), T: this.T, x0, z0, size: CHUNK,
+          plaza: (x, z) => { const n = c.maskRes, q = (Math.floor((z - z0) / CHUNK * n) * n + Math.floor((x - x0) / CHUNK * n)) * 4; return c.maskData[q + 2] > 90 && c.maskData[q + 2] < 170 && c.maskData[q] < 60; } });
+        if (cg) { const o = add(new THREE.Mesh(cg, calleMaterial(this.maxAniso))); o.receiveShadow = true; o.renderOrder = -1; }
       });
       const hAt = (x, z) => this.T.heightAt(x, z) + (c.swGrid && onSidewalk(c.swGrid, x, z) ? CURB : 0);
       T.push(() => this.vegetation(k, add));
@@ -451,7 +457,8 @@ export class World {
     const centro = d.buildingsBy[k].length > 25 && Math.hypot(x0 + CHUNK / 2 + 11671, z0 + CHUNK / 2 - 11000) < 1300;
     m.fillStyle = centro ? '#000080' : '#000'; m.fillRect(x0, z0, CHUNK, CHUNK);
     m.fillStyle = '#000080';
-    for (const b of d.buildings.lugares ||= d.buildings.filter(b => b.lugar)) { const q = b.bbox, g = 32; if (q[0] - g < x0 + CHUNK && q[2] + g > x0 && q[1] - g < z0 + CHUNK && q[3] + g > z0) { m.beginPath(); m.roundRect ? m.roundRect(q[0] - g, q[1] - g, q[2] - q[0] + 2 * g, q[3] - q[1] + 2 * g, 12) : m.rect(q[0] - g, q[1] - g, q[2] - q[0] + 2 * g, q[3] - q[1] + 2 * g); m.fill(); } }
+    for (const b of d.buildings.lugares ||= d.buildings.filter(b => b.lugar)) { const q = b.bbox, g = Math.hypot(q[0] + 25 - 5592, q[1] + 25 + 14836) < 60 ? 9 : 32;   // el templo de la avenida El Pilar solo tiene pavimento pegado al edificio
+      if (q[0] - g < x0 + CHUNK && q[2] + g > x0 && q[1] - g < z0 + CHUNK && q[3] + g > z0) { m.beginPath(); m.roundRect ? m.roundRect(q[0] - g, q[1] - g, q[2] - q[0] + 2 * g, q[3] - q[1] + 2 * g, 12) : m.rect(q[0] - g, q[1] - g, q[2] - q[0] + 2 * g, q[3] - q[1] + 2 * g); m.fill(); } }
     // zonas
     const areas = [...d.areasBy[k]].sort((p, q) => AREA_ORDER.indexOf(p.cls) - AREA_ORDER.indexOf(q.cls));
     for (const ar of areas) {
@@ -462,7 +469,7 @@ export class World {
         a.fillStyle = fill; a.fill('evenodd');
         if (lod <= 1) this.areaPattern(a, ar, rnd);
       }
-      if (ar.cls === 'plaza' || (centro && /park|forest|scrub|pitch|cemetery|rock|golf|pool|water/.test(ar.cls))) { m.beginPath(); pathPoly(m, ar.p); m.fillStyle = ar.cls === 'plaza' ? '#000080' : '#000'; m.fill(); }
+      if (ar.cls === 'plaza' || (centro && /park|forest|scrub|pitch|cemetery|rock|golf|pool|water/.test(ar.cls))) { m.beginPath(); pathPoly(m, ar.p); m.fillStyle = m.strokeStyle = ar.cls === 'plaza' ? '#000080' : '#000'; m.fill(); if (ar.cls === 'plaza') { m.lineWidth = 5; m.stroke(); } }
       if (ar.cls === 'beach' || ar.cls === 'sand' || (ar.cls === 'bare' && !centro)) { m.beginPath(); pathPoly(m, ar.p); m.fillStyle = '#0000ff'; m.fill(); }
     }
     // calles
@@ -685,6 +692,26 @@ export class World {
   }
 
   // ---------------------------------------------------------------- marcas viales
+  // cruces(k)(calle, x, z): ¿cae el punto dentro de la calzada de otra calle?
+  cruces(k) {
+    if (this._cruces?.k === k) return this._cruces.f;
+    const d = this.d;
+    // las líneas se cortan en los cruces: ahí la calzada es de la otra calle
+    const otras = []; for (const o of d.roadsBy[k]) if (DRIVABLE.has(o.kind) && !o.unpaved && !o.bridge && !/^(service|track)$/.test(o.kind)) for (let q = 0, n = o.p.length / 2 - 1; q < n; q++) otras.push([o.p[q * 2], o.p[q * 2 + 1], o.p[q * 2 + 2], o.p[q * 2 + 3], o.width / 2 + 0.3, o, q === 0, q === n - 1]);
+    const G = new Map(), M = 24;   // por celdas: se pregunta miles de veces por trozo
+    for (const o of otras) for (let i = Math.floor((Math.min(o[0], o[2]) - o[4]) / M); i <= Math.floor((Math.max(o[0], o[2]) + o[4]) / M); i++) for (let j = Math.floor((Math.min(o[1], o[3]) - o[4]) / M); j <= Math.floor((Math.max(o[1], o[3]) + o[4]) / M); j++) { const q = i * 65536 + j, l = G.get(q); l ? l.push(o) : G.set(q, [o]); }
+    const f = (r0, x, z) => {
+      if (r0.bridge) return false;
+      for (const [ax, az, bx, bz, hw, o, ini, fin] of G.get(Math.floor(x / M) * 65536 + Math.floor(z / M)) || []) {
+        if (o === r0 || x < Math.min(ax, bx) - hw || x > Math.max(ax, bx) + hw || z < Math.min(az, bz) - hw || z > Math.max(az, bz) + hw) continue;
+        const vx = bx - ax, vz = bz - az, t = ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1); if ((ini && t <= 0) || (fin && t >= 1)) continue; // continuación de la misma calle
+        const c = Math.max(0, Math.min(1, t)); if (Math.hypot(x - ax - vx * c, z - az - vz * c) < hw) return true;
+      }
+      return false;
+    };
+    this._cruces = { k, f }; return f;
+  }
+
   markingsGeo(x0, z0, k) {
     const d = this.d, P = [], C = [], I = [], NN = [], Q = [];
     const white = [0.5, 0.49, 0.455];
@@ -700,18 +727,7 @@ export class World {
       }
       I.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
     };
-    // las líneas se cortan en los cruces: ahí la calzada es de la otra calle
-    const otras = []; for (const o of d.roadsBy[k]) if (DRIVABLE.has(o.kind) && !o.unpaved && !o.bridge && !/^(service|track)$/.test(o.kind)) for (let q = 0, n = o.p.length / 2 - 1; q < n; q++) otras.push([o.p[q * 2], o.p[q * 2 + 1], o.p[q * 2 + 2], o.p[q * 2 + 3], o.width / 2 + 0.3, o, q === 0, q === n - 1]);
-    let r0 = null;
-    const enCruce = (x, z) => {
-      if (r0.bridge) return false;
-      for (const [ax, az, bx, bz, hw, o, ini, fin] of otras) {
-        if (o === r0 || x < Math.min(ax, bx) - hw || x > Math.max(ax, bx) + hw || z < Math.min(az, bz) - hw || z > Math.max(az, bz) + hw) continue;
-        const vx = bx - ax, vz = bz - az, t = ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1); if ((ini && t <= 0) || (fin && t >= 1)) continue; // continuación de la misma calle
-        const c = Math.max(0, Math.min(1, t)); if (Math.hypot(x - ax - vx * c, z - az - vz * c) < hw) return true;
-      }
-      return false;
-    };
+    let r0 = null; const cruces = this.cruces(k), enCruce = (x, z) => cruces(r0, x, z), cebras = this.chunkCebras = [];
     const line = (p, off, w, dash, gap, col) => {
       let acc = 0, on = true, rem = dash;
       for (let q = 0; q < p.length / 2 - 1; q++) {
@@ -769,7 +785,7 @@ export class World {
       const p = best.r.p, q = best.q;
       const ax = p[q * 2], az = p[q * 2 + 1], bx = p[q * 2 + 2], bz = p[q * 2 + 3];
       const L = Math.hypot(bx - ax, bz - az); const tx = (bx - ax) / L, tz = (bz - az) / L;
-      const cx = ax + (bx - ax) * best.t, cz = az + (bz - az) * best.t, w = best.r.width;
+      const cx = ax + (bx - ax) * best.t, cz = az + (bz - az) * best.t, w = best.r.width; cebras.push([cx, cz, tx, tz, w]);
       for (let s = -w / 2 + 0.4; s < w / 2 - 0.3; s += 1.0) {
         const px = cx - tz * s, pz = cz + tx * s;
         quad(px - tx * 2, pz - tz * 2, px + tx * 2, pz + tz * 2, 0.5, white, 0.08);
