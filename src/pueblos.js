@@ -75,15 +75,20 @@ export function zonasDe(x0, z0, size) {
   if (Z.length) {
     const n = 512, D = new Uint8Array(n * n), m = size / n, R = 2.5, L = new Float32Array(n * n).fill(R), V = new Uint8Array(n * n), O = new Uint8Array(n * n * 4);
     const de = (x, z) => { for (let i = Z.length - 1; i >= 0; i--) { const b = Z[i].bb; if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3] && dentro(Z[i].poly, x, z)) return Z[i].f; } return 0; };
-    for (const q of Z) { const g = 4, i0 = Math.max(0, Math.floor((q.bb[0] - g - x0) / m)), i1 = Math.min(n - 1, Math.ceil((q.bb[2] + g - x0) / m)), j0 = Math.max(0, Math.floor((q.bb[1] - g - z0) / m)), j1 = Math.min(n - 1, Math.ceil((q.bb[3] + g - z0) / m));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = x0 + (i + 0.5) * m, z = z0 + (j + 0.5) * m; if (dentro(q.poly, x, z)) D[j * n + i] = q.f; else if (!D[j * n + i] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => dentro(q.poly, x + a * g, z + b * g))) D[j * n + i] = q.f; } }
+    // relleno por filas (manda la última zona) y, fuera, 4 m de margen con la zona más cercana
+    for (const q of Z) for (let j = Math.max(0, Math.floor((q.bb[1] - z0) / m)), jf = Math.min(n - 1, Math.ceil((q.bb[3] - z0) / m)); j <= jf; j++) {
+      const z = z0 + (j + 0.5) * m, X = []; for (let i = 0, k = q.poly.length - 1; i < q.poly.length; k = i++) { const A = q.poly[i], B = q.poly[k]; if ((A[1] > z) !== (B[1] > z)) X.push((B[0] - A[0]) * (z - A[1]) / (B[1] - A[1]) + A[0]); } X.sort((u, v) => u - v);
+      for (let i = 0; i + 1 < X.length; i += 2) { const i0 = Math.max(0, Math.ceil((X[i] - x0) / m - 0.5)), i1 = Math.min(n - 1, Math.ceil((X[i + 1] - x0) / m - 0.5) - 1); if (i1 >= i0) D.fill(q.f, j * n + i0, j * n + i1 + 1); } }
+    { const C = D.slice(), g = 4; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = j * n + i; if (!C[o]) D[o] = (i >= g && C[o - g]) || (i < n - g && C[o + g]) || (j >= g && C[o - g * n]) || (j < n - g && C[o + g * n]) || 0; } }
     for (const q of Z) for (let s = 0, r = q.poly.length - 1; s < q.poly.length; r = s++) {
       const [ax, az] = q.poly[r], ex = q.poly[s][0] - ax, ez = q.poly[s][1] - az, l2 = ex * ex + ez * ez || 1;
-      const j0 = Math.max(0, Math.floor((Math.min(az, az + ez) - R - z0) / m)), j1 = Math.min(n - 1, Math.ceil((Math.max(az, az + ez) + R - z0) / m)), i0 = Math.max(0, Math.floor((Math.min(ax, ax + ex) - R - x0) / m)), i1 = Math.min(n - 1, Math.ceil((Math.max(ax, ax + ex) + R - x0) / m));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const j0 = Math.max(0, Math.floor((Math.min(az, az + ez) - R - z0) / m)), j1 = Math.min(n - 1, Math.ceil((Math.max(az, az + ez) + R - z0) / m));
+      for (let j = j0; j <= j1; j++) {   // en cada fila, solo el tramo que queda a menos de R del lado
+        const c = z0 + (j + 0.5) * m - az, u = Math.abs(ez) < 0.01 ? [0, 1] : [(c - R) / ez, (c + R) / ez].map(t => Math.max(0, Math.min(1, t))), xa = ax + ex * u[0], xb = ax + ex * u[1], i0 = Math.max(0, Math.floor((Math.min(xa, xb) - R - x0) / m)), i1 = Math.min(n - 1, Math.ceil((Math.max(xa, xb) + R - x0) / m));
+        for (let i = i0; i <= i1; i++) {
         const o = j * n + i; if (!D[o]) continue; const x = x0 + (i + 0.5) * m, z = z0 + (j + 0.5) * m, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2)), px = ax + ex * t, pz = az + ez * t, d = Math.hypot(x - px, z - pz); if (d >= L[o]) continue;
         const h = d > 0.02 ? 0.05 / d : 0, nx = h ? (x - px) * h : -ez / Math.sqrt(l2) * 0.05, nz = h ? (z - pz) * h : ex / Math.sqrt(l2) * 0.05, a = de(px + nx, pz + nz), b = de(px - nx, pz - nz), v = a === D[o] ? b : a;
-        if (a && b && a !== b && v !== D[o]) { L[o] = d; V[o] = v; } } }
+        if (a && b && a !== b && v !== D[o]) { L[o] = d; V[o] = v; } } } }
     for (let o = 0; o < n * n; o++) { O[o * 4] = D[o]; O[o * 4 + 1] = V[o]; O[o * 4 + 2] = L[o] / R * 255; O[o * 4 + 3] = 255; }
     e.tex = new THREE.DataTexture(O, n, n); e.tex.needsUpdate = true;
   }
