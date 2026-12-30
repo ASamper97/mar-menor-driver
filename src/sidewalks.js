@@ -43,12 +43,12 @@ export function sidewalkMaterials() {
         vec3 t = det(q*0.5, 5.0); vec4 tc = detC(q*0.5, 5.0); gRo = tc.a; gN = vec3(t.x, 0., t.y)*0.8;
         diffuseColor.rgb *= (tipo > 0.3 ? vec3(0.92,0.66,0.52) : vec3(0.84,0.82,0.77))*mix(1.0, t.z, 0.95)*tc.rgb;
       }
-      if (tipo < 0.95) diffuseColor.rgb *= (0.84 + 0.26*fbm3(vWP.xz*0.45))*(1.0 - 0.22*smoothstep(0.62, 0.8, vnoise(vWP.xz*1.3)));   // suciedad y manchas
+      if (tipo < 0.95) diffuseColor.rgb *= (0.9 + 0.17*fbm3(vWP.xz*0.45))*(1.0 - 0.05*smoothstep(0.45, 0.95, fbm3(vWP.xz*1.3)));   // suciedad: suave y sin borde, que no parezca la sombra de algo
       diffuseColor.rgb *= 1.0 - uWet*0.32;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(gRo, 0.35, uWet);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix*vec4(gN*(1.0 - uWet*0.5),0.)).xyz);');
   };
-  m.customProgramCacheKey = () => 'acera5';
+  m.customProgramCacheKey = () => 'acera6';
   _mats = { top: m };
   return _mats;
 }

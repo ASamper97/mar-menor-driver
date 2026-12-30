@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { G } from './sky.js';
 
-export const LUGARES = ['sanpedro', 'sanjavier', 'alcazares', 'torrepacheco', 'launion', 'cartagena'];
-const CAPAS = [['enlucido', 2], ['sillar', 1.5], ['marmol', 2], ['teja', 2.5], ['tabla', 1.6], ['plana', 4], ['escama', 1.5]];
+export const LUGARES = ['sanpedro', 'sanjavier', 'alcazares', 'torrepacheco', 'launion', 'cartagena', 'sanpedro_ayto', 'sanpedro_palacio', 'sanpedro_cine', 'sanpedro_reloj', 'sanpedro_trinidad'];
+const CAPAS = [['enlucido', 2], ['sillar', 1.5], ['marmol', 2], ['teja', 2.5], ['tabla', 1.6], ['plana', 4], ['escama', 1.5], ['ladrillo', 2]]; // en la malla: 0 a 6 mosaicos, 7 liso, 8 vidrio, 9 ladrillo
 const cargados = new Map(), VISTA = 1700, DETALLE = 190;
 let base = document.baseURI, mos = null, aniso = 4;
 
@@ -57,19 +57,20 @@ function material(uso, { mugre = [0.6, 0.54, 0.45], foco = 0.6 }) {
       uniform highp sampler2DArray uMosC, uMosN; uniform sampler2D uUso; uniform float uNight, uWet, uFoco; uniform vec3 uMugre;
       varying vec2 vMt, vUso; varying vec3 vTi, vPl, vNl; varying vec3 vMx; flat varying float vCapa; float gAo, gVid, gRug; vec3 gNt;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      int cp = int(vCapa + 0.5); vec4 us = texture2D(uUso, vUso); gAo = us.r*vMx.x; gVid = cp == 8 ? 1.0 : 0.0;
-      float esc = ${CAPAS.map(([, m], i) => `cp == ${i} ? ${(1 / m).toFixed(5)} : `).join('')}0.9;
-      vec3 q = vec3(vMt*esc, cp > 6 ? 0.0 : float(cp)), tc = pow(texture(uMosC, q).rgb, vec3(2.2))*2.0, tn = texture(uMosN, q).rgb;
+      int cp = int(vCapa + 0.5); bool plano = cp == 7 || cp == 8; vec4 us = texture2D(uUso, vUso); gAo = us.r*vMx.x; gVid = cp == 8 ? 1.0 : 0.0;
+      float esc = ${CAPAS.map(([, m], i) => `cp == ${i > 6 ? i + 2 : i} ? ${(1 / m).toFixed(5)} : `).join('')}0.9;
+      vec3 q = vec3(vMt*esc, plano ? 0.0 : cp > 8 ? float(cp - 2) : float(cp)), tc = pow(texture(uMosC, q).rgb, vec3(2.2))*2.0, tn = texture(uMosN, q).rgb;
       // el revoco repite cada 2 m: una segunda lectura girada y mayor rompe la trama
       if (cp == 0) { vec3 q2 = vec3(vMt.x*0.171 - vMt.y*0.09, vMt.x*0.09 + vMt.y*0.171, 0.0); tc *= mix(vec3(1.0), pow(texture(uMosC, q2).rgb, vec3(2.2))*2.0, 0.8); }
-      gNt = vec3(tn.xy*2.0 - 1.004, 1.0); gRug = tn.z; if (cp > 6) { tc = mix(vec3(1.0), tc, cp == 7 ? 0.5 : 0.0); gNt.xy *= cp == 7 ? 0.35 : 0.012; gRug = vMx.z + (cp == 7 ? (tn.z - 0.6)*0.3 : 0.0); }
+      gNt = vec3(tn.xy*2.0 - 1.004, 1.0); gRug = tn.z; if (plano) { tc = mix(vec3(1.0), tc, cp == 7 ? 0.5 : 0.0); gNt.xy *= cp == 7 ? 0.35 : 0.012; gRug = vMx.z + (cp == 7 ? (tn.z - 0.6)*0.3 : 0.0); }
       if (cp == 3) { float r = texture(uMosC, vec3(vMt*0.053, 0.0)).g; tc *= 0.55 + 0.8*r; tc = mix(tc, vec3(dot(tc, vec3(0.33)))*vec3(1.0, 0.95, 0.82), 0.5); }
       if (cp == 2) { tc = mix(vec3(1.0), tc, 0.34); gNt.xy *= 0.16; gRug = 0.45 + 0.4*tn.z; } // aplacado pulido: solo la veta
       if (cp == 1) tc = mix(vec3(1.0), tc, 0.55);
+      if (cp == 9) tc = mix(vec3(1.0), tc, 0.6);   // la junta clara del ladrillo no debe mandar
       if (cp == 5) { tc = mix(vec3(dot(tc, vec3(0.33))), tc, 0.35); tc = pow(tc, vec3(1.25)); }
       if (cp == 6) gRug = 0.42 + 0.25*tn.z;
       diffuseColor.rgb = vTi*tc;
-      if (cp < 7) {
+      if (!plano) {
         float su = clamp(us.g*(cp == 3 ? 0.0 : 1.0), 0.0, 1.0);
         diffuseColor.rgb *= 1.0 + (us.b - 0.42)*(cp == 0 ? -0.5 : -0.25); diffuseColor.rgb *= mix(vec3(1.0), uMugre, su*0.95);
         diffuseColor.rgb *= mix(vec3(0.62, 0.57, 0.5), vec3(1.0), smoothstep(0.1, 0.75, vMx.x)); // polvo en los rincones de las piezas pequeñas

@@ -46,6 +46,9 @@ export function groundMaterial(map, maskMap) {
       }
       // acera: baldosa de 40 cm con juntas (se desvanece a distancia)
       float side = smoothstep(0.3,0.42,mk.b)*(1.0-smoothstep(0.6,0.72,mk.b))*(1.0-gAsph);
+      // copas de los árboles y sus sombras: en la ortofoto manchan el suelo de negro; a ras de suelo hay tierra y pasto
+      { float lu = dot(diffuseColor.rgb, vec3(0.2126,0.7152,0.0722)), copa = smoothstep(0.085, 0.03, lu)*(1.0 - gAsph)*(1.0 - side)*(1.0 - smoothstep(0.72, 0.8, mk.b))*step(0.4, vWPos.y)*(1.0 - smoothstep(0.4, 1.6, length(fwidth(vWPos.xz))));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.2,0.162,0.105), vec3(0.105,0.122,0.05), smoothstep(0.38, 0.62, fbm3(vWPos.xz*0.12 + 3.0)))*(0.82 + 0.36*dn), copa*0.92); }
       if (side > 0.01) { vec3 bd = det(vWPos.xz*0.5, 5.0);
         // plazas: losa gris y tostada con cintas más oscuras cada 6 m, y algo de la foto aérea para no perder sus dibujos
         vec2 pq = vWPos.xz/6.0, pf = abs(fract(pq) - 0.5), pw = fwidth(pq); float cinta = max(smoothstep(0.462 - pw.x, 0.468 + pw.x, pf.x), smoothstep(0.462 - pw.y, 0.468 + pw.y, pf.y));
@@ -128,7 +131,7 @@ export function groundMaterial(map, maskMap) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += vec3(1.0,0.66,0.34)*mk.g*mk.g*uNight*1.5;`);
   };
-  m.customProgramCacheKey = () => 'ground12';
+  m.customProgramCacheKey = () => 'ground13';
   return m;
 }
 

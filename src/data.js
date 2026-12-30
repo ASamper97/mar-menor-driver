@@ -11,6 +11,9 @@ export function parkSides(r, urban) {
 // Arbolado de alineación: OpenStreetMap apenas recoge los árboles de calle, y en las avenidas y calles anchas de la zona
 // los hay casi siempre (se ve en las fotos de docs/REALIDAD.md). Es una estimación estable, no la posición real de cada árbol.
 const CT = [-11671, 9896];
+// Plaza de la Constitución de San Pedro del Pinatar: ficus y palmeras contados en la ortofoto del PNOA (x, z, tipo)
+const PLAZA_SP = [[5572.9,-14486.3,0],[5578.9,-14480,0],[5587,-14475.3,0],[5598.4,-14478.1,0],[5604.4,-14478.1,0],[5599.2,-14466.3,0],[5607.5,-14468.2,0],[5606.2,-14459.5,0],[5613.9,-14458.7,0],[5621.8,-14463,0],[5606.8,-14446.4,0],[5602.8,-14455.2,0],[5634.2,-14507.4,0],[5594.1,-14496.8,1],[5622.7,-14478.3,1],[5598.7,-14491.7,1]];
+
 function arbolado(roads, buildingsBy, { chunkOf, key, nx, ny }, colGrid, { X0, Z0, COL, cnx }, treesBy, lampsBy) {
   const seg = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
   const casa = (x, z, m) => {
@@ -267,7 +270,7 @@ function buildWorld(W, T) {
   for (const a of areas) addByBox(areasBy, a, a.bbox, 2);
 
   // árboles y farolas
-  const trees = []; { let x = 0, z = 0; const p = W.trees.p; for (let i = 0; i < W.trees.k.length; i++) { x += p[i * 2]; z += p[i * 2 + 1]; trees.push([x / 10, z / 10, W.trees.k[i]]); } }
+  const trees = []; { let x = 0, z = 0; const p = W.trees.p; for (let i = 0; i < W.trees.k.length; i++) { x += p[i * 2]; z += p[i * 2 + 1]; trees.push([x / 10, z / 10, W.trees.k[i]]); } trees.push(...PLAZA_SP); }
   const treesBy = buckets();
   for (const t of trees) { const [i, j] = chunkOf(t[0], t[1]); if (i >= 0 && j >= 0 && i < nx && j < nz) treesBy[key(i, j)].push(t); }
   const lampsBy = buckets(); { let x = 0, z = 0; const p = W.lamps; for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; const X = x / 10, Z = z / 10; const [ci, cj] = chunkOf(X, Z); if (ci >= 0 && cj >= 0 && ci < nx && cj < nz) lampsBy[key(ci, cj)].push([X, Z]); } }

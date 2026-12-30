@@ -18,9 +18,23 @@
 | Cartagena, Ensanche y casco | Ladrillo pardo, anaranjado o arena de 6 a 10 plantas, con bandas claras o paños revocados y bajos aplacados; casas ocres con balcón de hierro; cuarteles de ladrillo y cantería | fotos |
 | Torre-Pacheco | Bloques de 3 y 4 plantas de ladrillo rojizo con bandas blancas, crema y salmón; casas bajas | pocas fotos, y Dolores como tipo |
 | Campo de Cartagena (Dolores de Pacheco) | Casas de 1 y 2 plantas entre medianeras: blanco, crema, ocre o rosa; zócalo de piedra careada o azulejo; visera de hormigón o teja; rejas y cocheras | fotos |
-| San Pedro y San Javier | Como el anterior, más blanco; adosados crema con teja | casi sin fotos |
+| San Pedro del Pinatar, casco | Bloques de 3 y 4 plantas de ladrillo ocre claro o rojo con balcones blancos y toldos; revocos salmón, arena y crema con bandas de ladrillo; casas crema o blancas de 2 plantas entre medianeras | fotos de la web municipal (2024 a 2026) |
+| San Javier | Como el Campo de Cartagena, más blanco; adosados crema con teja | casi sin fotos |
 | Los Alcázares | Más blanco y azul claro; zócalos claros o azules | **sin fotos de calle** |
 | La Unión | Casa baja con huecos altos y portón de madera, colores vivos, algo de modernismo | una foto y bibliografía |
+
+### San Pedro del Pinatar, edificio a edificio
+
+| Obra | Qué sale de las fotos | Qué está estimado |
+|---|---|---|
+| Ayuntamiento | Frente completo: pórtico, torre del reloj, escudo, marquesina, rampas, banderas, ancla y piedra | Trasera y laterales; medidas por proporción con la huella |
+| Iglesia de San Pedro Apóstol | Frente y torre; color crema pálido de 2025 | Trasera |
+| Palacio del Barón de Benifayó | Planta, alturas de torres y cuerpo, ritmo de huecos, almenas, rombos, crestería y rampa | Fachada trasera, testero noreste y final de la rampa |
+| Teatro Cine Moderno | Fachada a la calle Barón de Benifayó (una sola foto) | Altura de cumbrera, fachada a la plaza, hastial y anexo |
+| Casa del Reloj | Alturas, vuelos, plantas altas, arcos, frisos de azulejo y buhardillas | Planta baja, laterales, trasera, anexo y terraza |
+| Santísima Trinidad | Frente, pórtico, puerta, linterna y campanario hasta unos 20 m | Remate del campanario, pendiente de la cubierta y trasera |
+
+Los bloques de ladrillo rojo frente a la Trinidad y el bloque pegado a la iglesia están fijados por foto (`FOTO`). El resto de las casas sigue siendo un sorteo con los estilos y colores vistos: **no reproduce cada fachada**. Los árboles de la plaza de la Constitución están contados en la ortofoto (`PLAZA_SP` en `src/data.js`). La ruta de recogida (`via` en `garbageRoutes`) se ha trazado para pasar por delante de estos edificios; no es el recorrido real del servicio.
 
 Bibliografía, leída solo en resúmenes: vivienda rural del Campo de Cartagena ([1](https://revistas.um.es/rmu/article/view/108601), [2](https://revistas.um.es/imafronte/article/view/200801)), [cubiertas de láguena](https://e-spacio.uned.es/entities/publication/ef844b22-cb9c-4010-8a05-50c6ac9ea397/full) y [modernismo en La Unión](https://www.coupdefouet.eu/en/city.php?id=166).
 

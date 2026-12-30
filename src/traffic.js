@@ -140,6 +140,7 @@ class Heap {
 }
 
 // ---------------------------------------------------------------- semáforos
+const LUCES = { off: new THREE.Color(0x0c0c0c), R: new THREE.Color(4, 0.15, 0.1), A: new THREE.Color(4, 2, 0.1), Gc: new THREE.Color(0.2, 4, 1) };
 export class Signals {
   constructor(graph, scene, world) {
     this.ctrls = [];
@@ -163,10 +164,9 @@ export class Signals {
       const i = this.items.length;
       const hide = insideBuilding(d, nx, nz);
       q.setFromAxisAngle(up, ang); m.compose(v.set(nx, world.groundAt(nx, nz) - (hide ? 50 : 0), nz), q, one);
-      this.pole.setMatrixAt(i, m); for (const l of this.lamps) l.setMatrixAt(i, m);
       const node = nodeNear(x, z);
       const ph = node ? Math.floor((node.x * 0.013 + node.z * 0.007) * 7) : Math.floor((x * 0.013 + z * 0.007) * 7);
-      const it = { x, z, axis, ph };
+      const it = { x, z, axis, ph, m: hide ? null : m.clone(), px: nx, pz: nz };
       this.items.push(it);
       if (node && !node.ctrl) node.ctrl = it;
     };
@@ -195,8 +195,7 @@ export class Signals {
       }
       put(nx, nz, ang, axis, x, z);
     }
-    this.pole.count = this.items.length; for (const l of this.lamps) l.count = this.items.length;
-    for (const o of [this.pole, ...this.lamps]) { o.computeBoundingSphere(); scene.add(o); }
+    for (const o of [this.pole, ...this.lamps]) { o.count = 0; o.frustumCulled = false; scene.add(o); }
     this.lamps.forEach(l => l.setColorAt(0, new THREE.Color()));
     this.cycle = 26;
   }
@@ -206,14 +205,16 @@ export class Signals {
     const mine = axis === 0 ? c : (c + half) % this.cycle;
     return mine < half - 3.5 ? 'g' : mine < half - 1 ? 'a' : 'r';
   }
-  update() {
-    const col = new THREE.Color(), off = new THREE.Color(0x0c0c0c);
-    const R = new THREE.Color(4, 0.15, 0.1), A = new THREE.Color(4, 2, 0.1), Gc = new THREE.Color(0.2, 4, 1);
-    this.items.forEach((it, i) => {
+  // solo se dibujan los semáforos a menos de 320 m: en toda la comarca hay más de setecientos
+  update(cam) {
+    const { off, R, A, Gc } = LUCES; let i = 0;
+    for (const it of this.items) {
+      if (!it.m || Math.abs(it.px - cam.x) > 320 || Math.abs(it.pz - cam.z) > 320) continue;
+      this.pole.setMatrixAt(i, it.m); for (const l of this.lamps) l.setMatrixAt(i, it.m);
       const s = this.state(it, it.axis);
-      this.lamps[0].setColorAt(i, s === 'r' ? R : off); this.lamps[1].setColorAt(i, s === 'a' ? A : off); this.lamps[2].setColorAt(i, s === 'g' ? Gc : off);
-    });
-    for (const l of this.lamps) l.instanceColor.needsUpdate = true;
+      this.lamps[0].setColorAt(i, s === 'r' ? R : off); this.lamps[1].setColorAt(i, s === 'a' ? A : off); this.lamps[2].setColorAt(i, s === 'g' ? Gc : off); i++;
+    }
+    for (const o of [this.pole, ...this.lamps]) { o.count = i; o.visible = i > 0; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
   }
 }
 

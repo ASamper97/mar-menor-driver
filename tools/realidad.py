@@ -35,7 +35,7 @@ PAL = {
 NOM = list(PAL)
 # color de fachada por pueblo: revocos (R), ladrillo (L) y acento o zócalo (Z), con pesos
 R = {
-    'sp': dict(blanco=20, cal=10, hueso=16, crema=20, arena=12, vainilla=5, melocoton=6, salmon=4, ocre=3, rosa=2, gris=2),
+    'sp': dict(blanco=16, cal=6, hueso=14, crema=18, arena=14, vainilla=4, melocoton=12, salmon=11, ocre=3, gris=2),   # tonos vistos en las fotos de la web municipal
     'sj': dict(blanco=24, cal=10, hueso=18, crema=18, arena=10, melocoton=7, vainilla=5, salmon=3, ocre=3, celeste=2),
     'la': dict(blanco=34, cal=18, hueso=14, crema=12, vainilla=6, arena=5, celeste=4, melocoton=3, salmon=2, azulete=2),
     'tp': dict(blanco=20, cal=8, hueso=12, crema=16, arena=18, ocre=8, mostaza=7, salmon=5, rosa=3, melocoton=4, vainilla=3),
@@ -44,6 +44,7 @@ R = {
     'mg': dict(blanco=50, cal=20, hueso=14, crema=10, arena=4, celeste=2),
 }
 LAD = {'ct': dict(l_pardo=22, l_naranja=26, l_arena=24, l_rojo=14, l_claro=10, l_oscuro=4), 'tp': dict(l_rojo=30, l_arena=34, l_claro=20, l_naranja=16)}
+LAD['sp'] = dict(l_claro=38, l_arena=26, l_rojo=24, l_naranja=12)
 LAD['*'] = dict(l_arena=36, l_claro=24, l_rojo=20, l_naranja=14, l_pardo=6)
 Z = dict(z_gris=26, z_granito=16, z_marron=12, z_piedra=20, z_crema=10, z_negro=4, z_verde=2, z_azul=2, z_burdeos=4, z_blanco=2)
 Z_LA = dict(z_piedra=26, z_azul=14, z_blanco=16, z_gris=18, z_crema=16, z_granito=10)
@@ -56,6 +57,10 @@ GRUPOS = [
 ]
 # sueltos: foto de Panoramax (CC BY-SA 4.0; la primera es de Commons, CC BY 2.0) -> índice: (kit, color, acento, bajo o None, cubierta o None)
 FOTO = {
+    # web municipal (68800, abril de 2025): bloques de ladrillo rojo frente a la explanada de la Trinidad, avenida del Pilar
+    'sanpedrodelpinatar.es 68800': {i: (B80, 'l_rojo', 'z_blanco', 2 if i in (35819, 35821, 35838) else None, None) for i in (*range(35819, 35829), *range(35830, 35839))},
+    # web municipal (75006, julio de 2025): bloque crema pegado a la iglesia de San Pedro Apóstol
+    'sanpedrodelpinatar.es 75006': {i: (B60, 'crema', 'z_granito', 2, None) for i in (35751, 35753, 35754)},
     'Estación de la Unión (22764038322).jpg': {121988: (LABR, 'amarillo', 'z_blanco', 0, 2)},   # por posición, planta y altura
     '27ded53b': {27791: (LABR, 'cal', 'z_burdeos', 0, 2), 27797: (BPUE, 'arena', 'z_marron', 1, None), 27808: (BPUE, 'blanco', 'z_gris', None, None), 27811: (LABR, 'cal', 'z_gris', 0, 2), 27812: (LABR, 'cal', 'z_gris', 0, 2)},
     'd9dddec0': {27542: (BPUE, 'arena', 'z_azul', 2, None), 27557: (DOSP, 'blanco', 'z_gris', 0, None), 27549: (BPUE, 'ocre', 'z_marron', 1, None), 27534: (BPUE, 'crema', 'z_verde', 2, None), 27535: (BPUE, 'crema', 'z_verde', 1, None), 27807: (BPUE, 'arena', 'z_piedra', 0, None)},
@@ -173,6 +178,7 @@ def main():
         elif z == 'ct' and casco[i] < 620 and 2 <= f <= 5 and not ais: q = sortea(e, {MODE: 60, B60: 18, B80: 14, B00: 8}, 1)
         elif z == 'lu' and lun[i] < 420 and f <= 3 and not ais: q = sortea(e, {MODE: 30, LABR: 22, DOSP: 40, BPUE: 8} if f > 1 else {LABR: 45, BAJA: 35, VISE: 20}, 1)
         elif f == 1: q = (CHAL if ais else sortea(e, {BAJA: 50, LABR: 24, VISE: 26} if t else {VISE: 55, BAJA: 45}, 1))
+        elif z == 'sp' and not ais and not costa and 2 <= f <= 5: q = sortea(e, {2: {DOSP: 56, BPUE: 26, B60: 18}, 3: {BPUE: 32, B60: 22, B80: 30, B00: 16}}.get(f, {B80: 42, B00: 28, BPUE: 16, B60: 14}), 1)
         elif f == 2: q = (CHAL if ais else sortea(e, {DOSP: 62, LABR: 8, BPUE: 30} if t else {DOSP: 78, BPUE: 14, B60: 8}, 1))
         elif f == 3: q = sortea(e, {BPUE: 55, DOSP: 25, B80: 14, B00: 6} if not costa else {B00: 60, TORR: 40}, 1)
         else: q = sortea(e, {BPUE: 34, B60: 20, B80: 30, B00: 16} if z != 'ct' else {B60: 34, B80: 36, PARD: 18, B00: 12}, 1) if not costa else TORR

@@ -160,7 +160,7 @@ export class HUD {
         const dd = Math.hypot(pl.x - p.pos.x, pl.z - p.pos.z) * w; if (dd < bd) { bd = dd; best = pl; }
       }
       const road = g.roadName();
-      const zone = best ? best.name : '';
+      const zone = g.missions?.rec ? g.missions.m.title : best ? best.name : '';   // en la ruta manda el pueblo, no el paraje
       this.zoneEl.innerHTML = '';
       const a = document.createElement('b'); a.textContent = zone; this.zoneEl.append(a);
       if (road) { const s = document.createElement('span'); s.textContent = road; this.zoneEl.append(s); }

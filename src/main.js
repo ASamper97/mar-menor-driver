@@ -453,7 +453,7 @@ class Game {
     const env = this.sky.update(dt, this.camera.position, new THREE.Vector3(p.vel.x, 0, p.vel.y));
     this.world.update(this.camera.position, dt, this.state === 'play' ? 6 : 12);
     { const p = this.player; updateVegetation(this.world, this.camera.position, this.camera, this.state === 'menu' || !p ? null : (this.verA ||= new THREE.Vector3()).set(p.pos.x, p.y + 1.6, p.pos.z)); }
-    this.signals.update();
+    this.signals.update(this.camera.position);
     // sombras centradas en el coche
     const sun = this.sky.sun; const fwd = p.forward;
     const c = new THREE.Vector3(p.pos.x + fwd.x * 40, p.y, p.pos.z + fwd.y * 40);

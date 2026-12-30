@@ -178,8 +178,15 @@ export class World {
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.computeVertexNormals();
-    this.far = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
-    this.far.receiveShadow = false;
+    // en losas de 7 km con los mismos vértices: así la cámara descarta las que no se ven
+    this.far = new THREE.Group(); this.far.name = 'lejos'; const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), ix = g.index.array, L = 70;
+    for (let b = 0; b < nz - 1; b += L) for (let a = 0; a < nx - 1; a += L) {
+      const I = []; let y0 = Infinity, y1 = -Infinity; const a1 = Math.min(nx - 1, a + L), b1 = Math.min(nz - 1, b + L);
+      for (let j = b; j < b1; j++) for (let i = a; i < a1; i++) for (let k = (j * (nx - 1) + i) * 6, e = k + 6; k < e; k++) { I.push(ix[k]); const y = pos.getY(ix[k]); if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const t = new THREE.BufferGeometry(); for (const n in g.attributes) t.setAttribute(n, g.attributes[n]); t.setIndex(I);
+      t.boundingBox = new THREE.Box3(new THREE.Vector3(d.X0 + a * S, y0, d.Z0 + b * S), new THREE.Vector3(d.X0 + a1 * S, y1, d.Z0 + b1 * S)); t.boundingSphere = t.boundingBox.getBoundingSphere(new THREE.Sphere());
+      const m = new THREE.Mesh(t, mat); m.receiveShadow = false; this.far.add(m);
+    }
     this.scene.add(this.far);
   }
 
@@ -693,6 +700,18 @@ export class World {
       }
       I.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
     };
+    // las líneas se cortan en los cruces: ahí la calzada es de la otra calle
+    const otras = []; for (const o of d.roadsBy[k]) if (DRIVABLE.has(o.kind) && !o.unpaved && !o.bridge && !/^(service|track)$/.test(o.kind)) for (let q = 0, n = o.p.length / 2 - 1; q < n; q++) otras.push([o.p[q * 2], o.p[q * 2 + 1], o.p[q * 2 + 2], o.p[q * 2 + 3], o.width / 2 + 0.3, o, q === 0, q === n - 1]);
+    let r0 = null;
+    const enCruce = (x, z) => {
+      if (r0.bridge) return false;
+      for (const [ax, az, bx, bz, hw, o, ini, fin] of otras) {
+        if (o === r0 || x < Math.min(ax, bx) - hw || x > Math.max(ax, bx) + hw || z < Math.min(az, bz) - hw || z > Math.max(az, bz) + hw) continue;
+        const vx = bx - ax, vz = bz - az, t = ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1); if ((ini && t <= 0) || (fin && t >= 1)) continue; // continuación de la misma calle
+        const c = Math.max(0, Math.min(1, t)); if (Math.hypot(x - ax - vx * c, z - az - vz * c) < hw) return true;
+      }
+      return false;
+    };
     const line = (p, off, w, dash, gap, col) => {
       let acc = 0, on = true, rem = dash;
       for (let q = 0; q < p.length / 2 - 1; q++) {
@@ -706,7 +725,13 @@ export class World {
           if (on && inChunk((sx + ex) / 2, (sz + ez) / 2)) {
             // subdividir tramos largos para seguir el relieve
             const segs = Math.max(1, Math.ceil(step / 6));
-            for (let r = 0; r < segs; r++) quad(sx + (ex - sx) * r / segs, sz + (ez - sz) * r / segs, sx + (ex - sx) * (r + 1) / segs, sz + (ez - sz) * (r + 1) / segs, w, col);
+            for (let r = 0; r < segs; r++) {
+              const px = sx + (ex - sx) * r / segs, pz = sz + (ez - sz) * r / segs, qx = (ex - sx) / segs, qz = (ez - sz) / segs, n = Math.max(1, Math.round(Math.hypot(qx, qz)));
+              for (let i = 0, a = -1; i <= n; i++) { // tramos seguidos fuera de los cruces, de metro en metro
+                const libre = i < n && !enCruce(px + qx * (i + 0.5) / n, pz + qz * (i + 0.5) / n);
+                if (libre) { if (a < 0) a = i; } else if (a >= 0) { quad(px + qx * a / n, pz + qz * a / n, px + qx * i / n, pz + qz * i / n, w, col); a = -1; }
+              }
+            }
           }
           s += step; rem -= step;
           if (rem <= 1e-6) { on = !on; rem = on ? dash : gap; if (gap === 0) on = true; }
@@ -717,7 +742,7 @@ export class World {
     const urb = d.buildingsBy[k].length > 25, gastada = [0.33, 0.32, 0.29], amarilla = [0.42, 0.29, 0.05];
     for (const r of d.roadsBy[k]) {
       if (!DRIVABLE.has(r.kind) || r.unpaved || r.kind === 'service' || r.kind === 'track' || r.kind === 'living_street') continue;
-      const w = r.width;
+      const w = r.width; r0 = r;
       const big = /motorway|trunk|primary/.test(r.kind);
       if (!r.oneway && w >= 5.5) line(r.p, 0, 0.12, big ? 1e9 : 3, big ? 0 : 4.5, white);
       const lanes = r.lanes || (r.oneway ? Math.max(1, Math.round(w / 3.3)) : Math.max(2, Math.round(w / 3.3)));

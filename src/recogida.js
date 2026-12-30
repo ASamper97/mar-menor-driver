@@ -87,6 +87,30 @@ export function planRoute(g, x, z, n, target, seed) {
   return best;
 }
 
+// Recorrido fijado de antemano: pasa por los puntos `via` (delante de los edificios del pueblo), en ese orden y por calles
+// donde cabe el camión, y reparte las islas a lo largo. Si no sale, se usa el paseo libre de planRoute().
+export function planTour(g, via, n, target, seed) {
+  const rnd = mulberry(seed * 977), pts = [], aristas = []; let [x, z, h] = via[0];
+  for (let i = 1; i < via.length; i++) {
+    const w = truckRoute(g, x, z, h, via[i][0], via[i][1]); if (!w?.aristas) return null;
+    for (let k = pts.length ? 2 : 0; k < w.length; k += 2) { const l = pts.length; if (!l || Math.hypot(w[k] - pts[l - 2], w[k + 1] - pts[l - 1]) > 0.4) pts.push(w[k], w[k + 1]); }
+    aristas.push(...w.aristas); const l = pts.length; x = pts[l - 2]; z = pts[l - 1]; h = Math.atan2(x - pts[l - 4], z - pts[l - 3]);
+  }
+  const cum = [0]; for (let i = 2; i < pts.length; i += 2) cum.push(cum[cum.length - 1] + Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]));
+  const len = cum[cum.length - 1], paso = len / (n + 0.4), islands = [], vistas = new Set(); let seg = 0, ult = -paso * 0.35, p = {};
+  for (const o of aristas) {
+    if (vistas.has(o.e.id)) continue; vistas.add(o.e.id); if (!passable(o.e)) continue;
+    for (let s = 14; s < o.e.len - 9 && islands.length < n; s += 4) {
+      p = g.graph.pointAt(o.e, o.dir > 0 ? s : o.e.len - s, p);
+      let k = seg; for (; k < cum.length - 1; k++) { const a = segDist(p.x, p.z, pts[k * 2], pts[k * 2 + 1], pts[k * 2 + 2], pts[k * 2 + 3]); if (a.d < 0.5) { p.a = cum[k] + a.t * (cum[k + 1] - cum[k]); break; } }
+      if (k >= cum.length - 1 || p.a - ult < paso * 0.72 || p.a < 40) continue;
+      const I = islandAt(g, o, s, rnd, target); if (!I || islands.some(q => Math.hypot(q.x - I.x, q.z - I.z) < 45)) continue;
+      I.along = ult = p.a; seg = k; islands.push(I);
+    }
+  }
+  return islands.length < 3 ? null : { islands, pts, len, rep: 0, cum };
+}
+
 // GPS de camión: sale en el sentido de la marcha, sin medias vueltas ni giros cerrados, y evita calles muy estrechas.
 // Dijkstra sobre aristas con sentido. Si así no hay camino, usa la ruta normal del juego.
 export function truckRoute(g, x, z, h, bx, bz) {
@@ -96,7 +120,7 @@ export function truckRoute(g, x, z, h, bx, bz) {
   const line = (e, dir, s0, s1) => { // puntos de la arista entre dos distancias, en el sentido de la marcha
     const out = [], n = e.pts.length / 2; for (let i = 0; i < n; i++) { const k = dir > 0 ? i : n - 1 - i; if (e.cum[k] >= Math.min(s0, s1) && e.cum[k] <= Math.max(s0, s1)) out.push(e.pts[k * 2], e.pts[k * 2 + 1]); } return out;
   };
-  if (A.e === B.e && (B.s - A.s) * dir0 > 0) return [x, z, ...line(A.e, dir0, A.s, B.s), bx, bz];
+  if (A.e === B.e && (B.s - A.s) * dir0 > 0) return Object.assign([x, z, ...line(A.e, dir0, A.s, B.s), bx, bz], { aristas: [{ e: A.e, dir: dir0 }] });
   const key = (e, d) => e.id * 2 + (d > 0 ? 1 : 0), cost = new Map(), came = new Map(), open = [], done = new Set();
   const push = (k, v) => { let i = open.length; open.push([k, v]); while (i) { const p = (i - 1) >> 1; if (open[p][0] <= open[i][0]) break; [open[p], open[i]] = [open[i], open[p]]; i = p; } };
   const pop = () => { const t = open[0], l = open.pop(); if (open.length) { open[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= open.length) break; if (c + 1 < open.length && open[c + 1][0] < open[c][0]) c++; if (open[i][0] <= open[c][0]) break; [open[c], open[i]] = [open[i], open[c]]; i = c; } } return t; };
@@ -115,7 +139,7 @@ export function truckRoute(g, x, z, h, bx, bz) {
   if (!end) return G.route(x, z, bx, bz);
   const path = []; for (let o = end; o; o = came.get(key(o.e, o.dir))) path.unshift(o);
   const out = [x, z]; path.forEach((o, i) => out.push(...(i === 0 ? line(o.e, o.dir, A.s, o.dir > 0 ? o.e.len : 0) : i === path.length - 1 ? line(o.e, o.dir, o.dir > 0 ? 0 : o.e.len, B.s) : line(o.e, o.dir, 0, o.e.len))));
-  out.push(bx, bz); return out;
+  out.push(bx, bz); out.aristas = path; return out;
 }
 
 // punto de descarga: la calle más próxima al centro de un área industrial real, la que quede más cerca por carretera
@@ -334,12 +358,13 @@ export class Recogida {
 export function garbageRoutes(data) {
   const at = (n) => data.places.find(p => p.name === n);
   const R = [
-    ['San Pedro del Pinatar', 'envases', 18.4, 'clear', 8, 'El mismo barrio del mapa de ALTIUS, ahora a ras de suelo.', { x: 5570, z: -14511 }],
+    ['San Pedro del Pinatar', 'envases', 10, 'clear', 8, 'Por el centro: la Trinidad, el Palacio del Barón, el Ayuntamiento, el Cine Moderno y la iglesia.', { x: 5672, z: -14922 },
+      [[5672, -14922, -0.38], [5545, -14655], [5590.8, -14448.2], [5712.5, -14385.1], [5608.4, -14424]]],
     ['San Javier', 'papel', 7.9, 'clear', 8, 'Primera ronda de la mañana, con el pueblo despertando.'],
     ['Los Alcázares', 'resto', 22.5, 'clear', 10, 'Turno de noche cerca del paseo. Rotativos encendidos y poco ruido.'],
     ['Torre-Pacheco', 'vidrio', 17.2, 'cloudy', 8, 'Vidrio: el contenedor más pesado. Notarás el camión al frenar.'],
     ['La Unión', 'envases', 9.5, 'clear', 8, 'Cuestas y calles estrechas en la sierra minera.'],
     ['Cartagena', 'resto', 23.3, 'rain', 10, 'Noche de lluvia en la ciudad. Frena con tiempo.'],
   ];
-  return R.map(([name, target, hour, weather, n, brief, start], i) => { const p = start || at(name); return p && { id: `basura-${i}`, title: name, zone: `Hoy toca ${FRACTIONS[target].name}`, target, hour, weather, car: 'salicornia', brief, n, garbage: true, seed: i + 3, start: { x: p.x, z: p.z }, stages: [] }; }).filter(Boolean);
+  return R.map(([name, target, hour, weather, n, brief, start, via], i) => { const p = start || at(name); return p && { id: `basura-${i}`, title: name, zone: `Hoy toca ${FRACTIONS[target].name}`, target, hour, weather, car: 'salicornia', brief, n, garbage: true, seed: i + 3, start: { x: p.x, z: p.z }, via, stages: [] }; }).filter(Boolean);
 }

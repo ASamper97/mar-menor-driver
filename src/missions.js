@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G } from './sky.js';
 import { makePoliceMesh } from './traffic.js';
 import { CARS } from './car.js';
-import { Recogida, planRoute, dumpSite, truckRoute } from './recogida.js';
+import { Recogida, planRoute, planTour, dumpSite, truckRoute } from './recogida.js';
 import { ponLibrea } from './truck.js';
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -74,7 +74,7 @@ export class MissionRunner {
   start(m) {
     const g = this.g;
     this.stop(true);
-    const plan = m.garbage ? m.plan || (m.plan = planRoute(g, m.start.x, m.start.z, m.n, m.target, m.seed)) : null;
+    const plan = m.garbage ? m.plan || (m.plan = m.via && planTour(g, m.via, m.n, m.target, m.seed) || planRoute(g, m.start.x, m.start.z, m.n, m.target, m.seed)) : null;
     if (m.garbage && !plan) { g.hud.toast('No he encontrado una ruta válida en esta zona'); return; }
     this.m = m; this.si = -1; this.t = 0; this.money = 0; this.fares = 0;
     g.sky.hour = m.hour; g.sky.setWeather(m.weather);

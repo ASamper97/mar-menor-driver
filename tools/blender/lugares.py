@@ -14,9 +14,9 @@ from mathutils import Vector, geometry
 from mathutils.bvhtree import BVHTree
 from PIL import Image
 
-ENLUCIDO, SILLAR, MARMOL, TEJA, TABLA, PLANA, ESCAMA, LISO, VIDRIO = range(9)      # capas del mosaico (LISO y VIDRIO, sin textura)
+ENLUCIDO, SILLAR, MARMOL, TEJA, TABLA, PLANA, ESCAMA, LISO, VIDRIO, LADRILLO = range(10)      # capas del mosaico (LISO y VIDRIO, sin textura)
 MOSAICO = {ENLUCIDO: ('enlucido', 'painted_plaster_wall', 2.0), SILLAR: ('sillar', 'marble_01', 1.5), MARMOL: ('marmol', 'marble_rock_02', 2.0),
-           TEJA: ('teja', 'clay_roof_tiles_02', 2.5), TABLA: ('tabla', 'distressed_painted_planks', 1.6), PLANA: ('plana', 'roof_tiles', 4.0), ESCAMA: ('escama', 'grey_roof_tiles_02', 1.5)}
+           TEJA: ('teja', 'clay_roof_tiles_02', 2.5), TABLA: ('tabla', 'distressed_painted_planks', 1.6), PLANA: ('plana', 'roof_tiles', 4.0), ESCAMA: ('escama', 'grey_roof_tiles_02', 1.5), LADRILLO: ('ladrillo', 'medieval_red_brick', 2.0)}
 def hexa(h): h = h.lstrip('#'); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 n_ = lambda v: v / (np.linalg.norm(v) or 1)
 
@@ -306,11 +306,12 @@ def glb(nombre, rec, idx, fino, extra={}):
              accessors=[A(0, 5126, 'VEC3', min=un['p'].min(0).tolist(), max=un['p'].max(0).tolist()), A(12, 5120, 'VEC3', True), A(16, 5122, 'VEC2'), A(20, 5123, 'VEC2', True), A(24, 5121, 'VEC4', True), A(28, 5121, 'VEC4'), dict(bufferView=1, componentType=ct, count=idx.size, type='SCALAR')])
     j = json.dumps(g, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); B = bv + bi; os.makedirs(SAL, exist_ok=True); f = os.path.join(SAL, f'lugar_{nombre}.glb')
     open(f, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(B)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(B), b'BIN\0') + B)
-    print('GLB', nombre, len(idx), 'tris (base', base // 3, ')', n, 'vértices', os.path.getsize(f) // 1024, 'KB; uso', os.path.getsize(f[:-7] + '_uso.jpg') // 1024, 'KB')
+    print('GLB', nombre, len(idx), 'tris (base', base // 3, ')', n, 'vértices', os.path.getsize(f) // 1024, 'KB; uso', os.path.getsize(f[:-4] + '_uso.jpg') // 1024, 'KB')
 
 def mosaicos(origen, tam=1024):
     """Pasa los mapas de Poly Haven (origen/<id>_{Diffuse,nor_gl,Rough}_1k.jpg) a lugar_mos_*."""
     for nom, i, _ in MOSAICO.values():
+        if not os.path.exists(f'{origen}/{i}_Diffuse_1k.jpg'): continue
         L = lambda m: np.asarray(Image.open(f'{origen}/{i}_{m}_1k.jpg').convert('RGB').resize((tam, tam), Image.LANCZOS), np.float32) / 255
         c = L('Diffuse') ** 2.2; c = c / c.mean((0, 1)); c = c.mean(2, keepdims=True) * .45 + c * .55 if nom not in ('teja', 'plana') else c   # color relativo: el tono lo pone la obra
         if nom in ('enlucido', 'plana', 'tabla'):   # sin manchas grandes: no se nota que el mosaico se repite
@@ -354,10 +355,10 @@ def reloj(s, M, r, hora=(7, 15), tinte='#e9e6dc', aro='#ded8ca'):
 
 @obra('sanpedro', 5044)
 def san_pedro(s):
-    """Iglesia de San Pedro Apóstol. Foto: Anidae, CC BY-SA 4.0."""
-    s.extra |= dict(mugre=[.84, .66, .42], foco=1.0)
+    """Iglesia de San Pedro Apóstol. Foto: Anidae, CC BY-SA 4.0; color actual, por una foto municipal de julio de 2025."""
+    s.extra |= dict(mugre=[.86, .77, .62], foco=1.0)
     H = huella(5044); A, B = H[1], H[2]; C = s.ancla; F = fachada(A - C, B - C); W = largo(A, B); s.extra['apoyo'] = [list(map(float, F(W / 2, 0, 1)[[0, 2]]))]
-    AM, BL, PL, NE = '#e2c594', '#e4ddcc', '#54575f', '#26292c'
+    AM, BL, PL, NE = '#ead8b8', '#efebe1', '#54575f', '#26292c'
     SK = -0.085; X = lambda u, d: F(u + SK * d, 0, -d)[[0, 2]]          # planta: a lo largo y hacia el fondo (la huella va sesgada)
     pro = lambda e, h: [(0, 0), (e * .35, h * .12), (e * .45, h * .4), (e * .8, h * .55), (e, h * .7), (e, h * .92), (0, h)]
     def cornisa(pts, y, e=.2, h=.3, cerrado=False): s.barrido(SUELO(y), [(p[0], -p[1]) for p in pts], pro(e, h), BL, ENLUCIDO, cerrado)
@@ -1029,6 +1030,10 @@ def palacio_consistorial(s):
 
 #OBRAS#
 if __name__ == '__main__':
+    # el resto de obras va en lugares_*.py, que empiezan por `from lugares import *`
+    import glob, importlib
+    sys.modules['lugares'] = sys.modules['__main__']
+    for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lugares_*.py'))): importlib.import_module(os.path.basename(f)[:-3])
     q = sys.argv[1] if len(sys.argv) > 1 else 'todo'; os.makedirs(SAL, exist_ok=True)
     if q in ('mosaicos', 'todo') and len(sys.argv) > 2: mosaicos(sys.argv[2])
     datos = {}
