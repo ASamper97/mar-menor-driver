@@ -33,7 +33,7 @@ export function sidewalkMaterials() {
       } else {
         // pavimento de la ficha del pueblo: en las plazas, orientado con ellas; en las calles, con la acera
         int f = int(vColor.r*255.0 + 0.5); bool pl = vColor.g < 0.5; vec2 r = pl ? pavEjes(f, vWP.xz) : q, ej = pl ? pavT(f, 3).xy : vec2(1.0, 0.0);
-        diffuseColor.rgb = pavColor(f, r, 1.0); vec3 t = det(r*0.8, 2.0); diffuseColor.rgb *= mix(1.0, t.z, 0.8); gRo = gPavR + 0.06;
+        diffuseColor.rgb = pavColor(f, r, 1.0); vec3 t = det(r*0.8, pavT(f, 0).w > 5.5 ? 13.0 : 2.0); diffuseColor.rgb *= mix(1.0, t.z, 0.8); gRo = gPavR + 0.06;
         vec2 n2 = t.xy*0.35 - (ej*gPavN.x + vec2(-ej.y, ej.x)*gPavN.y); gN = vec3(n2.x, 0., n2.y);
       }
       if (tipo < 0.95) diffuseColor.rgb *= (0.9 + 0.17*fbm3(vWP.xz*0.45))*(1.0 - 0.05*smoothstep(0.45, 0.95, fbm3(vWP.xz*1.3)));   // suciedad: suave y sin borde, que no parezca la sombra de algo
@@ -41,7 +41,7 @@ export function sidewalkMaterials() {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(gRo, 0.35, uWet);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n// la cara del bordillo se ve por detrás: sin deshacer el giro de la normal, la que mira al sol salía negra\nnormal = normalize(normalize(vNormal) + (viewMatrix*vec4(gN*(1.0 - uWet*0.5),0.)).xyz);');
   };
-  m.customProgramCacheKey = () => 'acera11';
+  m.customProgramCacheKey = () => 'acera12';
   _mats = { top: m };
   return _mats;
 }

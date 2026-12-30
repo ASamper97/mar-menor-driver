@@ -829,11 +829,11 @@ export class World {
       m.castShadow = true; m.receiveShadow = true; m.userData.sharedGeo = true; m.userData.tree = true; m.count = 0; return m;
     });
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    for (const [x, z, kind] of list) {
+    for (const [x, z, kind, porte = 1] of list) {
       const h = this.T.heightAt(x, z); if (h < 0.1) continue;
       const r = Math.abs(Math.sin(x * 12.9898 + z * 78.233)) % 1;
       q.setFromAxisAngle(up, r * 6.28);
-      const sc = kind === 1 ? 0.85 + r * 0.45 : 0.75 + r * 0.55;
+      const sc = (kind === 1 ? 0.85 + r * 0.45 : 0.75 + r * 0.55) * porte;
       s.set(sc, sc * (0.9 + r * 0.2), sc);
       mat.compose(v.set(x, h - 0.1, z), q, s);
       const m = meshes[kind]; m.setMatrixAt(m.count++, mat);

@@ -55,8 +55,9 @@ export function groundMaterial(map, maskMap, zona) {
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.2,0.162,0.105), vec3(0.105,0.122,0.05), smoothstep(0.38, 0.62, fbm3(vWPos.xz*0.12 + 3.0)))*(0.82 + 0.36*dn), copa*0.92); }
       if (side > 0.01) {
         // el pavimento de cada plaza y de cada pueblo sale de su ficha (src/pueblos.js)
-        int fz = int(texture2D(uZona, vec2(vMapUv.x, 1.0 - vMapUv.y)).r*255.0 + 0.5); if (fz == 0) fz = int(uSuelo + 0.5);
-        vec2 r = pavEjes(fz, vWPos.xz), ej = pavT(fz, 3).xy; vec3 losa = pavColor(fz, r, 1.0), gt = det(r*0.7, 12.0); losa *= mix(1.0, gt.z, 0.75);
+        float lin; int fz = zonaT(uZona, vec2(vMapUv.x, 1.0 - vMapUv.y), lin); if (fz == 0) fz = int(uSuelo + 0.5); float pt = pavT(fz, 0).w; bool blando = pt > 4.5;
+        vec2 r = pavEjes(fz, vWPos.xz), ej = pavT(fz, 3).xy; vec3 losa = pavColor(fz, r, 1.0), gt = blando ? det(r*0.45, pt > 5.5 ? 13.0 : 4.0) : det(r*0.7, 12.0); losa *= mix(1.0, gt.z, 0.75);
+        if (lin < 1.0 && blando) { float fb = length(fwidth(vWPos.xz)); losa = mix(losa, vec3(0.36, 0.345, 0.315)*(0.85 + 0.3*dn2), (1.0 - smoothstep(0.07, 0.08 + fb, lin))*min(1.0, 0.12/fb)); }   // bordillo enterrado entre césped, tierra y solado
         diffuseColor.rgb = mix(diffuseColor.rgb, losa, side*0.94); gRo = mix(gRo, gPavR, side);
         gRel += (gt.xy*0.4 - (ej*gPavN.x + vec2(-ej.y, ej.x)*gPavN.y))*side; }
       // detalle de suelo sin asfaltar: matas de monte bajo y piedras sobre la ortofoto (que a ras de suelo es borrosa)
@@ -135,7 +136,7 @@ export function groundMaterial(map, maskMap, zona) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += vec3(1.0,0.66,0.34)*mk.g*mk.g*uNight*1.5;`);
   };
-  m.customProgramCacheKey = () => 'ground17';
+  m.customProgramCacheKey = () => 'ground18';
   return m;
 }
 

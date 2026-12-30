@@ -7,6 +7,7 @@ Taller de fichas de pueblo (data/pueblos/<id>.json). Método completo en docs/PU
     python3 tools/pueblo.py coord <lat> <lon> | <x> <z> ll                      # entre grados y metros del juego
     python3 tools/pueblo.py lugares <id>                                        # apunta en la ficha las obras assets/models/lugar_<obra>.glb de su lista
     python3 tools/pueblo.py plazas <id> [...]                                   # construye las plazas a la altura de la acera (data/pueblos/losas/<id>.json)
+    python3 tools/pueblo.py copas <id> [...]                                    # mide en la foto aérea el diámetro de copa de cada árbol de la ficha y apunta su porte
     python3 tools/pueblo.py revisa [id ...]                                     # comprueba las fichas
 """
 import glob, json, math, os, re, struct, subprocess, sys
@@ -78,6 +79,34 @@ def plazas(*ids):
                     e['p'] = [(m, dif(g, t)) for m, g in e['p']] + [(i, t)]
         json.dump({k: dict(a=[q for a in e['a'] for q in partes(a)], p=[[m, q] for m, g in e['p'] for q in partes(g)]) for k, e in out.items()}, open(D('pueblos', 'losas', id + '.json'), 'w'), separators=(',', ':'))
         print(id, len(Z), 'plazas en', len(out), 'trozos;', round(sum(g.area for e in out.values() for _, g in e['p'])), 'm²')
+
+
+def copas(*ids):
+    """Porte de los árboles de copa redonda: el mayor círculo centrado cerca del punto que en la ortofoto es follaje. 1 = copa de unos 6,5 m."""
+    from PIL import Image
+    import orto_fina as o
+    for id in ids:
+        f = D('pueblos', id + '.json'); F = json.load(open(f)); tro = {}; m = 0
+        def pix(x, z):
+            k = (int((x - X0) // 500), int((z - Z0) // 500))
+            if k not in tro:
+                q = f'/tmp/pnoa_{k[0]}_{k[1]}.jpg'; tro[k] = None
+                if os.path.exists(q): a = np.asarray(Image.open(q).convert('RGB')).astype(int); l = a.sum(2) / 3; tro[k] = (l < 105) & (a[..., 1] >= a[..., 0] - 4) & (a[..., 1] >= a[..., 2] - 2) & (l > 12)
+            t = tro[k]; 
+            if t is None: return False
+            n = t.shape[0]; return t[min(n - 1, int(((z - Z0) % 500) / 500 * n)), min(n - 1, int(((x - X0) % 500) / 500 * n))]
+        AN = np.linspace(0, 2 * np.pi, 17)[:-1]
+        for a in F.get('arboles', []):
+            if a[2] == 1: continue
+            mejor = 0
+            for dx in (-3, -1.5, 0, 1.5, 3):
+                for dz in (-3, -1.5, 0, 1.5, 3):
+                    r = 1.0
+                    while r < 11 and np.mean([pix(a[0] + dx + np.cos(t) * r, a[1] + dz + np.sin(t) * r) for t in AN]) > 0.7: r += 0.75
+                    mejor = max(mejor, r)
+            mejor = min([mejor] + [0.6 * float(np.hypot(b[0] - a[0], b[1] - a[1])) for b in F['arboles'] if b is not a and b[2] != 1])   # copas que se tocan: cada una hasta media distancia
+            p = round(float(np.clip(2 * mejor / 6.5, 0.7, 2.6)), 1); a[3:] = [p] if mejor > 4 else []; m += mejor > 4
+        o.guarda(f, F); print(id, m, 'árboles grandes:', sorted([a[3] for a in F.get('arboles', []) if len(a) > 3], reverse=True))
 
 
 def revisa(*ids):

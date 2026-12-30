@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export const PUEBLOS = ['sanpedro', 'sanjavier', 'alcazares', 'torrepacheco', 'launion', 'cartagena'];
 
 // Pavimentos comunes de la comarca. a, b y c: color visto al sol en foto; pieza en metros [largo, ancho].
-// patron: damero (a/b) · rompejunta · recto (mezcla de a, b y c) · bandas (fondo a, cinta b cada «cada» metros) · tacos (baldosa hidráulica) · terrizo (sin juntas)
+// patron: damero (a/b) · rompejunta · recto (mezcla de a, b y c) · bandas (fondo a, cinta b cada «cada» metros) · tacos (baldosa hidráulica) · terrizo (sin juntas) · cesped
 const TIPOS = {
   adoquin_ocre: { a: '#c79a78', b: '#bd8c70', c: '#a98068', pieza: [0.2, 0.16], patron: 'rompejunta' },
   adoquin_rojizo: { a: '#c48d75', b: '#b77f69', c: '#b98672', pieza: [0.2, 0.1], patron: 'rompejunta' },
@@ -15,9 +15,10 @@ const TIPOS = {
   baldosa_tacos: { a: '#b9b5ab', b: '#afaba2', c: '#c0bbaf', pieza: [0.2, 0.2], patron: 'tacos' },
   losa_clara: { a: '#d3c9b6', b: '#cbc0ac', c: '#d9d1c1', pieza: [0.6, 0.4], patron: 'rompejunta' },
   granito: { a: '#aaa8a5', b: '#9f9d9b', c: '#b5b2ad', pieza: [0.6, 0.3], patron: 'rompejunta' },
+  cesped: { a: '#74794f', b: '#696f47', c: '#80845a', pieza: [1, 1], patron: 'cesped' },
   terrizo: { a: '#c9a77c', b: '#c09c71', c: '#d0b189', pieza: [1, 1], patron: 'terrizo' },
 };
-const PATRON = { damero: 0, rompejunta: 1, recto: 2, bandas: 3, tacos: 4, terrizo: 5 }, ANCHO = 4;
+const PATRON = { damero: 0, rompejunta: 1, recto: 2, bandas: 3, tacos: 4, terrizo: 5, cesped: 6 }, ANCHO = 4;
 
 export const uPav = { value: null };
 const vacia = (() => { const t = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat); t.needsUpdate = true; return t; })();
@@ -26,7 +27,7 @@ let fichas = [], filas = [], porChunk = new Map();
 const lin = (h) => { const c = new THREE.Color(h); return [c.r * 0.55, c.g * 0.55, c.b * 0.55]; };   // de color al sol en foto a albedo del juego
 function fila(p, tipo, ang = 0, org = [0, 0]) {
   const t = { ...(TIPOS[tipo] || TIPOS.loseta_gris), ...(p?.tipos?.[tipo] || {}) }, a = ang * Math.PI / 180;
-  filas.push([...lin(t.a), PATRON[t.patron] ?? 1, ...lin(t.b || t.a), t.pieza[0], ...lin(t.c || t.a), t.pieza[1], Math.cos(a), Math.sin(a), t.pulido ? 0.42 : 0.82, t.cada || 3, org[0], org[1], t.ancho || 0.4, 0]);
+  filas.push([...lin(t.a), /^(cesped|jardin)/.test(tipo) ? 6 : PATRON[t.patron] ?? 1, ...lin(t.b || t.a), t.pieza[0], ...lin(t.c || t.a), t.pieza[1], Math.cos(a), Math.sin(a), t.pulido ? 0.42 : 0.82, t.cada || 3, org[0], org[1], t.ancho || 0.4, 0]);
   return filas.length - 1;
 }
 
@@ -65,16 +66,26 @@ export function pavAcera(pts, x, z, calle) {
 }
 export const tieneCalles = (x, z) => !!puebloDe(x, z)?._calles.size;
 
-// zonas pavimentadas que tocan un trozo, y su textura de índices (1 m por texel, sin filtrar)
+// zonas pavimentadas que tocan un trozo, y su textura (1 m por texel, sin filtrar): R zona, G zona vecina, B distancia a la linde.
+// Con la distancia el sombreador traza la linde recta aunque el texel sea de un metro
 export function zonasDe(x0, z0, size) {
   const k = x0 + ',' + z0; let e = porChunk.get(k); if (e) return e;
   const p = puebloDe(x0 + size / 2, z0 + size / 2), Z = fichas.flatMap(f => f._zonas).filter(q => q.bb[0] < x0 + size && q.bb[2] > x0 && q.bb[1] < z0 + size && q.bb[3] > z0);
   e = { zonas: Z, suelo: p ? p._suelo : 0, tex: vacia };
   if (Z.length) {
-    const n = 512, D = new Uint8Array(n * n), m = size / n;
+    const n = 512, D = new Uint8Array(n * n), m = size / n, R = 2.5, L = new Float32Array(n * n).fill(R), V = new Uint8Array(n * n), O = new Uint8Array(n * n * 4);
+    const de = (x, z) => { for (let i = Z.length - 1; i >= 0; i--) { const b = Z[i].bb; if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3] && dentro(Z[i].poly, x, z)) return Z[i].f; } return 0; };
     for (const q of Z) { const g = 4, i0 = Math.max(0, Math.floor((q.bb[0] - g - x0) / m)), i1 = Math.min(n - 1, Math.ceil((q.bb[2] + g - x0) / m)), j0 = Math.max(0, Math.floor((q.bb[1] - g - z0) / m)), j1 = Math.min(n - 1, Math.ceil((q.bb[3] + g - z0) / m));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = x0 + (i + 0.5) * m, z = z0 + (j + 0.5) * m; if (dentro(q.poly, x, z)) D[j * n + i] = q.f; else if (!D[j * n + i] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => dentro(q.poly, x + a * g, z + b * g))) D[j * n + i] = q.f; } }
-    e.tex = new THREE.DataTexture(D, n, n, THREE.RedFormat); e.tex.needsUpdate = true;
+    for (const q of Z) for (let s = 0, r = q.poly.length - 1; s < q.poly.length; r = s++) {
+      const [ax, az] = q.poly[r], ex = q.poly[s][0] - ax, ez = q.poly[s][1] - az, l2 = ex * ex + ez * ez || 1;
+      const j0 = Math.max(0, Math.floor((Math.min(az, az + ez) - R - z0) / m)), j1 = Math.min(n - 1, Math.ceil((Math.max(az, az + ez) + R - z0) / m)), i0 = Math.max(0, Math.floor((Math.min(ax, ax + ex) - R - x0) / m)), i1 = Math.min(n - 1, Math.ceil((Math.max(ax, ax + ex) + R - x0) / m));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const o = j * n + i; if (!D[o]) continue; const x = x0 + (i + 0.5) * m, z = z0 + (j + 0.5) * m, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2)), px = ax + ex * t, pz = az + ez * t, d = Math.hypot(x - px, z - pz); if (d >= L[o]) continue;
+        const h = d > 0.02 ? 0.05 / d : 0, nx = h ? (x - px) * h : -ez / Math.sqrt(l2) * 0.05, nz = h ? (z - pz) * h : ex / Math.sqrt(l2) * 0.05, a = de(px + nx, pz + nz), b = de(px - nx, pz - nz), v = a === D[o] ? b : a;
+        if (a && b && a !== b && v !== D[o]) { L[o] = d; V[o] = v; } } }
+    for (let o = 0; o < n * n; o++) { O[o * 4] = D[o]; O[o * 4 + 1] = V[o]; O[o * 4 + 2] = L[o] / R * 255; O[o * 4 + 3] = 255; }
+    e.tex = new THREE.DataTexture(O, n, n); e.tex.needsUpdate = true;
   }
   porChunk.set(k, e); return e;
 }
@@ -85,6 +96,11 @@ export const PAV_GLSL = /* glsl */`
 uniform highp sampler2D uPav; vec2 gPavN; float gPavR;
 vec4 pavT(int f, int i){ return texelFetch(uPav, ivec2(i, f), 0); }
 vec2 pavEjes(int f, vec2 p){ vec4 t = pavT(f, 3), o = pavT(f, 4); p -= o.xy; return vec2(dot(p, t.xy), dot(p, vec2(-t.y, t.x))); }
+int zonaT(sampler2D z, vec2 uv, out float linde){   // zona en un punto y distancia con signo a su linde (99: lejos)
+  ivec2 n = textureSize(z, 0); vec2 p = uv*vec2(n) - 0.5; ivec2 c = ivec2(floor(p)); vec2 k = p - vec2(c); vec3 N = texelFetch(z, clamp(ivec2(floor(p + 0.5)), ivec2(0), n - 1), 0).rgb; linde = 99.0;
+  int a = int(N.r*255.0 + 0.5), b = int(N.g*255.0 + 0.5); if (b == 0) return a; float s = 0.0;
+  for (int i = 0; i < 4; i++) { ivec2 e = ivec2(i & 1, i >> 1); vec3 v = texelFetch(z, clamp(c + e, ivec2(0), n - 1), 0).rgb; int r = int(v.r*255.0 + 0.5); s += (e.x == 1 ? k.x : 1.0 - k.x)*(e.y == 1 ? k.y : 1.0 - k.y)*(r == a ? v.b : r == b ? -v.b : 0.0); }
+  linde = abs(s)*2.5; return s >= 0.0 ? a : b; }
 vec3 pavColor(int f, vec2 q, float suc){
   vec4 A = pavT(f, 0), B = pavT(f, 1), C = pavT(f, 2), E = pavT(f, 3); int pt = int(A.w + 0.5); vec2 tm = vec2(B.w, C.w), b = q/tm; if (pt == 1) b.x += 0.5*mod(floor(b.y), 2.0);
   vec2 id = floor(b), fr = (fract(b) - 0.5)*tm; float fw = length(fwidth(q)), h = hsh(id + 0.5), h2 = hsh(id.yx + 31.7), lejos = smoothstep(0.2*tm.y, 0.9*tm.y, fw);
@@ -92,6 +108,10 @@ vec3 pavColor(int f, vec2 q, float suc){
   vec3 mz = A.rgb*0.55 + B.rgb*0.3 + C.rgb*0.15, col = h < 0.55 ? A.rgb : h < 0.85 ? B.rgb : C.rgb; gPavR = E.z;
   if (pt == 0) { col = mix(A.rgb, B.rgb, mod(id.x + id.y, 2.0)); mz = (A.rgb + B.rgb)*0.5; }
   if (pt == 3) { float an = pavT(f, 4).z; vec2 g = abs(mod(q + an*0.5, E.w)); float ci = step(min(g.x, g.y), an); col = mix(h < 0.6 ? A.rgb : C.rgb, B.rgb, ci); mz = mix(A.rgb, B.rgb, mix(ci, 2.0*an/E.w, smoothstep(0.3, 1.5, fw))); }
+  if (pt == 6) { // césped: briznas de cerca, corros más secos y siega desigual de lejos
+    gPavN = vec2(0.0); gPavR = 0.95; float n = fbm3(q*0.35), ce = 1.0 - smoothstep(0.006, 0.03, fw), md = 1.0 - smoothstep(0.05, 0.3, fw); vec3 g = mix(A.rgb, n > 0.5 ? B.rgb : C.rgb, abs(n - 0.5)*2.0);
+    g = mix(g, vec3(dot(g, vec3(0.45)))*vec3(1.28, 1.1, 0.62), smoothstep(0.5, 0.75, fbm3(q*0.13 + 17.0))*0.6);
+    float br = vnoise(vec2(q.x*61.0 + 3.0*vnoise(q*5.0), q.y*17.0))*0.5 + vnoise(vec2(q.x*19.0, q.y*57.0 + 3.0*vnoise(q*6.0 + 9.0)))*0.5; g *= mix(1.0, 0.45 + 1.1*br, ce); return g*(1.0 + (vnoise(q*6.5) - 0.5)*0.5*md)*(0.82 + 0.36*fbm3(q*0.9 + 3.0)); }
   if (pt == 5) { gPavN = vec2(0.0); gPavR = 0.95; float n = fbm3(q*0.35); return mix(A.rgb, n > 0.5 ? B.rgb : C.rgb, abs(n - 0.5)*2.0)*(0.9 + 0.2*vnoise(q*9.0)*(1.0 - lejos) + 0.1*fbm3(q*0.07)); }
   col = mix(col*(0.91 + 0.18*h2), mz, lejos); gPavN = -sign(fr)*vec2(step(bor.x, bor.y), step(bor.y, bor.x))*(1.0 - smoothstep(0.002, 0.008, d))*(1.0 - lejos)*0.25;
   if (pt == 4) { vec2 t = fract(b)*3.0, u = abs(fract(t) - 0.5); float s = max(u.x, u.y), v = 1.0 - smoothstep(0.02, 0.09, fw); col *= 1.0 - 0.34*smoothstep(0.4, 0.45, s)*v; gPavN += -sign(fract(t) - 0.5)*step(vec2(s), u)*smoothstep(0.34, 0.42, s)*0.22*v; }

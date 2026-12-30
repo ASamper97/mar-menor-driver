@@ -8,7 +8,7 @@ El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**,
 2. **Situar.** `python3 tools/pueblo.py plano salida.jpg x z medio` dibuja la foto aérea oficial con los edificios numerados, las calles y las coordenadas del juego. `edificio <n>` da la planta y la altura; `coord` pasa de grados a metros.
 3. **Foto fina.** `python3 tools/orto_fina.py <id>` baja la ortofoto del casco a 0,5 m por píxel y le quita las sombras. Da el suelo de patios, parques y solares, y las cubiertas.
 4. **Plazas y calles.** Contorno, pavimento, color y dirección de cada plaza (`pavimentos`) y pavimento de las calles principales (`aceras`). El contorno se calca de la foto aérea, de bordillo a fachada, y `python3 tools/pueblo.py plazas <id>` construye la plaza enrasada con la acera: recorta calzadas y edificios. Se repite cada vez que cambian `pavimentos`.
-5. **Árboles.** Los que se cuentan en la foto aérea, uno a uno (`arboles`: x, z, tipo; 0 copa redonda, 1 palmera).
+5. **Árboles.** Los que se cuentan en la foto aérea, uno a uno (`arboles`: x, z, tipo; 0 copa redonda, 1 palmera). `python3 tools/pueblo.py copas <id>` mide después el diámetro de cada copa en esa foto y apunta el porte.
 6. **Edificios singulares.** De cuatro a seis obras en Blender (`tools/blender/lugares_<id>.py`), sobre su planta catastral. `python3 tools/pueblo.py lugares <id>` las apunta en la ficha.
 7. **Edificios corrientes de la ruta.** Los que se ven en foto llevan su estilo y color reales (`fotos`). Luego, `python3 tools/realidad.py`.
 8. **Ruta.** `ruta.via` pasa por delante de todo lo anterior: puntos `[x, z]` sobre calles por las que cabe el camión.
@@ -25,14 +25,14 @@ El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**,
 | `suelo`, `angulo` | pavimento por defecto de plazas sin definir y su dirección en grados |
 | `tipos` | pavimentos propios: `{a, b, c, pieza: [largo, ancho], patron, pulido, cada, ancho}`; `a`, `b` y `c` son el color visto al sol en la foto |
 | `pavimentos` | `[{nombre, tipo, angulo, poly: [[x, z], …], dato, marca}]`; `marca: false` cambia el dibujo sin pavimentar de nuevo; `losa: false` la deja a ras de suelo (las de `terrizo` ya lo están) |
-| `arboles`, `quitaArboles` | `[x, z, tipo]` y zonas `[x, z, radio]` de las que se quitan los del mapa |
+| `arboles`, `quitaArboles` | `[x, z, tipo, porte]` (porte opcional: 1 es un árbol corriente, 2 un ficus o pino grande) y zonas `[x, z, radio]` de las que se quitan los del mapa |
 | `margenes` | `{edificio: metros}`: pavimento alrededor de una obra (32 si no se dice) |
 | `lugares` | obras de Blender; lo escribe `tools/pueblo.py lugares` |
 | `fotos` | `{edificio: [estilo, color, zócalo, bajo, cubierta, fuente]}`; color por nombre (`PAL` en `tools/realidad.py`) o `#rrggbb`; bajo 0 vivienda, 1 portal y cochera, 2 comercio; cubierta 0 azotea, 1 a cuatro aguas, 2 y 3 a dos aguas |
 | `ruta` | `{objetivo, hora, tiempo, cubos, texto, inicio, via}` |
 | `orto` | trozos de foto fina; lo escribe `tools/orto_fina.py` |
 
-Patrones: `damero`, `rompejunta`, `recto`, `bandas` (fondo `a` con cinta `b` de `ancho` metros cada `cada`), `tacos` (baldosa hidráulica) y `terrizo`. Tipos comunes: ver `TIPOS` en `src/pueblos.js`.
+Patrones: `damero`, `rompejunta`, `recto`, `bandas` (fondo `a` con cinta `b` de `ancho` metros cada `cada`), `tacos` (baldosa hidráulica) `terrizo` y `cesped` (lo toma solo cualquier tipo que empiece por `cesped` o `jardin`). Tipos comunes: ver `TIPOS` en `src/pueblos.js`.
 
 ## Regla de honradez
 
