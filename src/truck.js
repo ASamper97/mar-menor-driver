@@ -138,7 +138,7 @@ function atlas(matricula, modelo) {
   en('aviso', (w, h) => { x.fillStyle = '#d9a90c'; x.fillRect(0, 0, w, h); x.strokeStyle = '#161616'; x.lineWidth = 7; x.strokeRect(8, 8, w - 16, h - 16); txt('PARADAS FRECUENTES', w / 2, 84, '900 48px', '#161616', 'center', 450); txt('No se sitúe detrás del vehículo', w / 2, 146, '700 34px', '#161616', 'center', 440); });
   en('puerta', (w, h) => { x.fillStyle = '#1a7049'; x.beginPath(); x.moveTo(256, 10); x.quadraticCurveTo(352, 90, 256, 160); x.quadraticCurveTo(160, 90, 256, 10); x.fill(); x.strokeStyle = '#e6e8e3'; x.lineWidth = 7; x.beginPath(); x.moveTo(256, 36); x.lineTo(256, 160); x.stroke();
     txt('SERVICIO MUNICIPAL', w / 2, 212, '900 46px', '#125238'); txt('Recogida y limpieza viaria', w / 2, 258, '700 36px', '#2c3a34'); });
-  en('num', (w, h) => txt('14', w / 2, 140, '900 168px', '#e6e8e3'));
+  en('num', (w, h) => txt('14', w / 2, 140, '900 168px', modelo ? LIB.sobre : '#e6e8e3'));
   en('ang', (w) => { x.fillStyle = '#d9a90c'; x.fillRect(0, 0, w, w); x.strokeStyle = '#b01c16'; x.lineWidth = 16; x.lineJoin = 'round'; x.beginPath(); x.moveTo(126, 30); x.lineTo(206, 160); x.lineTo(46, 160); x.closePath(); x.fillStyle = '#f0efe9'; x.fill(); x.stroke(); txt('!', 126, 146, '900 100px', '#161616'); txt('ÁNGULOS', 126, 205, '900 38px', '#161616', 'center', 190); txt('MUERTOS', 126, 240, '900 38px', '#161616', 'center', 190); });
   en('vel', (w) => { x.fillStyle = '#b01c16'; x.beginPath(); x.arc(60, 60, 58, 0, 7); x.fill(); x.fillStyle = '#eeeee9'; x.beginPath(); x.arc(60, 60, 45, 0, 7); x.fill(); txt('80', 60, 82, '900 62px', '#161616'); });
   en('mano', () => { x.fillStyle = '#161616'; x.beginPath(); x.moveTo(60, 4); x.lineTo(118, 112); x.lineTo(2, 112); x.fill(); x.fillStyle = '#d9a90c'; x.beginPath(); x.moveTo(60, 20); x.lineTo(104, 104); x.lineTo(16, 104); x.fill(); txt('!', 60, 98, '900 76px', '#161616'); });
@@ -150,14 +150,36 @@ function atlas(matricula, modelo) {
 }
 // posiciones propias del lienzo del modelo (las mismas que ROT en tools/blender/camion.py)
 const ROTM = { lema: [0, 0, 1536, 470], cintaA: [0, 480, 1536, 24], cintaR: [0, 510, 1536, 24], franjas: [0, 540, 1536, 220], frontal: [0, 770, 1536, 120], gasoil: [720, 900, 300, 110], telef: [720, 1020, 780, 110], tapa: [940, 1140, 360, 200], puertab: [720, 1350, 512, 290] };
+// Colores del camión según el municipio, tomados de fotos de la flota real; sin logotipos ni marcas de las empresas.
+// pin: chapa (lo que el modelo trae en verde), ban: franja, bra: brazo elevador, bajo: parachoques; sobre: letras encima de la chapa.
+// De San Javier y La Unión no hay foto libre a la vista: conservan el diseño verde inventado.
+const BLANCO = '#e9ebe8', VERDE = { nombre: 'verde', hoja: '#1a6c46', tinta: '#124a33', sobre: '#e6e8e3' };
+export const LIBREAS = {
+  'San Pedro del Pinatar': { claro: true, pin: BLANCO, ban: '#ee8a1c', bra: '#dfe1dd', bajo: '#3a3d40', hoja: '#1f7a78', tinta: '#1d5f62', sobre: '#1d5f62' },
+  'Torre-Pacheco': { claro: true, pin: '#e6e8e4', ban: '#1f7f7c', bra: '#dcded9', bajo: '#4a4d50', hoja: '#1f7f7c', tinta: '#22585a', sobre: '#22585a' },
+  Cartagena: { claro: true, pin: '#eceeec', ban: '#4fae3a', bra: '#c0221c', bajo: '#33363a', hoja: '#4fae3a', tinta: '#20304a', sobre: '#20304a' },
+  'Los Alcázares': { claro: true, pin: BLANCO, ban: '#2f86b8', bra: '#d9dbd8', bajo: '#3a3d40', hoja: '#2f86b8', tinta: '#1f4f7a', sobre: '#1f4f7a' },
+};
+let LIB = VERDE; const uLib = { uLib: { value: 0 }, uPin: { value: new THREE.Color() }, uBan: { value: new THREE.Color() }, uBra: { value: new THREE.Color() }, uBajo: { value: new THREE.Color() } };
+// hay que llamarla antes de crear el camión: los rótulos se dibujan con estos colores
+export function ponLibrea(nombre) {
+  LIB = LIBREAS[nombre] || VERDE; uLib.uLib.value = LIB.claro ? 1 : 0;
+  if (LIB.claro) for (const [u, c] of [['uPin', LIB.pin], ['uBan', LIB.ban], ['uBra', LIB.bra], ['uBajo', LIB.bajo]]) uLib[u].value.set(c);
+}
+const LIB_GLSL = `if (uLib > 0.5) { vec3 c0 = diffuseColor.rgb; float rg = c0.r/max(c0.g, 1e-3), bg = c0.b/max(c0.g, 1e-3), gr = c0.g/max(c0.r, 1e-3), br = c0.b/max(c0.r, 1e-3);
+  float vd = (1.0 - smoothstep(0.5, 0.93, rg))*smoothstep(0.12, 0.24, bg)*(1.0 - smoothstep(0.98, 1.04, bg)), tq = smoothstep(0.64, 0.72, bg)*smoothstep(0.16, 0.26, c0.g);
+  bool abajo = vOP.z > 3.1 && vOP.y < 0.93; if (abajo) vd = max(vd, 1.0 - smoothstep(0.94, 1.0, rg)); vec3 chapa = abajo ? uBajo : uPin; float kv = clamp(0.42 + c0.g*4.4, 0.35, 1.06);
+  c0 = mix(c0, mix(chapa*kv, uBan*clamp(c0.g*2.1, 0.5, 1.1), tq), vd);
+  float am = smoothstep(0.28, 0.35, gr)*(1.0 - smoothstep(0.62, 0.72, gr))*(1.0 - smoothstep(0.07, 0.16, br))*smoothstep(0.06, 0.14, c0.r);
+  diffuseColor.rgb = mix(c0, uBra*clamp(diffuseColor.r*1.35, 0.4, 1.08), am); }`;
 function rotulosModelo(x, en, txt) {
   const hoja = (cx, cy, k, a, b) => { x.save(); x.translate(cx, cy); x.scale(k, k); x.fillStyle = a; x.beginPath(); x.moveTo(0, -80); x.quadraticCurveTo(92, 0, 0, 80); x.quadraticCurveTo(-92, 0, 0, -80); x.fill(); x.strokeStyle = b; x.lineWidth = 8; x.beginPath(); x.moveTo(0, -48); x.lineTo(0, 92); x.moveTo(0, 4); x.lineTo(26, -20); x.moveTo(0, 34); x.lineTo(-26, 8); x.stroke(); x.restore(); };
-  en('lema', () => { hoja(150, 150, 1.45, '#1a6c46', '#e4e6e0'); txt('RECOGIDA', 290, 196, '900 190px', '#124a33', 'left', 1000); txt('de residuos urbanos', 296, 276, '700 78px', '#1a6c46', 'left', 900); });
-  en('telef', () => { txt('Separa bien. Mar Menor limpio.', 390, 56, '900 54px', '#e8ebe4', 'center', 760); txt('Servicio municipal de recogida y limpieza', 390, 98, '500 32px', '#cfe0d5', 'center', 760); });
-  en('frontal', () => txt('SERVICIO MUNICIPAL DE RECOGIDA', 768, 92, '900 86px', '#e4e6e0', 'center', 1420));
+  en('lema', () => { hoja(150, 150, 1.45, LIB.hoja, '#e4e6e0'); txt('RECOGIDA', 290, 196, '900 190px', LIB.tinta, 'left', 1000); txt('de residuos urbanos', 296, 276, '700 78px', LIB.tinta, 'left', 900); });
+  en('telef', () => { txt('Separa bien. Mar Menor limpio.', 390, 56, '900 54px', LIB.sobre, 'center', 760); txt('Servicio municipal de recogida y limpieza', 390, 98, '500 32px', LIB.sobre, 'center', 760); });
+  en('frontal', () => txt('SERVICIO MUNICIPAL DE RECOGIDA', 768, 92, '900 86px', LIB.sobre, 'center', 1420));
   en('gasoil', (w, h) => { x.fillStyle = '#1b1d1e'; x.fillRect(0, 0, w, h); txt('GASÓLEO A', w / 2, 52, '900 46px', '#e6e8e3', 'center', 270); txt('B7 · 300 l', w / 2, 94, '700 32px', '#e6e8e3', 'center', 270); });
-  en('tapa', (w, h) => { x.fillStyle = '#e6e8e3'; x.fillRect(0, 0, w, h); hoja(62, 100, 0.8, '#1a6c46', '#e6e8e3'); txt('¿Cómo recogemos?', 120, 74, '900 30px', '#124a33', 'left', 226); txt('Unidad 14', 120, 118, '700 30px', '#2c3a34', 'left', 226); txt('Carga lateral', 120, 154, '500 26px', '#2c3a34', 'left', 226); });
-  en('puertab', (w) => { hoja(w / 2, 86, 0.95, '#e6e8e3', '#1a6c46'); txt('SERVICIO MUNICIPAL', w / 2, 218, '900 46px', '#e6e8e3'); txt('Recogida y limpieza viaria', w / 2, 264, '700 36px', '#cfe0d5'); });
+  en('tapa', (w, h) => { x.fillStyle = '#e6e8e3'; x.fillRect(0, 0, w, h); hoja(62, 100, 0.8, LIB.hoja, '#e6e8e3'); txt('¿Cómo recogemos?', 120, 74, '900 30px', LIB.tinta, 'left', 226); txt('Unidad 14', 120, 118, '700 30px', '#2c3a34', 'left', 226); txt('Carga lateral', 120, 154, '500 26px', '#2c3a34', 'left', 226); });
+  en('puertab', (w) => { hoja(w / 2, 86, 0.95, LIB.claro ? LIB.hoja : '#e6e8e3', LIB.claro ? '#e6e8e3' : '#1a6c46'); txt('SERVICIO MUNICIPAL', w / 2, 218, '900 46px', LIB.sobre); txt('Recogida y limpieza viaria', w / 2, 264, '700 36px', LIB.sobre); });
   en('franjas', (w, h) => { x.fillStyle = '#e4e4de'; x.fillRect(0, 0, w, h); x.fillStyle = '#b01c16'; for (let i = -2; i < 9; i++) { x.beginPath(); x.moveTo(i * 220, h); x.lineTo(i * 220 + 110, h); x.lineTo(i * 220 + 110 + h, 0); x.lineTo(i * 220 + h, 0); x.fill(); }
     x.strokeStyle = 'rgba(0,0,0,.09)'; x.lineWidth = 1; for (let i = -h; i < w + h; i += 9) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + h, h); x.moveTo(i, h); x.lineTo(i + h, 0); x.stroke(); } });
 }
@@ -477,10 +499,11 @@ function camionReserva(spec, opts = {}) {
 
   // seis ruedas: eje directriz delante, doble eje detrás con gemelas
   const R = 0.5, wd = rueda(R, false), wt = rueda(R, true), wheels = [];
+  const zu = Math.min(zt[0], zt[1]); // el último eje es direccional
   for (const [z, front] of [[zd, true], [zt[0], false], [zt[1], false]]) for (const s of [-1, 1]) {
     const pivot = new THREE.Group(); pivot.position.set(s * (W / 2 - 0.2), R, z);
     const spin = new THREE.Group(); pivot.add(spin); add(front ? wd : wt, pintura, spin).rotation.y = s < 0 ? PI : 0;
-    g.add(pivot); wheels.push({ pivot, spin, front });
+    g.add(pivot); wheels.push({ pivot, spin, front, trasera: !front && z === zu });
   }
   const sh = sombraSuelo(W, L); g.add(sh);
 
@@ -579,16 +602,17 @@ function contenedorReserva(kind) {
 let modelos = null, carga = null; const espera = [];
 
 // grano a escala de milímetros sobre el atlas, y brillo cuando llueve; rot: rótulo, con su propia mugre; tinte: color de la fracción
-function pule(m, { rot = false, tinte = null, grano = 0.16 } = {}) {
+function pule(m, { rot = false, tinte = null, grano = 0.16, librea = false } = {}) {
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uDet = uDet; sh.uniforms.uWet = G.uWet; if (tinte) sh.uniforms.uTin = { value: tinte };
+    sh.uniforms.uDet = uDet; sh.uniforms.uWet = G.uWet; if (tinte) sh.uniforms.uTin = { value: tinte }; if (librea) Object.assign(sh.uniforms, uLib);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP; varying vec3 vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vON = normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vOP; varying vec3 vON; ${DETAIL_GLSL} uniform mat3 normalMatrix; uniform float uWet; ${tinte ? 'uniform vec3 uTin;' : ''} vec3 gD; float gP;`)
+      varying vec3 vOP; varying vec3 vON; ${DETAIL_GLSL} uniform mat3 normalMatrix; uniform float uWet; ${tinte ? 'uniform vec3 uTin;' : ''} ${librea ? 'uniform float uLib; uniform vec3 uPin, uBan, uBra, uBajo;' : ''} vec3 gD; float gP;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       vec3 oa = abs(vON); int ax = oa.y > max(oa.x, oa.z) ? 1 : (oa.x > oa.z ? 0 : 2); vec2 ouv = ax == 1 ? vOP.xz : (ax == 0 ? vec2(vOP.z, -vOP.y) : vec2(vOP.x, -vOP.y));
       gD = det(ouv*2.3, ${CAPA.enlucido.toFixed(1)}); gP = 0.0;
       ${tinte ? 'diffuseColor.rgb *= mix(vec3(1.0), uTin, texture2D(roughnessMap, vRoughnessMapUv).b);' : ''}
+      ${librea ? LIB_GLSL : ''}
       ${rot ? `float gm = det(ouv*0.43 + 0.3, ${CAPA.hormigon.toFixed(1)}).z, gc = det(vec2(ouv.x*1.3, ouv.y*0.06), ${CAPA.hormigon.toFixed(1)}).z;
       gP = clamp(0.1 + (1.0 - gm)*0.9 + 1.3*max(0.96 - gc, 0.0), 0.04, 0.6); diffuseColor.rgb = mix(diffuseColor.rgb*0.9, vec3(0.11, 0.095, 0.07), gP);` : ''}
       diffuseColor.rgb *= mix(1.0, gD.z, ${grano.toFixed(2)})*(1.0 - 0.16*uWet);`)
@@ -597,7 +621,7 @@ function pule(m, { rot = false, tinte = null, grano = 0.16 } = {}) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       vec3 dq = ax == 1 ? vec3(gD.x, 0.0, gD.y) : (ax == 0 ? vec3(0.0, -gD.y, gD.x) : vec3(gD.x, -gD.y, 0.0)); normal = normalize(normal + normalMatrix*dq*0.045);`);
   };
-  const key = `pule${rot}|${!!tinte}|${grano}`; m.customProgramCacheKey = () => key; return m;
+  const key = `pule${rot}|${!!tinte}|${grano}|${librea}`; m.customProgramCacheKey = () => key; return m;
 }
 // vidrio: la opacidad va por vértice (lunas tintadas, tulipas claras); el reflejo no se atenúa con ella y el polvo se ve a contraluz
 function vidrio() {
@@ -631,7 +655,7 @@ export function loadTruckModels() {
   return carga ||= (async () => {
     try {
       const [C, B] = await Promise.all([loadModel('camion'), loadModel('contenedor', { mat: { metalness: 0 } })]);
-      pule(C.material); B.material.metalnessMap = null;
+      pule(C.material, { librea: true }); B.material.metalnessMap = null;
       const con = (g, a) => { g = g.clone(); g.setAttribute('aOp', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(a), 1)); return g; }, geo = (M) => Object.fromEntries(Object.entries(M.parts).map(([k, o]) => [k, o.geometry]));
       const c = geo(C); c.vidrio = mergeGeometries([con(c.lunas, 0.42), con(c.tulipas, 0.1)]);
       modelos = { c, b: geo(B), mat: C.material, bin: B.material, vid: vidrio(), kinds: {} };
@@ -657,7 +681,7 @@ function montaCamion(g, spec, placa) {
   const wheels = [], R = 0.5;
   for (const [z, front] of [[spec.wb / 2 + 0.55, true], [-spec.wb / 2 + 0.35, false], [-spec.wb / 2 - 0.75, false]]) for (const s of [-1, 1]) {
     const pivot = grupo(s * (W / 2 - 0.2), R, z), spin = grupo(0, 0, 0, pivot), r = add(front ? 'rueda_d' : 'rueda_t', modelos.mat, spin); r.rotation.y = s < 0 ? PI : 0;
-    wheels.push({ pivot, spin, front });
+    wheels.push({ pivot, spin, front, trasera: z === -spec.wb / 2 - 0.75 }); // el último eje es direccional
   }
   const sh = sombraSuelo(W, L); g.add(sh);
   Object.assign(g.userData, { wheels, head, tail, R, spec, shadow: sh, ...mandos({ W, dp, grip, fingers, carro, beam, gate, cil, vast, amber, inter, flash }) });

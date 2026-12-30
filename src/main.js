@@ -57,6 +57,7 @@ import { loadSignFonts } from './signage.js';
 import { loadDetail } from './detail.js';
 
 const $ = (id) => document.getElementById(id);
+const TACTIL = matchMedia('(pointer: coarse)').matches;
 const QUALITY = {
   baja: { pr: 0.8, msaa: 0, shadows: 0, tex: 256, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, ao: 0, reflect: 0, farBuildings: false },
   media: { pr: 1.35, msaa: 2, shadows: 2048, tex: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, parkDist: 280, ao: 0.5, reflect: 128, farBuildings: true },
@@ -87,7 +88,7 @@ class Game {
       n.style.cssText = 'position:fixed;inset:auto 0 40% 0;margin:auto;max-width:520px;padding:16px 20px;background:#0d1b26ee;color:#fff;font:600 16px system-ui;border-radius:10px;text-align:center;z-index:99';
       document.body.appendChild(n);
     });
-    r.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dynScale());
+    r.setPixelRatio(this.pixelRatio());
     r.setSize(innerWidth, innerHeight);
     r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
     r.shadowMap.enabled = this.q.shadows > 0; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = false;
@@ -109,6 +110,11 @@ class Game {
     this.bindInput();
   }
   dynScale() { return this.dyn || 1; }
+  // nitidez: en pantallas pequeñas y muy densas el presupuesto va en píxeles totales, no en densidad (si no, el móvil se ve borroso)
+  pixelRatio() {
+    const min = TACTIL ? Math.sqrt({ baja: 0.62e6, equilibrada: 0.95e6, media: 1.25e6, alta: 1.8e6 }[this.qName] / Math.max(1, innerWidth * innerHeight)) : 0;
+    return Math.min(devicePixelRatio, Math.max(this.q.pr, min)) * this.dynScale();
+  }
 
   async load() {
     const bar = $('loadbar'), lab = $('loadlabel');
@@ -197,9 +203,9 @@ class Game {
   }
   resize() {
     this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dyn);
+    const pr = this.pixelRatio(); this.renderer.setPixelRatio(pr);
     this.renderer.setSize(innerWidth, innerHeight);
-    this.composer?.setSize(innerWidth, innerHeight); this.composer?.setPixelRatio(Math.min(devicePixelRatio, this.q.pr) * this.dyn);
+    this.composer?.setSize(innerWidth, innerHeight); this.composer?.setPixelRatio(pr);
     if (this.grade) { const z = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.grade.uniforms.uPx.value.set(1 / z.x, 1 / z.y); }
     if (this.aa?.fxaa) { const sz = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.aa.uniforms.resolution.value.set(1 / sz.x, 1 / sz.y); }
     if (this.hud?.bigOpen) this.hud.drawBig();
@@ -295,7 +301,7 @@ class Game {
       if (this.state !== 'play') { if (e.code === 'Escape' && this.state === 'paused') this.resume(); return; }
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
-      if (e.code === 'KeyC') this.camMode = (this.camMode + 1) % 4;
+      if (e.code === 'KeyC') this.nextCamera();
       if (e.code === 'KeyE') this.missions.rec?.action();
       if (e.code === 'KeyM') this.hud.openMap(!this.hud.bigOpen);
       if (e.code === 'KeyR') this.respawn();
@@ -308,8 +314,17 @@ class Game {
     addEventListener('blur', () => this.keys.clear());
     // táctil
     const tb = (id, on, off) => { const el = $(id); if (!el) return; el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); on(); }); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); };
-    this.touch = { l: 0, r: 0, g: 0, b: 0, h: 0 };
-    tb('tl', () => this.touch.l = 1, () => this.touch.l = 0); tb('tr', () => this.touch.r = 1, () => this.touch.r = 0);
+    this.touch = { s: 0, g: 0, b: 0, h: 0 };
+    document.body.classList.toggle('tactil', TACTIL);
+    // volante: cuanto más lejos del centro queda el pulgar, más se gira
+    const vol = $('tvol'), pomo = $('tpomo'); let dedo = null;
+    const gira = (s) => { this.touch.s = s; pomo.style.transform = `translateX(${s * 52}px)`; vol.setAttribute('aria-valuenow', Math.round(s * 100)); };
+    const lee = (e) => { const r = vol.getBoundingClientRect(), u = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / (r.width * 0.4))); gira(Math.abs(u) < 0.08 ? 0 : Math.sign(u) * ((Math.abs(u) - 0.08) / 0.92) ** 1.25); };
+    vol.addEventListener('pointerdown', (e) => { e.preventDefault(); dedo = e.pointerId; vol.setPointerCapture(dedo); lee(e); });
+    vol.addEventListener('pointermove', (e) => { if (e.pointerId === dedo) lee(e); });
+    for (const n of ['pointerup', 'pointercancel']) vol.addEventListener(n, (e) => { if (e.pointerId === dedo) { dedo = null; gira(0); } });
+    addEventListener('contextmenu', (e) => { if (TACTIL) e.preventDefault(); });
+    $('tcam').onclick = () => this.nextCamera(); $('tpau').onclick = () => this.pause();
     tb('tg', () => this.touch.g = 1, () => this.touch.g = 0); tb('tbk', () => this.touch.b = 1, () => this.touch.b = 0);
     tb('th', () => this.touch.h = 1, () => this.touch.h = 0);
     tb('te', () => this.missions.rec?.action(), () => { });
@@ -319,9 +334,10 @@ class Game {
     addEventListener('pointermove', (e) => { if (drag !== null) { this.orbit += (e.clientX - drag) * 0.008; drag = e.clientX; this.orbitT = 2; } });
     addEventListener('pointerup', () => drag = null);
   }
+  nextCamera() { this.camMode = (this.camMode + 1) % 4; this.hud.toast(['Cámara trasera', 'Cámara alta', 'Desde la cabina', 'Alrededor del vehículo'][this.camMode], 1.4); }
   readInput(dt) {
     const k = this.keys, t = this.touch;
-    let steer = (k.has('KeyD') || k.has('ArrowRight') || t.r ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') || t.l ? 1 : 0);
+    let steer = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) || t.s;
     let thr = k.has('KeyW') || k.has('ArrowUp') || t.g ? 1 : 0, brk = k.has('KeyS') || k.has('ArrowDown') || t.b ? 1 : 0;
     let hb = k.has('Space') || !!t.h;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -330,7 +346,7 @@ class Game {
       const ax = p.axes[0] || 0; if (Math.abs(ax) > 0.12) steer = ax;
       thr = Math.max(thr, p.buttons[7]?.value || 0, p.buttons[0]?.pressed ? 1 : 0); brk = Math.max(brk, p.buttons[6]?.value || 0);
       hb = hb || p.buttons[1]?.pressed || p.buttons[2]?.pressed;
-      if (p.buttons[3]?.pressed && !this._padC) { this.camMode = (this.camMode + 1) % 4; } this._padC = p.buttons[3]?.pressed;
+      if (p.buttons[3]?.pressed && !this._padC) this.nextCamera(); this._padC = p.buttons[3]?.pressed;
       if (p.buttons[5]?.pressed && !this._padE) this.missions.rec?.action(); this._padE = p.buttons[5]?.pressed;
     }
     // suavizado del volante con teclado
@@ -363,8 +379,10 @@ class Game {
     const h = this.camHeading + this.orbit;
     const fx = Math.sin(h), fz = Math.cos(h);
     const big = p.spec.L > 6;
-    const modes = big ? [[12.5, 5.0, 1.9], [17, 9.5, 1.6], [0, 2.5, 1.9], [13, 3.4, 1.8]] : [[6.6, 2.05, 1.15], [11.5, 3.9, 1.4], [-0.4, 1.25, 1.2], [6, 1.4, 0.8]];
+    // en el móvil la cámara va más alta y mira más lejos: el camión no tapa la calle
+    const modes = big ? [TACTIL ? [12.5, 7.2, 2.2] : [12.5, 5.6, 2.1], [17, 9.5, 1.6], [0, 2.5, 1.9], [13, 3.4, 1.8]] : [[6.6, 2.05, 1.15], [11.5, 3.9, 1.4], [-0.4, 1.25, 1.2], [6, 1.4, 0.8]];
     let [dist, height, look] = modes[this.camMode];
+    if (cam.aspect < 1) { const k = 1 + (1 - cam.aspect) * (big ? 0.75 : 0.4); dist *= k; height *= k; } // móvil en vertical: más lejos, para que quepa el vehículo
     if (this.camMode === 2) {
       const f = p.forward; const fo = big ? p.spec.L / 2 + 0.1 : 0.6; cam.position.set(p.pos.x + f.x * fo, p.y + height, p.pos.z + f.y * fo);
       cam.rotation.set(0, 0, 0); cam.rotation.order = 'YXZ'; cam.rotation.y = p.heading + Math.PI; cam.rotation.x = p.pitch * 0.8; cam.rotation.z = p.roll * 0.8;
@@ -382,6 +400,8 @@ class Game {
       }
       if (blocked) { const k = Math.max(0.2, s - 0.2); want.set(p.pos.x - fx * dist * k, p.y + height + (1 - k) * 2, p.pos.z - fz * dist * k); break; }
     }
+    // ni farolas ni troncos pegados al objetivo
+    if (big) for (const o of this.obstacles || []) if (o[2] < 0.35) { const dx = want.x - o[0], dz = want.z - o[1]; if (Math.abs(dx) < 2 && Math.abs(dz) < 2) { const rx = -fz, rz = fx, l = dx * rx + dz * rz, a = Math.abs(dx * fx + dz * fz); if (a < 2 && Math.abs(l) < 1.5) { const m = ((l < 0 ? -1.5 : 1.5) - l) * (1 - a / 2); want.x += rx * m; want.z += rz * m; } } }
     const g = this.world.groundAt(want.x, want.z) + 0.6; if (want.y < g) want.y = g;
     if (this.camMode === 3) { const t = G.uTime.value * 0.2; const R = big ? 14 : 9; want.set(p.pos.x + Math.cos(t) * R, p.y + (big ? 4 : 1.6), p.pos.z + Math.sin(t) * R); }
     const k = 1 - Math.exp(-dt * (this.camMode === 3 ? 2 : 10));
@@ -391,7 +411,7 @@ class Game {
     this._lastH = p.heading;
     const yawRate = dt > 0 ? dh / dt : 0;
     this._lead = (this._lead || 0) + (Math.max(-2.6, Math.min(2.6, yawRate * Math.min(p.speed, 30) * 0.09)) - (this._lead || 0)) * (1 - Math.exp(-dt * 3));
-    const fw = p.forward, ahead = 3 + Math.min(4, p.speed * 0.08), rx = -fw.y, rz = fw.x; // derecha del coche
+    const fw = p.forward, ahead = (big ? 7.5 : 3) + Math.min(4, p.speed * (big ? 0.25 : 0.08)), rx = -fw.y, rz = fw.x; // derecha del coche
     const tgt = this._camTgt || (this._camTgt = new THREE.Vector3());
     tgt.set(p.pos.x + fw.x * ahead - rx * this._lead, p.y + look, p.pos.z + fw.y * ahead - rz * this._lead);
     this.camLook.lerp(tgt, 1 - Math.exp(-dt * 14));
@@ -450,8 +470,9 @@ class Game {
     if (this.fpsAcc > 2) {
       const fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0;
       const old = this.dyn;
-      if (fps < 34 && this.dyn > 0.6) this.dyn = Math.max(0.6, this.dyn - 0.1);
-      else if (fps > 50 && this.dyn < 1) this.dyn = Math.min(1, this.dyn + 0.05);
+      const lo = TACTIL ? 27 : 34, up = TACTIL ? 38 : 50, mn = TACTIL ? 0.7 : 0.6;
+      if (fps < lo && this.dyn > mn) this.dyn = Math.max(mn, this.dyn - 0.1);
+      else if (fps > up && this.dyn < 1) this.dyn = Math.min(1, this.dyn + 0.05);
       if (old !== this.dyn) this.resize();
       $('fps').textContent = `${Math.round(fps)} fps`;
     }
@@ -538,11 +559,11 @@ class Game {
     this.audio.start();
     $('menu').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
     this.state = 'play'; this.resetCamera();
-    if (matchMedia('(pointer: coarse)').matches) $('touch').hidden = false;
+    if (TACTIL) $('touch').hidden = $('tsys').hidden = false;
   }
   pause() { this.state = 'paused'; $('pause').hidden = false; this.audio.ctx?.suspend(); }
   resume() { $('pause').hidden = true; this.state = 'play'; this.audio.ctx?.resume(); this.clock.getDelta(); }
-  toMenu() { $('pause').hidden = true; $('hud').hidden = true; $('touch').hidden = true; this.state = 'menu'; $('menu').hidden = false; this.audio.ctx?.suspend(); this.buildMenu(); }
+  toMenu() { $('pause').hidden = true; $('hud').hidden = true; $('touch').hidden = $('tsys').hidden = true; this.state = 'menu'; $('menu').hidden = false; this.audio.ctx?.suspend(); this.buildMenu(); }
 }
 
 function lerpAngle(a, b, t) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * t; }

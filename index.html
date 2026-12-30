@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mar Menor Driver: camión de la basura</title>
 <meta name="claude:search" content="Juego 3D en el navegador: conduce un camión de la basura de carga lateral por calles reales de San Pedro del Pinatar, San Javier, Los Alcázares, Torre-Pacheco, La Unión y Cartagena. Seis rutas con GPS, contenedores por colores, brazo elevador, descarga y puntuación. Incluye también los coches y las misiones de Mar Menor Driver.">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -180,7 +180,36 @@ kbd{font:600 12px Archivo,sans-serif;background:#ffffff18;border:1px solid #ffff
 #btext{margin:0;color:#e3eaec}
 #touch{position:fixed;inset:auto 0 0 0;z-index:12;display:flex;justify-content:space-between;padding:14px;pointer-events:none}
 #touch div{display:flex;gap:12px;pointer-events:auto}
-#touch button{width:72px;height:72px;border-radius:50%;border:2px solid #ffffff88;background:#0b223088;font-size:26px;touch-action:none}
+#touch button{width:72px;height:72px;border-radius:50%;border:2px solid #ffffff88;background:#0b223088;font-size:26px;touch-action:none;color:#fff;padding:0;line-height:1;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#tsys{position:fixed;z-index:13;display:none;gap:8px}
+#tsys button{width:44px;height:44px;border-radius:12px;border:1px solid #ffffff55;background:#0b223099;display:grid;place-items:center;padding:0;touch-action:manipulation}
+#tsys svg,#touch svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+/* pantalla táctil: la carretera queda libre. Arriba, una tira con la tarea; mapa y velocidad en las esquinas; mandos abajo */
+.tactil{--i:max(12px,env(safe-area-inset-left));--d:max(12px,env(safe-area-inset-right));--b:max(12px,env(safe-area-inset-bottom));--a:max(8px,env(safe-area-inset-top))}
+.tactil #hud .tl{left:var(--i);top:var(--a);max-width:27vw}
+.tactil #zone b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tactil #zone span{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tactil .mini{left:var(--i);top:calc(var(--a) + 42px);bottom:auto;width:clamp(92px,30vh,128px);border-width:2px}
+.tactil #tsys:not([hidden]){display:flex;right:var(--d);top:var(--a)}
+.tactil #hud .tr{right:calc(var(--d) + 106px);top:var(--a)}.tactil #clock{font-size:15px}.tactil #fps{font-size:11px}
+.tactil .speedo{right:var(--d);top:calc(var(--a) + 52px);bottom:auto;background:#0b223099;border-radius:10px;padding:5px 10px;display:grid;grid-template-columns:auto auto;align-items:center;column-gap:8px}
+.tactil #spd{font-size:40px}.tactil #gear{width:26px;height:26px;font-size:15px;border-radius:6px}.tactil .speedo .bar:not(.dmg),.tactil .speedo .lbl{display:none}
+.tactil .bar.dmg{grid-column:1/3;width:100%;height:4px;margin-top:5px}
+.tactil #objective,.tactil #gar{top:var(--a)}
+.tactil #objective{font-size:14px;padding:6px 12px;max-width:42vw}.tactil #mstats{top:calc(var(--a) + 38px);font-size:12px;padding:2px 10px}
+.tactil #gar{bottom:auto;width:min(340px,42vw);padding:6px 12px;gap:4px;border-radius:10px;background:#0b2230c4}
+.tactil #garh{font-size:14px}.tactil #garr{height:8px}.tactil #garn{height:14px}.tactil .garrow{font-size:12px;gap:8px}.tactil .garrow i{width:12px;height:12px}.tactil .garload{height:5px}
+.tactil.basura #objective{display:none}.tactil.basura #mstats{top:calc(var(--a) + 62px)}
+.tactil #toast{top:calc(var(--a) + 92px);font-size:14px;padding:7px 14px;max-width:46vw}.tactil #toast.quiet{font-size:20px}
+.tactil #banner{top:calc(var(--a) + 118px);padding:10px 18px;width:min(400px,46vw)}.tactil #btitle{font-size:22px}.tactil #btext{font-size:14px;line-height:1.3}
+.tactil #touch{padding:0 var(--d) var(--b) var(--i);align-items:flex-end}
+.tactil #tvol{position:relative;width:176px;height:84px;border-radius:42px;border:2px solid #ffffff77;background:#0b223077;touch-action:none;display:flex;justify-content:space-between;align-items:center;padding:0 16px;box-sizing:border-box}
+#tpomo{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:#ffffff40;border:2px solid #ffffffb0;box-sizing:border-box;pointer-events:none}
+.tactil #tped{display:grid;grid-template-columns:auto auto;gap:10px;justify-items:end;align-items:end}
+.tactil #touch button{width:62px;height:62px}.tactil #touch #tg{width:80px;height:80px;background:#1f8a5b99}.tactil #touch #tbk{width:72px;height:72px;background:#9a2f2499}
+.tactil #touch #te{background:#ffd23f;border-color:#fff;color:#1a1a12;font-weight:900}.tactil #touch #te svg{stroke:#1a1a12}
+.tactil #touch button:active{filter:brightness(1.5)}
+@media (orientation:portrait){.tactil #hud .tl{max-width:44vw}.tactil #gar{top:calc(var(--a) + 52px);width:calc(100vw - 24px);box-sizing:border-box}.tactil #objective{top:calc(var(--a) + 52px);max-width:90vw;width:max-content}
+ .tactil #mstats,.tactil.basura #mstats{top:calc(var(--a) + 116px)}.tactil .mini{top:calc(var(--a) + 116px)}.tactil .speedo{top:calc(var(--a) + 116px)}.tactil #toast{top:calc(var(--a) + 150px);max-width:80vw}.tactil #banner{top:calc(var(--a) + 300px);width:88vw}.tactil #tvol{width:158px}}
 </style>
 <section id="hud" hidden>
   <div class="tl"><div id="zone"></div></div>
@@ -204,9 +233,10 @@ kbd{font:600 12px Archivo,sans-serif;background:#ffffff18;border:1px solid #ffff
   <div id="banner"><h2 id="btitle"></h2><p id="btext"></p></div>
 </section>
 <section id="touch" hidden>
-  <div><button id="tl" type="button" aria-label="Izquierda">◀</button><button id="tr" type="button" aria-label="Derecha">▶</button></div>
-  <div><button id="te" type="button" aria-label="Brazo elevador" hidden>E</button><button id="th" type="button" aria-label="Freno de mano">⤓</button><button id="tbk" type="button" aria-label="Frenar">▼</button><button id="tg" type="button" aria-label="Acelerar">▲</button></div>
+  <div id="tvol" role="slider" aria-label="Volante: desliza a izquierda o derecha" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg><span id="tpomo"></span></div>
+  <div id="tped"><button id="te" type="button" aria-label="Brazo elevador" hidden><svg viewBox="0 0 24 24"><path d="M4 20h16M7 20V9l8-4M15 5v5M12 10h6v5h-6z"/></svg></button><button id="th" type="button" aria-label="Freno de mano"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 8v5M12 16v.2M3 7a11 11 0 0 0 0 10M21 7a11 11 0 0 1 0 10"/></svg></button><button id="tbk" type="button" aria-label="Frenar y marcha atrás"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button><button id="tg" type="button" aria-label="Acelerar"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button></div>
 </section>
+<div id="tsys" hidden><button id="tcam" type="button" aria-label="Cambiar de cámara"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button id="tpau" type="button" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button></div>
 
 <style>
 .overlay{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#05121acc}

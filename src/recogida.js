@@ -10,6 +10,7 @@ const KINDS = Object.keys(FRACTIONS);
 const DUMP_R = 25;                 // radio de la zona de descarga
 const STEP = 2.15;                 // separación entre contenedores de una isla
 const $ = (id) => document.getElementById(id);
+const TOCA = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
 const smooth = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
@@ -176,7 +177,7 @@ export class Recogida {
     }));
     this.box = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.85, side: THREE.DoubleSide, fog: false, depthWrite: false })); g.scene.add(this.box);
     $('gar').hidden = false; $('garm').textContent = FRACTIONS[target].name; $('gari').style.background = FRACTIONS[target].body;
-    if ($('te')) $('te').hidden = false;
+    if ($('te')) $('te').hidden = false; document.body.classList.add('basura');
     this.truck().beacon = true; this.setLoad(0); g.obsAt = null;
   }
   truck() { return this.g.player.mesh.userData.arm; }
@@ -226,7 +227,7 @@ export class Recogida {
     if (Math.abs(r.along) > 0.6) return { t: r.along > 0 ? `Avanza ${m(r.along)}` : `Te has pasado: retrocede ${m(r.along)}`, ok: false, r };
     if (r.gap > 3.1) return { t: `Arrímate ${m(r.gap - 2.6)} a la acera`, ok: false, r };
     if (p.speed > 0.6) return { t: 'Alineado: frena del todo', ok: false, r };
-    return { t: 'Alineado: pulsa E para usar el brazo', ok: true, r };
+    return { t: TOCA ? '¡Alineado! Toca el botón amarillo' : 'Alineado: pulsa E para usar el brazo', ok: true, r };
   }
   action() {
     const g = this.g; if (this.op || this.dump) return;
@@ -308,7 +309,7 @@ export class Recogida {
     const n = this.plan.islands.length, h = this.done < n ? this.hint() : null, el = $('garh');
     if (!this.op && !this.dump) g.camHint = h?.r && h.r.ang < 0.45 ? 0.3 : 0; // al arrimarse, la cámara se abre para ver los contenedores
     const S = this.site, near = S && Math.hypot(S.x - p.pos.x, S.z - p.pos.z) < DUMP_R;
-    const txt = this.op ? 'Recogiendo…' : this.dump ? 'Descargando…' : h ? h.t : near ? 'Frena y pulsa E para descargar' : 'Camión lleno: ve a descargar';
+    const txt = this.op ? 'Recogiendo…' : this.dump ? 'Descargando…' : h ? h.t : near ? TOCA ? 'Frena y toca el botón amarillo' : 'Frena y pulsa E para descargar' : 'Camión lleno: ve a descargar';
     if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('ok', !!(h?.ok || (near && p.speed < 0.6) || this.op || this.dump));
     // regla de alineación: la aguja se centra cuando el brazo queda frente al contenedor
     const gr = $('garr'), show = !!h?.r && !this.op; gr.hidden = !show; if (show) $('garn').style.left = `${50 + Math.max(-48, Math.min(48, h.r.along * 8))}%`;
@@ -325,7 +326,7 @@ export class Recogida {
     const g = this.g; if (this.op) { this.group.attach(this.op.b.mesh); this.op = null; }
     g.scene.remove(this.group, this.box); this.box.geometry.dispose(); this.bits.dispose(g.scene);
     const a = this.truck(); if (a) { a.stow(); a.gate(0); a.working = a.beacon = false; }
-    g.player.m = g.player.spec.mass; g.camHint = 0; $('gar').hidden = true; if ($('te')) $('te').hidden = true; g.obsAt = null; this.hydro = 0;
+    g.player.m = g.player.spec.mass; g.camHint = 0; $('gar').hidden = true; if ($('te')) $('te').hidden = true; document.body.classList.remove('basura'); g.obsAt = null; this.hydro = 0;
   }
 }
 

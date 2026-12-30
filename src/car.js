@@ -13,7 +13,7 @@ export const CARS = [
   { id: 'calblanque', name: 'Calblanque', desc: 'Todocamino para pistas y calas de tierra', color: '#4c5b40', style: 'suv', L: 4.55, W: 1.9, belt: 1.15, roof: 1.72, wb: 2.7, power: 1.15, top: 56, drive: 'awd', mass: 1650 },
   { id: 'caldero', name: 'Caldero', desc: 'Furgoneta de reparto: lenta, pesada y muy útil', color: '#d6ae3c', style: 'van', L: 4.9, W: 1.95, belt: 1.15, roof: 2.0, wb: 3.0, power: 0.95, top: 46, drive: 'fwd', mass: 1850 },
   { id: 'flamenco', name: 'Flamenco', desc: 'Descapotable rosa salinas para el paseo de La Manga', color: '#c98294', style: 'cabrio', L: 4.2, W: 1.8, belt: 0.88, roof: 1.25, wb: 2.5, power: 1.25, top: 64, drive: 'rwd', mass: 1200 },
-  { id: 'salicornia', name: 'Salicornia', desc: 'Camión de la basura con brazo lateral: nueve metros y mucha paciencia', color: '#1f8a5b', style: 'truck', L: 9, W: 2.5, belt: 1.9, roof: 3.5, wb: 4.9, power: 7, top: 23, brake: 0.72, drive: 'awd', mass: 13000 },
+  { id: 'salicornia', name: 'Salicornia', desc: 'Camión de la basura con brazo lateral: nueve metros y mucha paciencia', color: '#1f8a5b', style: 'truck', L: 9, W: 2.5, belt: 1.9, roof: 3.5, wb: 4.9, power: 7, top: 23, brake: 0.72, drive: 'awd', mass: 13000, trasera: 0.42 },
 ];
 
 // pintura con la lámina del modelo; los faros y pilotos se encienden aparte
@@ -186,6 +186,8 @@ export class Vehicle {
     const maxSt = 0.62 / (1 + spd / 16);
     const target = input.steer * maxSt;
     this.steer += (target - this.steer) * Math.min(1, dt * (input.steer === 0 ? 9 : 6));
+    // eje trasero direccional (camiones de recogida): a poca velocidad gira al revés que el delantero; al correr se queda recto
+    this.steerR = sp.trasera ? -this.steer * sp.trasera * THREE.MathUtils.clamp(1.6 - spd / 7, 0, 1) : 0;
     // marcha automática y motor
     const wheelR = this.mesh.userData.R;
     let thr = input.throttle, brk = input.brake;
@@ -231,7 +233,7 @@ export class Vehicle {
     // ángulos de deriva (válidos también marcha atrás: la fuerza lateral siempre se opone al deslizamiento)
     const vxa = Math.max(Math.abs(vLong), 1.5), sgnx = vLong >= 0 ? 1 : -1;
     const alphaF = Math.atan((vLat + this.yawRate * this.a) / vxa) - this.steer * sgnx;
-    const alphaR = Math.atan((vLat - this.yawRate * this.b) / vxa);
+    const alphaR = Math.atan((vLat - this.yawRate * this.b) / vxa) - this.steerR * sgnx;
     const Cf = 9.5 * Ff, Cr = 10.5 * Fr;
     let FyF = -Cf * alphaF, FyR = -Cr * alphaR;
     const maxF = mu * Ff, maxR = mu * Fr * (hb ? 0.42 : 1) * (sp.drive !== 'fwd' ? 1 - wheelspin * 0.6 : 1);
@@ -250,7 +252,7 @@ export class Vehicle {
     this.yawRate += torq / this.Iz * dt;
     // control de estabilidad: acerca el giro al que pide el volante (más suave en los deportivos)
     if (!hb && spd > 3) {
-      const want = vLong * Math.tan(this.steer) / this.L;
+      const want = vLong * (Math.tan(this.steer) - Math.tan(this.steerR)) / this.L;
       const esp = sp.drive === 'rwd' ? 1.2 : 3.2;
       const excess = this.yawRate - want;
       if (Math.abs(this.yawRate) > Math.abs(want) * 1.1) this.yawRate -= excess * Math.min(1, dt * esp);
@@ -340,7 +342,7 @@ export class Vehicle {
     m.rotation.y = this.heading; m.rotation.x = -this.pitch; m.rotation.z = -this.roll;
     const R = m.userData.R;
     for (const w of m.userData.wheels) {
-      if (w.front) w.pivot.rotation.y = this.steer;
+      if (w.front) w.pivot.rotation.y = -this.steer; else if (w.trasera) w.pivot.rotation.y = -(this.steerR || 0) * 1.25;
       if (this.wOff) { const i = (w.front ? 0 : 2) + (w.pivot.position.x < 0 ? 1 : 0); w.pivot.position.y = R + this.wOff[i]; }
       const spin = (this.vLong || 0) / R * dt * (this.handbrake && !w.front ? 0 : 1) * (1 + (!w.front && this.wheelSpin ? this.wheelSpin * 2 : 0));
       w.spin.rotation.x += spin;

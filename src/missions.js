@@ -4,6 +4,7 @@ import { G } from './sky.js';
 import { makePoliceMesh } from './traffic.js';
 import { CARS } from './car.js';
 import { Recogida, planRoute, dumpSite, truckRoute } from './recogida.js';
+import { ponLibrea } from './truck.js';
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -77,7 +78,7 @@ export class MissionRunner {
     if (m.garbage && !plan) { g.hud.toast('No he encontrado una ruta válida en esta zona'); return; }
     this.m = m; this.si = -1; this.t = 0; this.money = 0; this.fares = 0;
     g.sky.hour = m.hour; g.sky.setWeather(m.weather);
-    const spec = CARS.find(c => c.id === m.car); if (spec) g.setCar(spec);
+    const spec = CARS.find(c => c.id === m.car); if (m.garbage) ponLibrea(m.title); if (spec) g.setCar(spec);
     const st = m.start; const nr = g.graph.nearest(st.x, st.z, 3, e => e.road.kind !== 'track');
     let x = st.x, z = st.z, h = 0;
     if (nr) { const p = g.graph.pointAt(nr.e, nr.s); x = p.x; z = p.z; h = Math.atan2(p.tx, p.tz); if (st.toward) { const d = Math.atan2(st.toward[0] - x, st.toward[1] - z); if (Math.cos(d - h) < 0) h += Math.PI; } }

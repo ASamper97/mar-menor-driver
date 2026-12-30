@@ -173,7 +173,7 @@ export class HUD {
     if (this.mt <= 0) { this.mt = 1 / 20; this.drawMini(); }
   }
   toast(t, s = 3, quiet) { const e = $('toast'); e.textContent = t; e.classList.toggle('quiet', !!quiet); e.classList.add('on'); this.toastT = s; }
-  banner(title, text, s = 5) { $('btitle').textContent = title; $('btext').textContent = text; $('banner').classList.add('on'); this.bannerT = s; }
+  banner(title, text, s = 5) { $('btitle').textContent = title; $('btext').textContent = text; $('banner').classList.add('on'); this.bannerT = document.body.classList.contains('tactil') ? Math.min(s, 3.2) : s; }
   objective(t) { const e = this.objEl; if (!t) { e.hidden = true; this.misEl.hidden = true; return; } e.hidden = false; this.misEl.hidden = false; e.textContent = t; }
   mission({ time, left, dist, money }) {
     const parts = [];
