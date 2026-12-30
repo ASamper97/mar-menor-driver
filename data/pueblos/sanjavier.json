@@ -1,0 +1,23 @@
+{
+  "id": "sanjavier",
+  "nombre": "San Javier",
+  "centro": [1801, -11163],
+  "radio": 1500,
+  "acera": {"adoquin_ocre": 62, "loseta_rojiza": 22, "loseta_gris": 16},
+  "ruta": {"objetivo": "papel", "hora": 7.9, "tiempo": "clear", "cubos": 8, "texto": "Primera ronda de la mañana, con el pueblo despertando."},
+  "orto": ["32_11", "33_10", "33_11", "33_12", "33_13", "34_11", "34_12", "34_13", "35_10", "35_11", "35_12", "35_13"],
+  "fotos": {
+    "27791": ["LABR", "cal", "z_burdeos", 0, 2, "Panoramax 27ded53b"],
+    "27797": ["BPUE", "arena", "z_marron", 1, null, "Panoramax 27ded53b"],
+    "27808": ["BPUE", "blanco", "z_gris", null, null, "Panoramax 27ded53b"],
+    "27811": ["LABR", "cal", "z_gris", 0, 2, "Panoramax 27ded53b"],
+    "27812": ["LABR", "cal", "z_gris", 0, 2, "Panoramax 27ded53b"],
+    "27542": ["BPUE", "arena", "z_azul", 2, null, "Panoramax d9dddec0"],
+    "27557": ["DOSP", "blanco", "z_gris", 0, null, "Panoramax d9dddec0"],
+    "27549": ["BPUE", "ocre", "z_marron", 1, null, "Panoramax d9dddec0"],
+    "27534": ["BPUE", "crema", "z_verde", 2, null, "Panoramax d9dddec0"],
+    "27535": ["BPUE", "crema", "z_verde", 1, null, "Panoramax d9dddec0"],
+    "27807": ["BPUE", "arena", "z_piedra", 0, null, "Panoramax d9dddec0"],
+    "27255": ["VISE", "mostaza", "z_gris", 0, null, "Panoramax b8d8e827"]},
+  "lugares": {"sanjavier": {"edificio": 64708, "ancla": [1766.0, -11180.5]}}
+}

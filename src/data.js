@@ -1,6 +1,8 @@
 // Carga y decodifica los datos del mundo (data/world.json, data/elevation.png y data/coast.png).
 // Datos © OpenStreetMap contributors (ODbL 1.0). Relieve: Mapzen Terrain Tiles (AWS Open Data).
 
+import { cargarPueblos } from './pueblos.js';
+
 const STREET = new Set(['residential', 'living_street', 'unclassified', 'tertiary', 'secondary']);
 // lados con aparcamiento de una calle: 1 = a la derecha del sentido (sentido único), 3 = ambos lados
 export function parkSides(r, urban) {
@@ -11,8 +13,6 @@ export function parkSides(r, urban) {
 // Arbolado de alineación: OpenStreetMap apenas recoge los árboles de calle, y en las avenidas y calles anchas de la zona
 // los hay casi siempre (se ve en las fotos de docs/REALIDAD.md). Es una estimación estable, no la posición real de cada árbol.
 const CT = [-11671, 9896];
-// Plaza de la Constitución de San Pedro del Pinatar: ficus y palmeras contados en la ortofoto del PNOA (x, z, tipo)
-const PLAZA_SP = [[5572.9,-14486.3,0],[5578.9,-14480,0],[5587,-14475.3,0],[5598.4,-14478.1,0],[5604.4,-14478.1,0],[5599.2,-14466.3,0],[5607.5,-14468.2,0],[5606.2,-14459.5,0],[5613.9,-14458.7,0],[5621.8,-14463,0],[5606.8,-14446.4,0],[5602.8,-14455.2,0],[5634.2,-14507.4,0],[5594.1,-14496.8,1],[5622.7,-14478.3,1],[5598.7,-14491.7,1]];
 
 function arbolado(roads, buildingsBy, { chunkOf, key, nx, ny }, colGrid, { X0, Z0, COL, cnx }, treesBy, lampsBy) {
   const seg = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
@@ -102,7 +102,7 @@ function bboxOf(p) {
 
 export async function loadWorld(base, progress) {
   let wb = 0, wt = 12.5e6;
-  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays] = await Promise.all([
+  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays, pueblos] = await Promise.all([
     fetchBytes(base + 'data/world.json', (g, t) => { wb = g; if (t) wt = t; progress?.(Math.min(1, wb / wt)); }),
     fetch(base + 'data/terrain.json').then(r => r.json()),
     loadPixels(base + 'data/elevation.png'),
@@ -111,10 +111,11 @@ export async function loadWorld(base, progress) {
     fetch(base + 'data/signage.json').then(r => r.ok ? r.json() : null).catch(() => null),
     loadPixels(base + 'data/shore.png').catch(() => null),
     fetch(base + 'data/quays.json').then(r => r.ok ? r.json() : null).catch(() => null),
+    cargarPueblos(base),
   ]);
   const W = JSON.parse(new TextDecoder().decode(wbytes));
   const T = decodeTerrain(meta, elevImg, coastImg, shoreImg);
-  const world = buildWorld(W, T);
+  const world = buildWorld(W, T, pueblos);
   world.base = base; world.sidewalks = sidewalks?.chunks || null; world.signage = signage; world.quays = quays?.quays || [];
   return world;
 }
@@ -206,7 +207,7 @@ export class Terrain {
   }
 }
 
-function buildWorld(W, T) {
+function buildWorld(W, T, pueblos) {
   const terrain = new Terrain(T);
   const [[X0, Z0], [X1, Z1]] = W.bounds;
   const nx = Math.ceil((X1 - X0) / CHUNK), nz = Math.ceil((Z1 - Z0) / CHUNK);
@@ -240,6 +241,7 @@ function buildWorld(W, T) {
     const [i, j] = chunkOf(cx, cz);
     if (i >= 0 && j >= 0 && i < nx && j < nz) buildingsBy[key(i, j)].push(b);
   }
+  for (const f of pueblos) for (const i in f.margenes || {}) if (buildings[i]) buildings[i].margen = f.margenes[i];   // pavimento alrededor de una obra singular
   // calles con coches aparcados en cordón (el tráfico circula apartado de ellos)
   for (const r of roads) {
     const [ci, cj] = chunkOf((r.bbox[0] + r.bbox[2]) / 2, (r.bbox[1] + r.bbox[3]) / 2);
@@ -270,7 +272,7 @@ function buildWorld(W, T) {
   for (const a of areas) addByBox(areasBy, a, a.bbox, 2);
 
   // árboles y farolas
-  const trees = []; { let x = 0, z = 0; const p = W.trees.p; for (let i = 0; i < W.trees.k.length; i++) { x += p[i * 2]; z += p[i * 2 + 1]; trees.push([x / 10, z / 10, W.trees.k[i]]); } trees.push(...PLAZA_SP); }
+  const trees = []; { let x = 0, z = 0; const p = W.trees.p; for (let i = 0; i < W.trees.k.length; i++) { x += p[i * 2]; z += p[i * 2 + 1]; trees.push([x / 10, z / 10, W.trees.k[i]]); } for (const f of pueblos) { const q = f.quitaArboles || []; if (q.length) for (let i = trees.length - 1; i >= 0; i--) if (q.some(c => Math.hypot(trees[i][0] - c[0], trees[i][1] - c[1]) < c[2])) trees.splice(i, 1); trees.push(...(f.arboles || [])); } }
   const treesBy = buckets();
   for (const t of trees) { const [i, j] = chunkOf(t[0], t[1]); if (i >= 0 && j >= 0 && i < nx && j < nz) treesBy[key(i, j)].push(t); }
   const lampsBy = buckets(); { let x = 0, z = 0; const p = W.lamps; for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; const X = x / 10, Z = z / 10; const [ci, cj] = chunkOf(X, Z); if (ci >= 0 && cj >= 0 && ci < nx && cj < nz) lampsBy[key(ci, cj)].push([X, Z]); } }
@@ -295,7 +297,7 @@ function buildWorld(W, T) {
     raw: W, terrain, X0, Z0, X1, Z1, nx, nz, key, chunkOf,
     roads, roadsBy, buildings, buildingsBy, colGrid, COL, cnx, areas, areasBy, treesBy, lampsBy, signsBy, propsBy, rails,
     signals: W.signals, walls: (W.walls || []).map(w => ({ p: decodeFeatures(w.p, [w.n])[0], h: w.h })), lights: W.lights || [], crossings: W.crossings || [], windmills: W.windmills, lighthouses: W.lighthouses, places, pois, peaks: W.peaks,
-    origin: W.origin, ortho: W.ortho || null,
+    origin: W.origin, ortho: W.ortho || null, pueblos,
     buildingsNear(x, z) { return colGrid.get(Math.floor((z - Z0) / COL) * cnx + Math.floor((x - X0) / COL)) || []; },
     roadsNear(x, z) { const [i, j] = chunkOf(x, z); return (i >= 0 && j >= 0 && i < nx && j < nz) ? roadsBy[key(i, j)] : []; },
     toLatLon(x, z) { const lat0 = W.origin[0], lon0 = W.origin[1]; return [lat0 - z / 110574, lon0 + x / (111320 * Math.cos(lat0 * Math.PI / 180))]; },

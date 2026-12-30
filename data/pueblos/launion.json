@@ -1,0 +1,18 @@
+{
+  "id": "launion",
+  "nombre": "La Unión",
+  "centro": [-2012, 9710],
+  "radio": 1500,
+  "acera": {"adoquin_ocre": 62, "loseta_rojiza": 22, "loseta_gris": 16},
+  "ruta": {
+    "objetivo": "envases",
+    "hora": 9.5,
+    "tiempo": "clear",
+    "cubos": 8,
+    "texto": "Cuestas de la sierra minera: la iglesia del Rosario, el Mercado, la Casa del Piñón y el Museo Minero.",
+    "inicio": [-1837, 9487.0],
+    "via": [[-1837, 9487.0, 1.69], [-1728.5, 9520], [-1722, 9671.5], [-1819, 9670], [-1983, 9704], [-2090, 9640], [-2260, 9500]]},
+  "orto": ["25_52", "25_53", "25_54", "26_52", "26_53", "27_52", "27_53", "27_54"],
+  "fotos": {"121988": ["LABR", "amarillo", "z_blanco", 0, 2, "Estación de la Unión (22764038322).jpg"]},
+  "lugares": {"launion": {"edificio": 318, "ancla": [-1809.3, 9806.5]}}
+}

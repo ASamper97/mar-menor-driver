@@ -1,0 +1,39 @@
+# Cómo se hace reconocible un pueblo
+
+El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**, `data/pueblos/<id>.json`, y en sus modelos de Blender. Añadir o mejorar un pueblo no toca el código.
+
+## Pasos
+
+1. **Mirar.** Fotos de calle y de los edificios que identifican al pueblo: web municipal, Wikimedia Commons, Panoramax, prensa. Son solo referencia: no se copian al repositorio ni se usan como textura. Se apunta página, fecha y, si consta, autoría y licencia. Nada de Google Street View.
+2. **Situar.** `python3 tools/pueblo.py plano salida.jpg x z medio` dibuja la foto aérea oficial con los edificios numerados, las calles y las coordenadas del juego. `edificio <n>` da la planta y la altura; `coord` pasa de grados a metros.
+3. **Foto fina.** `python3 tools/orto_fina.py <id>` baja la ortofoto del casco a 0,5 m por píxel y le quita las sombras. Da el suelo de patios, parques y solares, y las cubiertas.
+4. **Plazas y calles.** Contorno, pavimento, color y dirección de cada plaza (`pavimentos`) y pavimento de las calles principales (`aceras`). El contorno se calca de la foto aérea, de bordillo a fachada, y `python3 tools/pueblo.py plazas <id>` construye la plaza enrasada con la acera: recorta calzadas y edificios. Se repite cada vez que cambian `pavimentos`.
+5. **Árboles.** Los que se cuentan en la foto aérea, uno a uno (`arboles`: x, z, tipo; 0 copa redonda, 1 palmera).
+6. **Edificios singulares.** De cuatro a seis obras en Blender (`tools/blender/lugares_<id>.py`), sobre su planta catastral. `python3 tools/pueblo.py lugares <id>` las apunta en la ficha.
+7. **Edificios corrientes de la ruta.** Los que se ven en foto llevan su estilo y color reales (`fotos`). Luego, `python3 tools/realidad.py`.
+8. **Ruta.** `ruta.via` pasa por delante de todo lo anterior: puntos `[x, z]` sobre calles por las que cabe el camión.
+9. **Comparar.** `node tools/captura.js libre <id> "x,z,alto,tx,talto,tz,fov"` desde el mismo punto de la foto, y `ruta` para verlo como en el móvil. Se corrige hasta que alguien del pueblo lo reconozca sin leer el nombre.
+10. **Comprobar.** `python3 tools/pueblo.py revisa <id>`, la ronda completa y la tabla de dato y estimación en `docs/pueblos/<id>.md`.
+
+## La ficha
+
+| Clave | Qué es |
+|---|---|
+| `centro`, `radio` | centro del casco [x, z] y alcance en metros |
+| `acera` | pavimento de las aceras: un tipo o un reparto por barrios `{tipo: peso}` |
+| `aceras` | `[{tipo, calles: [nombres]}]`: calles con un pavimento propio |
+| `suelo`, `angulo` | pavimento por defecto de plazas sin definir y su dirección en grados |
+| `tipos` | pavimentos propios: `{a, b, c, pieza: [largo, ancho], patron, pulido, cada, ancho}`; `a`, `b` y `c` son el color visto al sol en la foto |
+| `pavimentos` | `[{nombre, tipo, angulo, poly: [[x, z], …], dato, marca}]`; `marca: false` cambia el dibujo sin pavimentar de nuevo; `losa: false` la deja a ras de suelo (las de `terrizo` ya lo están) |
+| `arboles`, `quitaArboles` | `[x, z, tipo]` y zonas `[x, z, radio]` de las que se quitan los del mapa |
+| `margenes` | `{edificio: metros}`: pavimento alrededor de una obra (32 si no se dice) |
+| `lugares` | obras de Blender; lo escribe `tools/pueblo.py lugares` |
+| `fotos` | `{edificio: [estilo, color, zócalo, bajo, cubierta, fuente]}`; color por nombre (`PAL` en `tools/realidad.py`) o `#rrggbb`; bajo 0 vivienda, 1 portal y cochera, 2 comercio; cubierta 0 azotea, 1 a cuatro aguas, 2 y 3 a dos aguas |
+| `ruta` | `{objetivo, hora, tiempo, cubos, texto, inicio, via}` |
+| `orto` | trozos de foto fina; lo escribe `tools/orto_fina.py` |
+
+Patrones: `damero`, `rompejunta`, `recto`, `bandas` (fondo `a` con cinta `b` de `ancho` metros cada `cada`), `tacos` (baldosa hidráulica) y `terrizo`. Tipos comunes: ver `TIPOS` en `src/pueblos.js`.
+
+## Regla de honradez
+
+Lo que sale de una foto o de un dato oficial se marca como tal. Lo que se deduce se dice que es estimación. No se copian marcas ni logotipos reales, ni caras, ni matrículas.

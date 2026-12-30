@@ -1,6 +1,8 @@
 // Gestor del mundo por trozos: terreno pintado, edificios, marcas viales, árboles, farolas, agua y puentes.
 import * as THREE from 'three';
 import { CHUNK, DRIVABLE } from './data.js';
+import { actualizarLugares } from './lugares.js';
+import { zonasDe, losasDe, soltarZonas, tieneCalles } from './pueblos.js';
 import { groundMaterial, buildingMaterial, waterMaterial, NOISE } from './materials.js';
 import { uDet, DETAIL_GLSL } from './detail.js';
 import { makeTreeGeos, treeMaterial } from './trees.js';
@@ -14,7 +16,7 @@ import { buildSidewalks, sidewalkMaterials, onSidewalk, CURB } from './sidewalks
 import { buildCalle, calleMaterial } from './calle.js';
 import { Signage } from './signage.js';
 import { Quays } from './harbour.js';
-import { Fachadas, Relieve, paredes, rectangulo, baseDe, semilla } from './fachadas.js';
+import { Fachadas, Relieve, paredes, rectangulo, baseDe, semilla, prepararAzoteas, actualizarAzoteas } from './fachadas.js';
 
 const URBAN = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified', 'primary_link', 'secondary_link', 'tertiary_link']);
 const ASPH = { motorway: '#38393b', trunk: '#3a3b3d', primary: '#3c3d3f', secondary: '#3f4042', tertiary: '#424345', residential: '#47484a',
@@ -35,7 +37,7 @@ export class World {
     this.chunks = new Map();
     this.queue = [];
     this.maxAniso = renderer.capabilities.getMaxAnisotropy();
-    this.bmat = buildingMaterial(); this.fach = new Fachadas(data); this.relieve = new Relieve(this.fach, data.terrain, scene);
+    prepararAzoteas(); this.bmat = buildingMaterial(); this.fach = new Fachadas(data); this.relieve = new Relieve(this.fach, data.terrain, scene);
     this.treeGeos = makeTreeGeos(); this.treeMat = treeMaterial();
     this.lampGeos = makeLampGeos();
     this.street = new StreetProps();
@@ -62,26 +64,29 @@ export class World {
     this.buildFar();
     this.buildLandmarks();
     this.center = new THREE.Vector3();
-    this.orthoSet = new Set(data.ortho ? data.ortho.list : []);
+    this.orthoSet = new Set(data.ortho ? [...data.ortho.list, ...data.pueblos.flatMap(p => (p.orto || []).map(q => q + 'f'))] : []);
     this.orthoCache = new Map();
+    this.finas = quality.tex >= 512 ? data.pueblos.flatMap(p => (p.orto || []).map(k => { const [i, j] = k.split('_').map(Number); return { clave: k + 'f', x0: data.X0 + i * CHUNK, z0: data.Z0 + j * CHUNK }; })) : [];
   }
 
-  // ---------------------------------------------------------------- ortofoto PNOA por atlas de 4 km
-  orthoFor(i, j) {
-    const o = this.d.ortho; if (!o) return null;
-    const ai = Math.floor(i / o.per), aj = Math.floor(j / o.per), key = `${ai}_${aj}`;
-    if (!this.orthoSet.has(key)) return null;
+  // ---------------------------------------------------------------- ortofoto PNOA: atlas de 4 km (2 m por píxel) y, en los cascos, trozos de 0,5 m
+  pideOrtho(key, url) {
     let e = this.orthoCache.get(key);
     if (!e) {
-      e = { key, img: null, used: performance.now() };
-      this.orthoCache.set(key, e);
-      fetch(this.d.base + `data/ortho/${key}.jpg`).then(r => r.blob()).then(b => createImageBitmap(b)).then(bm => { e.img = bm; this.orthoReady = true; }).catch(() => { this.orthoSet.delete(key); });
-      if (this.orthoCache.size > 9) {
-        let old = null; for (const v of this.orthoCache.values()) if (v.img && v !== e && (!old || v.used < old.used)) old = v;
-        if (old) { old.img.close?.(); this.orthoCache.delete(old.key); }
-      }
+      e = { key, img: null, used: 0 }; this.orthoCache.set(key, e);
+      fetch(this.d.base + url).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => createImageBitmap(b)).then(bm => { e.img = bm; this.orthoReady = true; }).catch(() => { this.orthoSet.delete(key); });
+      const f = key.endsWith('f'), l = [...this.orthoCache.values()].filter(v => v.key.endsWith('f') === f);
+      if (l.length > (f ? 10 : 9)) { let old = null; for (const v of l) if (v.img && v !== e && (!old || v.used < old.used)) old = v; if (old) { old.img.close?.(); this.orthoCache.delete(old.key); } }
     }
-    e.used = performance.now();
+    e.used = performance.now(); return e;
+  }
+
+  orthoFor(i, j, fina = false) {
+    const o = this.d.ortho; if (!o) return null;
+    if (fina && this.orthoSet.has(`${i}_${j}f`)) { const e = this.pideOrtho(`${i}_${j}f`, `data/orto/${i}_${j}.jpg`); return { key: e.key, img: e.img, sx: 0, sy: 0, res: e.img ? e.img.width : 1 }; }
+    const ai = Math.floor(i / o.per), aj = Math.floor(j / o.per), key = `${ai}_${aj}`;
+    if (!this.orthoSet.has(key)) return null;
+    const e = this.pideOrtho(key, `data/ortho/${key}.jpg`);
     return { key, img: e.img, sx: (i % o.per) * o.res, sy: (j % o.per) * o.res, res: o.res };
   }
 
@@ -293,6 +298,11 @@ export class World {
       }
       this.pending += withTasks.reduce((a, c) => a + c.tasks.length, 0);
     }
+    if (this.finas.length && (this._az = (this._az || 0) + 1) % 7 === 3) {
+      const l = this.finas.map(c => ({ ...c, d: Math.hypot(Math.max(c.x0 - camPos.x, 0, camPos.x - c.x0 - CHUNK), Math.max(c.z0 - camPos.z, 0, camPos.z - c.z0 - CHUNK)) })).filter(c => c.d < 450).sort((a, b) => a.d - b.d);
+      actualizarAzoteas(l, k => this.orthoSet.has(k) ? this.pideOrtho(k, `data/orto/${k.slice(0, -1)}.jpg`).img : null);
+    }
+    if ((this._lu = (this._lu || 0) + 1) % 10 === 1) this.faltanLugares = actualizarLugares(camPos.x, camPos.z);
     // el agua y el terreno lejano siguen a la cámara
     this.water.position.set(Math.round(camPos.x / 100) * 100, 0, Math.round(camPos.z / 100) * 100);
     // animaciones de elementos singulares
@@ -317,6 +327,13 @@ export class World {
     if (day !== this._beachDay || this._bt % 60 === 0) { this._beachDay = day; for (const c of this.chunks.values()) for (const o of c.objs) if (o.userData.beach) o.visible = day; }
   }
 
+  // calle con nombre más cercana a un punto (para el pavimento de las aceras); solo donde la ficha del pueblo distingue calles
+  calleDe(k, x, z) {
+    if (!tieneCalles(x, z)) return ''; let n = '', m = 14;
+    for (const r of this.d.roadsBy[k]) if (r.name) for (let i = 0, p = r.p; i < p.length - 2; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], t = Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1))), q = Math.hypot(x - p[i] - dx * t, z - p[i + 1] - dz * t); if (q < m) { m = q; n = r.name; } }
+    return n;
+  }
+
   // vuelve a pintar el suelo de un trozo (cuando llega su ortofoto) sin rehacer la geometría
   repaint(c) {
     const res = c.lod === 0 ? this.q.texNear : c.lod === 1 ? 256 : 96;
@@ -330,7 +347,7 @@ export class World {
   }
 
   disposeChunk(c, keep) {
-    c.disposed = true; c.tasks = null;
+    c.disposed = true; c.tasks = null; if (!keep) soltarZonas(c.x0, c.z0);
     for (const o of c.objs) {
       if (keep && keep.shared?.includes(o)) continue;
       this.scene.remove(o); o.userData.onDispose?.();
@@ -351,7 +368,7 @@ export class World {
     c.maskData = maskData; c.maskRes = res >> 1;
     const ta = new THREE.CanvasTexture(albedo); ta.colorSpace = THREE.SRGBColorSpace; ta.anisotropy = this.maxAniso; ta.wrapS = ta.wrapT = THREE.ClampToEdgeWrapping;
     const tm = new THREE.CanvasTexture(mask); tm.wrapS = tm.wrapT = THREE.ClampToEdgeWrapping;
-    const mat = groundMaterial(ta, tm);
+    const mat = groundMaterial(ta, tm, zonasDe(x0, z0, CHUNK));
     const seg = lod === 0 ? 64 : lod === 1 ? 24 : 10;
     const tmesh = add(new THREE.Mesh(this.terrainGeo(x0, z0, seg), mat));
     tmesh.userData.ownMat = true; tmesh.receiveShadow = true; tmesh.layers.enable(1);
@@ -372,7 +389,7 @@ export class World {
       const T = [];
       T.push(() => { const mg = this.markingsGeo(x0, z0, k); c.cebras = this.chunkCebras; if (mg) add(new THREE.Mesh(mg, this.markMat)).receiveShadow = true; });
       T.push(() => {
-        const sw = d.sidewalks ? buildSidewalks(d.sidewalks[`${i},${j}`], this.T, x0, z0, CHUNK, (x, z) => { const r = c.maskRes, px = Math.floor((x - x0) / CHUNK * r), pz = Math.floor((z - z0) / CHUNK * r); return px < 0 || pz < 0 || px >= r || pz >= r || c.maskData[(pz * r + px) * 4] > 60; }) : null;
+        const lo = losasDe(`${i},${j}`, d.sidewalks?.[`${i},${j}`]), sw = d.sidewalks ? buildSidewalks(lo.polys, this.T, x0, z0, CHUNK, (x, z) => { const r = c.maskRes, px = Math.floor((x - x0) / CHUNK * r), pz = Math.floor((z - z0) / CHUNK * r); return px < 0 || pz < 0 || px >= r || pz >= r || c.maskData[(pz * r + px) * 4] > 60; }, (x, z) => this.calleDe(k, x, z), lo.fila) : null;
         if (sw) { add(new THREE.Mesh(sw.mesh, sidewalkMaterials().top)).receiveShadow = true; c.swGrid = sw.grid; c.bordes = sw.bordes; }
       });
       T.push(() => {
@@ -439,7 +456,7 @@ export class World {
     a.setTransform(sc, 0, 0, sc, -x0 * sc, -z0 * sc);
     m.setTransform(sc / 2, 0, 0, sc / 2, -x0 * sc / 2, -z0 * sc / 2);
     // fondo: ortofoto PNOA si la hay; si no, tierra mediterránea pintada
-    const ort = this.orthoFor(i, j);
+    const ort = this.orthoFor(i, j, lod === 0);
     this._lastOrthoWait = ort && !ort.img ? ort.key : null;
     const hasOrtho = !!(ort && ort.img);
     a.fillStyle = '#a08c69'; a.fillRect(x0, z0, CHUNK, CHUNK);
@@ -457,8 +474,9 @@ export class World {
     const centro = d.buildingsBy[k].length > 25 && Math.hypot(x0 + CHUNK / 2 + 11671, z0 + CHUNK / 2 - 11000) < 1300;
     m.fillStyle = centro ? '#000080' : '#000'; m.fillRect(x0, z0, CHUNK, CHUNK);
     m.fillStyle = '#000080';
-    for (const b of d.buildings.lugares ||= d.buildings.filter(b => b.lugar)) { const q = b.bbox, g = Math.hypot(q[0] + 25 - 5592, q[1] + 25 + 14836) < 60 ? 9 : 32;   // el templo de la avenida El Pilar solo tiene pavimento pegado al edificio
+    for (const b of d.buildings.lugares ||= d.buildings.filter(b => b.lugar)) { const q = b.bbox, g = b.margen ?? 32;
       if (q[0] - g < x0 + CHUNK && q[2] + g > x0 && q[1] - g < z0 + CHUNK && q[3] + g > z0) { m.beginPath(); m.roundRect ? m.roundRect(q[0] - g, q[1] - g, q[2] - q[0] + 2 * g, q[3] - q[1] + 2 * g, 12) : m.rect(q[0] - g, q[1] - g, q[2] - q[0] + 2 * g, q[3] - q[1] + 2 * g); m.fill(); } }
+    for (const q of zonasDe(x0, z0, CHUNK).zonas) if (q.marca) { m.beginPath(); q.poly.forEach((v, n) => n ? m.lineTo(v[0], v[1]) : m.moveTo(v[0], v[1])); m.closePath(); m.fill(); }
     // zonas
     const areas = [...d.areasBy[k]].sort((p, q) => AREA_ORDER.indexOf(p.cls) - AREA_ORDER.indexOf(q.cls));
     for (const ar of areas) {

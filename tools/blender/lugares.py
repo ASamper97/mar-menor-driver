@@ -1033,7 +1033,9 @@ if __name__ == '__main__':
     # el resto de obras va en lugares_*.py, que empiezan por `from lugares import *`
     import glob, importlib
     sys.modules['lugares'] = sys.modules['__main__']
-    for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lugares_*.py'))): importlib.import_module(os.path.basename(f)[:-3])
+    for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lugares_*.py'))):
+        try: importlib.import_module(os.path.basename(f)[:-3])
+        except Exception as e: print('NO SE PUEDE LEER', os.path.basename(f), repr(e))   # un pueblo a medias no para a los demás
     q = sys.argv[1] if len(sys.argv) > 1 else 'todo'; os.makedirs(SAL, exist_ok=True)
     if q in ('mosaicos', 'todo') and len(sys.argv) > 2: mosaicos(sys.argv[2])
     datos = {}

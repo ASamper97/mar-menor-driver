@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G } from './sky.js';
 import { uDet, uDetC, DETAIL_GLSL, DETAIL_COLOR_GLSL } from './detail.js';
+import { uPav, PAV_GLSL } from './pueblos.js';
 
 export const NOISE = /* glsl */`
 float hsh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -13,16 +14,16 @@ float fbm3(vec2 p){ return vnoise(p)*.55+vnoise(p*2.13+7.)*.3+vnoise(p*4.7+3.)*.
 
 // ---------------------------------------------------------------- suelo
 // map: color pintado en canvas. maskMap: R asfalto, G charco de luz de farola, B arena/tierra suelta.
-export function groundMaterial(map, maskMap) {
+export function groundMaterial(map, maskMap, zona) {
   const m = new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0 });
   m.userData.mask = { value: maskMap };
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uDet = uDet; sh.uniforms.uDetC = uDetC; sh.uniforms.uMask = m.userData.mask; sh.uniforms.uWet = G.uWet; sh.uniforms.uNight = G.uNight; sh.uniforms.uTime = G.uTime;
+    sh.uniforms.uDet = uDet; sh.uniforms.uDetC = uDetC; sh.uniforms.uMask = m.userData.mask; sh.uniforms.uPav = uPav; sh.uniforms.uZona = { value: zona.tex }; sh.uniforms.uSuelo = { value: zona.suelo }; sh.uniforms.uWet = G.uWet; sh.uniforms.uNight = G.uNight; sh.uniforms.uTime = G.uTime;
     sh.uniforms.uCoast = G.uCoast; sh.uniforms.uCoastO = G.uCoastO; sh.uniforms.uCoastS = G.uCoastS;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWPos; uniform sampler2D uMask, uCoast; uniform vec2 uCoastO, uCoastS; uniform float uWet,uNight,uTime; ${NOISE} ${DETAIL_GLSL} ${DETAIL_COLOR_GLSL}
+      varying vec3 vWPos; uniform sampler2D uMask, uCoast; uniform vec2 uCoastO, uCoastS; uniform float uWet,uNight,uTime; uniform sampler2D uZona; uniform float uSuelo; ${NOISE} ${DETAIL_GLSL} ${DETAIL_COLOR_GLSL} ${PAV_GLSL}
       float gAsph; float gWetMix; float gPud; vec2 gRel; float gRo;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       vec3 mk = texture2D(uMask, vMapUv).rgb;
@@ -46,30 +47,18 @@ export function groundMaterial(map, maskMap) {
       }
       // acera: baldosa de 40 cm con juntas (se desvanece a distancia)
       float side = smoothstep(0.3,0.42,mk.b)*(1.0-smoothstep(0.6,0.72,mk.b))*(1.0-gAsph);
-      // copas de los árboles y sus sombras: en la ortofoto manchan el suelo de negro; a ras de suelo hay tierra y pasto
-      { float lu = dot(diffuseColor.rgb, vec3(0.2126,0.7152,0.0722)), copa = smoothstep(0.085, 0.03, lu)*(1.0 - gAsph)*(1.0 - side)*(1.0 - smoothstep(0.72, 0.8, mk.b))*step(0.4, vWPos.y)*(1.0 - smoothstep(0.4, 1.6, length(fwidth(vWPos.xz))));
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.2,0.162,0.105), vec3(0.105,0.122,0.05), smoothstep(0.38, 0.62, fbm3(vWPos.xz*0.12 + 3.0)))*(0.82 + 0.36*dn), copa*0.92); }
-      if (side > 0.01) {
-        // tres pavimentos: damero claro y tostado de 60 cm (ayuntamiento de San Pedro), losa gris azulada y ocre a rompejunta (plaza de la iglesia) y adoquín rojizo (cine y paseos); en el resto, por barrios
-        vec2 gp = vWPos.xz; float zona = hsh(floor(gp/170.0) + 2.0), pav = zona < 0.45 ? 1.0 : zona < 0.75 ? 0.0 : 2.0; vec2 ej = vec2(0.8290, 0.5592);
-        if (distance(gp, vec2(5592.0, -14478.0)) < 48.0) pav = 0.0; else if (distance(gp, vec2(5610.0, -14372.0)) < 62.0) pav = 1.0; else if (distance(gp, vec2(5592.0, -14836.0)) < 75.0) { pav = 2.0; ej = vec2(0.927, 0.375); }
-        gp -= vec2(5600.0, -14500.0); vec2 r = vec2(dot(gp, ej), dot(gp, vec2(-ej.y, ej.x)));
-        vec2 tm = pav < 0.5 ? vec2(0.6) : pav < 1.5 ? vec2(0.6, 0.4) : vec2(0.2, 0.1), b = r/tm; b.x += pav > 0.5 ? 0.5*mod(floor(b.y), 2.0) : 0.0;
-        vec2 id = floor(b), f = (fract(b) - 0.5)*tm; float hw = length(fwidth(r)), h = hsh(id + 0.5), h2 = hsh(id.yx + 31.7), lejos = smoothstep(0.2*tm.x, 0.9*tm.x, hw);
-        vec2 bor = tm*0.5 - abs(f); float d = min(bor.x, bor.y), jun = (1.0 - smoothstep(0.0015, 0.004 + hw*0.7, d))*(1.0 - lejos);
-        vec3 losa, med;
-        if (pav < 0.5) { losa = mix(vec3(0.335,0.29,0.25), vec3(0.17,0.128,0.1), mod(id.x + id.y, 2.0)); med = vec3(0.25,0.208,0.174); }
-        else if (pav < 1.5) { losa = h < 0.62 ? vec3(0.178,0.186,0.19) : h < 0.82 ? vec3(0.25,0.247,0.235) : vec3(0.262,0.205,0.142); med = vec3(0.206,0.202,0.19); }
-        else { losa = mix(vec3(0.255,0.125,0.084), vec3(0.225,0.1,0.07), h); med = vec3(0.24,0.113,0.077); }
-        losa = mix(losa*(0.88 + 0.24*h2), med, lejos); vec3 gt = det(r*0.7, 12.0);
-        losa *= mix(1.0, gt.z, 0.75)*(0.86 + 0.24*fbm3(vWPos.xz*0.22))*(1.0 - 0.16*smoothstep(0.52, 0.8, fbm3(vWPos.xz*0.9 + 40.0)));   // suciedad y desgaste
-        losa = mix(losa, vec3(0.07,0.062,0.053), jun*0.7);
-        diffuseColor.rgb = mix(diffuseColor.rgb, losa, side*0.94); gRo = mix(gRo, pav < 1.5 ? 0.74 : 0.88, side);
-        vec2 bis = -sign(f)*vec2(step(bor.x, bor.y), step(bor.y, bor.x))*(1.0 - smoothstep(0.002, 0.008, d))*(1.0 - lejos)*0.25; bis = ej*bis.x + vec2(-ej.y, ej.x)*bis.y;
-        gRel += (gt.xy*0.4 - bis + (vec2(h, h2) - 0.5)*0.02*(1.0 - lejos))*side; }
       // sombras azuladas y suelos grises de la ortofoto: a ras de suelo es tierra apisonada y polvo, no una lámina de agua
       { float lu = dot(diffuseColor.rgb, vec3(0.2126,0.7152,0.0722)), az = smoothstep(-0.02, 0.012, diffuseColor.b - diffuseColor.r*0.93)*(1.0 - gAsph)*(1.0 - side)*(1.0 - smoothstep(0.72, 0.8, mk.b))*step(0.4, vWPos.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(lu), vec3(0.185), 0.45)*mix(vec3(1.2,1.0,0.76), vec3(1.09,1.0,0.87), smoothstep(0.4, 0.62, fbm3(vWPos.xz*0.09 + 21.0))), az); }
+      // copas de los árboles y sus sombras: en la ortofoto manchan el suelo de negro; a ras de suelo hay tierra y pasto
+      { float lu = dot(diffuseColor.rgb, vec3(0.2126,0.7152,0.0722)), copa = smoothstep(0.13, 0.05, lu)*(1.0 - gAsph)*(1.0 - side)*(1.0 - smoothstep(0.72, 0.8, mk.b))*step(0.4, vWPos.y)*(1.0 - smoothstep(0.4, 1.6, length(fwidth(vWPos.xz))));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.2,0.162,0.105), vec3(0.105,0.122,0.05), smoothstep(0.38, 0.62, fbm3(vWPos.xz*0.12 + 3.0)))*(0.82 + 0.36*dn), copa*0.92); }
+      if (side > 0.01) {
+        // el pavimento de cada plaza y de cada pueblo sale de su ficha (src/pueblos.js)
+        int fz = int(texture2D(uZona, vec2(vMapUv.x, 1.0 - vMapUv.y)).r*255.0 + 0.5); if (fz == 0) fz = int(uSuelo + 0.5);
+        vec2 r = pavEjes(fz, vWPos.xz), ej = pavT(fz, 3).xy; vec3 losa = pavColor(fz, r, 1.0), gt = det(r*0.7, 12.0); losa *= mix(1.0, gt.z, 0.75);
+        diffuseColor.rgb = mix(diffuseColor.rgb, losa, side*0.94); gRo = mix(gRo, gPavR, side);
+        gRel += (gt.xy*0.4 - (ej*gPavN.x + vec2(-ej.y, ej.x)*gPavN.y))*side; }
       // detalle de suelo sin asfaltar: matas de monte bajo y piedras sobre la ortofoto (que a ras de suelo es borrosa)
       float soil = (1.0 - gAsph) * (1.0 - side) * smoothstep(0.02, 0.1, diffuseColor.r - diffuseColor.b) * step(0.4, vWPos.y);
       if (soil > 0.01) {
@@ -146,7 +135,7 @@ export function groundMaterial(map, maskMap) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += vec3(1.0,0.66,0.34)*mk.g*mk.g*uNight*1.5;`);
   };
-  m.customProgramCacheKey = () => 'ground15';
+  m.customProgramCacheKey = () => 'ground17';
   return m;
 }
 

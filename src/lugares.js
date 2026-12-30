@@ -1,14 +1,14 @@
 // Lugares reales de los pueblos, levantados en Blender sobre su huella catastral a partir de fotos libres
 // (tools/blender/lugares.py). Un solo material para todos: mosaicos de Poly Haven en una textura por capas, el
 // color de la pintura por vértice y un mapa propio de cada obra con la oclusión, los chorretones y la humedad.
-// Uso: await cargarLugares(base, aniso, tam) antes de crear el mundo; buildMonuments() llama a colocarLugares().
+// Qué obras hay lo dice la ficha de cada pueblo («lugares»). Cada una se descarga al acercarse y se suelta al alejarse: así caben muchas
+// sin cargar el móvil. Uso: await cargarLugares(base, aniso, tam); buildMonuments() llama a colocarLugares() y el bucle, a actualizarLugares().
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { G } from './sky.js';
 
-export const LUGARES = ['sanpedro', 'sanjavier', 'alcazares', 'torrepacheco', 'launion', 'cartagena', 'sanpedro_ayto', 'sanpedro_palacio', 'sanpedro_cine', 'sanpedro_reloj', 'sanpedro_trinidad'];
 const CAPAS = [['enlucido', 2], ['sillar', 1.5], ['marmol', 2], ['teja', 2.5], ['tabla', 1.6], ['plana', 4], ['escama', 1.5], ['ladrillo', 2]]; // en la malla: 0 a 6 mosaicos, 7 liso, 8 vidrio, 9 ladrillo
-const cargados = new Map(), VISTA = 1700, DETALLE = 190;
+const obras = [], VISTA = 1700, DETALLE = 190; let enCurso = 0;
 let base = document.baseURI, mos = null, aniso = 4;
 
 const imagen = async (f) => { const im = new Image(); im.src = new URL('assets/models/' + f, base).href; await im.decode(); return im; };
@@ -30,20 +30,18 @@ async function capas(sufijo, tam) {
   return t;
 }
 
-// Devuelve cuántos lugares han cargado; si algo falla, el juego sigue con el edificio genérico.
-export async function cargarLugares(b, an = 4, tam = 1024, cuales = LUGARES) {
-  base = b; aniso = Math.min(8, an); const gltf = new GLTFLoader();
-  try { const [c, n] = await Promise.all([capas('col', Math.min(1024, tam)), capas('nor', Math.min(1024, tam))]); mos = { c: { value: c }, n: { value: n } }; } catch (e) { console.warn('sin mosaicos de los lugares', e); return 0; }
-  await Promise.all(cuales.map(async (k) => {
-    try {
-      const [g, im] = await Promise.all([malla(gltf, k), imagen(`lugar_${k}_uso.jpg`)]);
-      let m; g.scene.traverse(o => { if (o.isMesh) m = o; }); const geo = m.geometry, e = m.userData.base ? m.userData : geo.userData;
-      geo.setAttribute('aM', geo.attributes._m); geo.deleteAttribute('_m'); geo.setAttribute('aUso', geo.attributes.uv1); geo.deleteAttribute('uv1'); geo.setAttribute('aTinte', geo.attributes.color); geo.deleteAttribute('color');
-      const uso = new THREE.Texture(im); uso.flipY = false; uso.anisotropy = aniso; uso.needsUpdate = true;
-      cargados.set(k, { geo, e, mat: material(uso, e) });
-    } catch (err) { console.warn('sin lugar', k, err); }
-  }));
-  return cargados.size;
+// Mosaicos comunes; si algo falla, el juego sigue con los edificios genéricos.
+export async function cargarLugares(b, an = 4, tam = 1024) {
+  base = b; aniso = Math.min(8, an);
+  try { const [c, n] = await Promise.all([capas('col', Math.min(1024, tam)), capas('nor', Math.min(1024, tam))]); mos = { c: { value: c }, n: { value: n } }; return true; } catch (e) { console.warn('sin mosaicos de los lugares', e); return false; }
+}
+
+export async function cargarObra(k) {
+  const [g, im] = await Promise.all([malla(new GLTFLoader(), k), imagen(`lugar_${k}_uso.jpg`)]);
+  let m; g.scene.traverse(o => { if (o.isMesh) m = o; }); const geo = m.geometry, e = m.userData.base ? m.userData : geo.userData;
+  geo.setAttribute('aM', geo.attributes._m); geo.deleteAttribute('_m'); geo.setAttribute('aUso', geo.attributes.uv1); geo.deleteAttribute('uv1'); geo.setAttribute('aTinte', geo.attributes.color); geo.deleteAttribute('color');
+  const uso = new THREE.Texture(im); uso.flipY = false; uso.anisotropy = aniso; uso.needsUpdate = true;
+  return { geo, e, uso, mat: material(uso, e) };
 }
 
 function material(uso, { mugre = [0.6, 0.54, 0.45], foco = 0.6 }) {
@@ -91,18 +89,34 @@ function material(uso, { mugre = [0.6, 0.54, 0.45], foco = 0.6 }) {
   m.customProgramCacheKey = () => 'lugar'; return m;
 }
 
-// Coloca los lugares cargados y marca su edificio genérico (b.lugar) para que world.js no lo dibuje. La colisión sigue siendo la del catastro.
+// Apunta las obras de todas las fichas y marca su edificio genérico (b.lugar) para que world.js no lo dibuje. La colisión sigue siendo la del catastro.
 export function colocarLugares(world, scene) {
-  const d = world.d, T = world.T, puestos = [];
-  for (const [k, { geo, e, mat }] of cargados) {
-    const b = d.buildings[e.edificio]; if (e.edificio !== undefined && !b) continue;
-    for (const i of [e.edificio, ...(e.quita || [])]) if (d.buildings[i]) d.buildings[i].lugar = true;
-    const [x, z] = e.ancla, y = Math.max(...(e.apoyo || [[0, 0]]).map(([u, v]) => T.heightAt(x + u, z + v))) + (e.alza || 0);
-    const cerca = new THREE.Mesh(geo, mat), g2 = new THREE.BufferGeometry(); // de lejos: la misma malla sin barrotes, tejas sueltas ni listones
-    for (const a in geo.attributes) g2.setAttribute(a, geo.attributes[a]); g2.setIndex(geo.index); g2.setDrawRange(0, e.base); g2.boundingSphere = geo.boundingSphere; g2.boundingBox = geo.boundingBox;
-    const lejos = new THREE.Mesh(g2, mat), lod = new THREE.LOD(); lod.name = 'lugar_' + k;
-    for (const m of [cerca, lejos]) { m.castShadow = m.receiveShadow = true; m.layers.enable(1); }
-    lod.addLevel(cerca, 0); lod.addLevel(lejos, DETALLE, 0.05); lod.addLevel(new THREE.Object3D(), VISTA, 0.05); lod.position.set(x, y, z); lod.updateMatrixWorld(true); scene.add(lod); puestos.push(lod);
+  if (!mos) return; const B = world.d.buildings; obras.length = 0;
+  for (const p of world.d.pueblos) for (const [k, l] of Object.entries(p.lugares || {})) {
+    if (l.edificio !== undefined && !B[l.edificio]) continue;
+    for (const i of [l.edificio, ...(l.quita || [])]) if (B[i]) B[i].lugar = true;
+    obras.push({ k, l, world, scene, lod: null, pide: false });
   }
-  return puestos;
+}
+
+// Carga lo que se acerca y suelta lo que queda lejos. Devuelve cuántas obras faltan por llegar.
+export function actualizarLugares(x, z) {
+  for (const o of obras) {
+    const d = Math.hypot(o.l.ancla[0] - x, o.l.ancla[1] - z);
+    if (o.lod && d > VISTA + 1300) { o.scene.remove(o.lod); o.res.geo.dispose(); o.res.lejos.dispose(); o.res.uso.dispose(); o.res.mat.dispose(); o.lod = o.res = null; }
+    else if (!o.lod && !o.pide && d < VISTA + 200 && enCurso < 3) {
+      o.pide = true; enCurso++;
+      cargarObra(o.k).then(r => { o.pide = false; monta(o, r); }).catch(e => { console.warn('sin lugar', o.k, e); for (const i of [o.l.edificio, ...(o.l.quita || [])]) if (o.world.d.buildings[i]) o.world.d.buildings[i].lugar = false; }).finally(() => enCurso--);
+    }
+  }
+  return obras.reduce((a, o) => a + (!o.lod && Math.hypot(o.l.ancla[0] - x, o.l.ancla[1] - z) < VISTA + 200), 0);
+}
+
+function monta(o, r) {
+  const { geo, e, mat } = r, T = o.world.T, [x, z] = e.ancla, y = Math.max(...(e.apoyo || [[0, 0]]).map(([u, v]) => T.heightAt(x + u, z + v))) + (e.alza || 0);
+  const cerca = new THREE.Mesh(geo, mat), g2 = new THREE.BufferGeometry(); // de lejos: la misma malla sin barrotes, tejas sueltas ni listones
+  for (const a in geo.attributes) g2.setAttribute(a, geo.attributes[a]); g2.setIndex(geo.index); g2.setDrawRange(0, e.base); g2.boundingSphere = geo.boundingSphere; g2.boundingBox = geo.boundingBox;
+  const lejos = new THREE.Mesh(g2, mat), lod = new THREE.LOD(); lod.name = 'lugar_' + o.k; r.lejos = g2;
+  for (const m of [cerca, lejos]) { m.castShadow = m.receiveShadow = true; m.layers.enable(1); }
+  lod.addLevel(cerca, 0); lod.addLevel(lejos, DETALLE, 0.05); lod.addLevel(new THREE.Object3D(), VISTA, 0.05); lod.position.set(x, y, z); lod.updateMatrixWorld(true); o.scene.add(lod); o.lod = lod; o.res = r;
 }

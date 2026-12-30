@@ -85,7 +85,7 @@ export class MissionRunner {
     if (plan) { const a = plan.pts; h = Math.atan2(a[2] - a[0], a[3] - a[1]); const e = g.graph.nearest(a[0], a[1], 1), o = e && !e.e.oneway ? Math.max(0, e.e.road.width / 4) : 0; x = a[0] - Math.cos(h) * o + Math.sin(h) * 6; z = a[1] + Math.sin(h) * o + Math.cos(h) * 6; }
     g.player.place(x, z, h); g.player.damage = 0; g.resetCamera();
     g.traffic.clear(); g.people.list.length = 0;
-    if (plan) { this.rec = new Recogida(g, plan, m.target); this.marker.scale.set(0.24, 1, 0.24); this.recNext(); } else this.next();
+    if (plan) { this.rec = new Recogida(g, plan, m.target); this.marker.scale.set(0.24, 1, 0.24); this.marker.children[1].scale.y = 0.28; this.recNext(); } else this.next();
     g.hud.banner(m.title, m.brief, plan ? 4 : 6);
   }
   stop(silent) {
@@ -95,7 +95,7 @@ export class MissionRunner {
     this.extra = []; this.m = null; this.marker.visible = false; this.g.setRoute(null); this.g.hud.objective(null);
     if (!silent) this.g.hud.toast('Misión abandonada');
   }
-  endRec() { if (this.rec) { this.rec.dispose(); this.rec = null; this.marker.scale.set(1, 1, 1); } }
+  endRec() { if (this.rec) { this.rec.dispose(); this.rec = null; this.marker.scale.set(1, 1, 1); this.marker.children[1].scale.y = 1; } }
   // siguiente parada de la ruta de la basura, o la descarga si ya no quedan
   recNext() {
     const g = this.g, r = this.rec, I = r.plan.islands[r.done];
@@ -252,8 +252,10 @@ function makeMarker() {
   const g = new THREE.Group();
   const ring = new THREE.Mesh(new THREE.TorusGeometry(5, 0.35, 8, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd23f, fog: false }));
   ring.position.y = 0.6;
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 120, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  beam.position.y = 60;
+  // columna de luz que se apaga hacia arriba: orienta sin parecer un poste en el horizonte
+  const cg = new THREE.CylinderGeometry(4.2, 4.2, 120, 32, 6, true).translate(0, 60, 0), P = cg.attributes.position, c = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) c.fill((1 - P.getY(i) / 120) ** 2, i * 3, i * 3 + 3); cg.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  const beam = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ color: 0xffd23f, vertexColors: true, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   g.add(ring, beam);
   return g;
 }

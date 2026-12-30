@@ -1,0 +1,28 @@
+{
+  "id": "cartagena",
+  "nombre": "Cartagena",
+  "centro": [-11500, 11600],
+  "radio": 2500,
+  "acera": {"loseta_gris": 60, "loseta_rojiza": 20, "adoquin_ocre": 20},
+  "ruta": {"objetivo": "resto", "hora": 23.3, "tiempo": "rain", "cubos": 10, "texto": "Noche de lluvia en la ciudad. Frena con tiempo."},
+  "orto": ["6_56", "6_57", "7_56", "7_57", "8_56", "8_57", "9_56", "9_57"],
+  "fotos": {
+    "117321": ["B80", "l_rojo", "z_burdeos", 2, null, "Panoramax 06222029"],
+    "117019": ["PARD", "l_naranja", "z_marron", 2, null, "Panoramax 06222029"],
+    "116608": ["B80", "l_pardo", "z_blanco", 2, null, "Panoramax c43de0d0"],
+    "128937": ["B60", "blanco", "z_blanco", 1, null, "Panoramax 5504aaf5"],
+    "128950": ["PARD", "l_arena", "z_marron", 1, null, "Panoramax 5504aaf5"],
+    "129396": ["CANT", "l_pardo", "piedra", 0, 0, "Panoramax 810f043e"],
+    "129610": ["B00", "melocoton", "z_piedra", 2, null, "Panoramax 810f043e"],
+    "129589": ["B00", "arena", "z_piedra", 1, null, "Panoramax 810f043e"],
+    "129554": ["B60", "hueso", "z_granito", 1, null, "Panoramax 810f043e"],
+    "129837": ["MODE", "ocre", "z_burdeos", 1, null, "Panoramax afd3c55e"],
+    "129799": ["B80", "l_naranja", "z_negro", 2, null, "Panoramax b263a977"],
+    "129797": ["B80", "l_naranja", "z_marron", 1, null, "Panoramax b263a977"],
+    "129798": ["B80", "l_naranja", "z_marron", 1, null, "Panoramax b263a977"],
+    "117143": ["B80", "salmon", "l_pardo", 1, null, "Panoramax d5cf9266"],
+    "129398": ["CANT", "l_pardo", "piedra", 0, 0, "Panoramax 3e3d5dd6"],
+    "129351": ["B80", "l_naranja", "z_gris", 1, null, "Panoramax 3e3d5dd6"],
+    "129346": ["B80", "l_naranja", "z_gris", 1, null, "Panoramax 3e3d5dd6"]},
+  "lugares": {"cartagena": {"edificio": 0, "quita": [143946], "ancla": [-11529.7, 11730.4]}}
+}

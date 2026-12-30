@@ -354,17 +354,10 @@ export class Recogida {
   }
 }
 
-// Rutas del menú. La de San Pedro sale del centro del mapa de San Pedro del simulador de ALTIUS.
+// Rutas del menú: una por pueblo, escrita en su ficha (data/pueblos/<id>.json)
 export function garbageRoutes(data) {
-  const at = (n) => data.places.find(p => p.name === n);
-  const R = [
-    ['San Pedro del Pinatar', 'envases', 10, 'clear', 8, 'Por el centro: la Trinidad, el Palacio del Barón, el Ayuntamiento, el Cine Moderno y la iglesia.', { x: 5672, z: -14922 },
-      [[5672, -14922, -0.38], [5545, -14655], [5590.8, -14448.2], [5712.5, -14385.1], [5608.4, -14424]]],
-    ['San Javier', 'papel', 7.9, 'clear', 8, 'Primera ronda de la mañana, con el pueblo despertando.'],
-    ['Los Alcázares', 'resto', 22.5, 'clear', 10, 'Turno de noche cerca del paseo. Rotativos encendidos y poco ruido.'],
-    ['Torre-Pacheco', 'vidrio', 17.2, 'cloudy', 8, 'Vidrio: el contenedor más pesado. Notarás el camión al frenar.'],
-    ['La Unión', 'envases', 9.5, 'clear', 8, 'Cuestas y calles estrechas en la sierra minera.'],
-    ['Cartagena', 'resto', 23.3, 'rain', 10, 'Noche de lluvia en la ciudad. Frena con tiempo.'],
-  ];
-  return R.map(([name, target, hour, weather, n, brief, start, via], i) => { const p = start || at(name); return p && { id: `basura-${i}`, title: name, zone: `Hoy toca ${FRACTIONS[target].name}`, target, hour, weather, car: 'salicornia', brief, n, garbage: true, seed: i + 3, start: { x: p.x, z: p.z }, via, stages: [] }; }).filter(Boolean);
+  return data.pueblos.filter(p => p.ruta).map(({ id, nombre, ruta: r }, i) => {
+    const p = r.inicio ? { x: r.inicio[0], z: r.inicio[1] } : data.places.find(q => q.name === nombre);
+    return p && { id: `basura-${i}`, title: nombre, zone: `Hoy toca ${FRACTIONS[r.objetivo].name}`, target: r.objetivo, hour: r.hora, weather: r.tiempo, car: 'salicornia', brief: r.texto, n: r.cubos, garbage: true, seed: i + 3, start: { x: p.x, z: p.z }, via: r.via, stages: [] };
+  }).filter(Boolean);
 }

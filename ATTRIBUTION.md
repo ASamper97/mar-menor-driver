@@ -15,6 +15,7 @@ Una parte de los edificios (los que llevan `proc = 1` en los datos) no está en 
 
 - `data/elevation.png`: Modelo Digital del Terreno MDT05 (obtenido de vuelos LiDAR PNOA), servicio WCS INSPIRE del IGN (https://servicios.idee.es/wcs-inspire/mdt), remuestreado a 10 m. © Instituto Geográfico Nacional de España, CC BY 4.0.
 - `data/ortho/*.jpg` y el color de los tejados: Ortofoto PNOA máxima actualidad, servicio WMTS del IGN (https://www.ign.es/wmts/pnoa-ma), nivel 16. PNOA cedido por © Instituto Geográfico Nacional de España, CC BY 4.0.
+- `data/orto/*.jpg`: Ortofoto PNOA máxima actualidad, servicio WMS del IGN (https://www.ign.es/wms-inspire/pnoa-ma), a 0,5 m por píxel en los cascos urbanos y con las sombras retiradas (`tools/orto_fina.py`). PNOA cedido por © Instituto Geográfico Nacional de España, CC BY 4.0.
 
 ## Catastro
 

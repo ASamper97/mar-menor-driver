@@ -145,12 +145,31 @@ function rotulos() {
   signTex = new THREE.CanvasTexture(c); signTex.anisotropy = 8; return signTex;
 }
 
+// ---------------------------------------------------------------- cubiertas reales: los cuatro trozos de ortofoto fina más cercanos
+const LADO = 1024, uAzo = { value: null }, uAzoP = { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }; let capasAzo = [];
+export function prepararAzoteas() {
+  const D = new Uint8Array(LADO * LADO * 16).fill(128), t = new THREE.DataArrayTexture(D, LADO, LADO, 4); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  uAzo.value = t; capasAzo = [null, null, null, null];
+}
+// trozos: [{ clave, x0, z0, d }] ordenados por distancia; img(clave) devuelve la imagen o null mientras baja. Sube como mucho uno por llamada.
+let lienzo = null;
+export function actualizarAzoteas(trozos, img) {
+  const t = uAzo.value; if (!t) return; const q = trozos.slice(0, 4);
+  for (const c of q) {
+    if (capasAzo.includes(c.clave)) continue; const im = img(c.clave); if (!im) continue;
+    const i = capasAzo.findIndex(k => !k || !q.some(o => o.clave === k)); if (i < 0) return;
+    if (!lienzo) { lienzo = document.createElement('canvas'); lienzo.width = lienzo.height = LADO; } const x = lienzo.getContext('2d', { willReadFrequently: true });
+    x.drawImage(im, 0, 0, LADO, LADO); t.image.data.set(x.getImageData(0, 0, LADO, LADO).data, i * LADO * LADO * 4); t.addLayerUpdate(i); t.needsUpdate = true;
+    capasAzo[i] = c.clave; uAzoP.value[i].set(c.x0, c.z0, 1); return;
+  }
+}
+
 // ---------------------------------------------------------------- sombreador de edificios
 // Atributos: aUv = (metros a lo largo de la pared, metros de altura) · aB = (semilla, tipo, altura, cubierta)
 // aS = (kit, pared + 4 si es la principal, bajo, color de acento) · aL = (semilla de 16 bits, largo de la pared en cm)
 const uniformes = (sh) => {
   const t = texturas();
-  Object.assign(sh.uniforms, { uKit: { value: t.kit }, uRnd: { value: t.rnd }, uPal, uCerca, uSigns: { value: rotulos() }, uZenith: G.uZenith, uHorizon: G.uHorizon, uDet, uDetC, uSunDir: G.uSunDir, uNight: G.uNight, uWet: G.uWet, uTime: G.uTime });
+  Object.assign(sh.uniforms, { uAzo, uAzoP, uKit: { value: t.kit }, uRnd: { value: t.rnd }, uPal, uCerca, uSigns: { value: rotulos() }, uZenith: G.uZenith, uHorizon: G.uHorizon, uDet, uDetC, uSunDir: G.uSunDir, uNight: G.uNight, uWet: G.uWet, uTime: G.uTime });
 };
 const COMUN = /* glsl */`
   uniform highp sampler2D uKit, uRnd, uPal; uniform float uNight, uWet, uTime, uCerca; uniform vec3 uSunDir, uZenith, uHorizon;
@@ -173,6 +192,9 @@ export function buildingMaterial() {
       flat varying vec4 vB, vS; flat varying vec2 vL; varying vec2 vF; varying vec3 vWPos; varying vec3 vWN; ${NOISE}
       uniform sampler2D uSigns; ${DETAIL_GLSL} ${DETAIL_COLOR_GLSL} ${COMUN}
       float fRo, fWin, fGlass, fMetal, fSh; vec3 fEmit, fT, fB; vec2 fRel; vec4 fNo;
+      uniform highp sampler2DArray uAzo; uniform vec3 uAzoP[4];
+      float azotea(vec2 p, out vec3 c){ c = vec3(0.0); vec2 gx = dFdx(p), gy = dFdy(p); if (max(length(gx), length(gy)) < 1.1) { gx = vec2(1.1, 0.0); gy = vec2(0.0, 1.1); } gx /= 500.0; gy /= 500.0;   // de cerca solo se usa el color: el grano lo pone el material escaneado
+        for (int i = 0; i < 4; i++) { vec2 u = (p - uAzoP[i].xy)/500.0; if (uAzoP[i].z > 0.5 && u.x > 0.0 && u.y > 0.0 && u.x < 1.0 && u.y < 1.0) { c = pow(textureGrad(uAzo, vec3(u, float(i)), gx, gy).rgb, vec3(2.2))*0.9; return 1.0; } } return 0.0; }
       vec4 kt(int c){ return texelFetch(uKit, ivec2(c, int(vS.x + 0.5)), 0); }
       float rn(int a, int b){ int s = int(vL.x + 0.5); return texelFetch(uRnd, ivec2((s + a*37) & 255, ((s >> 8) + b*59 + a*11) & 255), 0).r; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -194,8 +216,14 @@ export function buildingMaterial() {
           bool rojo = !realRoof && seed > 0.62;
           vec3 t = rojo ? det(q, 5.0) : det2(q*0.25, 2.0, smoothstep(0.35, 0.65, vnoise(q*0.2)));
           fRel = t.xy*0.7;
+          vec3 fo; float hay = azotea(q, fo);   // la cubierta real, de la ortofoto fina: patios, solarium, placas y lucernarios
           vec3 base = realRoof ? wall : (rojo ? vec3(0.62,0.38,0.28) : mix(vec3(0.6,0.58,0.54), vec3(0.74,0.71,0.66), seed));
-          diffuseColor.rgb = base*mix(1.0, t.z, 0.8)*(0.84 + 0.3*fbm3(q*0.3+seed*9.));
+          vec3 az0 = mix(base*(0.84 + 0.3*fbm3(q*0.3+seed*9.)), fo, hay*0.92)*mix(1.0, t.z, 0.8);
+          // rasilla catalana donde la cubierta es rojiza; lámina o mortero en el resto. Limatesas de los paños y verdín junto al peto
+          { float ro = smoothstep(0.06, 0.16, (az0.r - az0.b)/max(az0.r, 0.02) - 0.12), fwq = length(fwidth(q)), ce = 1.0 - smoothstep(0.02, 0.09, fwq); float an = floor(seed*6.0)*0.5236; vec2 r = vec2(q.x*cos(an) + q.y*sin(an), q.y*cos(an) - q.x*sin(an)), b = r/vec2(0.28, 0.14); b.x += 0.5*mod(floor(b.y), 2.0);
+            vec2 f = (0.5 - abs(fract(b) - 0.5))*vec2(0.28, 0.14); float j = 1.0 - smoothstep(0.004, 0.008 + fwq*0.7, min(f.x, f.y)), h = hsh(floor(b) + seed*31.0);
+            az0 *= mix(1.0, (0.86 + 0.28*h)*(1.0 - 0.38*j), ro*ce); vec2 pa = abs(fract(r/4.2) - 0.5)*4.2; az0 *= 1.0 - 0.3*(1.0 - smoothstep(0.02, 0.05 + fwq, min(2.1 - pa.x, 2.1 - pa.y)))*(1.0 - smoothstep(0.1, 0.4, fwq)); }
+          diffuseColor.rgb = az0;
         }
       } else {
         vec4 K0 = kt(0), K1 = kt(1), K2 = kt(2), K3 = kt(3), K4 = kt(4), K5 = kt(5), K6 = kt(6);
@@ -234,6 +262,11 @@ export function buildingMaterial() {
           if (med) { // medianera: enfoscado sin pintar o pintura vieja, con las tongadas del andamio
             vec3 g = det(uvm*0.25, 2.0); float cr = rn(3,7); wall = cr < 0.45 ? mix(wall, vec3(0.50,0.47,0.42), 0.75) : cr < 0.6 ? mix(wall, vec3(0.62,0.40,0.24), 0.35) : wall*0.94;
             wall *= mix(t.z, g.z, 0.5)*(1.0 - 0.07*step(0.5, fract(v/3.05 + 0.1)) - 0.1*smoothstep(0.03, 0.0, abs(fract(v/3.05)-0.5)*3.05)*hf);
+            float ch = rn(8,3), man = vnoise(vec2(u*0.42, v*0.5) + seed*31.);   // cada muro ciego es distinto: ladrillo hueco sin enfoscar, parches de mortero y la huella de la casa que hubo al lado
+            if (ch < 0.34) { vec2 b = vec2(u, v)/vec2(0.27, 0.125); b.x += 0.5*mod(floor(b.y), 2.0); vec2 f = (0.5 - abs(fract(b) - 0.5))*vec2(0.27, 0.125); float fb = max(fwidth(u), fwidth(v)), j = (1.0 - smoothstep(0.005, 0.012 + fb, min(f.x, f.y)))*(1.0 - smoothstep(0.04, 0.16, fb));
+              vec3 la = vec3(0.50,0.24,0.14)*(0.78 + 0.44*hsh(floor(b) + seed*13.))*t.z; la = mix(la, vec3(0.50,0.46,0.40), max(j*0.8, 0.22*(1.0 - hf))); float en = smoothstep(0.50, 0.56, man*0.8 + 0.2*g.z*vnoise(vec2(u,v)*2.3)); wall = mix(la, wall, en); }
+            else if (ch < 0.60) { float hu = min(H*0.8, 3.1 + 3.05*floor(rn(8,4)*2.0)), fz = fwidth(v) + 0.02; float dn = smoothstep(fz, -fz, v - hu); wall = mix(wall, mix(vec3(0.60,0.56,0.48), vec3(0.42,0.52,0.52), step(0.7, rn(8,5)))*g.z, dn*0.55); wall *= 1.0 - 0.35*smoothstep(0.05 + fz, 0.0, abs(v - hu)); }
+            wall *= 0.86 + 0.24*man;
           } else wall *= t.z;
           if (K5.x > 1.5 && !med) { // despiece del revoco en bandas
             float jv = min(fract((v - gh)/0.62), 1. - fract((v - gh)/0.62))*0.62; if (flo < 0.5 || kit != 3) wall *= 1.0 - 0.3*(1. - smoothstep(0.008, 0.02, jv))*hf*(kit == 3 ? 1. : 0.7);
@@ -437,7 +470,7 @@ export function buildingMaterial() {
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = fMetal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fEmit;');
   };
-  m.customProgramCacheKey = () => 'fach1';
+  m.customProgramCacheKey = () => 'fach4';
   return m;
 }
 

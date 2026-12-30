@@ -5,12 +5,12 @@ Estilo de cada edificio (data/fachadas.json), ligado por índice a data/world.js
     python3 tools/realidad.py            # lee data/world.json, data/elevation.png y data/signage.json
 
 DATO:       huella, plantas y uso (Catastro), color de tejado (PNOA), comercios (OpenStreetMap), paredes que dan a la
-            calle, a un vecino o a un patio (geometría), y la lista FOTO de abajo, mirada en fotos de licencia libre.
+            calle, a un vecino o a un patio (geometría), y los edificios mirados en foto (clave «fotos» de data/pueblos/).
 ESTIMACIÓN: estilo, color de fachada, zócalo y bajo del resto. Se sortean con pesos por pueblo sacados de las mismas
             fotos, de la ortofoto y de la bibliografía (docs/REALIDAD.md). La cadena «src» lo distingue: 1 = foto.
 Cada cadena lleva un carácter en base 64 por edificio; «par» lleva tres paredes por carácter (dos bits cada una).
 """
-import collections, json, math, os
+import collections, glob, json, math, os, pickle, tempfile
 import numpy as np, shapely
 from shapely import STRtree
 from PIL import Image
@@ -55,29 +55,23 @@ GRUPOS = [
     (37.61330, -0.98705, 60, 4, CORE, 'ocre', 'z_piedra', 'Casas de Corea (20200728 081712).jpg · CC BY-SA 4.0'),
     (37.61475, -0.98700, 75, 4, CORE, 'crema', 'z_piedra', 'Casas de Filipinas (20200728 082151 y 082314).jpg · CC BY-SA 4.0'),
 ]
-# sueltos: foto de Panoramax (CC BY-SA 4.0; la primera es de Commons, CC BY 2.0) -> índice: (kit, color, acento, bajo o None, cubierta o None)
-FOTO = {
-    # web municipal (68800, abril de 2025): bloques de ladrillo rojo frente a la explanada de la Trinidad, avenida del Pilar
-    'sanpedrodelpinatar.es 68800': {i: (B80, 'l_rojo', 'z_blanco', 2 if i in (35819, 35821, 35838) else None, None) for i in (*range(35819, 35829), *range(35830, 35839))},
-    # web municipal (75006, julio de 2025): bloque crema pegado a la iglesia de San Pedro Apóstol
-    'sanpedrodelpinatar.es 75006': {i: (B60, 'crema', 'z_granito', 2, None) for i in (35751, 35753, 35754)},
-    'Estación de la Unión (22764038322).jpg': {121988: (LABR, 'amarillo', 'z_blanco', 0, 2)},   # por posición, planta y altura
-    '27ded53b': {27791: (LABR, 'cal', 'z_burdeos', 0, 2), 27797: (BPUE, 'arena', 'z_marron', 1, None), 27808: (BPUE, 'blanco', 'z_gris', None, None), 27811: (LABR, 'cal', 'z_gris', 0, 2), 27812: (LABR, 'cal', 'z_gris', 0, 2)},
-    'd9dddec0': {27542: (BPUE, 'arena', 'z_azul', 2, None), 27557: (DOSP, 'blanco', 'z_gris', 0, None), 27549: (BPUE, 'ocre', 'z_marron', 1, None), 27534: (BPUE, 'crema', 'z_verde', 2, None), 27535: (BPUE, 'crema', 'z_verde', 1, None), 27807: (BPUE, 'arena', 'z_piedra', 0, None)},
-    '85104a8d': {27018: (VISE, 'crema', 'z_marron', 0, None), 27013: (BAJA, 'vainilla', 'z_piedra', 0, 2), 27012: (VISE, 'mostaza', 'z_piedra', 0, None), 27011: (VISE, 'mostaza', 'z_gris', 0, None), 27051: (DUPL, 'blanco', 'z_blanco', 0, None), 27052: (DUPL, 'blanco', 'z_blanco', 0, None), 27054: (DUPL, 'vainilla', 'z_crema', 0, None), 27055: (DUPL, 'vainilla', 'z_crema', 0, None)},
-    '69f8059b': {27246: (BAJA, 'hueso', 'z_marron', 0, 2), 27249: (VISE, 'rosa', 'z_marron', 0, 0), 27250: (VISE, 'vainilla', 'z_gris', 0, None)},
-    'b8d8e827': {27255: (VISE, 'mostaza', 'z_gris', 0, None)},
-    'e880cdea': {27017: (DOSP, 'arena', 'z_blanco', 0, None)},
-    '06222029': {117321: (B80, 'l_rojo', 'z_burdeos', 2, None), 117019: (PARD, 'l_naranja', 'z_marron', 2, None)},
-    'c43de0d0': {116608: (B80, 'l_pardo', 'z_blanco', 2, None)},
-    '5504aaf5': {128937: (B60, 'blanco', 'z_blanco', 1, None), 128950: (PARD, 'l_arena', 'z_marron', 1, None)},
-    '810f043e': {129396: (CANT, 'l_pardo', 'piedra', 0, 0), 129610: (B00, 'melocoton', 'z_piedra', 2, None), 129589: (B00, 'arena', 'z_piedra', 1, None), 129554: (B60, 'hueso', 'z_granito', 1, None)},
-    'afd3c55e': {129837: (MODE, 'ocre', 'z_burdeos', 1, None)},
-    'b263a977': {129799: (B80, 'l_naranja', 'z_negro', 2, None), 129797: (B80, 'l_naranja', 'z_marron', 1, None), 129798: (B80, 'l_naranja', 'z_marron', 1, None)},
-    'd5cf9266': {117143: (B80, 'salmon', 'l_pardo', 1, None)},
-    '3e3d5dd6': {129398: (CANT, 'l_pardo', 'piedra', 0, 0), 129351: (B80, 'l_naranja', 'z_gris', 1, None), 129346: (B80, 'l_naranja', 'z_gris', 1, None)},
-    '38a8e65c': {9921: (B80, 'l_rojo', 'z_blanco', 2, None), 9341: (BPUE, 'salmon', 'z_marron', 1, None), 9345: (BPUE, 'gris', 'z_gris', None, None)},
-}
+# sueltos: clave «fotos» de cada data/pueblos/<id>.json -> índice: [kit, color, acento, bajo o null, cubierta o null, fuente]. Los colores
+# son nombres de PAL o un «#rrggbb» sacado de la foto, que se añade a la paleta (caben 64)
+KITS = 'BAJA DOSP LABR MODE B60 B80 B00 DUPL CHAL NAVE TORR PUBL IGLE INVE CASE CORE PARD VISE BPUE CANT'.split()
+
+
+def nombre(c):
+    if not c.startswith('#'): return NOM.index(c)
+    rgb = lambda h: np.array([int(h[k:k + 2], 16) for k in (1, 3, 5)]); d = [np.abs(rgb(PAL[k]) - rgb(c)).sum() for k in NOM]
+    if min(d) > 14 and len(NOM) < 64: PAL[c] = c; NOM.append(c); return len(NOM) - 1
+    return int(np.argmin(d))
+
+
+def fotos():
+    r = {}
+    for f in sorted(glob.glob(D('pueblos/*.json'))):
+        for i, (q, c, a, b, cu, _) in json.load(open(f)).get('fotos', {}).items(): r[int(i)] = KITS.index(q), nombre(c), nombre(a), b, cu
+    return r
 
 
 def carga():
@@ -125,18 +119,24 @@ def ajuste(P, off):  # lados del rectángulo según el lado mayor y fracción qu
     return r
 
 
+def geometria(*a):  # lo que solo depende de world.json se guarda: repetir tras tocar una ficha tarda segundos
+    f = os.path.join(tempfile.gettempdir(), 'realidad_%d.pkl' % os.stat(D('world.json')).st_size)
+    if os.path.exists(f) and os.path.getmtime(f) > max(os.path.getmtime(D('world.json')), os.path.getmtime(__file__)): return pickle.load(open(f, 'rb'))
+    r = (*paredes(*a), ajuste(a[5], a[3])); pickle.dump(r, open(f, 'wb')); return r
+
+
 def tono_teja(rc):
     rc = np.array(rc); r, g, b = (rc >> 16) & 255, (rc >> 8) & 255, rc & 255; return (rc > 0) & (r - b > 0.16 * r) & (r - g > 0.075 * r) & (r > 70)
 
 
 def main():
     W, B, n, off, own, P = carga(); N = len(n); kinds = [W['buildingKinds'][k] for k in B['kind']]; H = np.array(B['h']) / 10; fl = np.maximum(1, np.rint((H - 0.7) / 3.05)).astype(int)
-    cod, L, area, comp = paredes(W, B, n, off, own, P); teja = tono_teja(B['rc']); C = np.c_[np.bincount(own, P[:, 0]) / n, np.bincount(own, P[:, 1]) / n]
+    cod, L, area, comp, lados = geometria(W, B, n, off, own, P); teja = tono_teja(B['rc']); C = np.c_[np.bincount(own, P[:, 0]) / n, np.bincount(own, P[:, 1]) / n]
     per, lcal, lmed = np.bincount(own, L), np.bincount(own, L * (cod == 1)), np.bincount(own, L * (cod >= 2))
     pl = {p[2]: p[:2] for p in W['places']}; cen = dict(sp=(5703, -14252), sj=(1801, -11163), la=(299, -3760), tp=(-8699, -4195), lu=(-2012, 9710), ct=(-11671, 9896)); zk = list(cen); ZC = np.array([cen[k] for k in zk], float)
     dz = np.hypot(C[:, None, 0] - ZC[None, :, 0], C[:, None, 1] - ZC[None, :, 1]); zona = [zk[i] for i in dz.argmin(1)]
     manga = (C[:, 0] > 8500) & (C[:, 1] < 9000) & (C[:, 1] > -10500); casco = np.hypot(*(C - np.array(xz(37.6015, -0.9850))).T); lun = np.hypot(*(C - np.array(xz(37.6163, -0.8757))).T)
-    lados = ajuste(P, off); vk = collections.defaultdict(set)
+    vk = collections.defaultdict(set)
     for a, b in comp: vk[a].add(kinds[b])
     # vecinos: hileras de casas iguales (promociones) y cuerpos traseros que heredan de la casa que da a la calle
     vec = collections.defaultdict(list)
@@ -207,11 +207,10 @@ def main():
         for i in np.where(np.hypot(C[:, 0] - x, C[:, 1] - z_) < r)[0]:
             if fl[i] != f or area[i] < 60: continue
             kit[i], col[i], aco[i], bajo[i], src[i], cub[i] = q, NOM.index(c), NOM.index(a_), 0, 1, 1
-    for t in FOTO.values():
-        for i, (q, c, a_, b_, cu) in t.items():
-            kit[i], col[i], aco[i], src[i] = q, NOM.index(c), NOM.index(a_), 1
-            if b_ is not None: bajo[i] = b_
-            if cu is not None: cub[i] = cu
+    for i, (q, c, a_, b_, cu) in fotos().items():
+        kit[i], col[i], aco[i], src[i] = q, c, a_, 1
+        if b_ is not None: bajo[i] = b_
+        if cu is not None: cub[i] = cu
     # cuerpos sin calle: mismo color y acento que la casa a la que están pegados; los de atrás no llevan balcones ni comercio
     for i in range(N):
         if lcal[i] >= 2.2 or kinds[i] not in ('house', 'apartments', 'small', 'tower') or not vec.get(i): continue
@@ -220,7 +219,7 @@ def main():
     ch = lambda a: ''.join(B64[int(v)] for v in a); c3 = np.r_[cod, np.zeros(-len(cod) % 3, np.uint8)].reshape(-1, 3)
     out = dict(about='Estilo de fachada por edificio. src 1 = mirado en foto de licencia libre; 0 = estimado por pueblo, plantas, huella y tejado. Ver docs/REALIDAD.md', n=N, aristas=int(off[-1]), pal=[PAL[k] for k in NOM],
                kit=ch(kit), col=ch(col), aco=ch(aco), bajo=ch(bajo), cub=ch(cub), src=ch(src), par=ch(c3[:, 0] | c3[:, 1] << 2 | c3[:, 2] << 4))
-    json.dump(out, open(D('fachadas.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+    t = D('fachadas.json.%d' % os.getpid()); json.dump(out, open(t, 'w'), ensure_ascii=False, separators=(',', ':')); os.replace(t, D('fachadas.json'))
     print('kits', sorted(collections.Counter(kit.tolist()).items()), '\ncubiertas', collections.Counter(cub.tolist()), 'teja', teja.mean(), '\nparedes', np.bincount(cod), 'tiendas', tienda.sum(), 'foto', src.sum(), 'KB', os.path.getsize(D('fachadas.json')) // 1024)
 
 

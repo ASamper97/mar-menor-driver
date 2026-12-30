@@ -1,0 +1,14 @@
+{
+  "id": "torrepacheco",
+  "nombre": "Torre-Pacheco",
+  "centro": [-8699, -4195],
+  "radio": 1500,
+  "acera": {"adoquin_ocre": 62, "loseta_rojiza": 22, "loseta_gris": 16},
+  "ruta": {"objetivo": "vidrio", "hora": 17.2, "tiempo": "cloudy", "cubos": 8, "texto": "Vidrio: el contenedor más pesado. Notarás el camión al frenar."},
+  "orto": ["11_25", "12_24", "12_25", "12_26", "12_27", "13_24", "13_25", "13_26", "13_27", "14_24", "14_25", "14_26", "14_27"],
+  "fotos": {
+    "9921": ["B80", "l_rojo", "z_blanco", 2, null, "Panoramax 38a8e65c"],
+    "9341": ["BPUE", "salmon", "z_marron", 1, null, "Panoramax 38a8e65c"],
+    "9345": ["BPUE", "gris", "z_gris", null, null, "Panoramax 38a8e65c"]},
+  "lugares": {"torrepacheco": {"edificio": 1217, "quita": [10009], "ancla": [-8679.3, -4195.7]}}
+}

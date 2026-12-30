@@ -1,0 +1,23 @@
+{
+  "id": "alcazares",
+  "nombre": "Los Alcázares",
+  "centro": [299, -3760],
+  "radio": 1500,
+  "acera": {"adoquin_ocre": 62, "loseta_rojiza": 22, "loseta_gris": 16},
+  "ruta": {"objetivo": "resto", "hora": 22.5, "tiempo": "clear", "cubos": 10, "texto": "Turno de noche cerca del paseo. Rotativos encendidos y poco ruido."},
+  "orto": ["29_26", "30_25", "30_26", "30_27", "31_25", "31_26", "31_27", "32_25"],
+  "fotos": {
+    "27018": ["VISE", "crema", "z_marron", 0, null, "Panoramax 85104a8d"],
+    "27013": ["BAJA", "vainilla", "z_piedra", 0, 2, "Panoramax 85104a8d"],
+    "27012": ["VISE", "mostaza", "z_piedra", 0, null, "Panoramax 85104a8d"],
+    "27011": ["VISE", "mostaza", "z_gris", 0, null, "Panoramax 85104a8d"],
+    "27051": ["DUPL", "blanco", "z_blanco", 0, null, "Panoramax 85104a8d"],
+    "27052": ["DUPL", "blanco", "z_blanco", 0, null, "Panoramax 85104a8d"],
+    "27054": ["DUPL", "vainilla", "z_crema", 0, null, "Panoramax 85104a8d"],
+    "27055": ["DUPL", "vainilla", "z_crema", 0, null, "Panoramax 85104a8d"],
+    "27246": ["BAJA", "hueso", "z_marron", 0, 2, "Panoramax 69f8059b"],
+    "27249": ["VISE", "rosa", "z_marron", 0, 0, "Panoramax 69f8059b"],
+    "27250": ["VISE", "vainilla", "z_gris", 0, null, "Panoramax 69f8059b"],
+    "27017": ["DOSP", "arena", "z_blanco", 0, null, "Panoramax e880cdea"]},
+  "lugares": {"alcazares": {"edificio": 57051, "quita": [57052, 57053, 57055], "ancla": [271.2, -3779.0]}}
+}
