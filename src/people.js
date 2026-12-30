@@ -499,6 +499,16 @@ export class People {
     return null;
   }
 
+  // ¿la acera de ese lado cae sobre otra calzada? Pasa en la mediana de las avenidas de dos calzadas: por ahí no se anda
+  calzada(e, lado) {
+    const M = this._calz ||= new Map(), k = e.id * 2 + (lado > 0 ? 1 : 0); let v = M.get(k); if (v !== undefined) return v;
+    const off = (e.road.width / 2 + 1.6) * lado; let n = 0;
+    for (const t of [0.25, 0.5, 0.75]) {
+      const q = this.g.pointAt(e, e.len * t, {}), o = this.g.nearest(q.x - q.tz * off, q.z + q.tx * off, 1, u => u !== e && u.road !== e.road && /residential|living|tertiary|secondary|primary|unclassified|trunk/.test(u.road.kind));
+      if (o && o.d < o.e.road.width / 2 + 0.3) n++;
+    }
+    M.set(k, v = n > 1); return v;
+  }
   spawn(P, want) {
     const r = this.rnd;
     // gente sentada en bancos
@@ -520,7 +530,7 @@ export class People {
     const nr = this.g.nearest(x, z, 1, e => /residential|living|tertiary|secondary|primary|unclassified/.test(e.road.kind));
     if (!nr || nr.d > 25) return;
     if (this.w.d.buildingsNear(x, z).length < 6) return;
-    const side = r() < 0.5 ? 1 : -1;
+    let side = r() < 0.5 ? 1 : -1; if (this.calzada(nr.e, side)) side = -side; if (this.calzada(nr.e, side)) return;
     const off0 = nr.e.road.width / 2 + 1.0 + r() * 1.1;
     { const p0 = this.g.pointAt(nr.e, nr.s, {}); if (insideBuilding(this.w.d, p0.x - p0.tz * off0 * side, p0.z + p0.tx * off0 * side)) return; }
     // corrillo parado charlando
@@ -569,10 +579,12 @@ export class People {
     return true;
   }
   // nadie atraviesa nada: empuja a la persona fuera de la caja del vehículo (con holgura h) por el lado más cercano
-  fueraDe(c, x, z, h, out) {
+  // con `paso` (vehículo en marcha) además se aparta de lado ese poco: si no, el morro la iría empujando calle adelante
+  fueraDe(c, x, z, h, out, paso = 0) {
     const f = c.forward, L = c.spec.L / 2 + h, W = c.spec.W / 2 + h, dx = x - c.pos.x, dz = z - c.pos.z;
     const a = dx * f.x + dz * f.y, l = -dx * f.y + dz * f.x; if (Math.abs(a) >= L || Math.abs(l) >= W) return false;
     const ea = L - Math.abs(a), el = W - Math.abs(l);
+    if (paso && el >= ea) { const s = (l < 0 ? -1 : 1) * Math.min(el, paso), t = (a < 0 ? -1 : 1) * ea; out.x = f.x * t - f.y * s; out.z = f.y * t + f.x * s; return true; }
     if (el < ea) { const s = (l < 0 ? -1 : 1) * el; out.x = -f.y * s; out.z = f.x * s; } else { const s = (a < 0 ? -1 : 1) * ea; out.x = f.x * s; out.z = f.y * s; }
     return true;
   }
@@ -611,10 +623,11 @@ export class People {
     const e2 = opts[Math.floor(this.rnd() * opts.length)];
     const dir2 = e2.a === node ? 1 : -1, s2 = dir2 > 0 ? 0 : e2.len;
     const pt = this.g.pointAt(e2, s2, {}), off = e2.road.width / 2 + 1.0 + this.rnd() * 1.0;
-    const near = [1, -1].map(sd => ({ sd, x: pt.x - pt.tz * off * sd, z: pt.z + pt.tx * off * sd }))
+    const near = [1, -1].filter(sd => !this.calzada(e2, sd)).map(sd => ({ sd, x: pt.x - pt.tz * off * sd, z: pt.z + pt.tx * off * sd }))
       .map(c => ({ ...c, d: Math.hypot(c.x - p.x, c.z - p.z) })).sort((a, b) => a.d - b.d);
     // a veces se cruza al otro lado (por la esquina, como en un paso de cebra)
-    const cross = this.rnd() < 0.25 && near[1].d < 30;
+    if (!near.length) { p.dir = -p.dir; return; }
+    const cross = this.rnd() < 0.25 && near[1]?.d < 30;
     const tgt = cross ? near[1] : near[0];
     if (insideBuilding(this.w.d, tgt.x, tgt.z)) { p.dir = -p.dir; return; }
     p.e = e2; p.dir = dir2; p.s = s2 + dir2 * 0.5; p.side = tgt.sd; p.off = off;
@@ -667,7 +680,7 @@ export class People {
           const zc = this.zebraNear(p.x, p.z, p.e.road.width / 2 + 3.5);
           if (zc && zc[2] !== p.lastZ) {
             p.lastZ = zc[2];
-            if (this.rnd() < 0.45 && p.dodge < 0.1) {
+            if (this.rnd() < 0.45 && p.dodge < 0.1 && !this.calzada(p.e, -p.side)) {
               const o = p.off * p.side;
               this.cruza(p, pt.x + pt.tz * o, pt.z - pt.tx * o); p.side = -p.side; p.la = 0;
             }
@@ -703,7 +716,7 @@ export class People {
       if (visto && p.mode !== 'sit') {
         const vuelta = Math.exp(-dt * 0.9), ax = p.ox * vuelta, az = p.oz * vuelta; let toca = false;
         let x = p.x + ax, z = p.z + az;
-        for (const c of [player, ...autos]) if (this.fueraDe(c, x, z, 0.38, out)) { x += out.x; z += out.z; toca = true; }
+        for (const c of [player, ...autos]) if (this.fueraDe(c, x, z, 0.38, out, Math.max(0, Math.abs(c.speed || 0) - 0.5) * 1.2 * dt)) { x += out.x; z += out.z; toca = true; }
         // ni dentro de otra persona ni de una farola o un contenedor (también quien espera o charla)
         if (!toca) {
           for (const q of junto) if (q !== p && q.mode !== 'sit') { const dx = x - q.x, dz = z - q.z; if (Math.abs(dx) < 0.42 && Math.abs(dz) < 0.42) { const d = Math.hypot(dx, dz); if (d < 0.42) { const k = (0.42 - d) * 0.6, a = d > 0.01 ? Math.atan2(dz, dx) : p.ph; x += Math.cos(a) * k; z += Math.sin(a) * k; } } }
