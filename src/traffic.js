@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { DRIVABLE } from './data.js';
 import { CARS, buildCarMesh, buildLiteCar } from './car.js';
 import { Fleet, KINDS } from './fleet.js';
+import { skinPatch } from './carbody.js';
 import { makeTrafficLightGeos, trafficLightMaterial } from './props.js';
 import { G, mulberry } from './sky.js';
 import { segDist, pointInPoly } from './world.js';
@@ -415,6 +416,8 @@ export class Traffic {
     }
   }
   clear() { for (const c of [...this.cars]) this.remove(c); }
+  // al recolocarse: quita los coches de alrededor para no volver al mismo atasco
+  despeja(x, z, r = 24) { for (const c of [...this.cars]) if (!c.keep && !c.chase && !c.police && Math.hypot(c.pos.x - x, c.pos.z - z) < r) this.remove(c); }
 }
 
 export function makePoliceMesh() {
@@ -427,6 +430,8 @@ export function makePoliceMesh() {
   const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.25), new THREE.MeshStandardMaterial({ color: 0x0a1a66, emissive: 0x2050ff, emissiveIntensity: 1 }));
   const l2 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.25), new THREE.MeshStandardMaterial({ color: 0x0a1a66, emissive: 0x2050ff, emissiveIntensity: 1 }));
   l1.position.x = -0.26; l2.position.x = 0.26; bar.add(l1, l2); m.add(bar);
+  const sk = skinPatch('sedan', -0.1, 0.72, 2.5, 0.145);   // la franja se ciñe a la chapa del modelo
+  if (sk) { band.geometry.dispose(); band.geometry = sk; band.position.y = 0; bar.position.y = 1.47; }
   m.userData.siren = [l1, l2];
   return { mesh: m, spec };
 }

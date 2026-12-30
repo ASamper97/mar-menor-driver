@@ -1,7 +1,7 @@
 // Señales de tráfico y mobiliario urbano reales, situados con los objetos que Mapillary detecta en sus fotos
 // (CC BY-SA 4.0). Las caras de las señales se dibujan en un atlas de canvas; el orden coincide con tools/mapillary.py.
 import * as THREE from 'three';
-import { K, piece, box, rev, tube, bar, join, pieceMaterial } from './props.js';
+import { K, piece, box, rev, tube, bar, join, pieceMaterial, propModels } from './props.js';
 import { uDet, DETAIL_GLSL } from './detail.js';
 
 const SPEEDS = [20, 30, 40, 50, 60, 70, 80, 90, 100, 120];
@@ -206,6 +206,8 @@ export class StreetProps {
         c = mix(c, vec3(0.2), (1.0 - smoothstep(0.008, 0.008 + fw, t))*step(0.5, near + 0.4)); c *= 1.0 - ln(t - 0.012, 0.003, fw)*0.4*near; }` }),
       pieceMaterial({ key: 'hidrante', dirt: 0.6, dirtTop: 0.35, wear: 0.9 }),
     ];
+    // con los modelos de Blender cargados, papelera, banco e hidrante salen de allí (un solo material para todos)
+    const M = propModels(); if (M) ['papelera', 'banco', 'hidrante'].forEach((n, i) => { this.propGeos[i + 1] = M.geo[n]; this.propMats[i + 1] = M.mat; });
   }
 
   // devuelve los obstáculos del trozo: [x, z, radio, ref]; ref permite derribar el objeto (ver knock)
@@ -244,7 +246,7 @@ export class StreetProps {
       for (const o of meshes) if (o) { o.count = 0; o.userData.sharedGeo = true; o.userData.smallCaster = true; o.castShadow = true; }
       for (const [x, z, k, a] of props) {
         const o = meshes[k]; if (!o) continue;
-        const y = T.heightAt(x, z) - 0.05;
+        const y = T.heightAt(x, z) - (k && propModels() ? 0.01 : 0.05);
         q.setFromAxisAngle(up, a); m.compose(v.set(x, y, z), q, s);
         const i = o.count++; o.setMatrixAt(i, m);
         const R = [0.16, 0.24, 0.5, 0.14][k];

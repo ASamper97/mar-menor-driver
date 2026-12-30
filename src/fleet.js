@@ -1,10 +1,11 @@
 // Flota instanciada: coches, furgonetas, autobuses, motos y bicis del tráfico con muy pocas llamadas de dibujo.
-// Coches, furgonetas y autobuses son una sola malla instanciada con su lámina (carbody.js); motos y bicis, dos:
+// Los coches son los modelos de Blender (carbody.js): los que están cerca de la cámara, con todo el detalle; los demás,
+// con la versión ligera. Autobuses (y coches, si faltan los modelos) usan la malla procedural con su lámina; motos y bicis, dos:
 // la pintura (con color por vehículo) y el resto (ruedas, piloto y luces, con brillo nocturno).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { carModel, carShader } from './carbody.js';
+import { carModel, carShader, carKit, kitMaterial, shareGeo } from './carbody.js';
 import { G } from './sky.js';
 
 export const KINDS = {
@@ -123,9 +124,12 @@ function buildBike(kind) {
 }
 
 const paintedMat = (style) => carShader(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0.45, transparent: true }), style, 'trafico');
+// de cada clase del tráfico salen variantes: parte de las berlinas son familiares y parte de las furgonetas, grandes
+const VARIANT = { sedan: ['familiar', 0.38], van: ['furgon', 0.36] }, WHITE = new THREE.Color('#dcddda');
+const NEAR = 42; // metros: por debajo, modelo completo
 export class Fleet {
   constructor(scene, max) {
-    this.scene = scene; this.models = {};
+    this.scene = scene; this.models = {}; this.cam = null;
     this.paintMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.38, metalness: 0.15 });
     this.restMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1 });
     this.restMat.onBeforeCompile = (sh) => {
@@ -137,31 +141,45 @@ export class Fleet {
           if (vEmit > 0.5) totalEmissiveRadiance += (vEmit < 1.5 ? vec3(1.0,0.95,0.85)*(0.3+uNight*5.0) : vec3(1.0,0.08,0.05)*(0.6+uNight*1.8));`);
     };
     this.restMat.customProgramCacheKey = () => 'fleet1';
-    for (const k of Object.keys(KINDS)) {
-      const n = k === 'bus' ? 12 : max, bike = k === 'moto' || k === 'bike';
-      let a, b = null, rnd = null;
-      if (bike) { const m = buildBike(k); a = new THREE.InstancedMesh(m.paint, this.paintMat, n); b = new THREE.InstancedMesh(m.rest, this.restMat, n); }
-      else {
-        const g = carModel(k, 1); rnd = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); g.setAttribute('aRnd', rnd);
-        a = new THREE.InstancedMesh(g, paintedMat(k), n); a.renderOrder = -1; // la sombra de contacto se mezcla: antes que lo demás transparente
-      }
+    for (const k of [...Object.keys(KINDS), 'familiar', 'furgon']) {
+      const n = k === 'bus' ? 12 : max, bike = k === 'moto' || k === 'bike', K = carKit(k);
+      if (K) { this.models[k] = this.pool(K.near, kitMaterial(K, 'trafico', true), n, 3); this.models[k].far = this.pool(K.far, kitMaterial(K, 'trafico', false), n, 3); this.models[k].R = K.R; continue; }
+      if (!KINDS[k]) continue;
+      if (!bike) { this.models[k] = this.pool(carModel(k, 1), paintedMat(k), n, 1); continue; }
+      const m = buildBike(k), a = new THREE.InstancedMesh(m.paint, this.paintMat, n), b = new THREE.InstancedMesh(m.rest, this.restMat, n);
       a.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-      for (const o of [a, b]) if (o) { o.count = 0; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; scene.add(o); }
-      this.models[k] = { a, b, rnd, n, i: 0 };
+      for (const o of [a, b]) this.show(o); this.models[k] = { a, b, rnd: null, n, i: 0 };
     }
+    const any = Object.values(this.models)[0].a; // de la cámara solo se sabe al dibujar: vale la del fotograma anterior
+    any.onBeforeRender = (r, sc, cam) => { if (cam.isPerspectiveCamera && cam.layers.mask & 1) (this.cam ||= new THREE.Vector3()).setFromMatrixPosition(cam.matrixWorld); };
   }
-  begin() { for (const k in this.models) this.models[k].i = 0; }
+  show(o) { o.count = 0; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; this.scene.add(o); }
+  // malla instanciada con sus atributos por coche: aRnd (azar) o aFx (azar, giro de las ruedas, freno)
+  pool(geo, mat, n, size) {
+    const g = shareGeo(geo), rnd = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size); g.setAttribute(size === 3 ? 'aFx' : 'aRnd', rnd);
+    const a = new THREE.InstancedMesh(g, mat, n); a.renderOrder = -1; // lleva sombra de contacto y lunas transparentes: antes que lo demás transparente
+    a.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.show(a); return { a, b: null, rnd, n, i: 0 };
+  }
+  begin() { for (const k in this.models) { const m = this.models[k]; m.i = 0; if (m.far) m.far.i = 0; } }
   add(kind, matrix, color) {
-    const m = this.models[kind]; if (!m || m.i >= m.n) return;
-    m.a.setMatrixAt(m.i, matrix); m.b?.setMatrixAt(m.i, matrix); m.a.setColorAt(m.i, color);
-    if (m.rnd) m.rnd.array[m.i] = color.azar ??= Math.random(); // suciedad y matrícula propias de cada coche
-    m.i++;
+    const az = color.azar ??= Math.random(), v = VARIANT[kind]; if (v && az * 7.31 % 1 < v[1] && this.models[v[0]]) { kind = v[0]; }
+    let m = this.models[kind]; if (!m) return;
+    if (m.far) {
+      // el color es propio de cada coche: sirve también para recordar por dónde iba, girar las ruedas y saber si frena
+      const e = matrix.elements, x = e[12], z = e[14], now = performance.now(), s = color.st ||= { x, z, a: 0, v: 0, br: 0, t: now }, d = Math.hypot(x - s.x, z - s.z), dt = Math.max(0.004, (now - s.t) / 1000);
+      if (d < 5) { s.a = (s.a + d / m.R) % (Math.PI * 2); const w = d / dt; s.br += ((w < s.v - dt * 1.2 || w < 0.4 ? 1 : 0) - s.br) * Math.min(1, dt * 7); s.v += (w - s.v) * Math.min(1, dt * 6); } s.x = x; s.z = z; s.t = now;
+      if (kind === 'van' || kind === 'furgon') { if (az * 13.7 % 1 < 0.72) color = WHITE; }
+      if (this.cam && Math.hypot(x - this.cam.x, z - this.cam.z) > NEAR) m = m.far; if (m.i >= m.n) return;
+      const f = m.rnd.array, o = m.i * 3; f[o] = az; f[o + 1] = s.a; f[o + 2] = s.br;
+    } else { if (m.i >= m.n) return; if (m.rnd) m.rnd.array[m.i] = az; } // suciedad y matrícula propias de cada coche
+    m.a.setMatrixAt(m.i, matrix); m.b?.setMatrixAt(m.i, matrix); m.a.setColorAt(m.i, color); m.i++;
   }
   end() {
-    for (const k in this.models) {
-      const m = this.models[k]; m.a.count = m.i; m.a.instanceMatrix.needsUpdate = m.a.instanceColor.needsUpdate = true;
+    const put = (m) => {
+      m.a.count = m.i; m.a.instanceMatrix.needsUpdate = m.a.instanceColor.needsUpdate = true;
       if (m.b) { m.b.count = m.i; m.b.instanceMatrix.needsUpdate = true; }
       if (m.rnd) m.rnd.needsUpdate = true;
-    }
+    };
+    for (const k in this.models) { put(this.models[k]); if (this.models[k].far) put(this.models[k].far); }
   }
 }

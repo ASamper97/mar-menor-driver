@@ -5,6 +5,21 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G } from './sky.js';
 import { mulberry } from './sky.js';
 import { uDet, DETAIL_GLSL } from './detail.js';
+import { loadModel } from './models.js';
+
+// ---------------------------------------------------------------- mobiliario modelado (tools/blender/mobiliario.py)
+// Llamar antes de crear World y después de initModels(). Nunca lanza: si falla, quedan las piezas de este archivo.
+let MOB = null;
+export async function preloadProps() {
+  if (MOB) return true;
+  try {
+    const { parts, material } = await loadModel('mob'), geo = {}; for (const [n, o] of Object.entries(parts)) geo[n] = o.geometry;
+    for (const n of ['farola', 'farola_luz', 'semaforo', 'papelera', 'banco', 'hidrante', 'bolardo', 'jardinera', 'aire', 'silla', 'mesa']) if (!geo[n]) throw new Error('falta ' + n);
+    material.envMapIntensity = 0.9; MOB = { geo, mat: material }; return true;
+  } catch (e) { console.warn('mobiliario: se usa el de reserva', e); return false; }
+}
+// { geo: {farola, farola_luz, semaforo, papelera, banco, hidrante, bolardo, jardinera, aire, silla, mesa}, mat } o null
+export const propModels = () => MOB;
 
 // ---------------------------------------------------------------- piezas con acabado por vértice
 // aM = (acabado, rugosidad, metal). El acabado elige grano, relieve y desgaste en pieceMaterial().
@@ -270,6 +285,7 @@ export function treeMaterial() {
 // ---------------------------------------------------------------- farola: columna troncocónica galvanizada con
 // placa de anclaje y puerta de registro (en el sombreador), brazo curvo y luminaria con carcasa y difusor
 export function makeLampGeos() {
+  if (MOB) return { metal: MOB.geo.farola, head: MOB.geo.farola_luz };
   const col = tube([[0, 0.03], [0, 1.02], [0, 1.16], [0, 6.6], [-0.12, 7.14], [-0.46, 7.52], [-1.14, 7.655]], [0.118, 0.114, 0.082, 0.057, 0.052, 0.047, 0.04], 5);
   const metal = join([piece(col, 0x8d9290, K.galva), piece(box(0.4, 0.045, 0.4, 0, 0.0225, 0, 'rlbfk'), 0x7b7f7e, K.galva)]);
   // carcasa: del cuello al vuelo, más ancha en el centro y acabada en filo; por debajo, el difusor
@@ -280,6 +296,7 @@ export function makeLampGeos() {
 }
 
 export function lampMaterials() {
+  if (MOB) { const head = MOB.mat.clone(); head.emissive.set(0xffc27a); head.emissiveIntensity = 0; return { metal: MOB.mat, head }; }
   const metal = pieceMaterial({ key: 'farola', dirt: 0.75, dirtTop: 1.3, extra: `
       { float an = atan(vOP.z, vOP.x) - 1.5708, arc = an*0.12;
         // puerta de registro con su cerradura
@@ -322,10 +339,11 @@ export function makeTrafficLightGeos() {
     p.setZ(0, 0.022); for (let i = 1; i < p.count; i++) n.setXYZ(i, p.getX(i) * 5, p.getY(i) * 5, 0.86);
     return g.translate(0, y, 0.135);
   };
-  return { metal: join(parts), red: lamp(3.6), amber: lamp(3.3), green: lamp(3.0) };
+  return { metal: MOB ? MOB.geo.semaforo : join(parts), red: lamp(3.6), amber: lamp(3.3), green: lamp(3.0) };
 }
 
 export function trafficLightMaterial() {
+  if (MOB) return MOB.mat;
   return pieceMaterial({ key: 'semaforo', dirt: 0.7, dirtTop: 1.0, wear: 0.3, extra: `
       if (vOP.y > 2.5 && abs(vOP.z) < 0.0065 && oa.z > 0.5) { // pantalla: orla blanca
         float d = max(abs(vOP.x) - 0.31, abs(vOP.y - 3.3) - 0.625) + 0.045; c = mix(c, vec3(0.5,0.5,0.47)*g1.z, (1.0 - ln(d, 0.0, fw))*step(0.0, d)*step(0.0, vON.z)); }

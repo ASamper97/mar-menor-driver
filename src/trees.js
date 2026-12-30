@@ -1,12 +1,302 @@
-// Árboles con follaje de verdad: copas por lóbulos hechas de tarjetas con ramas y hojas dibujadas en un
-// atlas (alfa recortado, con la cobertura corregida en cada nivel de mipmap para que no clareen a lo lejos),
-// normales de volumen, oclusión interior por color de vértice y luz que atraviesa la hoja a contraluz.
-// Tipos: 0 árbol de alineación, 1 palmera, 2 pino carrasco. Dentro de cada tipo la especie la elige el
-// sombreador por zonas: ficus / naranjo / morera, y datilera / washingtonia.
+// Vegetación. Los árboles se modelan en Blender (tools/blender/arboles.py): cerca, tronco y ramas con corteza
+// escaneada y ramitas retratadas en tarjetas; lejos, un retrato de cada árbol desde ocho lados en un solo cuadro.
+// world.js instancia por trozos el modelo lejano; updateVegetation() pone el cercano alrededor de la cámara (con un
+// tope de ejemplares) y siembra el matorral de los solares y las hierbas de los bordillos.
+// Tipos: 0 árbol de alineación (ficus, naranjo o morera), 1 palmera (datilera o washingtonia), 2 pino carrasco.
+// Si los modelos no se pueden cargar queda la reserva: los árboles dibujados en un canvas de más abajo.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { G, mulberry } from './sky.js';
+import { onSidewalk, CURB } from './sidewalks.js';
+import { DRIVABLE } from './data.js';
+import { propModels } from './props.js';
 
+// ---------------------------------------------------------------- modelos de Blender
+const SPECIES = ['ficus', 'naranjo', 'morera', 'datilera', 'washingtonia', 'pino'], SCRUB = ['mataA', 'mataB', 'hierba', 'verde'];
+let M = null;                                  // modelos y texturas; null mientras no estén (o si fallan)
+const uVeg = { value: new THREE.Vector4(0, 0, 0, 8) };   // cámara (x, z), radio de los árboles cercanos y ancho del fundido
+const uMata = { value: new THREE.Vector4(0, 0, 40, 0) };
+
+// Se llama una vez, antes de crear World. Nunca lanza: si algo falla se queda la reserva.
+export async function preloadTrees(base = document.baseURI, aniso = 4) {
+  if (M) return true;
+  const url = (f) => new URL('assets/models/' + f, base).href, img = async (f) => { const i = new Image(); i.src = url(f); await i.decode(); return i; };
+  const tex = (i, srgb, a = 2) => { const t = new THREE.Texture(i); t.flipY = false; t.anisotropy = Math.min(a, aniso); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
+  // las cinco cortezas vienen en columna: una capa por corteza, que así se repite sin costuras
+  const layers = (i, srgb) => {
+    const w = i.width, n = Math.round(i.height / w), c = document.createElement('canvas'); c.width = w; c.height = i.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0);
+    const t = new THREE.DataArrayTexture(new Uint8Array(x.getImageData(0, 0, w, i.height).data.buffer), w, w, n); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, aniso); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+  };
+  try {
+    const [g, col, nor, bc, bn, lc, ln] = await Promise.all([new GLTFLoader().loadAsync(url('arbol.glb')), img('arbol_col.webp'), img('arbol_nor.jpg'), img('arbol_corteza_col.jpg'), img('arbol_corteza_nor.jpg'), img('arbol_lejos_col.webp'), img('arbol_lejos_nor.jpg')]);
+    const geo = {}, size = [];
+    for (const o of g.scene.children) { const q = o.geometry; q.setAttribute('aMat', q.getAttribute('_mat')); q.deleteAttribute('_mat'); geo[o.name] = q; if (o.userData.cuadro) size[SPECIES.indexOf(o.name)] = new THREE.Vector2(...o.userData.cuadro); }
+    for (const n of [...SPECIES, ...SCRUB]) if (!geo[n]) throw new Error('falta ' + n);
+    M = { geo, size: { value: size }, col: tex(col, true, 2), nor: tex(nor, false, 1), bark: { value: layers(bc, true) }, barkN: { value: layers(bn) }, farC: tex(lc, true), farN: { value: tex(ln) } };
+    return true;
+  } catch (e) { console.warn('árboles: se usan los de reserva', e); return false; }
+}
+
+// Un cuadro por árbol; el sombreador lo encara a la cámara (o a la luz) y elige retrato. Las esquinas dan el volumen para el descarte
+export function makeTreeGeos() {
+  if (!M) return reserveGeos();
+  return [[0, 3], [3, 5], [5, 6]].map(([a, b], kind) => {
+    const w = Math.max(...M.size.value.slice(a, b).map(s => s.x)) / 2, h = Math.max(...M.size.value.slice(a, b).map(s => s.y)), g = new THREE.BufferGeometry(), A = (n, v, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(v, s));
+    A('position', [-w, 0, 0, w, 0, 0, w, h, 0, -w, h, 0], 3); A('normal', [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3); A('uv', [0, 0, 1, 0, 1, 1, 0, 1], 2); A('aKind', [kind, kind, kind, kind], 1); g.setIndex([0, 1, 2, 0, 2, 3]); return g;
+  });
+}
+export const treeMaterial = () => M ? farMaterial() : reserveMaterial();
+
+// La especie sale de la posición, con enteros para que el procesador y la tarjeta gráfica coincidan: por manzanas, con alguna suelta
+const hash = (x, y) => { let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return (n ^ (n >>> 16)) & 255; };
+const speciesAt = (kind, x, z) => {
+  if (kind === 2) return 5;
+  const i = Math.floor(x * 2), j = Math.floor(z * 2), q = hash(i, j) < 30 ? hash(i + 17, j) : hash(Math.floor(x * 0.01171875), Math.floor(z * 0.01171875));
+  return kind === 0 ? (q < 120 ? 0 : q < 178 ? 1 : 2) : (q < 140 ? 3 : 4);
+};
+const COMMON = /* glsl */`
+  uint hh(ivec2 p){ uint n = uint(p.x)*374761393u + uint(p.y)*668265263u; n = (n ^ (n >> 13))*1274126177u; return (n ^ (n >> 16)) & 255u; }
+  float th(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)))*43758.5453); }`;
+const DITHER = 'float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056, 0.00583715)))); }';
+// el recorte mantiene la cobertura en los mipmaps: el alfa crece con el nivel que se lee
+const ALPHA = /* glsl */`float mipA(float a, vec2 dx, vec2 dy, float px){ float l = max(0.0, 0.5*log2(max(dot(dx, dx), dot(dy, dy))*px*px)); return min(1.0, a*(1.0 + l*0.12)); }`;
+const CUTA = 0.42;
+// luz envolvente y luz que atraviesa la hoja a contraluz, con parte de la sombra propia
+const LEAFLIGHT = (cond) => `#include <lights_fragment_end>
+  #if NUM_DIR_LIGHTS > 0
+  if (${cond}) {
+    vec3 sl = directionalLights[0].color, sd = directionalLights[0].direction;
+    float lit = clamp(directLight.color.g/max(sl.g, 1e-4), 0.0, 1.0), nl = dot(normal, sd);
+    float wrap = clamp((nl + 0.5)/1.5, 0.0, 1.0) - clamp(nl, 0.0, 1.0), thru = pow(clamp(dot(-geometryViewDir, sd), 0.0, 1.0), 3.0);
+    reflectedLight.directDiffuse += sl*material.diffuseColor*vec3(1.2, 1.25, 0.65)*RECIPROCAL_PI*(wrap*0.7*lit + (0.11 + thru*0.6)*(0.25 + 0.75*lit));
+  }
+  #endif`;
+// el reflejo del entorno en la hoja no se aprecia y cuesta tanto como todo lo demás: solo se lee su luz difusa
+const LIGHTMAPS = THREE.ShaderChunk.lights_fragment_maps.replace('radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', '');
+const TINT = 'float r1 = th(floor(ip.xz*2.0)*0.013), r2 = th(ip.xz*0.021 + 7.7); vTint = (0.84 + 0.30*r1)*mix(vec3(0.94, 1.0, 1.05), vec3(1.07, 1.0, 0.86), r2);';
+
+// ---- lejos: vértices comunes al color y a la sombra. En la sombra la "cámara" es la luz
+const FARVERT = (depth) => /* glsl */`
+  attribute float aKind; uniform vec4 uVeg; uniform vec2 uSize[6]; varying vec4 vF; varying vec2 vQ; flat varying float vW; varying float vFade; flat varying vec3 vR, vT; varying vec3 vTint; ${COMMON}
+  vec3 farPos(){
+    vec3 ip = instanceMatrix[3].xyz; int sp = 5; ivec2 c = ivec2(floor(ip.xz*2.0));
+    uint q = hh(c) < 30u ? hh(c + ivec2(17, 0)) : hh(ivec2(floor(ip.xz*0.01171875)));
+    if (aKind < 0.5) sp = q < 120u ? 0 : (q < 178u ? 1 : 2); else if (aKind < 1.5) sp = q < 140u ? 3 : 4;
+    vec3 to = ${depth ? 'vec3(viewMatrix[0].z, 0.0, viewMatrix[2].z)' : 'vec3(cameraPosition.x - ip.x, 0.0, cameraPosition.z - ip.z)'}; to = normalize(to + vec3(1e-5, 0.0, 0.0));
+    float sx = length(instanceMatrix[0].xyz), sy = length(instanceMatrix[1].xyz);
+    float az = atan(-dot(to.xz, instanceMatrix[2].xz), dot(to.xz, instanceMatrix[0].xz))/0.785398163 + 8.0, f = floor(az);
+    vW = smoothstep(0.38, 0.62, az - f); vF = vec4(mod(f, 8.0), mod(f + 1.0, 8.0), float(sp), 0.0)/vec4(8.0, 8.0, 6.0, 1.0);
+    vQ = vec2(uv.x, 1.0 - uv.y); vT = to; vR = cross(vec3(0.0, 1.0, 0.0), to); ${TINT} if (sp == 5) vTint *= 0.84;
+    vFade = smoothstep(uVeg.z - uVeg.w, uVeg.z, distance(ip.xz, uVeg.xy));
+    if (vFade <= ${depth ? '0.5' : '0.0'}) return vec3(0.0, -1e4, 0.0);
+    return ip + vR*(uv.x - 0.5)*uSize[sp].x*sx + vec3(0.0, uv.y*uSize[sp].y*sy, 0.0);
+  }`;
+const FARFRAG = `uniform sampler2D uFarN; varying vec4 vF; varying vec2 vQ; flat varying float vW; varying float vFade; flat varying vec3 vR, vT; varying vec3 vTint; ${DITHER} ${ALPHA}
+  vec2 cel(float f){ return vec2(f, vF.z) + clamp(vQ, 0.004, 0.996)*vec2(0.125, 1.0/6.0); }`;
+function farMaterial() {
+  const m = new THREE.MeshStandardMaterial({ map: M.farC, roughness: 0.85, side: THREE.DoubleSide, alphaTest: CUTA, alphaToCoverage: true });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uVeg = uVeg; sh.uniforms.uSize = M.size; sh.uniforms.uFarN = M.farN;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + FARVERT(false)).replace('#include <begin_vertex>', 'vec3 fp = farPos(); vec3 transformed = fp;')
+      .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix*vec4(fp, 1.0); gl_Position = projectionMatrix*mvPosition;')
+      .replace('#include <worldpos_vertex>', '#if defined(USE_SHADOWMAP) || defined(USE_ENVMAP)\nvec4 worldPosition = vec4(fp + vT*0.6, 1.0);\n#endif');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FARFRAG)
+      .replace('#include <map_fragment>', `vec2 dx = dFdx(vQ)*vec2(0.125, 1.0/6.0), dy = dFdy(vQ)*vec2(0.125, 1.0/6.0);
+        vec4 f0 = textureGrad(map, cel(vF.x), dx, dy), f1 = textureGrad(map, cel(vF.y), dx, dy); float w1 = vW*f1.a/max(1e-3, (1.0 - vW)*f0.a + vW*f1.a);
+        diffuseColor = vec4(mix(f0.rgb, f1.rgb, w1)*vTint*0.96, mipA(mix(f0.a, f1.a, vW), dx, dy, 2048.0)); if (vFade < 1.0 && ign(gl_FragCoord.xy) >= vFade) discard;`)
+      .replace('#include <normal_fragment_maps>', `vec3 fn = mix(textureGrad(uFarN, cel(vF.x), dx, dy).xyz, textureGrad(uFarN, cel(vF.y), dx, dy).xyz, w1)*2.0 - 1.0;
+        normal = normalize((viewMatrix*vec4(vR*fn.x + vec3(0.0, fn.y, 0.0) + vT*fn.z, 0.0)).xyz);`)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.5; material.specularF90 = 0.06;')
+      .replace('#include <lights_fragment_maps>', LIGHTMAPS).replace('#include <lights_fragment_end>', LEAFLIGHT('f0.g > f0.r*1.05'));
+  };
+  m.customProgramCacheKey = () => 'arbolLejos1';
+  M.farDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: M.farC, alphaTest: 0.4, side: THREE.DoubleSide });
+  M.farDepth.onBeforeCompile = (sh) => {
+    sh.uniforms.uVeg = uVeg; sh.uniforms.uSize = M.size;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + FARVERT(true)).replace('#include <begin_vertex>', 'vec3 fp = farPos(); vec3 transformed = fp;').replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix*vec4(fp, 1.0); gl_Position = projectionMatrix*mvPosition;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FARFRAG).replace('#include <map_fragment>', 'diffuseColor.a = texture2D(map, cel(vW < 0.5 ? vF.x : vF.y)).a;');
+  };
+  M.farDepth.customProgramCacheKey = () => 'arbolLejosS1';
+  return m;
+}
+
+// ---- cerca: árboles y matas con el mismo material. aMat = (oclusión, tono, balanceo, papel): papel 0-4 corteza, 5 hoja, 6 fronda, 7 seca, 8 dátiles, 9 acícula
+const NEARVERT = (mata) => /* glsl */`
+  attribute vec4 aMat; ${mata ? 'attribute float aVar, aTipo;' : ''} uniform float uTime; uniform vec4 uVeg; flat varying float vK; varying float vAO, vFade; varying vec3 vTint; ${COMMON}
+  vec3 nearPos(vec3 p){
+    vec3 ip = instanceMatrix[3].xyz; vK = floor(aMat.w + 0.5); vAO = aMat.x/255.0; float d = distance(ip.xz, uVeg.xy); ${TINT} if (vK < 4.5) vTint = vec3(0.86 + 0.28*r1);
+    ${mata ? `vFade = 1.0; if (abs(aVar - aTipo) > 0.5) return vec3(0.0, -1e4, 0.0); p *= smoothstep(uVeg.z, uVeg.z*0.72, d); vTint = mix(vec3(0.78, 0.74, 0.70), vec3(1.18, 1.12, 1.0), r1)*mix(vec3(1.0), vec3(0.95, 1.06, 0.88), step(0.8, r2));` : 'vFade = 1.0 - smoothstep(uVeg.z - uVeg.w, uVeg.z, d);'}
+    vTint *= aMat.y/127.0*(vK == 9.0 ? 0.84 : 1.0);
+    float ph = ip.x*0.13 + ip.z*0.11, s = aMat.z/255.0*${mata ? '0.05' : '0.065'}, gust = 0.7 + 0.3*sin(uTime*0.37 + ph*0.2);
+    p.x += sin(uTime*1.3 + ph)*s*gust*(1.0 + 0.35*sin(uTime*3.1 + position.y*1.7 + position.x)); p.z += cos(uTime*1.1 + ph)*s*0.6*gust; p.y += sin(uTime*2.7 + position.x*2.0 + position.z*1.3)*s*0.3;
+    return p;
+  }`;
+// uVer: el vehículo visto desde la cámara; lo que se interponga entre los dos se abre para no taparlo
+const uVer = { value: new THREE.Vector4(0, 0, -1, 0) };
+const NEARFRAG = `uniform vec4 uVer; uniform mediump sampler2DArray uBark, uBarkN; flat varying float vK; varying float vAO, vFade; varying vec3 vTint; ${DITHER} ${ALPHA}`;
+function nearMaterial(mata) {
+  const u = mata ? uMata : uVeg, key = mata ? 'mata2' : 'arbolCerca2';
+  const m = new THREE.MeshStandardMaterial({ map: M.col, normalMap: M.nor, roughness: 0.8, side: THREE.DoubleSide, alphaTest: CUTA, alphaToCoverage: true });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uTime: G.uTime, uVeg: u, uBark: M.bark, uBarkN: M.barkN, uVer });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + NEARVERT(mata)).replace('#include <begin_vertex>', 'vec3 transformed = nearPos(position);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + NEARFRAG)
+      .replace('#include <map_fragment>', `bool wood = vK < 4.5; vec2 ux = dFdx(vMapUv), uy = dFdy(vMapUv); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), plano = normalize(cross(sx, sy)); vec4 tx = texture2D(map, vMapUv);
+        if (wood) tx = vec4(textureGrad(uBark, vec3(vMapUv, vK), ux, uy).rgb, 1.0);
+        else {
+          tx.a = mipA(tx.a, ux, uy, 2048.0); if (tx.a < 0.3) discard;
+          // las tarjetas vistas de canto se deshacen: no asoman como láminas
+          if (vK < 5.5 || vK > 8.5) tx.a *= smoothstep(${mata ? '0.05, 0.3' : '0.10, 0.42'}, abs(dot(plano, normalize(vViewPosition))));
+          if (vK == 7.0) tx.rgb = mix(vec3(tx.g), tx.rgb, 0.4)*vec3(1.75, 1.32, 0.92); else if (vK == 8.0) tx.rgb *= vec3(1.3, 0.62, 0.16);
+        }
+        diffuseColor = vec4(tx.rgb*vTint*(wood ? vAO : 0.32 + 0.68*vAO), tx.a); float ver = vFade;
+        if (uVer.w > 0.5) { vec3 q = -vViewPosition; float L2 = dot(uVer.xyz, uVer.xyz), k = clamp(dot(q, uVer.xyz)/L2, 0.0, 1.0); if (k < 0.86) ver = min(ver, 0.1 + 0.9*smoothstep(1.3, 2.7, distance(q, uVer.xyz*k))); }
+        if (ver < 1.0 && ign(gl_FragCoord.xy) < 1.0 - ver) discard;`)
+      .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '').replace('mat3 tbn = getTangentFrame( - vViewPosition, normal,', 'mat3 tbn = getTangentFrame( - vViewPosition, vK < 4.5 ? normal : plano*faceDirection,'))
+      .replace('#include <normal_fragment_maps>', `vec3 mn = (wood ? textureGrad(uBarkN, vec3(vMapUv, vK), ux, uy).xyz : textureGrad(normalMap, vMapUv, ux, uy).xyz)*2.0 - 1.0;
+        normal = normalize(normal + (tbn[0]*mn.x - tbn[1]*mn.y)*(wood ? 1.3 : 0.55));`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = wood ? 0.92 : (vK > 6.5 ? 0.9 : 0.62);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif (!wood) { material.specularColor *= 0.7*vAO; material.specularF90 = 0.10*vAO; }')
+      .replace('#include <lights_fragment_maps>', LIGHTMAPS).replace('#include <lights_fragment_end>', LEAFLIGHT('!wood'));
+  };
+  m.customProgramCacheKey = () => key;
+  const s = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: M.col, alphaTest: 0.4, side: THREE.DoubleSide });
+  s.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uTime: G.uTime, uVeg: u });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + NEARVERT(mata)).replace('#include <begin_vertex>', 'vec3 transformed = nearPos(position); if (vFade < 0.5) transformed = vec3(0.0, -1e4, 0.0);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nflat varying float vK;').replace('#include <map_fragment>', 'if (vK > 4.5) diffuseColor.a = texture2D(map, vMapUv).a;');
+  };
+  s.customProgramCacheKey = () => key + 'S';
+  return [m, s];
+}
+
+// ---------------------------------------------------------------- lo que rodea a la cámara
+const inPoly = (x, z, p) => { let r = false; for (let i = 0, j = p.length / 2 - 1; i < p.length / 2; j = i++) { const a = p[i * 2 + 1], b = p[j * 2 + 1]; if ((a > z) !== (b > z) && x < (p[j * 2] - p[i * 2]) * (z - a) / (b - a) + p[i * 2]) r = !r; } return r; };
+const WILD = { scrub: 1, bare: 0.75, wetland: 0.9, rock: 0.35, forest: 0.45, farmland: 0.05, industrial: -1, residential: -1 };   // densidad de matas por tipo de suelo; -1: lo decide el color
+const TILE = 14, STEP = 0.8, SIZE = 500;                                                  // SIZE = lado del trozo de world.js
+let VEG = null;
+
+// Llamar una vez por fotograma, después de world.update(). Sin modelos no hace nada.
+const tmpV = new THREE.Vector3();
+export function updateVegetation(world, cam, camera, target) {
+  if (!M) return;
+  if (camera && target) { camera.updateMatrixWorld(); tmpV.copy(target).applyMatrix4(camera.matrixWorldInverse); const l = tmpV.length(); uVer.value.set(tmpV.x, tmpV.y, tmpV.z, l > 4 && l < 24 ? 1 : 0); } else uVer.value.w = 0;
+  if (!VEG || VEG.world !== world) setup(world);
+  const v = VEG, dx = cam.x - v.x, dz = cam.z - v.z; v.t++;
+  const moved = dx * dx + dz * dz > 2.2;
+  if (moved || v.t % 20 === 0) nearTrees(v, cam);
+  if (v.pots && moved) planters(v, cam);
+  if (v.R) scrub(v, cam, moved);
+  if (moved) { v.x = cam.x; v.z = cam.z; }
+}
+
+function setup(world) {
+  if (VEG) for (const m of [...VEG.near, VEG.mata, VEG.pots]) { m?.removeFromParent(); m?.dispose(); }
+  // topes por calidad (alta, media, equilibrada, baja): árboles cercanos, su radio, matas y su radio
+  const q = world.q, [cap, N, capM, R] = q.msaa >= 4 ? [70, 62, 2600, 46] : q.tex >= 1024 ? [32, 40, 1400, 38] : q.tex >= 512 ? [20, 32, 700, 30] : [10, 22, 0, 0], [mat, dep] = nearMaterial(false), [mm] = nearMaterial(true);
+  const mk = (g, m, n, shadow) => { const o = new THREE.InstancedMesh(g, m, n); o.count = 0; o.frustumCulled = false; o.castShadow = !!shadow; o.customDepthMaterial = shadow || undefined; o.receiveShadow = true; world.scene.add(o); return o; };
+  const parts = SCRUB.map((s, i) => { const g = M.geo[s].clone(); g.setAttribute('aVar', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(i), 1)); return g; }), scrubGeo = mergeGeometries(parts);
+  scrubGeo.setAttribute('aTipo', new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, capM)), 1));
+  VEG = { world, t: 0, x: 1e9, z: 1e9, cap, capM, N, R, soil: new WeakMap(), tiles: new Map(), dirty: true,
+    near: SPECIES.map(s => mk(M.geo[s], mat, cap, dep)), mata: mk(scrubGeo, mm, Math.max(1, capM)) };
+  const P = propModels(); if (P) { VEG.pots = mk(P.geo.jardinera, P.mat, POTS); VEG.pots.castShadow = true; }
+}
+
+function nearTrees(v, cam) {
+  const list = [], R = v.N;
+  for (const c of v.world.chunks.values()) {
+    if (cam.x < c.x0 - R || cam.x > c.x0 + SIZE + R || cam.z < c.z0 - R || cam.z > c.z0 + SIZE + R) { for (const o of c.objs) if (o.userData.tree) o.customDepthMaterial ||= M.farDepth; continue; }
+    for (const o of c.objs) if (o.userData.tree) {
+      o.customDepthMaterial ||= M.farDepth; const A = o.instanceMatrix.array, kind = o.geometry.attributes.aKind.array[0];
+      for (let i = 0, k = 0; i < o.count; i++, k += 16) { const d = Math.hypot(A[k + 12] - cam.x, A[k + 14] - cam.z); if (d < R) list.push([d, A, k, kind]); }
+    }
+  }
+  list.sort((a, b) => a[0] - b[0]);
+  uVeg.value.set(cam.x, cam.z, list.length > v.cap ? list[v.cap][0] : R, 7);     // con muchos árboles el radio se encoge: nunca hay más de `cap`
+  for (const m of v.near) m.count = 0;
+  for (const [, A, k, kind] of list.slice(0, v.cap)) { const m = v.near[speciesAt(kind, A[k + 12], A[k + 14])]; m.instanceMatrix.array.set(A.subarray(k, k + 16), 16 * m.count++); }
+  for (const m of v.near) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; } }
+}
+
+// jardineras que cierran las terrazas de los bares por los dos lados; sus plantas se siembran con el matorral
+const POTS = 28;
+function planters(v, cam) {
+  const by = v.world.signage?.terrBy, o = v.pots, L = []; if (!by) return;
+  for (const c of v.world.chunks.values()) {
+    if (cam.x < c.x0 - 60 || cam.x > c.x0 + SIZE + 60 || cam.z < c.z0 - 60 || cam.z > c.z0 + SIZE + 60) continue;
+    for (const [x, z, a, w, depth] of by.get?.(c.k ?? v.world.d.key(...v.world.d.chunkOf(c.x0 + 1, c.z0 + 1))) || []) {
+      const d = Math.hypot(x - cam.x, z - cam.z); if (d > 60 || depth < 1.6) continue;
+      for (const s of [-1, 1]) { const e = s * (w / 2 + 0.05), n = Math.min(depth - 0.7, 1.5); L.push([d, x + Math.cos(a) * e + Math.sin(a) * n, z - Math.sin(a) * e + Math.cos(a) * n, a + Math.PI / 2]); }
+    }
+  }
+  L.sort((a, b) => a[0] - b[0]); L.length = Math.min(L.length, POTS); v.potList = L; v.dirty = true; o.count = L.length; o.visible = L.length > 0;
+  L.forEach(([, x, z, r], i) => { const A = o.instanceMatrix.array, q = i * 16, c = Math.cos(r), s = Math.sin(r); A.set([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, x, v.world.T.heightAt(x, z) + CURB, z, 1], q); L[i].push(A[q + 13]); }); o.instanceMatrix.needsUpdate = true;
+}
+
+// color del suelo pintado de un trozo, a 2 m por píxel: dice si hay tierra o pavimento
+function soilOf(v, c) {
+  const im = c.objs[0]?.material?.map?.image; if (!im) return null;
+  let s = v.soil.get(c); if (s && s.im === im) return s;
+  const e = document.createElement('canvas'); e.width = e.height = 250; const x = e.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 250, 250);
+  s = { im, d: x.getImageData(0, 0, 250, 250).data }; v.soil.set(c, s); return s;
+}
+
+// matas de una loseta de TILE metros: [x, y, z, giro, escala, tipo, rango]; null si el trozo aún no está listo
+function sowTile(v, i, j) {
+  const w = v.world, d = w.d, x0 = i * TILE, z0 = j * TILE, [ci, cj] = d.chunkOf(x0 + TILE / 2, z0 + TILE / 2), k = d.key(ci, cj), c = w.chunks.get(k);
+  if (!c || c.lod !== 0 || c.waitOrtho || (c.tasks && c.tasks.length > 9)) return null;      // la acera es de las primeras tareas del trozo
+  const soil = soilOf(v, c); if (!soil) return null;
+  const rnd = mulberry((i * 73856093 ^ j * 19349663) >>> 0), out = [], T = w.T, sw = c.swGrid, areas = d.areasBy[k].filter(a => a.bbox[0] < x0 + TILE && a.bbox[2] > x0 && a.bbox[1] < z0 + TILE && a.bbox[3] > z0);
+  const paths = d.roadsBy[k].filter(r => !DRIVABLE.has(r.kind) || r.unpaved), built = (x, z, m) => { for (const b of d.buildingsNear(x, z)) if (x > b.bbox[0] - m && x < b.bbox[2] + m && z > b.bbox[1] - m && z < b.bbox[3] + m && (inPoly(x, z, b.p) || inPoly(x + m, z, b.p) || inPoly(x - m, z, b.p) || inPoly(x, z + m, b.p) || inPoly(x, z - m, b.p))) return true; return false; };
+  const mask = (x, z) => { const r = c.maskRes, a = Math.floor((x - c.x0) / SIZE * r), b = Math.floor((z - c.z0) / SIZE * r); return a < 0 || b < 0 || a >= r || b >= r ? 0 : (b * r + a) * 4; };
+  const walk = (x, z) => sw && onSidewalk(sw, x, z);
+  for (let a = 0; a < TILE / STEP; a++) for (let b = 0; b < TILE / STEP; b++) {
+    const x = x0 + (a + rnd()) * STEP, z = z0 + (b + rnd()) * STEP, r = rnd(), o = mask(x, z), asph = c.maskData[o] > 60;
+    if (T.sdAt(x, z) < 4) continue;
+    if (asph || walk(x, z)) {
+      // hierbas en la junta del bordillo: solo donde la acera acaba junto a la calzada
+      if (asph || r > 0.09 || !(!walk(x + 0.5, z) || !walk(x - 0.5, z) || !walk(x, z + 0.5) || !walk(x, z - 0.5))) continue;
+      let q = null; for (const [ex, ez] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { let t = 0; while (t < 0.7 && walk(x + ex * t, z + ez * t)) t += 0.08; if (t < 0.7 && (!q || t < q[2])) q = [x + ex * t, z + ez * t, t, ex, ez]; }
+      if (q) out.push(q[0] + q[3] * 0.05, T.heightAt(q[0], q[1]) - 0.01, q[1] + q[4] * 0.05, r * 600, 0.35 + rnd() * 0.45, r < 0.05 ? 3 : 2, rnd());
+      continue;
+    }
+    let den = -1; for (const ar of areas) if (inPoly(x, z, ar.p)) { const q = WILD[ar.cls]; if (q < 0) continue; if (q === undefined) { den = 0; break; } den = Math.max(den, q); }
+    if (den === 0) continue;
+    // sin zona declarada (solares, márgenes): tierra según la foto aérea y lejos de las casas
+    const px = Math.min(249, Math.max(0, Math.floor((x - c.x0) / 2))), pz = Math.min(249, Math.max(0, Math.floor((z - c.z0) / 2))), p = (pz * 250 + px) * 4, R = soil.d[p], Gg = soil.d[p + 1], B = soil.d[p + 2];
+    if (den < 0) { if (c.maskData[o + 2] > 60) continue;  if (R - B < 16 || R < Gg || R > 205 || built(x, z, 4.5)) continue; den = 0.8; } else if (built(x, z, 1.2)) continue;
+    // calvas de tierra: manchas grandes, como en la foto de San Pedro
+    const n = Math.sin(x * 0.31 + Math.sin(z * 0.17) * 2.1) * Math.sin(z * 0.27 + Math.sin(x * 0.13) * 1.7); if (r > den * (0.62 + 0.5 * n)) continue;
+    if (paths.some(q => { for (let s = 0; s < q.p.length - 2; s += 2) { const ax = q.p[s], az = q.p[s + 1], ex = q.p[s + 2] - ax, ez = q.p[s + 3] - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(x - ax - ex * t, z - az - ez * t) < q.width / 2 + 0.3) return true; } return false; })) continue;
+    const t = rnd(), g = Gg > R * 0.97 ? 0.25 : 0.05; out.push(x, T.heightAt(x, z) - 0.05, z, rnd() * 6.283, (0.55 + rnd() * 0.75) * (0.85 + 0.3 * n), t < g ? 3 : t < 0.34 ? 2 : t < 0.68 ? 0 : 1, rnd());
+  }
+  return out;
+}
+
+function scrub(v, cam, moved) {
+  const R = v.R, i0 = Math.floor((cam.x - R) / TILE), i1 = Math.floor((cam.x + R) / TILE), j0 = Math.floor((cam.z - R) / TILE), j1 = Math.floor((cam.z + R) / TILE), want = [];
+  if (moved || v.wait) {
+    v.wait = false;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) if (!v.tiles.has(i + ',' + j)) want.push([Math.hypot((i + 0.5) * TILE - cam.x, (j + 0.5) * TILE - cam.z), i, j]);
+    want.sort((a, b) => a[0] - b[0]); const t0 = performance.now(); let n = 0;
+    for (const [, i, j] of want) { if (n && performance.now() - t0 > 1.5) { v.wait = true; break; } const s = sowTile(v, i, j); n++; if (s) { v.tiles.set(i + ',' + j, s); v.dirty = true; } else v.wait = true; }
+    if (v.tiles.size > 220) for (const k of v.tiles.keys()) { const [i, j] = k.split(',').map(Number); if (i < i0 - 3 || i > i1 + 3 || j < j0 - 3 || j > j1 + 3) v.tiles.delete(k); }
+  }
+  if (!moved && !v.dirty) return;
+  v.dirty = false; uMata.value.set(cam.x, cam.z, R, 0);
+  let total = 0; const use = [];
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const s = v.tiles.get(i + ',' + j); if (s) { use.push([Math.hypot((i + 0.5) * TILE - cam.x, (j + 0.5) * TILE - cam.z), s]); total += s.length / 7; } }
+  use.sort((a, b) => a[0] - b[0]);            // de cerca a lejos: lo tapado se descarta antes de sombrearlo
+  const keep = v.capM / Math.max(total, 1), m = v.mata, A = m.instanceMatrix.array, K = m.geometry.attributes.aTipo.array; let n = 0;
+  const put = (x, y, z, r, sc, h, k) => { const o = 16 * n, c = Math.cos(r) * sc, e = Math.sin(r) * sc; K[n++] = k; A[o] = c; A[o + 1] = 0; A[o + 2] = -e; A[o + 3] = 0; A[o + 4] = 0; A[o + 5] = h; A[o + 6] = 0; A[o + 7] = 0; A[o + 8] = e; A[o + 9] = 0; A[o + 10] = c; A[o + 11] = 0; A[o + 12] = x; A[o + 13] = y; A[o + 14] = z; A[o + 15] = 1; };
+  for (const [d, x, z, r, y] of v.potList || []) if (d < R) for (let k = -2; k <= 2 && n < v.capM; k++) { const h = k % 2 ? 0.55 : 1.15; put(x + Math.cos(r) * k * 0.19, y + 0.42, z - Math.sin(r) * k * 0.19, r + k * 1.9, h, h, k % 2 ? 1 : 3); }
+  for (const [, s] of use) for (let q = 0; q < s.length && n < v.capM; q += 7) if (s[q + 6] <= keep && Math.hypot(s[q] - cam.x, s[q + 2] - cam.z) <= R) put(s[q], s[q + 1], s[q + 2], s[q + 3], s[q + 4], s[q + 4] * (0.8 + s[q + 6] * 0.4), s[q + 5]);
+  m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = m.geometry.attributes.aTipo.needsUpdate = true;
+}
+
+// ================================================================ reserva: árboles sin modelos
 const AW = 2048, AH = 1024, CUT = 0.45;
 // celdas del atlas en píxeles [x, y, ancho, alto]; van alineadas a 256 para que no se mezclen en los mipmaps
 const C_FICUS = [0, 0, 512, 512], C_ORANGE = [512, 0, 512, 512], C_MULBERRY = [1024, 0, 512, 512], C_PINE = [1536, 0, 512, 512];
@@ -273,7 +563,7 @@ class Build {
 }
 
 const TOP = [0.9, 9, 0];     // centro del penacho de la palmera
-export function makeTreeGeos() {
+function reserveGeos() {
   const rnd = mulberry(5), lobe = (x, y, z, rx, ry, n) => ({ c: V(x, y, z), r: V(rx, ry, rx), n });
   // 0) árbol de alineación: tronco con cuello, cruz de cuatro ramas y copa de siete lóbulos
   const b0 = new Build();
@@ -317,7 +607,7 @@ export function makeTreeGeos() {
   return [b0.geo(), b1.geo(), b2.geo()];
 }
 
-export function treeMaterial() {
+function reserveMaterial() {
   const m = new THREE.MeshStandardMaterial({ map: drawAtlas(), vertexColors: true, roughness: 0.78, side: THREE.DoubleSide, alphaTest: CUT, alphaToCoverage: true });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = G.uTime;

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G } from './sky.js';
 import { buildTruckMesh } from './truck.js';
-import { carModel, carShape, carShader, deepWheel, screenPane, plates, drawPlate, randomPlate } from './carbody.js';
+import { carModel, carShape, carShader, deepWheel, screenPane, plates, drawPlate, randomPlate, carKit, kitShader, skinPatch } from './carbody.js';
 export { randomPlate };
 
 export const CARS = [
@@ -17,10 +17,10 @@ export const CARS = [
 ];
 
 // pintura con la lámina del modelo; los faros y pilotos se encienden aparte
-export function paintMat(color, style) {
+export function paintMat(color, style, plate = null) {
   const uH = new THREE.Color(0, 0, 0), uT = new THREE.Color(0, 0, 0);
   const m = new THREE.MeshPhysicalMaterial({ color, metalness: 0.45, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.5 });
-  carShader(m, style, { head: { value: uH }, tail: { value: uT } });
+  const K = carKit(style), lamps = { head: { value: uH }, tail: { value: uT } }; if (K) { kitShader(m, K, lamps, plate); m.envMapIntensity = 0.8; } else carShader(m, style, lamps);
   // objetos con la misma interfaz que los materiales antiguos de faros y pilotos
   const head = { set emissiveIntensity(v) { uH.setRGB(1.0, 0.95, 0.85).multiplyScalar(v * 0.6); }, userData: {} };
   const tail = { set emissiveIntensity(v) { uT.setRGB(1.0, 0.06, 0.04).multiplyScalar(v * 0.8); }, userData: {} };
@@ -46,16 +46,33 @@ export function wheelGeo(R, w, seg = 24) {
 // Coche suelto y ligero para el tráfico de las misiones: una sola malla con las ruedas dibujadas
 const LITE = new Map(), noLamp = { emissiveIntensity: 0, userData: {} };
 export function buildLiteCar(spec, color) {
-  const g = new THREE.Group(), S = carShape(spec.style);
-  if (!LITE.has(spec.style)) LITE.set(spec.style, carModel(spec.style, 1));
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.45, transparent: true }); carShader(m, spec.style, 'suelto'); m.userData.own = true;
+  const g = new THREE.Group(), S = carShape(spec.style), K = carKit(spec.style);
+  if (!LITE.has(spec.style)) LITE.set(spec.style, K ? K.near : carModel(spec.style, 1));
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.45, transparent: true }); K ? kitShader(m, K, 'suelto') : carShader(m, spec.style, 'suelto'); m.userData.own = true;
   const body = new THREE.Mesh(LITE.get(spec.style), m); body.castShadow = body.receiveShadow = true; body.renderOrder = -1; g.add(body);
   g.userData = { wheels: [], head: noLamp, tail: noLamp, R: S.R, spec, lite: true };
   return g;
 }
 
+// coche conducido con el modelo de Blender: carrocería propia (se abolla) y cuatro ruedas que giran
+function buildKitCar(spec, opts, K) {
+  const g = new THREE.Group(), pm = paintMat(opts.color || spec.color, spec.style, plateTexture(opts.plate || randomPlate())), wheels = [];
+  const body = new THREE.Mesh(K.body.clone(), pm.m); body.castShadow = body.receiveShadow = true; g.add(body);
+  if (spec.style === 'van') {
+    const t = new THREE.Mesh(skinPatch('van', -0.66, 1.2, 1.4, 0.31), new THREE.MeshStandardMaterial({ map: textTexture('CALDEROS DEL MAR MENOR', '#1a3b6b'), transparent: true, roughness: 0.5, depthWrite: false })); t.renderOrder = 1; g.add(t);
+  }
+  for (const [sx, i] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) {
+    const pivot = new THREE.Group(), spin = new THREE.Group(), t = new THREE.Mesh(K.wheel[sx > 0 ? 0 : 1], pm.m); t.castShadow = t.receiveShadow = true;
+    t.renderOrder = -1; pivot.position.set(sx * K.via, K.R, K.ejes[i]); spin.add(t); pivot.add(spin); g.add(pivot); wheels.push({ pivot, spin, front: i === 0 });
+  }
+  const sh = shadowMesh(K); sh.renderOrder = -2; g.add(sh);
+  g.userData = { body, wheels, head: pm.head, tail: pm.tail, R: K.R, spec, shadow: sh };
+  return g;
+}
+
 export function buildCarMesh(spec, opts = {}) {
   if (spec.style === 'truck') return buildTruckMesh(spec, opts);
+  const K = carKit(spec.style); if (K) return buildKitCar(spec, opts, K);
   const g = new THREE.Group(), S = carShape(spec.style), pm = paintMat(opts.color || spec.color, spec.style);
   // carrocería, retrovisores, tiradores y accesorios en una sola malla con la lámina del modelo
   const body = new THREE.Mesh(mergeVertices(carModel(spec.style, 2), 1e-4), pm.m);
@@ -120,18 +137,21 @@ export class Vehicle {
   dent(px, pz, nx, nz, s) {
     const body = this.mesh.userData.body; if (!body) return;
     const g = body.geometry, pos = g.attributes.position;
-    if (!this._orig) this._orig = pos.array.slice();
+    if (!this._orig) { this._orig = pos.array.slice(); const n0 = g.attributes.normal.array.slice(); g.computeVertexNormals(); this._nrm = [n0, g.attributes.normal.array.slice()]; }
     const f = this.forward, r = new THREE.Vector2(-f.y, f.x);
     const dx = px - this.pos.x, dz = pz - this.pos.z;
     // a coordenadas del modelo: +z hacia delante, -x hacia la derecha
     const lx = -(dx * r.x + dz * r.y), lz = dx * f.x + dz * f.y;
     const inx = -(nx * r.x + nz * r.y), inz = nx * f.x + nz * f.y;
     const R = 0.55 + s * 0.5, depth = Math.min(0.2, 0.05 + s * 0.22), O = this._orig, A = pos.array;
+    const mat = g.attributes.aMat, plate = [Infinity, Infinity]; // la matrícula va rígida: se hunde lo que su esquina menos hundida
+    const push = (i) => { const d = Math.hypot(A[i * 3] - lx, (A[i * 3 + 1] - 0.65) * 0.8, A[i * 3 + 2] - lz); return d > R ? 0 : (1 - d / R) ** 2 * depth; };
+    if (mat) for (let i = 0; i < pos.count; i++) if (mat.getX(i) === 18) { const e = O[i * 3 + 2] > 0 ? 0 : 1; plate[e] = Math.min(plate[e], push(i)); }
     for (let i = 0; i < pos.count; i++) {
       const vx = A[i * 3], vy = A[i * 3 + 1], vz = A[i * 3 + 2];
       const d = Math.hypot(vx - lx, (vy - 0.65) * 0.8, vz - lz);
       if (d > R) continue;
-      const w = (1 - d / R) ** 2 * depth;
+      const w = mat && mat.getX(i) === 18 ? plate[O[i * 3 + 2] > 0 ? 0 : 1] : (1 - d / R) ** 2 * depth;
       let nxv = vx + inx * w, nzv = vz + inz * w, nyv = vy - w * 0.25 * (vy > 0.9 ? 1 : 0);
       // tope: la chapa no se hunde más de 30 cm respecto a la forma original
       const ox = O[i * 3], oy = O[i * 3 + 1], oz = O[i * 3 + 2], dd = Math.hypot(nxv - ox, nyv - oy, nzv - oz);
@@ -139,6 +159,8 @@ export class Vehicle {
       A[i * 3] = nxv; A[i * 3 + 1] = nyv; A[i * 3 + 2] = nzv;
     }
     pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
+    // a las normales del modelo se les suma solo lo que cambia el golpe: el resto de la chapa conserva sus reflejos
+    { const N = g.attributes.normal.array, [n0, n1] = this._nrm; for (let i = 0; i < N.length; i += 3) { const x = n0[i] + N[i] - n1[i], y = n0[i + 1] + N[i + 1] - n1[i + 1], z = n0[i + 2] + N[i + 2] - n1[i + 2], l = Math.hypot(x, y, z) || 1; N[i] = x / l; N[i + 1] = y / l; N[i + 2] = z / l; } }
     // un golpe fuerte de frente o de culo rompe el faro o el piloto de ese lado
     if (s > 0.45 && Math.abs(lz) > this.spec.L * 0.35) { const m = lz > 0 ? this.mesh.userData.head : this.mesh.userData.tail; if (m) m.userData.broken = (m.userData.broken || 0) + 1; }
   }

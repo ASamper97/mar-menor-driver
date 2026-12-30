@@ -30,7 +30,52 @@ Rejilla de elevación obtenida de Terrain Tiles (Mapzen, alojadas en AWS Open Da
 
 ## Texturas de detalle (`assets/tex`)
 
-Asfalto, enlucido, hormigón, teja, tierra, loseta, chapa y ladrillo: calculadas por `tools/textures.py`, sin fotos ni recursos de terceros.
+Materiales escaneados de Poly Haven (https://polyhaven.com), dominio público (CC0 1.0), adaptados con `tools/textures.py`:
+
+| Capa | Material | Autores |
+|---|---|---|
+| asfalto | [asphalt_04](https://polyhaven.com/a/asphalt_04) | Jenelle van Heerden, Sergej Majboroda |
+| asfalto2 (agrietado) | [asphalt_02](https://polyhaven.com/a/asphalt_02) | Rob Tuytel |
+| enlucido | [plastered_wall](https://polyhaven.com/a/plastered_wall) | Amal Kumar |
+| desconchado | [white_rough_plaster](https://polyhaven.com/a/white_rough_plaster) | Rob Tuytel |
+| muro | [concrete_wall_008](https://polyhaven.com/a/concrete_wall_008) | Dario Barresi, Charlotte Baglioni |
+| teja | [clay_roof_tiles_02](https://polyhaven.com/a/clay_roof_tiles_02) | Amal Kumar |
+| ladrillo | [red_brick](https://polyhaven.com/a/red_brick) | Rob Tuytel |
+| baldosa | [floor_pavement](https://polyhaven.com/a/floor_pavement) | Dario Barresi, Charlotte Baglioni |
+| chapa | [painted_metal_shutter](https://polyhaven.com/a/painted_metal_shutter) | Dario Barresi, Rico Cilliers, Charlotte Baglioni |
+| tierra | [brown_mud_dry](https://polyhaven.com/a/brown_mud_dry) | Rob Tuytel |
+| arena | [sand_01](https://polyhaven.com/a/sand_01) | Rob Tuytel |
+| cesped | [grass_ground](https://polyhaven.com/a/grass_ground) | Charlotte Baglioni |
+| seco | [withered_grass](https://polyhaven.com/a/withered_grass) | Charlotte Baglioni |
+
+El hormigón (desgaste genérico) lo calcula `tools/textures.py`, sin recursos de terceros.
+
+## Cielos (`assets/sky`)
+
+Cielos fotografiados de Poly Haven, dominio público (CC0 1.0), convertidos con `tools/cielos.py`: kloofendal_48d_partly_cloudy_puresky, kloofendal_38d_partly_cloudy_puresky, kloppenheim_06_puresky, qwantani_sunrise_puresky, qwantani_dusk_2_puresky, kloofendal_overcast_puresky y overcast_soil_puresky. Autores: Greg Zaal, Jarod Guest y Sergej Majboroda.
+
+## Modelos 3D (`assets/models`)
+
+Modelados y horneados con Blender mediante los scripts de `tools/blender`. Materiales de partida de Poly Haven, dominio público (CC0 1.0):
+
+- Camión y contenedores: [rusty_metal_02](https://polyhaven.com/a/rusty_metal_02), [green_metal_rust](https://polyhaven.com/a/green_metal_rust) y [brown_mud_dry](https://polyhaven.com/a/brown_mud_dry) (Rob Tuytel); [rusty_metal_04](https://polyhaven.com/a/rusty_metal_04) y [weathered_pvc_tank](https://polyhaven.com/a/weathered_pvc_tank) (Amal Kumar).
+- Coches, moto y bicicleta: propios, sin recursos de terceros.
+- Árboles y matas: [island_tree_01](https://polyhaven.com/a/island_tree_01), [weed_plant_02](https://polyhaven.com/a/weed_plant_02) (Rob Tuytel y Rico Cilliers); [shrub_01](https://polyhaven.com/a/shrub_01) (Rico Cilliers); [palm_tree_bark](https://polyhaven.com/a/palm_tree_bark) (Dimitrios Savva y Rico Cilliers); [pine_bark](https://polyhaven.com/a/pine_bark) (Dimitrios Savva); [sakura_bark](https://polyhaven.com/a/sakura_bark), [bark_willow_02](https://polyhaven.com/a/bark_willow_02), [palm_bark](https://polyhaven.com/a/palm_bark) (Charlotte Baglioni).
+- Mobiliario: [exterior_aircon_unit](https://polyhaven.com/a/exterior_aircon_unit) (Monsta3D); [fire_hydrant](https://polyhaven.com/a/fire_hydrant) (Gonçalo Felício); [outdoor_table_chair_set_01](https://polyhaven.com/a/outdoor_table_chair_set_01), [planter_box_01](https://polyhaven.com/a/planter_box_01) (James Ray Cock); [modular_street_seating](https://polyhaven.com/a/modular_street_seating) (Stuart Attenborrow).
+- Edificios singulares: [painted_plaster_wall](https://polyhaven.com/a/painted_plaster_wall), [marble_rock_02](https://polyhaven.com/a/marble_rock_02) y [clay_roof_tiles_02](https://polyhaven.com/a/clay_roof_tiles_02) (Amal Kumar); [marble_01](https://polyhaven.com/a/marble_01), [distressed_painted_planks](https://polyhaven.com/a/distressed_painted_planks) y [grey_roof_tiles_02](https://polyhaven.com/a/grey_roof_tiles_02) (Rob Tuytel); [roof_tiles](https://polyhaven.com/a/roof_tiles) (Stephan Seeliger).
+
+## Fotos de referencia
+
+Consultadas solo para tomar proporciones, materiales y colores; ninguna se incluye en el proyecto ni se usa como textura. La lista completa está en `docs/REALIDAD.md`.
+
+- Panoramax (https://panoramax.xyz), CC BY-SA 4.0: fotos de Đuro Jiří y antoniovr.
+- Wikimedia Commons: P4K1T0 (CC BY-SA 4.0) y Ricardo Ricote Rodríguez (CC BY 2.0).
+  - Iglesia de San Pedro Apóstol, San Pedro del Pinatar: [Anidae, CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Iglesia_de_San_Pedro_Ap%C3%B3stol_%28San_Pedro_del_Pinatar%29.jpg)
+  - Iglesia de San Francisco Javier, San Javier: [Nurialsl, CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Iglesia_San_Francisco_Javier.jpg); [Joanbanjo, CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:San_Javier,_esgl%C3%A9sia_de_sant_Francesc_Xavier_per_darrere.jpg)
+  - Ayuntamiento de Los Alcázares: [Keith Williamson, CC BY 2.0](https://commons.wikimedia.org/wiki/File:Ayuntamiento,_Los_Alc%C3%A1zares.jpg)
+  - Iglesia de Nuestra Señora del Rosario, Torre-Pacheco: [Anidae, CC BY 4.0](https://commons.wikimedia.org/wiki/File:Iglesia_de_Nuestra_Se%C3%B1ora_del_Rosario,_Torre-Pacheco_01.jpg); [Anidae, CC BY 4.0](https://commons.wikimedia.org/wiki/File:Iglesia_de_Nuestra_Se%C3%B1ora_del_Rosario,_Torre-Pacheco_02.jpg); [Anidae, CC BY 4.0](https://commons.wikimedia.org/wiki/File:Iglesia_de_Nuestra_Se%C3%B1ora_del_Rosario,_Torre-Pacheco_03.jpg); [Anidae, CC BY 4.0](https://commons.wikimedia.org/wiki/File:Iglesia_de_Nuestra_Se%C3%B1ora_del_Rosario,_Torre-Pacheco_04.jpg); [Anidae, CC BY 4.0](https://commons.wikimedia.org/wiki/File:Iglesia_de_Nuestra_Se%C3%B1ora_del_Rosario,_Torre-Pacheco_05.jpg); [Anidae, CC BY 4.0](https://commons.wikimedia.org/wiki/File:Iglesia_de_Nuestra_Se%C3%B1ora_del_Rosario,_Torre-Pacheco_06.jpg)
+  - Mercado Público, La Unión: [Nanosanchez, dominio público](https://commons.wikimedia.org/wiki/File:La_Union_mercado.jpg); [Juan Sáez, CC BY-SA 2.0](https://commons.wikimedia.org/wiki/File:Interior_del_Mercado_de_La_Uni%C3%B3n.jpg)
+  - Palacio Consistorial, Cartagena: [amaianos, CC BY 2.0](https://commons.wikimedia.org/wiki/File:Palacio_Consistorial_de_Cartagena_%286347686715%29.jpg); [Robert Bovington, CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Palacio_consistorial_de_Cartagena.jpg); [Rafa Esteve, CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Cartagena_-_Palacio_Consistorial_04_2017-05-28.jpg); [Manuel Ramallo, CC BY-SA 3.0](https://commons.wikimedia.org/wiki/File:Palacio_Consistorial_de_Cartagena_-_Murcia_2.jpg); [Manuel Ramallo, CC BY-SA 3.0](https://commons.wikimedia.org/wiki/File:Palacio_Consistorial_de_Cartagena_-_Murcia_6.jpg); [Manuel Ramallo, CC BY-SA 3.0](https://commons.wikimedia.org/wiki/File:Palacio_Consistorial_de_Cartagena_-_Murcia_7.jpg)
 
 ## Software
 

@@ -1,11 +1,13 @@
 // Camión de la basura de carga lateral: cabina baja, tolva, caja compactadora, portón trasero y brazo elevador
 // en el lado derecho (−x en coordenadas del modelo; +z es hacia delante). Casi todo va fundido en una sola malla:
 // el color, la rugosidad, el metal y la suciedad de cada pieza viajan en los vértices.
+// Es la reserva: en cuanto llegan los modelos de Blender (tools/blender/camion.py y contenedores.py) los sustituyen.
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { randomPlate } from './car.js';
 import { uDet, DETAIL_GLSL, L as CAPA } from './detail.js';
 import { G } from './sky.js';
+import { loadModel } from './models.js';
 
 export const ARM_Z = 1.75;             // posición longitudinal del brazo
 export const BIN = { w: 1.3, h: 1.6, l: 1.8 }; // contenedor: fondo (x), alto, largo (z)
@@ -114,11 +116,12 @@ function aleta(zc, yc, r, t, a0, a1, w, xc, seg = 9) { const S = new THREE.Shape
 const LIENZO = [2048, 1536], ROT = { izq: [0, 0, 1536, 736], der: [0, 736, 1536, 736], matr: [1536, 0, 512, 112], aviso: [1536, 116, 512, 200], puerta: [1536, 320, 512, 290], num: [1536, 614, 252, 160], ang: [1796, 614, 252, 252],
   vel: [1540, 778, 120, 120], mano: [1666, 778, 120, 120], brazo: [1536, 904, 512, 132], cintaA: [1536, 1042, 512, 30], cintaR: [1536, 1078, 512, 30], chorro: [1536, 1116, 512, 350] };
 const ARIAL = '"Arial Narrow", "Helvetica Neue", Arial, sans-serif';
-function atlas(matricula) {
-  const c = document.createElement('canvas'); [c.width, c.height] = LIENZO; const x = c.getContext('2d'), azar = (i) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
-  const en = (n, f) => { const [a, b, w, h] = ROT[n]; x.save(); x.translate(a, b); x.beginPath(); x.rect(0, 0, w, h); x.clip(); f(w, h); x.restore(); };
+// con `modelo`, el lienzo mide 2048 × 2048 y lleva los rótulos sueltos sobre fondo transparente que usa camion.glb
+function atlas(matricula, modelo) {
+  const c = document.createElement('canvas'); [c.width, c.height] = modelo ? [2048, 2048] : LIENZO; const x = c.getContext('2d'), azar = (i) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
+  const en = (n, f) => { const [a, b, w, h] = (modelo && ROTM[n]) || ROT[n]; x.save(); x.translate(a, b); x.beginPath(); x.rect(0, 0, w, h); x.clip(); f(w, h); x.restore(); };
   const txt = (s, px, py, font, col, al = 'center', max = 490) => { x.fillStyle = col; x.textAlign = al; x.font = `${font} ${ARIAL}`; x.fillText(s, px, py, max); }; // max condensa el texto si la letra del equipo es ancha
-  for (const [n, flip] of [['izq', true], ['der', false]]) en(n, (w, h) => {
+  if (modelo) rotulosModelo(x, en, txt, azar); else for (const [n, flip] of [['izq', true], ['der', false]]) en(n, (w, h) => {
     x.fillStyle = '#e6e8e3'; x.fillRect(0, 0, w, h);
     const ola = (y, a, col) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= w; i += 16) x.lineTo(i, y + Math.sin((flip ? w - i : i) / w * PI * 1.6 + 0.4) * a); x.lineTo(w, h); x.fill(); };
     ola(452, 92, '#4fae9f'); ola(520, 84, '#1a7049'); ola(604, 62, '#125238');
@@ -126,6 +129,11 @@ function atlas(matricula) {
     // desgaste: rozaduras y desconchones pequeños
     for (let i = 0; i < 90; i++) { x.strokeStyle = `rgba(70,66,58,${0.08 + azar(i) * 0.2})`; x.lineWidth = 1 + azar(i + 9) * 1.5; const a = azar(i + 100) * w, b = h * (0.35 + azar(i + 200) * 0.65); x.beginPath(); x.moveTo(a, b); x.lineTo(a + (azar(i + 300) - 0.5) * 150, b + (azar(i + 400) - 0.5) * 14); x.stroke(); }
   });
+  if (modelo) { // la pegatina se cuartea y se araña
+    x.globalCompositeOperation = 'destination-out'; x.lineCap = 'round';
+    for (let i = 0; i < 420; i++) { x.strokeStyle = `rgba(0,0,0,${0.15 + azar(i) * 0.6})`; x.lineWidth = 0.6 + azar(i + 9) * 1.8; const a = azar(i + 100) * 2048, b = azar(i + 200) * 1500; x.beginPath(); x.moveTo(a, b); x.lineTo(a + (azar(i + 300) - 0.5) * 60, b + (azar(i + 400) - 0.5) * 24); x.stroke(); }
+    x.globalCompositeOperation = 'source-over';
+  }
   en('matr', (w, h) => { x.fillStyle = '#e9e9e5'; x.fillRect(0, 0, w, h); x.fillStyle = '#1f47a8'; x.fillRect(0, 0, 58, h); txt('E', 29, 98, '700 34px', '#fff'); x.strokeStyle = '#222'; x.lineWidth = 5; x.strokeRect(3, 3, w - 6, h - 6); txt(matricula, 284, 88, 'bold 86px', '#141414', 'center', 420); });
   en('aviso', (w, h) => { x.fillStyle = '#d9a90c'; x.fillRect(0, 0, w, h); x.strokeStyle = '#161616'; x.lineWidth = 7; x.strokeRect(8, 8, w - 16, h - 16); txt('PARADAS FRECUENTES', w / 2, 84, '900 48px', '#161616', 'center', 450); txt('No se sitúe detrás del vehículo', w / 2, 146, '700 34px', '#161616', 'center', 440); });
   en('puerta', (w, h) => { x.fillStyle = '#1a7049'; x.beginPath(); x.moveTo(256, 10); x.quadraticCurveTo(352, 90, 256, 160); x.quadraticCurveTo(160, 90, 256, 10); x.fill(); x.strokeStyle = '#e6e8e3'; x.lineWidth = 7; x.beginPath(); x.moveTo(256, 36); x.lineTo(256, 160); x.stroke();
@@ -139,6 +147,19 @@ function atlas(matricula) {
   en('chorro', (w, h) => { for (let i = 0; i < 60; i++) { const a = 14 + azar(i + 50) * (w - 40), an = 3 + azar(i + 90) * 15, l = h * (0.2 + azar(i + 70) ** 2 * 0.8), v = 0.03 + azar(i) * 0.09;
     for (const k of [1, 0.62, 0.28]) { const q = x.createLinearGradient(0, 0, 0, l * (1.4 - k * 0.4)); q.addColorStop(0, 'rgba(38,31,22,0)'); q.addColorStop(0.06, `rgba(38,31,22,${v})`); q.addColorStop(1, 'rgba(38,31,22,0)'); x.fillStyle = q; x.fillRect(a - an * k / 2, 0, an * k, l * (1.4 - k * 0.4)); } } });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+// posiciones propias del lienzo del modelo (las mismas que ROT en tools/blender/camion.py)
+const ROTM = { lema: [0, 0, 1536, 470], cintaA: [0, 480, 1536, 24], cintaR: [0, 510, 1536, 24], franjas: [0, 540, 1536, 220], frontal: [0, 770, 1536, 120], gasoil: [720, 900, 300, 110], telef: [720, 1020, 780, 110], tapa: [940, 1140, 360, 200], puertab: [720, 1350, 512, 290] };
+function rotulosModelo(x, en, txt) {
+  const hoja = (cx, cy, k, a, b) => { x.save(); x.translate(cx, cy); x.scale(k, k); x.fillStyle = a; x.beginPath(); x.moveTo(0, -80); x.quadraticCurveTo(92, 0, 0, 80); x.quadraticCurveTo(-92, 0, 0, -80); x.fill(); x.strokeStyle = b; x.lineWidth = 8; x.beginPath(); x.moveTo(0, -48); x.lineTo(0, 92); x.moveTo(0, 4); x.lineTo(26, -20); x.moveTo(0, 34); x.lineTo(-26, 8); x.stroke(); x.restore(); };
+  en('lema', () => { hoja(150, 150, 1.45, '#1a6c46', '#e4e6e0'); txt('RECOGIDA', 290, 196, '900 190px', '#124a33', 'left', 1000); txt('de residuos urbanos', 296, 276, '700 78px', '#1a6c46', 'left', 900); });
+  en('telef', () => { txt('Separa bien. Mar Menor limpio.', 390, 56, '900 54px', '#e8ebe4', 'center', 760); txt('Servicio municipal de recogida y limpieza', 390, 98, '500 32px', '#cfe0d5', 'center', 760); });
+  en('frontal', () => txt('SERVICIO MUNICIPAL DE RECOGIDA', 768, 92, '900 86px', '#e4e6e0', 'center', 1420));
+  en('gasoil', (w, h) => { x.fillStyle = '#1b1d1e'; x.fillRect(0, 0, w, h); txt('GASÓLEO A', w / 2, 52, '900 46px', '#e6e8e3', 'center', 270); txt('B7 · 300 l', w / 2, 94, '700 32px', '#e6e8e3', 'center', 270); });
+  en('tapa', (w, h) => { x.fillStyle = '#e6e8e3'; x.fillRect(0, 0, w, h); hoja(62, 100, 0.8, '#1a6c46', '#e6e8e3'); txt('¿Cómo recogemos?', 120, 74, '900 30px', '#124a33', 'left', 226); txt('Unidad 14', 120, 118, '700 30px', '#2c3a34', 'left', 226); txt('Carga lateral', 120, 154, '500 26px', '#2c3a34', 'left', 226); });
+  en('puertab', (w) => { hoja(w / 2, 86, 0.95, '#e6e8e3', '#1a6c46'); txt('SERVICIO MUNICIPAL', w / 2, 218, '900 46px', '#e6e8e3'); txt('Recogida y limpieza viaria', w / 2, 264, '700 36px', '#cfe0d5'); });
+  en('franjas', (w, h) => { x.fillStyle = '#e4e4de'; x.fillRect(0, 0, w, h); x.fillStyle = '#b01c16'; for (let i = -2; i < 9; i++) { x.beginPath(); x.moveTo(i * 220, h); x.lineTo(i * 220 + 110, h); x.lineTo(i * 220 + 110 + h, 0); x.lineTo(i * 220 + h, 0); x.fill(); }
+    x.strokeStyle = 'rgba(0,0,0,.09)'; x.lineWidth = 1; for (let i = -h; i < w + h; i += 9) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + h, h); x.moveTo(i, h); x.lineTo(i + h, 0); x.stroke(); } });
 }
 function chevrons() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 32; const x = c.getContext('2d');
@@ -309,7 +330,39 @@ function porton(W, H, K) {
 const vertical = (n, l, w, x, y, z, inc, dy) => { const g = pega(n, l, w, 0, 0, 0), q = g.rotateZ(PI / 2).rotateX(inc).rotateY(PI).translate(x, y, z), a = q.attributes.aM, p = q.attributes.position; for (let i = 0; i < a.count; i++) a.setW(i, p.getY(i) + dy); return q; };
 const CIL = { g: [-0.78, -0.3], a: [-1.86, -0.05], l: 1.0 }; // cilindros: anclajes (y, z) en el portón y en la caja, y largo de la camisa
 
-export function buildTruckMesh(spec, opts = {}) {
+// movimientos comunes a la reserva y al modelo: brazo, portón, rotativos e intermitentes
+function mandos({ W, dp, grip, fingers, carro, beam, gate, cil, vast, amber, inter, flash }) {
+  const arm = {
+    working: false,
+    // coloca la pinza en (x, y, z) del camión, con giro a (vuelco) y ry; close: 0 abierta … 1 cerrada
+    pose(x, y, z, a, ry, close) {
+      grip.position.set(x, y, z); grip.rotation.set(0, ry, a, 'ZYX');
+      fingers[0].rotation.y = -(1 - close) * 0.5; fingers[1].rotation.y = (1 - close) * 0.5;
+      // la viga va del carro al punto del larguero de la pinza que queda frente a las guías
+      const ca = Math.cos(a), sa = Math.sin(a), t = (ARM_Z - z + Math.sin(ry) * dp) / Math.cos(ry), q = Math.cos(ry) * dp + Math.sin(ry) * t;
+      const x0 = -W / 2 + 0.02, x1 = x + ca * q, y1 = y + sa * q, y0 = Math.min(2.98, Math.max(0.95, y1)), len = Math.hypot(x1 - x0, y1 - y0);
+      carro.position.set(x0, y0, ARM_Z); beam.position.set(x0, y0, ARM_Z); beam.scale.x = len; beam.rotation.z = Math.atan2(y0 - y1, x0 - x1); beam.visible = len > 0.07;
+    },
+    stow() { for (const d of fingers) d.scale.x = 0.12; this.pose(-W / 2 - 0.12 - BIN.w / 2 - 0.02, 1.15, ARM_Z, 0, 0, 1); },
+    reach(k) { for (const d of fingers) d.scale.x = 0.12 + 0.88 * k; },
+    gate(k) {
+      const a = gate.rotation.x = k * 1.25, y = CIL.g[0] * Math.cos(a) - CIL.g[1] * Math.sin(a) - CIL.a[0], z = CIL.g[0] * Math.sin(a) + CIL.g[1] * Math.cos(a) - CIL.a[1];
+      cil.rotation.x = Math.atan2(z, y); vast.position.y = Math.hypot(y, z);
+    },
+  };
+  arm.stow(); arm.gate(0);
+  return { arm, tick() {
+    const on = arm.working || arm.beacon, t = performance.now() / 1000, k = on ? Math.pow(Math.max(0, Math.sin(t * 7)), 3) : 0;
+    amber.emissiveIntensity = k * 7; flash.intensity = k * (12 + G.uNight.value * 60); inter.emissiveIntensity = arm.working && t * 1.4 % 1 < 0.5 ? 3 : 0;
+  } };
+}
+const mancha = () => { const sc = document.createElement('canvas'); sc.width = sc.height = 64; const x = sc.getContext('2d'), q = x.createRadialGradient(32, 32, 4, 32, 32, 32); q.addColorStop(0, 'rgba(0,0,0,.8)'); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(sc); };
+function sombraSuelo(W, L) {
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.3, L * 1.12), new THREE.MeshBasicMaterial({ map: mancha(), transparent: true, depthWrite: false, opacity: 0.75 }));
+  sh.rotation.x = -PI / 2; sh.position.y = 0.03; sh.renderOrder = 2; return sh;
+}
+
+function camionReserva(spec, opts = {}) {
   const g = new THREE.Group(), L = spec.L, W = spec.W, F = L / 2, B = -L / 2;
   const bz0 = B + 0.75, bz1 = ARM_Z - 0.76, bl = bz1 - bz0, bc = (bz0 + bz1) / 2, HB = 3.35;
   const tex = atlas(opts.plate || randomPlate());
@@ -429,34 +482,9 @@ export function buildTruckMesh(spec, opts = {}) {
     const spin = new THREE.Group(); pivot.add(spin); add(front ? wd : wt, pintura, spin).rotation.y = s < 0 ? PI : 0;
     g.add(pivot); wheels.push({ pivot, spin, front });
   }
-  const sc = document.createElement('canvas'); sc.width = sc.height = 64; { const x = sc.getContext('2d'), q = x.createRadialGradient(32, 32, 4, 32, 32, 32); q.addColorStop(0, 'rgba(0,0,0,.8)'); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); }
-  const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.3, L * 1.12), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false, opacity: 0.75 }));
-  sh.rotation.x = -PI / 2; sh.position.y = 0.03; sh.renderOrder = 2; g.add(sh);
+  const sh = sombraSuelo(W, L); g.add(sh);
 
-  const arm = {
-    working: false,
-    // coloca la pinza en (x, y, z) del camión, con giro a (vuelco) y ry; close: 0 abierta … 1 cerrada
-    pose(x, y, z, a, ry, close) {
-      grip.position.set(x, y, z); grip.rotation.set(0, ry, a, 'ZYX');
-      fingers[0].rotation.y = -(1 - close) * 0.5; fingers[1].rotation.y = (1 - close) * 0.5;
-      // la viga va del carro al punto del larguero de la pinza que queda frente a las guías
-      const ca = Math.cos(a), sa = Math.sin(a), t = (ARM_Z - z + Math.sin(ry) * dp) / Math.cos(ry), q = Math.cos(ry) * dp + Math.sin(ry) * t;
-      const x0 = -W / 2 + 0.02, x1 = x + ca * q, y1 = y + sa * q, y0 = Math.min(2.98, Math.max(0.95, y1)), len = Math.hypot(x1 - x0, y1 - y0);
-      carro.position.set(x0, y0, ARM_Z); beam.position.set(x0, y0, ARM_Z); beam.scale.x = len; beam.rotation.z = Math.atan2(y0 - y1, x0 - x1); beam.visible = len > 0.07;
-    },
-    stow() { for (const d of fingers) d.scale.x = 0.12; this.pose(-W / 2 - 0.12 - BIN.w / 2 - 0.02, 1.15, ARM_Z, 0, 0, 1); },
-    reach(k) { for (const d of fingers) d.scale.x = 0.12 + 0.88 * k; },
-    gate(k) {
-      const a = gate.rotation.x = k * 1.25, y = CIL.g[0] * Math.cos(a) - CIL.g[1] * Math.sin(a) - CIL.a[0], z = CIL.g[0] * Math.sin(a) + CIL.g[1] * Math.cos(a) - CIL.a[1];
-      cil.rotation.x = Math.atan2(z, y); vast.position.y = Math.hypot(y, z);
-    },
-  };
-  arm.stow(); arm.gate(0);
-  g.userData = { wheels, head, tail, R, spec, shadow: sh, arm,
-    tick() {
-      const on = arm.working || arm.beacon, t = performance.now() / 1000, k = on ? Math.pow(Math.max(0, Math.sin(t * 7)), 3) : 0;
-      amber.emissiveIntensity = k * 7; flash.intensity = k * (12 + G.uNight.value * 60); inter.emissiveIntensity = arm.working && t * 1.4 % 1 < 0.5 ? 3 : 0;
-    } };
+  g.userData = { wheels, head, tail, R, spec, shadow: sh, ...mandos({ W, dp, grip, fingers, carro, beam, gate, cil, vast, amber, inter, flash }) };
   return g;
 }
 
@@ -537,10 +565,144 @@ function binParts(kind) {
   const lab = funde([-1, 1].map(s => pinta(new THREE.PlaneGeometry(0.96, 0.64).rotateX(inc).rotateY(s * PI / 2).translate(s * xl, y, 0), ['#ffffff', 0.45, 0, 0.75], { uv: true })));
   return cache[kind] = { body: cuba(mate(f.body, -0.03)), lid: tapa(kind, mate(f.lid, -0.03)), lab, labM: piel({ map: etiqueta(kind, mate(f.body, -0.02)), relieve: 0.05 }) };
 }
-export function buildBin(kind) {
+function contenedorReserva(kind) {
   const P = binParts(kind), g = new THREE.Group(), hinge = new THREE.Group(); hinge.position.set(-BIN.w / 2 - 0.01, BY, 0);
   const b = new THREE.Mesh(P.body, binM), l = new THREE.Mesh(P.lid, binM), e = new THREE.Mesh(P.lab, P.labM);
   for (const m of [b, l, e]) m.receiveShadow = true; b.castShadow = l.castShadow = true;
   hinge.add(l); g.add(b, hinge, e); g.userData = { kind, hinge, full: true };
   return g;
+}
+
+// ================================================================ modelos de Blender
+// camion.glb y contenedor.glb llevan el color, el relieve y el desgaste horneados en su atlas. Aquí se añaden el grano fino,
+// la lluvia, los cristales, las luces y los rótulos, que se dibujan en un lienzo para que se lean de cerca.
+let modelos = null, carga = null; const espera = [];
+
+// grano a escala de milímetros sobre el atlas, y brillo cuando llueve; rot: rótulo, con su propia mugre; tinte: color de la fracción
+function pule(m, { rot = false, tinte = null, grano = 0.16 } = {}) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uDet = uDet; sh.uniforms.uWet = G.uWet; if (tinte) sh.uniforms.uTin = { value: tinte };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP; varying vec3 vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vON = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vOP; varying vec3 vON; ${DETAIL_GLSL} uniform mat3 normalMatrix; uniform float uWet; ${tinte ? 'uniform vec3 uTin;' : ''} vec3 gD; float gP;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 oa = abs(vON); int ax = oa.y > max(oa.x, oa.z) ? 1 : (oa.x > oa.z ? 0 : 2); vec2 ouv = ax == 1 ? vOP.xz : (ax == 0 ? vec2(vOP.z, -vOP.y) : vec2(vOP.x, -vOP.y));
+      gD = det(ouv*2.3, ${CAPA.enlucido.toFixed(1)}); gP = 0.0;
+      ${tinte ? 'diffuseColor.rgb *= mix(vec3(1.0), uTin, texture2D(roughnessMap, vRoughnessMapUv).b);' : ''}
+      ${rot ? `float gm = det(ouv*0.43 + 0.3, ${CAPA.hormigon.toFixed(1)}).z, gc = det(vec2(ouv.x*1.3, ouv.y*0.06), ${CAPA.hormigon.toFixed(1)}).z;
+      gP = clamp(0.1 + (1.0 - gm)*0.9 + 1.3*max(0.96 - gc, 0.0), 0.04, 0.6); diffuseColor.rgb = mix(diffuseColor.rgb*0.9, vec3(0.11, 0.095, 0.07), gP);` : ''}
+      diffuseColor.rgb *= mix(1.0, gD.z, ${grano.toFixed(2)})*(1.0 - 0.16*uWet);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = clamp((roughnessFactor + (1.0 - gD.z)*0.14 + gP*0.5)*(1.0 - 0.45*uWet), 0.045, 1.0);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      vec3 dq = ax == 1 ? vec3(gD.x, 0.0, gD.y) : (ax == 0 ? vec3(0.0, -gD.y, gD.x) : vec3(gD.x, -gD.y, 0.0)); normal = normalize(normal + normalMatrix*dq*0.045);`);
+  };
+  const key = `pule${rot}|${!!tinte}|${grano}`; m.customProgramCacheKey = () => key; return m;
+}
+// vidrio: la opacidad va por vértice (lunas tintadas, tulipas claras); el reflejo no se atenúa con ella y el polvo se ve a contraluz
+function vidrio() {
+  const m = std('#0a1210', 0.045, 0, { transparent: true, premultipliedAlpha: true, depthWrite: false });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uDet = uDet;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aOp; varying float vOp; varying vec3 vOP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vOp = aOp;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vOp; varying vec3 vOP; ${DETAIL_GLSL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      float pv = clamp((1.02 - det(vec2(vOP.x + vOP.z, vOP.y)*1.3, ${CAPA.hormigon.toFixed(1)}).z)*0.3 + 0.02, 0.0, 0.16)*vOp*1.6; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.27, 0.22), pv);`)
+      .replace('#include <opaque_fragment>', `float kA = clamp(vOp + pv*0.6 + 0.9*pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 5.0), 0.0, 1.0);
+      gl_FragColor = vec4(totalDiffuse*kA + totalSpecular, kA);`).replace('#include <premultiplied_alpha_fragment>', '');
+  };
+  m.customProgramCacheKey = () => 'vidrio-camion'; return m;
+}
+// plástico de piloto: prismas en relieve que también modulan la luz
+function lente(color, rough, emissive, fuerza, paso = 0.011) {
+  const m = std(color, rough, 0, { emissive, emissiveIntensity: fuerza }); m.userData.own = true;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP; uniform mat3 normalMatrix; vec2 gQ;')
+      .replace('#include <color_fragment>', `#include <color_fragment>\ngQ = sin(vec2(vOP.x + vOP.z, vOP.y)*${(2 * PI / paso).toFixed(1)}); gQ *= 1.0 - smoothstep(0.25, 0.9, fwidth(vOP.y)*${(1 / paso).toFixed(1)}); diffuseColor.rgb *= 0.8 + 0.3*gQ.x*gQ.y;`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + normalMatrix*vec3(gQ.x, gQ.y, 0.0)*0.22);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 0.85 + 0.45*gQ.x*gQ.y;');
+  };
+  m.customProgramCacheKey = () => 'lente' + paso; return m;
+}
+
+// Precarga los dos modelos. Conviene esperarla antes de crear el camión; si se llama tarde o falla, manda la geometría de reserva.
+export function loadTruckModels() {
+  return carga ||= (async () => {
+    try {
+      const [C, B] = await Promise.all([loadModel('camion'), loadModel('contenedor', { mat: { metalness: 0 } })]);
+      pule(C.material); B.material.metalnessMap = null;
+      const con = (g, a) => { g = g.clone(); g.setAttribute('aOp', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(a), 1)); return g; }, geo = (M) => Object.fromEntries(Object.entries(M.parts).map(([k, o]) => [k, o.geometry]));
+      const c = geo(C); c.vidrio = mergeGeometries([con(c.lunas, 0.42), con(c.tulipas, 0.1)]);
+      modelos = { c, b: geo(B), mat: C.material, bin: B.material, vid: vidrio(), kinds: {} };
+      for (const f of espera.splice(0)) f();
+      return true;
+    } catch (e) { console.warn('camión: se usa la geometría de reserva', e); espera.length = 0; return false; }
+  })();
+}
+
+function montaCamion(g, spec, placa) {
+  const M = modelos.c, L = spec.L, W = spec.W, F = L / 2, bz0 = -L / 2 + 0.75, HB = 3.35, dp = BIN.w / 2 + 0.055, pz = BIN.l / 2 + 0.078;
+  const tex = atlas(placa, true); tex.flipY = false; tex.needsUpdate = true;
+  const rot = pule(std('#ffffff', 0.4, 0, { map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { rot: true });
+  const head = lente('#dfe3e4', 0.08, 0xfff6e0, 0.2, 0.02), tail = lente('#7a0c0a', 0.16, 0x8c0201, 0.3), amber = lente('#b45c06', 0.16, 0xff9a10, 0, 0.016), inter = lente('#b8560a', 0.16, 0xff8a10, 0);
+  const add = (n, m = modelos.mat, padre = g, shadow = true) => { const o = new THREE.Mesh(M[n], m); o.castShadow = shadow; o.receiveShadow = true; padre.add(o); return o; };
+  const grupo = (x, y, z, padre = g) => { const o = new THREE.Group(); o.position.set(x, y, z); padre.add(o); return o; };
+  add('cuerpo'); add('rot_cuerpo', rot, g, false); add('vidrio', modelos.vid, g, false).renderOrder = 1; add('faros', head, g, false); add('pilotos', tail, g, false); add('intermitentes', inter, g, false); add('rotativos', amber);
+  const gate = grupo(0, HB, bz0); add('porton', modelos.mat, gate); add('rot_porton', rot, gate, false); add('pilotos_p', tail, gate, false);
+  const cil = grupo(0, HB + CIL.a[0], bz0 + CIL.a[1]); add('camisa', modelos.mat, cil); const vast = add('vastago', modelos.mat, cil);
+  const flash = new THREE.PointLight(0xffa030, 0, 26, 1.6); flash.position.set(-0.9, 3.7, F - 1); g.add(flash);
+  const carro = add('carro'), beam = add('viga'), grip = grupo(0, 0, 0); add('pinza', modelos.mat, grip); add('rot_pinza', rot, grip, false);
+  const fingers = [-1, 1].map(s => { const m = add('dedo', modelos.mat, grip); m.position.set(dp, 0, s * pz); m.scale.z = s; return m; });
+  const wheels = [], R = 0.5;
+  for (const [z, front] of [[spec.wb / 2 + 0.55, true], [-spec.wb / 2 + 0.35, false], [-spec.wb / 2 - 0.75, false]]) for (const s of [-1, 1]) {
+    const pivot = grupo(s * (W / 2 - 0.2), R, z), spin = grupo(0, 0, 0, pivot), r = add(front ? 'rueda_d' : 'rueda_t', modelos.mat, spin); r.rotation.y = s < 0 ? PI : 0;
+    wheels.push({ pivot, spin, front });
+  }
+  const sh = sombraSuelo(W, L); g.add(sh);
+  Object.assign(g.userData, { wheels, head, tail, R, spec, shadow: sh, ...mandos({ W, dp, grip, fingers, carro, beam, gate, cil, vast, amber, inter, flash }) });
+  return g;
+}
+export function buildTruckMesh(spec, opts = {}) {
+  const placa = opts.plate || randomPlate();
+  if (modelos) return montaCamion(new THREE.Group(), spec, placa);
+  const g = camionReserva(spec, { ...opts, plate: placa }), viejos = [...g.children];
+  espera.push(() => { const { arm } = g.userData; for (const o of viejos) { g.remove(o); o.traverse(q => q.geometry?.dispose()); } montaCamion(g, spec, placa); Object.assign(g.userData.arm, { working: arm.working, beacon: arm.beacon }); });
+  loadTruckModels(); return g;
+}
+
+// ---------------------------------------------------------------- contenedores del modelo
+const TIPOS = Object.keys(FRACTIONS), LB = [1536, 1024];
+function rotulosBin() { // cuatro etiquetas de 640 × 420 y, a la derecha, franjas, un cartel arrancado, una firma y el número
+  const c = document.createElement('canvas'); [c.width, c.height] = LB; const x = c.getContext('2d'), azar = (i) => { const v = Math.sin(i * 91.7 + 1.3) * 43758.5453; return v - Math.floor(v); };
+  TIPOS.forEach((k, i) => x.drawImage(etiqueta(k, FRACTIONS[k].body).image, (i % 2) * 640, (i >> 1) * 420, 640, 420));
+  x.save(); x.beginPath(); x.rect(1290, 0, 120, 480); x.clip(); x.fillStyle = '#e2e2dc'; x.fillRect(1290, 0, 120, 480); x.fillStyle = '#b01c16'; for (let i = -1; i < 6; i++) { x.beginPath(); x.moveTo(1290, i * 110); x.lineTo(1410, i * 110 + 120); x.lineTo(1410, i * 110 + 175); x.lineTo(1290, i * 110 + 55); x.fill(); } x.restore();
+  x.fillStyle = '#d9d2bd'; x.fillRect(1296, 494, 218, 142); x.fillStyle = '#2b2b2b'; x.font = `900 40px ${ARIAL}`; x.fillText('SE ALQUILA', 1306, 540, 200); x.font = `700 24px ${ARIAL}`; x.fillText('piso cerca de la playa', 1306, 576, 200); for (let i = 0; i < 8; i++) x.fillRect(1300 + i * 27, 596, 2, 40);
+  x.strokeStyle = 'rgba(20,22,26,.85)'; x.lineWidth = 9; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(1310, 800); x.bezierCurveTo(1330, 640, 1380, 690, 1350, 790); x.bezierCurveTo(1390, 690, 1420, 700, 1400, 780); x.bezierCurveTo(1440, 720, 1470, 690, 1450, 760); x.quadraticCurveTo(1440, 820, 1510, 700); x.stroke(); x.lineWidth = 5; x.beginPath(); x.moveTo(1320, 830); x.lineTo(1500, 812); x.stroke();
+  x.fillStyle = '#e4e5df'; x.font = `900 66px ${ARIAL}`; x.fillText('C-0412', 1296, 930, 226);
+  x.globalCompositeOperation = 'destination-out'; // roturas del cartel y arañazos
+  for (let i = 0; i < 26; i++) { x.beginPath(); x.moveTo(1290 + azar(i) * 230, 640); x.lineTo(1290 + azar(i + 30) * 230, 640 - azar(i + 60) ** 2 * 130); x.lineTo(1290 + azar(i + 90) * 230, 640); x.fill(); }
+  for (let i = 0; i < 260; i++) { x.strokeStyle = `rgba(0,0,0,${0.2 + azar(i) * 0.6})`; x.lineWidth = 0.6 + azar(i + 9) * 2; const a = azar(i + 100) * 1536, b = azar(i + 200) * 850; x.beginPath(); x.moveTo(a, b); x.lineTo(a + (azar(i + 300) - 0.5) * 70, b + (azar(i + 400) - 0.5) * 30); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = false; return t;
+}
+function piezasBin(kind) {
+  if (modelos.kinds[kind]) return modelos.kinds[kind];
+  modelos.rotB ||= pule(std('#ffffff', 0.5, 0, { map: rotulosBin(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { rot: true });
+  // plástico al sol: algo más apagado que el color de la aplicación; el atlas va en gris claro (0,8)
+  const v = kind === 'vidrio', B = modelos.b, mat = (c, l) => { const m = modelos.bin.clone(); return pule(m, { tinte: new THREE.Color(c).offsetHSL(0, -0.1, l).multiplyScalar(1.25), grano: 0.22 }); }, f = FRACTIONS[kind];
+  // la etiqueta de cada fracción es la misma con las coordenadas corridas; la firma solo sale en dos de las cuatro
+  const e = (v ? B.rot_iglu : B.rot_cuba).clone(), u = e.attributes.uv = e.attributes.uv.clone(), i = TIPOS.indexOf(kind);
+  for (let k = 0; k < u.count; k++) { const a = u.getX(k) * LB[0], b = u.getY(k) * LB[1]; if (a < 645) u.setXY(k, (a + (i % 2) * 640) / LB[0], (b + (i >> 1) * 420) / LB[1]); else if (b > 645 && b < 855 && i % 2) u.setXY(k, 0.999, 0.999); }
+  return modelos.kinds[kind] = { cuba: v ? B.iglu : B.cuba, tapa: v ? B.iglu_tapa : B['tapa_' + kind], rot: e, mc: mat(f.body, -0.03), mt: mat(v ? f.body : f.lid, v ? -0.03 : -0.05), eje: v ? [-0.64, 0.98] : [-BIN.w / 2 - 0.01, BY] };
+}
+function montaContenedor(g, kind) {
+  const P = piezasBin(kind), hinge = new THREE.Group(), [hx, hy] = P.eje; hinge.position.set(hx, hy, 0);
+  const b = new THREE.Mesh(P.cuba, P.mc), l = new THREE.Mesh(P.tapa, P.mt), e = new THREE.Mesh(P.rot, modelos.rotB); l.position.set(-hx, -hy, 0);
+  for (const m of [b, l, e]) m.receiveShadow = true; b.castShadow = l.castShadow = true;
+  hinge.add(l); g.add(b, hinge, e); Object.assign(g.userData, { kind, hinge }); return g;
+}
+export function buildBin(kind) {
+  if (modelos) { const g = montaContenedor(new THREE.Group(), kind); g.userData.full = true; return g; }
+  const g = contenedorReserva(kind); espera.push(() => { const a = g.userData.hinge.rotation.z; g.clear(); montaContenedor(g, kind).userData.hinge.rotation.z = a; });
+  loadTruckModels(); return g;
 }

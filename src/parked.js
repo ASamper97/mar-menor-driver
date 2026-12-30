@@ -2,20 +2,27 @@
 // (y en las de doble sentido muy anchas). Son estáticos, se dibujan por trozo con mallas instanciadas
 // y chocan como obstáculos.
 import * as THREE from 'three';
-import { carModel, carShader } from './carbody.js';
+import { carModel, carShader, carKit, kitMaterial, shareGeo } from './carbody.js';
 import { DRIVABLE } from './data.js';
 import { mulberry } from './sky.js';
 
-const KINDS = ['hatch', 'hatch', 'hatch', 'sedan', 'sedan', 'suv', 'suv'];
-const LEN = { hatch: 4.05, sedan: 4.7, suv: 4.55, van: 4.9 };
+const KINDS = ['hatch', 'hatch', 'hatch', 'hatch', 'hatch', 'hatch', 'sedan', 'sedan', 'sedan', 'suv', 'suv', 'suv', 'suv', 'familiar', 'familiar', 'van'], STREET = [...KINDS, ...KINDS, 'van', 'furgon'];
+const LEN = { hatch: 4.05, sedan: 4.7, suv: 4.55, familiar: 4.68, van: 4.7, furgon: 5.4 }, PLAIN = { familiar: 'sedan', furgon: 'van' };
+const NEAR = 20, NMAX = 12; // a menos de NEAR metros, los NMAX coches más próximos se dibujan con el modelo completo
 // colores del parque español: mandan el blanco, los grises, la plata y el negro; el resto, apagados y pocos
 const PALETTE = [['#dcddda', 30], ['#e3e1d8', 4], ['#a9acaf', 14], ['#7b7f83', 9], ['#4a4d51', 11], ['#17181a', 12], ['#1b2a44', 6], ['#34506e', 3], ['#5a1518', 4], ['#7d1f1b', 3], ['#8d8574', 2], ['#38443a', 1], ['#6e8794', 1]]
   .flatMap(([c, n]) => new Array(n).fill(c));
 export class ParkedCars {
   constructor() {
     // una sola malla y un material por modelo: el color de la instancia solo tiñe la chapa
-    this.models = {}; this.mats = {};
-    for (const k of new Set(KINDS)) {
+    this.models = {}; this.mats = {}; this.near = {}; this.live = new Set();
+    for (const k of new Set(STREET)) {
+      const K = carKit(k); if (K) {
+        this.models[k] = K.far; this.mats[k] = kitMaterial(K, 'quieto', false);
+        const a = this.near[k] = new THREE.InstancedMesh(shareGeo(K.near), kitMaterial(K, 'quieto', true), NMAX); a.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NMAX * 3), 3);
+        a.count = 0; a.frustumCulled = false; a.castShadow = a.receiveShadow = true; a.renderOrder = -1; continue;
+      }
+      if (PLAIN[k]) continue;
       this.models[k] = carModel(k, 0);
       this.mats[k] = carShader(new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0.45, transparent: true }), k, 'quieto');
     }
@@ -56,7 +63,7 @@ export class ParkedCars {
             if (rnd() > 0.72) continue;
             const x = ax + tx * s + rx * off * side, z = az + tz * s + rz * off * side;
             if (!inChunk(x, z) || near(x, z, r, 3.5)) continue;
-            out.push([x, z, side > 0 ? head : head + Math.PI, KINDS[Math.floor(rnd() * KINDS.length)]]);
+            out.push([x, z, side > 0 ? head : head + Math.PI, STREET[Math.floor(rnd() * STREET.length)]]);
           }
         }
       }
@@ -98,7 +105,7 @@ export class ParkedCars {
     if (!list.length) return { obs: [], meshes: [] };
     const meshes = [];
     const by = {};
-    for (const s of list) (by[s[3]] ||= []).push(s);
+    for (const s of list) { if (!this.models[s[3]]) s[3] = PLAIN[s[3]]; (by[s[3]] ||= []).push(s); }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     const rnd = mulberry(k * 31 + 5);
     for (const kind in by) {
@@ -107,11 +114,12 @@ export class ParkedCars {
       a.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(arr.length * 3), 3);
       arr.forEach(([x, z, h], i) => {
         q.setFromAxisAngle(up, h); m.compose(v.set(x, hAt(x, z), z), q, one);
-        a.setMatrixAt(i, m); a.setColorAt(i, c.set(PALETTE[Math.floor(rnd() * PALETTE.length)]));
+        a.setMatrixAt(i, m); a.setColorAt(i, c.set(kind === 'furgon' || (kind === 'van' && rnd() < 0.6) ? PALETTE[0] : PALETTE[Math.floor(rnd() * PALETTE.length)]));
       });
       // copia de todas las instancias: cada poco se dejan delante solo las cercanas a la cámara (ver cull)
       a.userData.all = { m: a.instanceMatrix.array.slice(), c: a.instanceColor.array.slice(), xz: arr.map(([x, z]) => [x, z]) };
       a.userData.sharedGeo = true; a.renderOrder = -1; a.castShadow = true; a.receiveShadow = true; a.computeBoundingSphere(); add(a); meshes.push(a);
+      if (this.near[kind]) { a.userData.kind = kind; this.live.add(a); a.onBeforeRender = (r, scene, cam) => this.swap(scene, cam); }
     }
     // obstáculos: tres círculos por coche
     const obs = [];
@@ -121,16 +129,38 @@ export class ParkedCars {
     }
     return { obs, meshes };
   }
+
+  // Cambia por el modelo completo los coches pegados a la cámara. Se llama al dibujar (es cuando se conoce la cámara) y
+  // solo trabaja si esta se ha movido más de un metro o han aparecido trozos nuevos; el cambio se ve en el fotograma siguiente.
+  swap(scene, cam) {
+    if (!cam.isPerspectiveCamera || !(cam.layers.mask & 1)) return;
+    const e = cam.matrixWorld.elements, x = e[12], z = e[14], p = this.at;
+    if (p && p.n === this.live.size && Math.hypot(p.x - x, p.z - z) < 1) return;
+    const got = {}, hit = new Map(); for (const k in this.near) { got[k] = []; if (!this.near[k].parent) scene.add(this.near[k]); }
+    for (const m of this.live) {
+      if (!m.parent) { this.live.delete(m); continue; }
+      const s = m.boundingSphere, A = m.userData.all; if (!m.visible || Math.hypot(s.center.x - x, s.center.z - z) > s.radius + NEAR) continue;
+      A.xz.forEach((q, i) => { const d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < NEAR * NEAR) got[m.userData.kind].push({ m, i, d }); });
+    }
+    this.at = { x, z, n: this.live.size };
+    const far = Object.values(got).flat().map(o => o.d).sort((a, b) => a - b)[NMAX - 1] ?? Infinity;
+    for (const k in got) {
+      const a = this.near[k], L = got[k].filter(o => o.d <= far).slice(0, NMAX); a.count = L.length;
+      L.forEach(({ m, i }, j) => { const A = m.userData.all; a.instanceMatrix.array.set(A.m.subarray(i * 16, i * 16 + 16), j * 16); a.instanceColor.array.set(A.c.subarray(i * 3, i * 3 + 3), j * 3); (hit.get(m) || hit.set(m, new Set()).get(m)).add(i); });
+      a.instanceMatrix.needsUpdate = a.instanceColor.needsUpdate = true;
+    }
+    for (const m of this.live) { const h = hit.get(m) || null, o = m.userData.near; if (!h && !o) continue; if (h && o && h.size === o.size && [...h].every(i => o.has(i))) continue; m.userData.near = h; cullParked(m, ...(m.userData.cut || [x, z, 320])); }
+  }
 }
 
 // deja al principio del búfer solo los coches a menos de D metros y dibuja solo esos
 export function cullParked(mesh, cx, cz, D) {
-  const A = mesh.userData.all; if (!A) return;
+  const A = mesh.userData.all, near = mesh.userData.near; if (!A) return; mesh.userData.cut = [cx, cz, D];
   const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array, D2 = D * D;
   let k = 0;
   for (let i = 0; i < A.xz.length; i++) {
     const dx = A.xz[i][0] - cx, dz = A.xz[i][1] - cz;
-    if (dx * dx + dz * dz > D2) continue;
+    if (dx * dx + dz * dz > D2 || near?.has(i)) continue;
     if (k !== i) { M.set(A.m.subarray(i * 16, i * 16 + 16), k * 16); C.set(A.c.subarray(i * 3, i * 3 + 3), k * 3); }
     k++;
   }

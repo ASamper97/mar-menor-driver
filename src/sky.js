@@ -18,6 +18,20 @@ export const G = {            // uniformes compartidos por todos los materiales 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp01 = x => Math.min(1, Math.max(0, x));
 
+// Cielos fotográficos (assets/sky, hechos con tools/cielos.py a partir de Poly Haven, CC0). El domo mezcla las dos fotos más
+// cercanas a la altura del sol, giradas y estiradas para que su sol caiga donde está el del juego, y encima la de cielo cubierto.
+const FOTO_GLSL = /* glsl */`
+  uniform sampler2D uA, uB, uC; uniform vec4 uSi; uniform vec3 uK; uniform float uT, uW, uSun, uAz; uniform vec3 uNoZ, uNoH; uniform float uNo;
+  vec3 foto(sampler2D t, float u, float e, float si, float so){ float v = e < so ? e*si/so : si + (e - so)*(90. - si)/(90. - so);
+    vec3 c = texture2D(t, vec2(u, clamp(v/90., 0.001, 0.999))).rgb; return c*c*8.; }
+  vec3 cielo(vec3 d){
+    float e = degrees(asin(clamp(d.y, 0., 1.))), u = (atan(d.x, d.z) - uAz)/6.2831853 + 0.5;
+    vec3 c = mix(foto(uA, u, e, uSi.x, uSun)*uK.x, foto(uB, u, e, uSi.y, uSun)*uK.y, uT);
+    c = mix(c, foto(uC, u, e, uSi.z, clamp(uSun, 15., 60.))*uK.z, uW)*(1. - uNo);
+    return c + mix(uNoH, uNoZ, pow(clamp(d.y, 0., 1.), 0.45))*uNo;
+  }`;
+const ORDEN = ['crepusculo', 'ocaso', 'bajo', 'medio', 'alto'];
+
 export class SkySystem {
   constructor(renderer, scene) {
     this.renderer = renderer; this.scene = scene;
@@ -49,18 +63,21 @@ export class SkySystem {
       side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
       uniforms: { uCol: { value: new THREE.Color() }, uAmt: { value: 1 } },
       vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader: `varying vec3 vD; uniform vec3 uCol; uniform float uAmt; void main(){ float a = 1.0 - smoothstep(-0.02, 0.16*uAmt+0.04, vD.y); gl_FragColor = vec4(uCol, a); }`,
+      fragmentShader: `varying vec3 vD; uniform vec3 uCol; uniform float uAmt; void main(){ float a = 1.0 - smoothstep(-0.02, 0.16*uAmt+0.04*min(1., uAmt*3.), vD.y); gl_FragColor = vec4(uCol, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        }`,
     }));
     this.haze.frustumCulled = false; this.haze.renderOrder = -2; scene.add(this.haze);
     // estrellas
     const sg = new THREE.BufferGeometry(); const sp = [];
     const rnd = mulberry(11);
-    for (let i = 0; i < 2500; i++) {
+    for (let i = 0; i < 900; i++) {
       const t = rnd() * Math.PI * 2, y = rnd() * 0.95 + 0.05, r = Math.sqrt(1 - y * y);
       sp.push(Math.cos(t) * r * 15000, y * 15000, Math.sin(t) * r * 15000);
     }
     sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-    this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+    this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.5, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
     this.stars.frustumCulled = false; scene.add(this.stars);
     // luna
     this.moon = new THREE.Mesh(new THREE.SphereGeometry(180, 24, 16), new THREE.MeshBasicMaterial({ color: 0xf4f1e6, fog: false }));
@@ -125,7 +142,41 @@ export class SkySystem {
           gl_FragColor = vec4(c,1.); }`,
     });
     this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), this.envMat));
-    this.lastEnv = -99; this.envRT = null;
+    this.lastEnv = -99; this.envRT = null; this.fotos = null; this.tex = new Map();
+    const nada = new THREE.DataTexture(new Uint8Array([90, 100, 120, 255]), 1, 1); nada.needsUpdate = true; this.nada = nada;
+    const fu = this.fu = { uA: { value: nada }, uB: { value: nada }, uC: { value: nada }, uSi: { value: new THREE.Vector4(45, 45, 45, 0) }, uK: { value: new THREE.Vector3(1, 1, 1) }, uT: { value: 0 }, uW: { value: 0 },
+      uSun: { value: 45 }, uAz: { value: 0 }, uNoZ: { value: new THREE.Color(0.0035, 0.0055, 0.012) }, uNoH: { value: new THREE.Color(0.03, 0.03, 0.038) }, uNo: { value: 0 }, uSuelo: { value: new THREE.Color() }, uSD: G.uSunDir, uSC: { value: new THREE.Color() } };
+    const vs = `varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
+    this.domo = new THREE.Mesh(new THREE.SphereGeometry(18000, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: fu, vertexShader: vs,
+      fragmentShader: `varying vec3 vD; uniform vec3 uSD, uSC; ${FOTO_GLSL}
+        void main(){ vec3 d = normalize(vD); vec3 c = cielo(d); float m = dot(d, uSD); c += uSC*(smoothstep(0.99994, 0.99997, m)*14. + pow(max(m, 0.), 700.)*0.9 + pow(max(m, 0.), 60.)*0.1)*step(-0.01, d.y); gl_FragColor = vec4(c, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        }` }));
+    this.domo.frustumCulled = false; this.domo.renderOrder = -3; this.domo.visible = false; scene.add(this.domo);
+    this.envFoto = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: fu, vertexShader: vs,
+      fragmentShader: `varying vec3 vD; uniform vec3 uSuelo; ${FOTO_GLSL} void main(){ vec3 d = normalize(vD); vec3 c = min(cielo(vec3(d.x, abs(d.y), d.z)), vec3(1.6)); gl_FragColor = vec4(mix(uSuelo, c, smoothstep(-0.03, 0.02, d.y)), 1.); }` }));
+  }
+
+  // baja el índice y las fotos que hacen falta para la hora actual; sin ellas se usa el cielo calculado
+  async loadPhotos(base, maxW = 4096) {
+    this.base = base; this.maxW = maxW;
+    try { this.fotos = await (await fetch(new URL('assets/sky/cielos.json', base).href)).json(); await Promise.all(this.elige().map(n => this.pide(n))); this.lastEnv = -99; }
+    catch (e) { console.warn('sin cielos fotográficos', e); this.fotos = null; }
+  }
+  pide(n) {
+    if (this.tex.has(n)) return this.tex.get(n).p;
+    const o = { t: null }; this.tex.set(n, o);
+    return o.p = (async () => {
+      const im = new Image(); im.src = new URL(`assets/sky/${n}.jpg`, this.base).href; await im.decode(); let q = im;
+      if (im.width > this.maxW) { q = document.createElement('canvas'); q.width = this.maxW; q.height = im.height * this.maxW / im.width; q.getContext('2d').drawImage(im, 0, 0, q.width, q.height); }
+      const t = new THREE.Texture(q); t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; o.t = t; this.lastEnv = -99;
+    })();
+  }
+  elige() {
+    const e = this.elevDeg ?? 45, F = this.fotos; let i = 0; while (i < ORDEN.length - 2 && e > F[ORDEN[i + 1]].sol) i++;
+    const a = ORDEN[i], b = ORDEN[i + 1]; this.mezcla = clamp01((e - F[a].sol) / (F[b].sol - F[a].sol));
+    return [a, b, this.weather === 'rain' ? 'lluvia' : 'nublado'];
   }
 
   setWeather(w) {
@@ -149,7 +200,7 @@ export class SkySystem {
     const az = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(lat) - Math.tan(decl) * Math.cos(lat));
     const sd = new THREE.Vector3(-Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt)); // x este, z sur (acimut desde el sur, positivo al oeste)
     G.uSunDir.value.copy(sd);
-    const elev = sd.y;
+    const elev = sd.y; this.elevDeg = alt * 180 / Math.PI;
     const night = clamp01((-elev + 0.02) / 0.16);
     G.uNight.value = night;
 
@@ -192,7 +243,7 @@ export class SkySystem {
     this.renderer.toneMappingExposure = lerp(0.87, 1.35, night) * lerp(1, 1.12, dark * (1 - night));
 
     this.haze.material.uniforms.uCol.value.copy(hz); this.haze.material.uniforms.uAmt.value = 0.5 + dark + G.uRain.value; this.haze.position.copy(camPos);
-    this.stars.material.opacity = night * (1 - dark);
+    this.stars.material.opacity = night * night * 0.55 * (1 - dark);
     this.stars.position.copy(camPos);
     this.clouds.position.set(camPos.x, 0, camPos.z);
     this.sky.position.copy(camPos);
@@ -200,6 +251,32 @@ export class SkySystem {
     this.rain.material.uniforms.uCenter.value.copy(camPos);
     if (carVel) this.rain.material.uniforms.uVel.value.copy(carVel);
     G.uCamPos.value.copy(camPos);
+
+    // --- cielo fotográfico
+    let foto = false;
+    if (this.fotos) {
+      const F = this.fotos, [a, b, c] = this.elige(), T = [a, b, c].map(n => { this.pide(n).catch(() => {}); return this.tex.get(n).t; });
+      foto = !!(T[0] && T[1] && (T[2] || dark < 0.01)) || (this.domo.visible && !T.some(Boolean));
+      if (T[0] && T[1]) {
+        for (const [n, o] of this.tex) if (o.t && n !== a && n !== b && n !== c) { o.t.dispose(); this.tex.delete(n); }
+        const f = this.fu, w = clamp01((dark - 0.05) / 0.4), t = this.mezcla;
+        f.uA.value = T[0]; f.uB.value = T[1]; f.uC.value = T[2] || this.nada; f.uT.value = t; f.uW.value = T[2] ? w : 0; f.uNo.value = clamp01((-this.elevDeg - 3) / 8);
+        f.uSi.value.set(F[a].solFoto, F[b].solFoto, F[c].solFoto, 0); const hora = clamp01((this.elevDeg + 4) / 30), kc = lerp(0.12, 1, hora); f.uK.value.set(F[a].luz, F[b].luz, F[c].luz * kc);
+        f.uSun.value = Math.min(80, Math.max(2.2, this.elevDeg)); f.uAz.value = Math.atan2(sd.x, sd.z);
+        f.uSC.value.copy(sunCol).multiplyScalar(day * (1 - w) * clamp01(this.elevDeg + 1));
+        // calima y reflejos con los tonos medidos en las propias fotos
+        const tono = (k) => { const v = (n, g) => new THREE.Color().fromArray(F[n][k]).multiplyScalar(F[n].luz * g); return v(a, 1).lerp(v(b, 1), t).lerp(v(c, kc), w); };
+        const H = tono('horizonte').multiplyScalar(1 - night).add(new THREE.Color(0.03, 0.03, 0.038).multiplyScalar(night)), Z = tono('cenit').multiplyScalar(1 - night).add(new THREE.Color(0.0035, 0.0055, 0.012).multiplyScalar(night));
+        hz.copy(H); this.scene.fog.color.copy(H); G.uHorizon.value.copy(H); G.uZenith.value.copy(Z); this.haze.material.uniforms.uCol.value.copy(H);
+        this.haze.material.uniforms.uAmt.value = 0.05 + dark * 0.25 + G.uRain.value * 0.5;
+        this.sun.intensity = elev > -0.03 ? day * lerp(4.2, 0.12, w * (this.weather === 'rain' ? 1 : 0.8)) : 0.35 * (1 - w * 0.8);
+        this.hemi.color.lerp(new THREE.Color(1, 0.93, 0.84), 0.75 * (1 - night));   // luz rebotada en fachadas y suelo: compensa el azul del cielo en las sombras
+        this.hemi.intensity = lerp(0.62, 0.75, night) * lerp(1, 1.1, w);
+        f.uSuelo.value.setRGB(0.36, 0.33, 0.28).multiplyScalar((this.sun.intensity * Math.max(0.05, elev) * 0.32 + (Z.r + Z.g + Z.b) / 3 * 0.8) * (1 - night) + night * 0.05);
+        this.renderer.toneMappingExposure = lerp(lerp(1.75, 0.92, clamp01(this.elevDeg / 18)), 1.5, night) * lerp(1, 1.35, w * (1 - night)) * (this.renderer.shadowMap.enabled ? 1 : lerp(0.76, 1, Math.max(night, w)));   // sin sombras ni oclusión (calidad baja) todo recibe sol y se quemaría
+      }
+    }
+    this.domo.visible = foto; this.domo.position.copy(camPos); if (foto) { this.sky.visible = false; this.clouds.visible = false; } else this.clouds.visible = true;
 
     // entorno para reflejos: se regenera cuando cambia la luz de forma apreciable
     const sig = Math.round(this.hour * 12) + Math.round(this.cloudCover * 10) * 1000;
@@ -211,9 +288,10 @@ export class SkySystem {
       eu.uG.value.setRGB(0.42, 0.38, 0.32).multiplyScalar(day * 0.8 + 0.04);
       eu.uS.value.copy(sunCol).multiplyScalar(day * (1 - dark * 0.8)); eu.uD.value.copy(sd);
       const old = this.envRT;
-      this.envRT = this.pmrem.fromScene(this.envScene, 0.02);
+      if (foto) { this.envFotoEsc ||= new THREE.Scene().add(this.envFoto); this.envRT = this.pmrem.fromScene(this.envFotoEsc, 0, 0.1, 200); }
+      else this.envRT = this.pmrem.fromScene(this.envScene, 0.02);
       this.scene.environment = this.envRT.texture;
-      this.scene.environmentIntensity = lerp(0.5, 0.5, night) * lerp(1, 1.4, dark);
+      this.scene.environmentIntensity = foto ? lerp(1, 0.9, night) : 0.5 * lerp(1, 1.4, dark);
       old?.dispose();
     }
     return { night, dark, elev };

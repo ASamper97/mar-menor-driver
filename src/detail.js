@@ -2,33 +2,45 @@
 // En cada capa: R,G = normal, B = luminosidad relativa. El color de base lo pone cada material.
 import * as THREE from 'three';
 
-const LAYERS = ['asfalto', 'enlucido', 'hormigon', 'teja', 'tierra', 'baldosa', 'chapa', 'ladrillo'];
+const LAYERS = ['asfalto', 'enlucido', 'hormigon', 'teja', 'tierra', 'baldosa', 'chapa', 'ladrillo', 'asfalto2', 'desconchado', 'arena', 'cesped', 'muro', 'seco'];
+// ajuste de escala por capa: los materiales escaneados no miden lo mismo que los primeros, y las coordenadas ya estaban puestas
+const ESC = [0.625, 1.5, 1, 0.8, 1.5, 1, 1, 1.4286, 1, 1, 1, 1, 1, 1];
 export const L = Object.fromEntries(LAYERS.map((n, i) => [n, i]));
 const neutral = () => { const t = new THREE.DataArrayTexture(new Uint8Array(LAYERS.length * 4).fill(128), 1, 1, LAYERS.length); t.needsUpdate = true; return t; };
-export const uDet = { value: neutral() };
+export const uDet = { value: neutral() }, uDetC = { value: neutral() };   // uDetC: R,B relativos al verde medio y rugosidad
 
 export async function loadDetail(base, size, aniso) {
+  await Promise.all([carga(uDet, '', size, aniso, base), carga(uDetC, '_c', size / 2, aniso, base)]);
+}
+async function carga(u, suf, size, aniso, base) {
   const data = new Uint8Array(size * size * 4 * LAYERS.length).fill(128);
   const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d', { willReadFrequently: true });
   await Promise.all(LAYERS.map(async (n, i) => {
+    if (suf && n === 'hormigon') return;   // generada: sin foto de color
     try {
-      const im = new Image(); im.src = new URL(`assets/tex/${n}.jpg`, base).href; await im.decode();
+      const im = new Image(); im.src = new URL(`assets/tex/${n}${suf}.jpg`, base).href; await im.decode();
       x.drawImage(im, 0, 0, size, size); data.set(x.getImageData(0, 0, size, size).data, i * size * size * 4);
     } catch (e) { console.warn('sin textura', n, e); }   // la capa se queda neutra: se ve el color liso
   }));
   const t = new THREE.DataArrayTexture(data, size, size, LAYERS.length);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true; t.anisotropy = Math.min(8, aniso); t.needsUpdate = true;
-  uDet.value.dispose(); uDet.value = t;
+  u.value.dispose(); u.value = t; t.onUpdate = () => { t.source.data.data = null; t.onUpdate = null; };   // ya está en la GPU: libera la copia
 }
 
 // det(): relieve (xy, en −1…1) y luminosidad (z, 1 = neutra)
 export const DETAIL_GLSL = /* glsl */`
 uniform highp sampler2DArray uDet;
-vec3 det(vec2 uv, float layer){ vec3 t = texture(uDet, vec3(uv, layer)).rgb; return vec3((t.xy - 0.502)*2.0, t.z*2.0); }
+const float ESC[${LAYERS.length}] = float[${LAYERS.length}](${ESC.map(v => v.toFixed(4)).join(',')});
+vec3 det(vec2 uv, float layer){ vec3 t = texture(uDet, vec3(uv*ESC[int(layer)], layer)).rgb; return vec3((t.xy - 0.502)*2.0, t.z*2.0); }
 // dos muestras giradas y a distinta escala, mezcladas por zonas: no se nota la repetición
 vec3 det2(vec2 uv, float layer, float k){ vec3 a = det(uv, layer); vec2 q = vec2(uv.x*0.8 - uv.y*0.6, uv.x*0.6 + uv.y*0.8)*0.77 + 0.37;
   vec3 b = det(q, layer); b.xy = vec2(b.x*0.8 + b.y*0.6, -b.x*0.6 + b.y*0.8); return mix(a, b, k); }
+`;
+// detC(): tono real del material escaneado (rgb, 1 = neutro) y su rugosidad (a); hace falta el uniforme uDetC
+export const DETAIL_COLOR_GLSL = /* glsl */`
+uniform highp sampler2DArray uDetC;
+vec4 detC(vec2 uv, float layer){ vec3 t = texture(uDetC, vec3(uv*ESC[int(layer)], layer)).rgb; return vec4(t.r*1.992, 1.0, t.g*1.992, t.b); }
 `;
 
 // añade grano, relieve y suciedad a un material corriente de un objeto (en coordenadas del modelo, proyección por ejes)

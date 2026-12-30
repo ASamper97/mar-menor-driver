@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { G } from './sky.js';
 import { uDet, DETAIL_GLSL } from './detail.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { K, piece, box, rev, bar, join, pieceMaterial } from './props.js';
+import { K, piece, box, rev, bar, join, pieceMaterial, propModels } from './props.js';
 
 let fontsP = null;
 export function loadSignFonts(base = '') {
@@ -358,7 +358,7 @@ export class Signage {
       if (colors) colors.forEach((c, i) => im.setColorAt(i, c));
       im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = true; im.userData.smallCaster = true; if (!attr) im.userData.sharedGeo = true; add(im);
     };
-    inst(this.tgeo.table, this.tmat, T_); inst(this.tgeo.chair, this.tmat, C_); inst(this.tgeo.canopy, this.cmat, P_, Pc); inst(this.tgeo.awning, this.amat, A_, Ac, Aw);
+    const M = propModels(); inst(M ? M.geo.mesa : this.tgeo.table, M ? M.mat : this.tmat, T_); inst(M ? M.geo.silla : this.tgeo.chair, M ? M.mat : this.tmat, C_); inst(this.tgeo.canopy, this.cmat, P_, Pc); inst(this.tgeo.awning, this.amat, A_, Ac, Aw);
   }
 
   // ------------------------------------------------------------ flechas de dirección (sobre los postes que detecta Mapillary)

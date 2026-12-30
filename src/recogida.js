@@ -52,9 +52,9 @@ export function planRoute(g, x, z, n, target, seed) {
   for (let t = 0; t < 140; t++) {
     const start = starts[Math.floor(t * starts.length / 140)];
     const rnd = mulberry(seed * 977 + t * 131), seen = new Map(), islands = [], pts = [];
-    let cur = { e: start.e, dir: start.e.oneway || rnd() < 0.5 ? 1 : -1 }, len = 0, since = 0, rep = 0;
+    let cur = { e: start.e, dir: start.e.oneway || rnd() < 0.5 ? 1 : -1 }, len = 0, since = 0, rep = 0, justo = 0;
     for (let k = 0; k < 160 && islands.length < n; k++) {
-      const e = cur.e, was = seen.get(e.id) || 0; seen.set(e.id, was + 1); if (was) rep += e.len;
+      const e = cur.e, was = seen.get(e.id) || 0; seen.set(e.id, was + 1); if (was) rep += e.len; if (freeWidth(e) < 5.8) justo += e.len;
       const m = e.pts.length / 2; const base = len;
       for (let i = 0; i < m; i++) { const q = cur.dir > 0 ? i : m - 1 - i; if (pts.length && i === 0) continue; pts.push(e.pts[q * 2], e.pts[q * 2 + 1]); }
       if (!was) for (let s = 22; s < e.len - 9 && islands.length < n; s += 5) {
@@ -76,7 +76,8 @@ export function planRoute(g, x, z, n, target, seed) {
       if (!bo) break;
       cur = { e: bo.e, dir: bo.dir };
     }
-    const score = islands.length * 1000 - rep * 1.5 - len * 0.35 - start.d * 0.5;
+    const lejos = islands.reduce((s, o) => s + Math.max(0, Math.hypot(o.x - x, o.z - z) - 180), 0) / Math.max(1, islands.length);   // mejor por el casco que por las afueras
+    const score = islands.length * 1000 - rep * 1.5 - len * 0.35 - start.d * 0.5 - lejos * 1.5 - justo * 0.8;   // y mejor por calles donde el camión quepa bien
     if (!best || score > best.score) best = { score, islands, pts, len, rep };
   }
   if (!best || best.islands.length < 3) return null;

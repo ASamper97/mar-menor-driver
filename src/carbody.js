@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { modelTexture } from './models.js';
 import { G } from './sky.js';
 
 // top: perfil superior [t, altura]; belt: línea de cintura. t = 0 en la zaga, 1 en el morro.
@@ -730,3 +732,141 @@ export function carShader(m, style, mode) {
   return m;
 }
 export { shape as carShape };
+
+// ---------------------------------------------------------------- modelos de Blender
+// tools/blender/coches.py exporta coche_<tipo>.glb (piezas cuerpo, rueda y lejos; cada vértice lleva el número de su
+// material) y coche_<tipo>.jpg (R, G relieve; B juntas y oclusión). Si algo falla al cargar se sigue con lo de arriba.
+const KIT_OF = { hatch: 'util', sedan: 'berlina', suv: 'todo', familiar: 'familiar', van: 'furgoneta', furgon: 'furgon', moto: 'moto', bike: 'bici' };
+const KITS = new Map();
+let kitsP = null;
+/** Descarga los coches modelados; hay que esperarla antes de crear World y Traffic. Nunca rechaza. */
+export function preloadCars(base = document.baseURI) {
+  return kitsP ||= Promise.all(Object.entries(KIT_OF).map(async ([style, id]) => {
+    try {
+      const [g, tex] = await Promise.all([new GLTFLoader().loadAsync(new URL(`assets/models/coche_${id}.glb`, base).href), modelTexture(`coche_${id}.jpg`, false)]);
+      const part = {}; g.scene.traverse(o => { if (o.isMesh) part[o.name] = o; });
+      const K = JSON.parse(part.cuerpo.userData.medidas), geo = (n) => { const q = part[n].geometry; q.setAttribute('aMat', q.attributes._mat); q.deleteAttribute('_mat'); return withAxle(q, 0); };
+      const body = geo('cuerpo'), wheel = K.dos ? null : geo('rueda'), far = geo('lejos'), mark = (q) => { // ruedas del modelo lejano: su eje, para que giren
+        const a = q.attributes.aEje, p = q.attributes.position, m = q.attributes.aMat; for (let i = 0; i < a.count; i++) if (m.getX(i) === 15 || m.getX(i) === 16 || m.getX(i) === 22) a.setX(i, p.getZ(i) > 0 ? K.ejes[0] : K.ejes[1]); return q; };
+      if (K.dos) { KITS.set(style, { ...K, style, tex, near: mergeGeometries([kitContact(K), mark(body)]), far: mergeGeometries([kitContact(K), mark(far)]) }); return; }
+      const wheels = K.ejes.flatMap(z => [-1, 1].map(s => { const q = placed(wheel, s, s * K.via, K.R, z); return withAxle(q, z); }));
+      KITS.set(style, { ...K, style, tex, body, wheel: [wheel, placed(wheel, -1, 0, 0, 0)], near: mergeGeometries([kitContact(K), ...wheels, body]), far: mergeGeometries([kitContact(K), mark(far)]) });
+    } catch (e) { console.warn('coche', id, e.message); }
+  })).then(() => KITS.size);
+}
+export const carKit = (style) => KITS.get(style);
+function withAxle(g, z) { g.setAttribute('aEje', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(z), 1)); return g; }
+function placed(g, s, x, y, z) { // copia movida; s = -1 la refleja al otro costado
+  g = g.clone(); const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { p.setXYZ(i, p.getX(i) * s + x, p.getY(i) + y, p.getZ(i) + z); n.setX(i, n.getX(i) * s); }
+  if (s < 0) { const a = g.index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i]; a[i] = a[i + 1]; a[i + 1] = t; } } return g;
+}
+function kitContact(K) {
+  const b = K.dos ? 0.12 : 0.35, x = K.W / 2 + b, z = K.L / 2 + b, g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1));
+  const f = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n); g.setAttribute('position', f([-x, 0.02, -z, -x, 0.02, z, x, 0.02, z, x, 0.02, -z], 3)); g.setAttribute('normal', f([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute('uv', f([-1, -1, -1, 1, 1, 1, 1, -1], 2)); g.setAttribute('aMat', f([19, 19, 19, 19], 1)); return withAxle(g, 0);
+}
+// copia que comparte los búferes: cada malla instanciada lleva sus propios atributos por coche
+export function shareGeo(g) { const q = new THREE.BufferGeometry(); q.index = g.index; for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.boundingSphere = g.boundingSphere; return q; }
+
+let plateTex = null;
+function plateAtlas() {
+  if (plateTex) return plateTex; const c = document.createElement('canvas'), w = 256, h = 54, r = mulb(1983), q = () => LET[Math.floor(r() * LET.length)]; c.width = w; c.height = h * 16; const x = c.getContext('2d');
+  for (let i = 0; i < 16; i++) { x.save(); x.beginPath(); x.rect(0, i * h, w, h); x.clip(); x.translate(0, i * h); drawPlate(x, w, h, `${String(Math.floor(r() * 10000)).padStart(4, '0')} ${'BCDFGHJKLM'[Math.floor(r() * 10)]}${q()}${q()}`); x.restore(); }
+  plateTex = new THREE.CanvasTexture(c); plateTex.colorSpace = THREE.SRGBColorSpace; plateTex.flipY = false; plateTex.anisotropy = 8; return plateTex;
+}
+// materiales por número (mismo orden que en coches.py): r, g, b (lineal), rugosidad | metal, faro, piloto, clase
+// clase: 0 opaco, 1 pintura, 2 cristal, 3 tulipa del faro, 4 matrícula, 5 sombra; 6 chaqueta, 7 pantalón y 8 casco: color según el conductor
+const MATS = [
+  [1, 1, 1, 0.3, 0, 0, 0, 1], [0.022, 0.022, 0.023, 0.62, 0, 0, 0, 0], [0.006, 0.006, 0.007, 0.12, 0, 0, 0, 0], [0.012, 0.012, 0.012, 0.75, 0, 0, 0, 0],
+  [0.012, 0.018, 0.016, 0.03, 0, 0, 0, 2], [0.006, 0.008, 0.008, 0.03, 0, 0, 0, 2.5], [0.5, 0.55, 0.58, 0.03, 0, 0.003, 0, 3], [0.10, 0.11, 0.12, 0.04, 0, 1, 0, 0],
+  [0.72, 0.75, 0.78, 0.2, 0, 0.85, 0, 0], [0.16, 0.004, 0.004, 0.06, 0, 0, 0.3, 0], [0.42, 0.012, 0.008, 0.08, 0, 0, 1, 0], [0.42, 0.13, 0.01, 0.08, 0, 0, 0, 0],
+  [0.5, 0.5, 0.5, 0.1, 0, 0, 0, 0], [0.6, 0.61, 0.62, 0.16, 1, 0, 0, 0], [0.016, 0.016, 0.018, 0.92, 0, 0, 0, 0], [0.017, 0.017, 0.017, 0.84, 0, 0, 0, 0],
+  [0.4, 0.41, 0.42, 0.3, 0.75, 0, 0, 0], [0.004, 0.004, 0.004, 0.95, 0, 0, 0, 0], [0.8, 0.8, 0.8, 0.4, 0, 0, 0, 4], [0, 0, 0, 1, 0, 0, 0, 5],
+  [0.7, 0.72, 0.74, 0.03, 1, 0, 0, 0], [0.013, 0.013, 0.014, 0.6, 0, 0, 0, 0], [0.13, 0.125, 0.12, 0.42, 0.8, 0, 0, 0], [0.03, 0.03, 0.03, 0.5, 0, 0, 0, 0],
+  [0.05, 0.055, 0.065, 0.85, 0, 0, 0, 6], [0.03, 0.04, 0.065, 0.9, 0, 0, 0, 7], [0.47, 0.27, 0.18, 0.55, 0, 0, 0, 0], [0.6, 0.6, 0.6, 0.18, 0, 0, 0, 8], [0.02, 0.02, 0.022, 0.6, 0, 0, 0, 0], [0.03, 0.018, 0.01, 0.8, 0, 0, 0, 0]];
+const table = (k) => `vec4[${MATS.length}](${MATS.map(m => `vec4(${m.slice(k, k + 4).map(v => v.toFixed(4)).join(',')})`).join(',')})`;
+
+/** Material de los coches de Blender. mode: como en carShader; en 'trafico' cada coche lleva aFx = (azar, giro de rueda, freno) */
+export function kitShader(m, K, mode, plate = null) {
+  const inst = typeof mode === 'string', fx = mode === 'trafico' ? 'aFx' : mode === 'quieto' ? 'vec3(fract(sin(dot(floor(instanceMatrix[3].xz*4.0), vec2(12.9898, 78.233)))*43758.5453), instanceMatrix[3].x, 0.0)' : 'vec3(0.2, 0.0, 0.0)';
+  m.defines = { ...m.defines, USE_UV: '' }; m.side = THREE.DoubleSide; m.forceSinglePass = true; m.transparent = true; m.premultipliedAlpha = true;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uKit: { value: K.tex }, uPl: { value: plate || plateAtlas() }, uPn: { value: plate ? 1 : 16 }, uRw: { value: K.R }, uTint: { value: K.tinte }, uNight: G.uNight, uWet: G.uWet }, inst ? null : { uHeadC: mode.head, uTailC: mode.tail });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+        attribute float aMat, aEje; ${mode === 'trafico' ? 'attribute vec3 aFx;' : ''} uniform float uRw, uPn; varying vec3 vObj; varying vec2 vFx; flat varying vec4 vMc, vMp;
+        const vec4 MC[${MATS.length}] = ${table(0)}; const vec4 MP[${MATS.length}] = ${table(4)};
+        vec3 gira(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c); }`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+        vec3 fx = ${fx}; if (aEje != 0.0) objectNormal = gira(objectNormal, fx.y);`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        if (aEje != 0.0) { vec3 cw = vec3(0.0, uRw, aEje); transformed = gira(transformed - cw, fx.y) + cw; }
+        int mi = int(aMat + 0.5); vMc = MC[mi]; vMp = MP[mi]; vObj = position; vFx = fx.xz;
+        if (vMp.w > 5.5) { // ropa y casco: cuatro colores corrientes de cada cosa, al azar de la instancia
+          float h = fract(fx.x * 13.7 + vMp.w * 0.37) * 4.0; vec3 a = vMp.w < 6.5 ? vec3(0.025, 0.028, 0.034) : vMp.w < 7.5 ? vec3(0.03, 0.045, 0.085) : vec3(0.75), b = vMp.w < 6.5 ? vec3(0.05, 0.085, 0.16) : vMp.w < 7.5 ? vec3(0.02) : vec3(0.02);
+          vec3 c = vMp.w < 6.5 ? vec3(0.42, 0.41, 0.39) : vMp.w < 7.5 ? vec3(0.2, 0.165, 0.12) : vec3(0.35, 0.36, 0.38), d = vMp.w < 6.5 ? vec3(0.32, 0.035, 0.03) : vMp.w < 7.5 ? vec3(0.09, 0.12, 0.18) : vec3(0.4, 0.03, 0.02);
+          vMc.rgb = h < 1.0 ? a : h < 2.0 ? b : h < 3.0 ? c : d; }
+        if (vMp.w == 4.0) vUv.y = (vUv.y * 0.98 + 0.01 + floor(fx.x * uPn * 0.999)) / uPn;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        if (vMp.w == 5.0) { float dv = length(mvPosition.xyz); vObj.x = 1.0 - smoothstep(60.0, 150.0, dv); mvPosition.xyz *= 1.0 - (0.04 + dv * 0.002) / dv; gl_Position = projectionMatrix * mvPosition; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        uniform sampler2D uKit, uPl; uniform float uTint, uNight, uWet; varying vec3 vObj; varying vec2 vFx; flat varying vec4 vMc, vMp; vec3 kT; float kP, kD, kA; ${inst ? '' : 'uniform vec3 uHeadC, uTailC;'}
+        float kh(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+        float kn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(kh(i), kh(i + vec3(1,0,0)), f.x), mix(kh(i + vec3(0,1,0)), kh(i + vec3(1,1,0)), f.x), f.y), mix(mix(kh(i + vec3(0,0,1)), kh(i + vec3(1,0,1)), f.x), mix(kh(i + vec3(0,1,1)), kh(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+      .replace('#include <clipping_planes_fragment>', `if (vMp.w == 5.0) { vec2 q = smoothstep(vec2(1.0), vec2(0.5, 0.72), abs(vUv)); gl_FragColor = vec4(0.0, 0.0, 0.0, q.x * q.y * 0.62 * vObj.x); return; }
+        #include <clipping_planes_fragment>`)
+      .replace('#include <color_fragment>', `kP = vMp.w == 1.0 && gl_FrontFacing ? 1.0 : 0.0; kA = 1.0; kT = texture2D(uKit, vUv).rgb;
+        vec3 pc = diffuseColor.rgb;
+        #ifdef USE_COLOR
+          pc *= vColor.rgb;
+        #endif
+        vec3 kc = kP > 0.5 ? pc : vMc.rgb;
+        if (!gl_FrontFacing && (vMp.w < 0.5 || vMp.w == 1.0 || vMp.w == 3.0) && uTint > 0.7001) kc = vec3(vMp.w == 1.0 ? 0.035 : 0.012); // forrado interior
+        if (vMp.w == 4.0) { kc = gl_FrontFacing ? texture2D(uPl, vUv).rgb : vec3(0.02); kT = vec3(0.5, 0.5, 1.0); }
+        kc *= kT.b;
+        // polvo: sube desde los bajos, a manchas; también algo sobre lunas y techo
+        float nz = kn(vObj * 5.0) * 0.55 + kn(vObj * 17.0) * 0.3 + kn(vObj * 61.0) * 0.15, su = vFx.x * vFx.x;
+        kD = (1.0 - smoothstep(0.12, 0.5 + 0.55 * su, vObj.y)) * (0.16 + 0.5 * su) * smoothstep(0.2, 0.8, nz + 0.08) + 0.10 * su * smoothstep(0.35, 0.8, nz);
+        if (vMp.x > 0.5 || vMp.y > 0.0 || vMp.z > 0.0) kD *= 0.4; kD = clamp(kD * (1.0 - 0.6 * uWet), 0.0, 0.75);
+        kc = mix(kc, vec3(0.19, 0.155, 0.115) * (vMc.a > 0.8 ? 0.35 : 1.0), kD);
+        if (vMp.w >= 2.0 && vMp.w < 4.0) { float far = smoothstep(35.0, 90.0, length(vViewPosition)); kA = vMp.w > 2.9 ? 0.10 : mix(vMp.w > 2.2 ? uTint : 0.36, 1.0, far); kA = max(kA, kD + 0.03 * nz); }
+        diffuseColor = vec4(kc, 1.0);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = kP > 0.5 ? roughness : vMc.a; roughnessFactor = mix(roughnessFactor, 0.9, kD);')
+      .replace('#include <metalnessmap_fragment>', 'float lumP = max(pc.r, max(pc.g, pc.b)), metalnessFactor = (kP > 0.5 ? metalness * (1.0 - smoothstep(0.45, 0.7, lumP)) : vMp.x) * (1.0 - kD);')
+      .replace('#include <normal_fragment_maps>', `vec3 kq = kT * 2.0 - 1.0; if (abs(kq.x) + abs(kq.y) > 0.012 && vMp.w != 4.0) {
+          vec3 q0 = dFdx(vViewPosition), q1 = dFdy(vViewPosition); vec2 s0 = dFdx(vUv), s1 = dFdy(vUv); vec3 a = cross(q1, nonPerturbedNormal), b = cross(nonPerturbedNormal, q0);
+          vec3 T = a * s0.x + b * s1.x, Bt = a * s0.y + b * s1.y; float dm = max(dot(T, T), dot(Bt, Bt)), sc = dm == 0.0 ? 0.0 : inversesqrt(dm);
+          normal = normalize(-(T * kq.x + Bt * kq.y) * sc * faceDirection + normal * max(kq.z, 0.2)); }`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        if (vMp.w >= 2.0 && vMp.w < 4.0) material.specularColor = vec3(0.045);
+        #ifdef USE_CLEARCOAT
+          material.specularColor *= 1.0 - 0.7 * kP; material.clearcoat *= kP * (1.0 - kD) * mix(0.3, 1.0, kT.b);
+        #endif`)
+      .replace('#include <emissivemap_fragment>', mode === 'quieto' ? '' : inst
+        ? 'if (gl_FrontFacing) totalEmissiveRadiance = vMp.y * vec3(1.0, 0.95, 0.85) * (uNight * 2.8 + (vMp.y == 0.85 ? 0.9 : 0.0)) + vec3(1.0, 0.045, 0.03) * (vMp.z * uNight * 1.3 + (vMp.z > 0.9 ? vFx.y * 3.0 : vMp.z * vFx.y));'
+        : 'if (gl_FrontFacing) totalEmissiveRadiance = vMp.y * uHeadC + vMp.z * vMp.z * uTailC;')
+      .replace('vec3 totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;', 'vec3 totalDiffuse = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) * kA;')
+      .replace('#include <opaque_fragment>', 'if (kA < 1.0) kA = clamp(kA + 0.9 * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 5.0), 0.0, 1.0); gl_FragColor = vec4(outgoingLight, kA);')
+      .replace('#include <premultiplied_alpha_fragment>', '');
+  };
+  m.customProgramCacheKey = () => `coche5-${inst ? mode : 'propio'}`; return m;
+}
+/** Material de coche instanciado o suelto: barniz de verdad en los cercanos, corriente en los lejanos */
+export function kitMaterial(K, mode, near) {
+  const o = { color: 0xffffff, roughness: near ? 0.42 : 0.24, metalness: 0.45 };
+  return kitShader(near ? new THREE.MeshPhysicalMaterial({ ...o, clearcoat: 1, clearcoatRoughness: 0.03 }) : new THREE.MeshStandardMaterial(o), K, mode);
+}
+
+// Parche ceñido a los costados del modelo (rótulos, bandas): devuelve una geometría con los dos lados, a `sep` metros de la chapa.
+export function skinPatch(style, zc, yc, w, h, sep = 0.006) {
+  const K = KITS.get(style); if (!K) return null;
+  const hit = new THREE.Mesh(K.body, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), ray = new THREE.Raycaster(), D = new THREE.Vector3(), O = new THREE.Vector3(), parts = [];
+  const n = Math.max(2, Math.round(w / 0.16)), m = Math.max(2, Math.round(h / 0.08));
+  for (const s of [1, -1]) {
+    const g = new THREE.PlaneGeometry(w, h, n, m), P = g.attributes.position; let last = K.W / 2;
+    for (let i = 0; i < P.count; i++) {
+      const z = zc - s * P.getX(i), y = yc + P.getY(i); ray.set(O.set(s * (K.W / 2 + 0.3), y, z), D.set(-s, 0, 0));
+      const r = ray.intersectObject(hit, false).find(q => Math.abs(q.point.x) > K.W / 2 - 0.22); if (r) last = Math.abs(r.point.x); P.setXYZ(i, s * (last + sep), y, z);
+    }
+    g.computeVertexNormals(); parts.push(g);
+  }
+  return mergeGeometries(parts);
+}

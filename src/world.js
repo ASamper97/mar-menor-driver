@@ -4,7 +4,7 @@ import { CHUNK, DRIVABLE } from './data.js';
 import { groundMaterial, buildingMaterial, waterMaterial, NOISE } from './materials.js';
 import { uDet, DETAIL_GLSL } from './detail.js';
 import { makeTreeGeos, treeMaterial } from './trees.js';
-import { makeLampGeos, lampMaterials, makeWindmill, makeLighthouse, makeSailboat, makeMotorboat, makeParasolGeo, parasolMaterials, pieceMaterial, piece, box, rev, bar, join, K } from './props.js';
+import { makeLampGeos, lampMaterials, makeWindmill, makeLighthouse, makeSailboat, makeMotorboat, makeParasolGeo, parasolMaterials, pieceMaterial, piece, box, rev, bar, join, K, propModels } from './props.js';
 import { G, mulberry } from './sky.js';
 import { StreetProps } from './streetprops.js';
 import { ParkedCars, cullParked } from './parked.js';
@@ -13,6 +13,7 @@ import { buildMonuments } from './monuments.js';
 import { buildSidewalks, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
 import { Signage } from './signage.js';
 import { Quays } from './harbour.js';
+import { Fachadas, Relieve, paredes, rectangulo, baseDe, semilla } from './fachadas.js';
 
 const URBAN = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified', 'primary_link', 'secondary_link', 'tertiary_link']);
 const ASPH = { motorway: '#38393b', trunk: '#3a3b3d', primary: '#3c3d3f', secondary: '#3f4042', tertiary: '#424345', residential: '#47484a',
@@ -26,15 +27,6 @@ const AREA_FILL = {
 const AREA_ORDER = ['farmland', 'orchard', 'scrub', 'forest', 'wetland', 'bare', 'rock', 'industrial', 'cemetery', 'golf', 'park', 'greenhouse',
   'sand', 'beach', 'parking', 'plaza', 'marina', 'pitch', 'water', 'saltpond', 'pool', 'pier'];
 
-const WALL_PALETTES = {
-  house: ['#f3f0e7', '#f1eadb', '#ece0c6', '#e8d0a0', '#e2ad8e', '#efe0a8', '#f6f4ee', '#dcd3c3', '#cfdde3', '#e9c9b4'],
-  apartments: ['#e9dfcc', '#dcc7a5', '#c99f7e', '#e7e2d9', '#b98c6e', '#d8ad74', '#efe9dc', '#cfc3ad', '#e3cdb0'],
-  tower: ['#f2efe7', '#e6dfcf', '#cfd8dc', '#e8d9bc', '#dcc4a6', '#ece8de', '#c9b49a'],
-  industrial: ['#a9adb1', '#c3c6c8', '#d7d5cf', '#9fa79f'],
-  civic: ['#e4d7be', '#d8c7a6', '#ece5d5'],
-  church: ['#d9ccb0'],
-};
-
 export class World {
   constructor(data, scene, renderer, quality) {
     this.d = data; this.scene = scene; this.renderer = renderer; this.q = quality;
@@ -42,7 +34,7 @@ export class World {
     this.chunks = new Map();
     this.queue = [];
     this.maxAniso = renderer.capabilities.getMaxAnisotropy();
-    this.bmat = buildingMaterial();
+    this.bmat = buildingMaterial(); this.fach = new Fachadas(data); this.relieve = new Relieve(this.fach, data.terrain, scene);
     this.treeGeos = makeTreeGeos(); this.treeMat = treeMaterial();
     this.lampGeos = makeLampGeos();
     this.street = new StreetProps();
@@ -178,7 +170,7 @@ export class World {
     const c = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i);
-      const h = T.heightAt(x, z);
+      let h = Infinity; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) h = Math.min(h, T.heightAt(x + a * 50, z + b * 50));   // el mínimo del entorno, para que no asome sobre el terreno cercano
       pos.setY(i, h - 2.0);
       if (h > 60) c.set('#8b8169'); else if (h > 15) c.set('#9b8b66'); else c.set('#a39070');
       c.offsetHSL(0, 0, (Math.sin(x * 0.01) * Math.cos(z * 0.013)) * 0.03);
@@ -267,6 +259,8 @@ export class World {
       else if (c.waitOrtho) { const e = this.orthoCache.get(c.waitOrtho); if (e && e.img) { c.waitOrtho = null; jobs.push({ ...w, refresh: true }); } else if (!this.orthoSet.has(c.waitOrtho)) c.waitOrtho = null; }
     }
     jobs.sort((a, b) => a.dist - b.dist);
+    if (!this.fach.lista) { this.pending = 1; return; }   // sin los estilos aún no se levantan casas
+    this.relieve.actualizar(camPos.x, camPos.z, this.q.shadows > 0);
     const t0 = performance.now();
     let built = 0;
     for (const w of jobs) {
@@ -370,7 +364,7 @@ export class World {
       const T = [];
       T.push(() => { const mg = this.markingsGeo(x0, z0, k); if (mg) add(new THREE.Mesh(mg, this.markMat)).receiveShadow = true; });
       T.push(() => {
-        const sw = d.sidewalks ? buildSidewalks(d.sidewalks[`${i},${j}`], this.T, x0, z0, CHUNK) : null;
+        const sw = d.sidewalks ? buildSidewalks(d.sidewalks[`${i},${j}`], this.T, x0, z0, CHUNK, (x, z) => { const r = c.maskRes, px = Math.floor((x - x0) / CHUNK * r), pz = Math.floor((z - z0) / CHUNK * r); return px < 0 || pz < 0 || px >= r || pz >= r || c.maskData[(pz * r + px) * 4] > 60; }) : null;
         if (sw) { add(new THREE.Mesh(sw.mesh, sidewalkMaterials().top)).receiveShadow = true; c.swGrid = sw.grid; }
       });
       const hAt = (x, z) => this.T.heightAt(x, z) + (c.swGrid && onSidewalk(c.swGrid, x, z) ? CURB : 0);
@@ -446,7 +440,11 @@ export class World {
         g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); a.fillStyle = g; a.fillRect(x - r, z - r, r * 2, r * 2);
       }
     }
-    m.fillStyle = '#000'; m.fillRect(x0, z0, CHUNK, CHUNK);
+    // suelo pavimentado: el centro de Cartagena entero, y las plazas (OpenStreetMap tiene muy pocas) alrededor de los edificios singulares
+    const centro = d.buildingsBy[k].length > 25 && Math.hypot(x0 + CHUNK / 2 + 11671, z0 + CHUNK / 2 - 11000) < 1300;
+    m.fillStyle = centro ? '#000080' : '#000'; m.fillRect(x0, z0, CHUNK, CHUNK);
+    m.fillStyle = '#000080';
+    for (const b of d.buildings.lugares ||= d.buildings.filter(b => b.lugar)) { const q = b.bbox, g = 32; if (q[0] - g < x0 + CHUNK && q[2] + g > x0 && q[1] - g < z0 + CHUNK && q[3] + g > z0) { m.beginPath(); m.roundRect ? m.roundRect(q[0] - g, q[1] - g, q[2] - q[0] + 2 * g, q[3] - q[1] + 2 * g, 12) : m.rect(q[0] - g, q[1] - g, q[2] - q[0] + 2 * g, q[3] - q[1] + 2 * g); m.fill(); } }
     // zonas
     const areas = [...d.areasBy[k]].sort((p, q) => AREA_ORDER.indexOf(p.cls) - AREA_ORDER.indexOf(q.cls));
     for (const ar of areas) {
@@ -457,7 +455,8 @@ export class World {
         a.fillStyle = fill; a.fill('evenodd');
         if (lod <= 1) this.areaPattern(a, ar, rnd);
       }
-      if (ar.cls === 'beach' || ar.cls === 'sand' || ar.cls === 'bare') { m.beginPath(); pathPoly(m, ar.p); m.fillStyle = '#0000ff'; m.fill(); }
+      if (ar.cls === 'plaza' || (centro && /park|forest|scrub|pitch|cemetery|rock|golf|pool|water/.test(ar.cls))) { m.beginPath(); pathPoly(m, ar.p); m.fillStyle = ar.cls === 'plaza' ? '#000080' : '#000'; m.fill(); }
+      if (ar.cls === 'beach' || ar.cls === 'sand' || (ar.cls === 'bare' && !centro)) { m.beginPath(); pathPoly(m, ar.p); m.fillStyle = '#0000ff'; m.fill(); }
     }
     // calles
     const roads = d.roadsBy[k];
@@ -474,7 +473,8 @@ export class World {
     if (lod === 0) for (const r of roads) {
       if (!URBAN.has(r.kind) || r.unpaved) continue;
       if (!urbanChunk && r.kind !== 'residential' && r.kind !== 'living_street') continue;
-      a.beginPath(); pathLine(a, r.p); a.lineWidth = r.width + 0.7; a.strokeStyle = '#c9c4ba'; a.stroke();
+      a.beginPath(); pathLine(a, r.p); a.lineWidth = r.width + 0.9; a.strokeStyle = ASPH[r.kind] || '#444'; a.stroke();   // el asfalto llega hasta el bordillo
+      m.beginPath(); pathLine(m, r.p); m.lineWidth = r.width + 0.9; m.strokeStyle = '#ff0000'; m.stroke();
     }
     // caminos y sendas
     for (const r of roads) {
@@ -546,87 +546,92 @@ export class World {
   // ---------------------------------------------------------------- edificios
   buildingsGeo(list, simple) {
     if (!list.length) return null;
-    const T = this.T;
-    const P = [], N = [], C = [], UV = [], B = [], I = [];
+    const T = this.T, F = this.fach, P = [], N = [], C = [], UV = [], B = [], S = [], LL = [], I = [], KN = this.d.raw.buildingKinds;
     const col = new THREE.Color();
+    // quad con normal n; uv = [u0, v0, u1, v1]
+    const quad = (a, b, c, e, n, k, uv, bb, ss, ll) => {
+      const v = P.length / 3; P.push(...a, ...b, ...c, ...e); for (let r = 0; r < 4; r++) { N.push(...n); C.push(...k); B.push(...bb); S.push(...ss); LL.push(...ll); }
+      UV.push(uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]); I.push(v, v + 1, v + 2, v, v + 2, v + 3);
+    };
     for (const b of list) {
       const p = b.p, n = p.length / 2;
-      if (n < 3) continue;
-      // orientación antihoraria en (x, z)
-      let area = 0; for (let q = 0; q < n; q++) { const r = (q + 1) % n; area += p[q * 2] * p[r * 2 + 1] - p[r * 2] * p[q * 2 + 1]; }
-      const ccw = area > 0;
-      let base = Infinity;
-      for (let q = 0; q < n; q++) base = Math.min(base, T.heightAt(p[q * 2], p[q * 2 + 1]));
-      if (base < -0.3) base = Math.max(base, 0.4);
-      const H = b.h, top = base + H;
-      const seed = ((b.i * 2654435761) >>> 0) / 4294967296;
-      const kindIdx = this.d.raw.buildingKinds.indexOf(b.kind);
-      const pal = WALL_PALETTES[b.kind] || (b.kind === 'hotel' || b.kind === 'commercial' ? WALL_PALETTES.apartments : WALL_PALETTES.house);
-      col.set(pal[Math.floor(seed * pal.length * 7) % pal.length]);
-      if (b.color) { try { col.set(b.color.split(';')[0]); col.lerp(new THREE.Color(0xe8e2d4), 0.35); } catch { } }
-      const roofT = b.roof && n === 4 ? 1 : 0;
+      if (n < 3 || b.lugar) continue;
+      const base = baseDe(T, p), H = b.h, top = base + H, f = F.de(b), sid = semilla(b.i);
+      const seed = ((b.i * 2654435761) >>> 0) / 4294967296, kindIdx = KN.indexOf(b.kind);
+      col.copy(f.col); if (b.color) { try { col.set(b.color.split(';')[0]); } catch { } }
+      const wc = [col.r, col.g, col.b];
       // color real del tejado (ortofoto PNOA), en lineal
-      let rr = 1, rg = 1, rb = 1, rflag = 0;
-      if (b.rc) { const t = new THREE.Color(((b.rc >> 16) & 255) / 255, ((b.rc >> 8) & 255) / 255, (b.rc & 255) / 255).convertSRGBToLinear(); rr = t.r; rg = t.g; rb = t.b; rflag = 2; }
-      let u = 0;
-      // azotea con peto (no en las cubiertas a cuatro aguas ni en casetas bajas)
-      const par = !simple && !roofT && H >= 4.5 && b.kind !== 'industrial' ? (H > 12 ? 1.1 : 0.9) : 0;
-      for (let q = 0; q < n; q++) {
-        const a = ccw ? q : n - 1 - q, bq = ccw ? (q + 1) % n : (n - 2 - q + n) % n;
-        const ax = p[a * 2], az = p[a * 2 + 1], bx = p[bq * 2], bz = p[bq * 2 + 1];
-        const L = Math.hypot(bx - ax, bz - az); if (L < 0.05) continue;
-        // normal exterior para polígono antihorario en (x,z) con z al sur
-        const nx = (bz - az) / L, nz = -(bx - ax) / L;
-        const v0 = P.length / 3;
-        const wallTop = top + par;
-        P.push(ax, base - 0.6, az, bx, base - 0.6, bz, bx, wallTop, bz, ax, wallTop, az);
-        for (let r = 0; r < 4; r++) { N.push(-nx, 0, -nz); C.push(col.r, col.g, col.b); B.push(seed, kindIdx, H, 0); }
-        UV.push(u, -0.6, u + L, -0.6, u + L, H + par, u, H + par);
-        I.push(v0, v0 + 2, v0 + 1, v0, v0 + 3, v0 + 2);
+      let rc = [1, 1, 1], rflag = 0;
+      if (b.rc) { const t = new THREE.Color(((b.rc >> 16) & 255) / 255, ((b.rc >> 8) & 255) / 255, (b.rc & 255) / 255).convertSRGBToLinear(); rc = [t.r, t.g, t.b]; rflag = 2; }
+      const R = f.cub && !simple ? rectangulo(p, 0.85) : null;
+      // azotea con peto (no en los tejados ni en casetas bajas ni en naves)
+      const par = !simple && !R && H >= 4.5 && f.kit !== 9 ? (H > 12 ? 1.1 : 0.9) : 0;
+      let calle = null;
+      paredes(F, b, (ax, az, bx, bz, L, nx, nz, t, prin) => {
+        if (prin) calle = [(bx - ax) / L, (bz - az) / L, nx, nz];
+        if (t === 3) return;   // tapada por el vecino
+        const y0 = base - 0.6, y1 = top + par, ss = [f.kit, t + (prin ? 4 : 0), f.bajo, f.aco], ll = [sid, Math.min(65535, Math.round(L * 100))], bb = [seed, kindIdx, H, 0];
+        quad([bx, y0, bz], [ax, y0, az], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], wc, [L, -0.6, 0, H + par], bb, ss, ll);
         if (par) {
-          // cara interior del peto, un poco más oscura (se marca con normal y = 0.001 para no invertirla luego)
-          const ix = -nx * 0.22, iz = -nz * 0.22, v1 = P.length / 3;
-          P.push(ax + ix, top, az + iz, bx + ix, top, bz + iz, bx + ix, wallTop, bz + iz, ax + ix, wallTop, az + iz);
-          for (let r = 0; r < 4; r++) { N.push(-nx, 0.001, -nz); C.push(col.r * 0.82, col.g * 0.82, col.b * 0.82); B.push(seed, kindIdx, H, 0); }
-          UV.push(u, H, u + L, H, u + L, H + par, u, H + par);
-          I.push(v1, v1 + 1, v1 + 2, v1, v1 + 2, v1 + 3);
-          // albardilla: tapa del peto
-          const v2 = P.length / 3;
-          P.push(ax, wallTop, az, bx, wallTop, bz, bx + ix, wallTop, bz + iz, ax + ix, wallTop, az + iz);
-          for (let r = 0; r < 4; r++) { N.push(0, 1, 0); C.push(0.8, 0.79, 0.76); B.push(seed, kindIdx, H, 4); }
-          UV.push(u, H + par, u + L, H + par, u + L, H + par, u, H + par);
-          I.push(v2, v2 + 1, v2 + 2, v2, v2 + 2, v2 + 3);
+          const ix = -nx * 0.22, iz = -nz * 0.22, s2 = [f.kit, 2, 0, f.aco];
+          quad([ax + ix, top, az + iz], [bx + ix, top, bz + iz], [bx + ix, y1, bz + iz], [ax + ix, y1, az + iz], [-nx, 0, -nz], wc.map(v => v * 0.82), [0, H, L, H + par], bb, s2, ll);
+          quad([ax + ix, y1, az + iz], [bx + ix, y1, bz + iz], [bx, y1, bz], [ax, y1, az], [0, 1, 0], [0.6, 0.57, 0.52], [0, H + par, L, H + par], [seed, kindIdx, H, 4], s2, ll);
         }
-        u += L;
-      }
-      // cubierta
-      if (roofT && !simple) {
-        this.hipRoof(p, top, seed, kindIdx, H, P, N, C, UV, B, I, [rr, rg, rb], rflag);
-      } else {
+      });
+      const rs = [f.kit, 0, 0, f.aco], rl = [sid, 0];
+      if (R) this.tejado(R, top, f, calle, quad, [seed, kindIdx, H], rc, rflag, wc, rs, rl);
+      else {
         const contour = []; for (let q = 0; q < n; q++) contour.push(new THREE.Vector2(p[q * 2], p[q * 2 + 1]));
         let tris; try { tris = THREE.ShapeUtils.triangulateShape(contour, []); } catch { tris = []; }
-        const v0 = P.length / 3;
-        for (let q = 0; q < n; q++) { P.push(p[q * 2], top, p[q * 2 + 1]); N.push(0, 1, 0); C.push(rr, rg, rb); UV.push(0, H); B.push(seed, kindIdx, H, rflag); }
-        for (const t of tris) I.push(v0 + t[0], v0 + t[2], v0 + t[1]);
-        // comprobar sentido de la cubierta
-        if (tris.length) {
-          const t = tris[0];
-          const ax = p[t[1] * 2] - p[t[0] * 2], az = p[t[1] * 2 + 1] - p[t[0] * 2 + 1], bx = p[t[2] * 2] - p[t[0] * 2], bz = p[t[2] * 2 + 1] - p[t[0] * 2 + 1];
-          if ((az * bx - ax * bz) > 0) { const L = I.length; for (let q = L - tris.length * 3; q < L; q += 3) { const tmp = I[q + 1]; I[q + 1] = I[q + 2]; I[q + 2] = tmp; } }
+        const v0 = P.length / 3, rw = rflag + (f.cub ? 1 : 0);
+        for (let q = 0; q < n; q++) { P.push(p[q * 2], top, p[q * 2 + 1]); N.push(0, 1, 0); C.push(...rc); UV.push(0, H); B.push(seed, kindIdx, H, rw); S.push(...rs); LL.push(...rl); }
+        for (const t of tris) {
+          const [a, c, e] = t, ax = p[c * 2] - p[a * 2], az = p[c * 2 + 1] - p[a * 2 + 1], bx = p[e * 2] - p[a * 2], bz = p[e * 2 + 1] - p[a * 2 + 1];
+          if (az * bx - ax * bz > 0) I.push(v0 + a, v0 + c, v0 + e); else I.push(v0 + a, v0 + e, v0 + c);
         }
       }
     }
-    // las normales de pared se escribieron hacia dentro: se invierten para todo el lote
-    for (let q = 0; q < N.length; q += 3) { if (N[q + 1] === 0) { N[q] = -N[q]; N[q + 2] = -N[q + 2]; } else if (N[q + 1] === 0.001) N[q + 1] = 0; }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     g.setAttribute('aUv', new THREE.Float32BufferAttribute(UV, 2));
     g.setAttribute('aB', new THREE.Float32BufferAttribute(B, 4));
+    g.setAttribute('aS', new THREE.Uint8BufferAttribute(S, 4));
+    g.setAttribute('aL', new THREE.Uint16BufferAttribute(LL, 2));
     g.setIndex(I);
     g.computeBoundingSphere();
     return g;
+  }
+
+  // tejado sobre el rectángulo de la planta: 1 cuatro aguas, 2 dos aguas con la cumbrera paralela a la calle, 3 un agua hacia la calle
+  tejado(R, top, f, calle, quad, bb, rc, rflag, wc, rs, rl) {
+    let { ux, uz, u0, u1, v0, v1 } = R, vx = -uz, vz = ux;
+    const uCalle = !calle || Math.abs(calle[0] * ux + calle[1] * uz) > 0.7;   // la calle corre a lo largo de u
+    if (f.cub > 1 && !uCalle) { [ux, uz, vx, vz, u0, u1, v0, v1] = [vx, vz, -ux, -uz, v0, v1, -u1, -u0]; }
+    const vue = f.cub === 1 ? 0.35 : 0.3, W = v1 - v0, pend = 0.36, tb = [...bb, 1 + rflag], pb = [...bb, 0];
+    const at = (u, v, y) => [ux * u + vx * v, y, uz * u + vz * v], put = (a, b, c, e, k, bbb) => { // orienta el plano hacia arriba o hacia fuera
+      const n = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(new THREE.Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2])).normalize();
+      if (n.y < 0) { n.negate(); [a, b, c, e] = [e, c, b, a]; } quad(a, b, c, e, [n.x, n.y, n.z], k, [0, bb[2], 0, bb[2]], bbb, rs, rl); };
+    const recto = (a, b, c, e, n, k, bbb, uv = [0, 0, 0, 0], ss = rs) => { const cr = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(new THREE.Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2])); if (cr.x * n[0] + cr.y * n[1] + cr.z * n[2] < 0) [a, b, c, e] = [e, c, b, a]; quad(a, b, c, e, n, k, uv, bbb, ss, rl); };
+    const barro = [rc[0] * 0.5 + 0.18, rc[1] * 0.42 + 0.09, rc[2] * 0.38 + 0.055], alero = (a, b, nx, nz) => { // canto de la teja y tabica inferior
+      recto([a[0], top - 0.1, a[2]], [b[0], top - 0.1, b[2]], [b[0], top + 0.03, b[2]], [a[0], top + 0.03, a[2]], [nx, 0, nz], barro, pb);
+      recto([a[0], top - 0.1, a[2]], [b[0], top - 0.1, b[2]], [b[0] - nx * vue, top - 0.1, b[2] - nz * vue], [a[0] - nx * vue, top - 0.1, a[2] - nz * vue], [0, -1, 0], [wc[0] * 0.8, wc[1] * 0.8, wc[2] * 0.8], pb); };
+    if (f.cub === 1) {
+      u0 -= vue; u1 += vue; v0 -= vue; v1 += vue; const w = Math.min(u1 - u0, v1 - v0) / 2, h = Math.min(w * pend, 3.4), y = top + 0.03, vm = (v0 + v1) / 2, um = (u0 + u1) / 2, largo = u1 - u0 > v1 - v0;
+      const a = at(u0, v0, y), b = at(u1, v0, y), c = at(u1, v1, y), e = at(u0, v1, y), r1 = largo ? at(u0 + w, vm, y + h) : at(um, v0 + w, y + h), r2 = largo ? at(u1 - w, vm, y + h) : at(um, v1 - w, y + h);
+      if (largo) { put(a, b, r2, r1, rc, tb); put(c, e, r1, r2, rc, tb); put(e, a, r1, r1, rc, tb); put(b, c, r2, r2, rc, tb); }
+      else { put(b, c, r2, r1, rc, tb); put(e, a, r1, r2, rc, tb); put(a, b, r1, r1, rc, tb); put(c, e, r2, r2, rc, tb); }
+      alero(a, b, -vx, -vz); alero(b, c, ux, uz); alero(c, e, vx, vz); alero(e, a, -ux, -uz);
+      return;
+    }
+    const s = calle && calle[2] * vx + calle[3] * vz < 0 ? -1 : 1, vf = s > 0 ? v1 : v0, vb = s > 0 ? v0 : v1, y = top + 0.03;   // vf: borde de la calle
+    const cum = f.cub === 2 ? 0.5 : 1, h = Math.min(W * cum * pend * (f.cub === 3 ? 0.6 : 1), 3.2), vr = vf - s * W * cum, e0 = vf + s * vue, dy = -vue * h / (W * cum);
+    put(at(u0, e0, y + dy), at(u1, e0, y + dy), at(u1, vr, y + h), at(u0, vr, y + h), rc, tb);
+    alero(at(u0, e0, y), at(u1, e0, y), vx * s, vz * s);
+    if (f.cub === 2) put(at(u0, vb - s * vue, y + dy), at(u1, vb - s * vue, y + dy), at(u1, vr, y + h), at(u0, vr, y + h), rc, tb);
+    else recto(at(u0, vb, top), at(u1, vb, top), at(u1, vb, y + h), at(u0, vb, y + h), [-vx * s, 0, -vz * s], wc, pb, [0, bb[2], u1 - u0, bb[2] + h], [rs[0], 2, 0, rs[3]]);
+    for (const [u, k] of [[u0, -1], [u1, 1]]) recto(at(u, vf, top), at(u, vb, top), at(u, vr, y + h), at(u, vr, y + h), [ux * k, 0, uz * k], wc, pb, [0, bb[2], W, bb[2] + h], [rs[0], 2, 0, rs[3]]);   // hastiales
   }
 
   // azoteas con vida: casetón de escalera, depósitos, aires acondicionados, antenas y termos solares
@@ -635,7 +640,7 @@ export class World {
     const T = this.T, rnd = mulberry(k * 977 + 3), items = [[], [], [], [], []];
     for (const b of list) {
       const p = b.p, n = p.length / 2;
-      if (n < 3 || b.h < 4.5 || (b.roof && n === 4) || b.kind === 'church') continue;
+      if (n < 3 || b.lugar || b.h < 4.5 || this.fach.de(b).cub || b.kind === 'church') continue;
       const bb = b.bbox, w = bb[2] - bb[0], dpt = bb[3] - bb[1];
       if (w < 5 || dpt < 5) continue;
       let base = Infinity; for (let q = 0; q < n; q++) base = Math.min(base, T.heightAt(p[q * 2], p[q * 2 + 1]));
@@ -661,44 +666,15 @@ export class World {
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     items.forEach((arr, type) => {
       if (!arr.length) return;
-      const m = new THREE.InstancedMesh(this.roofGeos[type], this.roofMat || (this.roofMat = roofMaterial()), arr.length);
+      const M = type === 2 && propModels(); // el aparato de aire, modelado
+      const m = M ? new THREE.InstancedMesh(M.geo.aire, M.mat, arr.length) : new THREE.InstancedMesh(this.roofGeos[type], this.roofMat || (this.roofMat = roofMaterial()), arr.length);
       if (type === 0) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(arr.length * 3), 3);
       arr.forEach(([x, y, z, a, b], i) => {
         q.setFromAxisAngle(up, a); mat.compose(v.set(x, y, z), q, one); m.setMatrixAt(i, mat);
-        if (type === 0) { const pal = WALL_PALETTES[b.kind] || WALL_PALETTES.apartments; m.setColorAt(i, c.set(pal[Math.floor(((b.i * 2654435761) >>> 0) / 4294967296 * pal.length * 7) % pal.length])); }
+        if (type === 0) m.setColorAt(i, this.fach.de(b).col);
       });
       m.castShadow = false; m.receiveShadow = true; m.userData.sharedGeo = true; m.userData.roofProp = true; m.computeBoundingSphere(); add(m);
     });
-  }
-
-  hipRoof(p, top, seed, kindIdx, H, P, N, C, UV, B, I, rcol = [1, 1, 1], rflag = 0) {
-    // cubierta a cuatro aguas sobre un cuadrilátero
-    const pts = [0, 1, 2, 3].map(q => new THREE.Vector3(p[q * 2], top, p[q * 2 + 1]));
-    const e0 = pts[0].distanceTo(pts[1]), e1 = pts[1].distanceTo(pts[2]);
-    const c = pts.reduce((s, v) => s.add(v), new THREE.Vector3()).multiplyScalar(0.25);
-    const along = e0 > e1 ? pts[1].clone().sub(pts[0]).normalize() : pts[2].clone().sub(pts[1]).normalize();
-    const L = Math.max(e0, e1), W = Math.min(e0, e1);
-    const rh = Math.min(W * 0.32, 3.2);
-    const half = Math.max(0, L / 2 - W / 2);
-    const r1 = c.clone().addScaledVector(along, half).setY(top + rh), r2 = c.clone().addScaledVector(along, -half).setY(top + rh);
-    const tri = (a, b, cc) => {
-      const v0 = P.length / 3;
-      const nn = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(cc, a)).normalize();
-      if (nn.y < 0) { nn.negate(); [b, cc] = [cc, b]; }
-      for (const v of [a, b, cc]) { P.push(v.x, v.y, v.z); N.push(nn.x, nn.y, nn.z); C.push(rcol[0], rcol[1], rcol[2]); UV.push(0, H); B.push(seed, kindIdx, H, 1 + rflag); }
-      I.push(v0, v0 + 1, v0 + 2);
-    };
-    for (let q = 0; q < 4; q++) {
-      const a = pts[q], b = pts[(q + 1) % 4];
-      const m = a.clone().add(b).multiplyScalar(0.5);
-      const ra = m.distanceToSquared(r1) < m.distanceToSquared(r2) ? r1 : r2;
-      const rb = ra === r1 ? r2 : r1;
-      tri(a, b, ra);
-      if (a.distanceToSquared(ra) > a.distanceToSquared(rb) + 0.01 || b.distanceToSquared(ra) > b.distanceToSquared(rb) + 0.01) tri(a, ra, rb);
-    }
-    // eliminar triángulos hacia abajo duplicados no es necesario: el sentido se corrige en tri()
-    const vs = P.length / 3; // tapa inferior no hace falta (no se ve)
-    return vs;
   }
 
   // ---------------------------------------------------------------- marcas viales
@@ -738,6 +714,7 @@ export class World {
         acc += L;
       }
     };
+    const urb = d.buildingsBy[k].length > 25, gastada = [0.33, 0.32, 0.29], amarilla = [0.42, 0.29, 0.05];
     for (const r of d.roadsBy[k]) {
       if (!DRIVABLE.has(r.kind) || r.unpaved || r.kind === 'service' || r.kind === 'track' || r.kind === 'living_street') continue;
       const w = r.width;
@@ -746,7 +723,10 @@ export class World {
       const lanes = r.lanes || (r.oneway ? Math.max(1, Math.round(w / 3.3)) : Math.max(2, Math.round(w / 3.3)));
       if (r.oneway && lanes >= 2) for (let l = 1; l < lanes; l++) line(r.p, -w / 2 + l * w / lanes, 0.12, 3, 6, white);
       if (!r.oneway && lanes >= 4) for (const s of [-1, 1]) line(r.p, s * w / 4, 0.12, 3, 6, white);
-      if (big || r.kind === 'secondary') for (const s of [-1, 1]) line(r.p, s * (w / 2 - 0.35), 0.15, 1e9, 0, white);
+      if (big || r.kind === 'secondary') for (const s of [-1, 1]) line(r.p, s * (w / 2 - 0.35), urb ? 0.1 : 0.15, 1e9, 0, urb ? gastada : white);
+      // línea amarilla de prohibido aparcar, frecuente en las calles de los cascos (estimación)
+      const az = Math.abs(Math.sin(r.i * 47.3) * 1931.7) % 1;
+      if (urb && !big && r.kind !== 'secondary' && w >= 4.4 && az < 0.3) line(r.p, -(w / 2 - 0.22), 0.1, 1e9, 0, amarilla);
     }
     // pasos de cebra: en los semáforos y en los pasos reales (OpenStreetMap y Mapillary)
     for (const [sx, sz] of d.signals.concat(d.crossings)) {
@@ -1011,7 +991,7 @@ function markingMaterial() {
       {
         vec2 q = vWPos.xz; float fw = length(fwidth(q));
         vec3 as = det2(q/2.5, 0.0, smoothstep(0.35, 0.65, vnoise(q*0.21)));
-        vec3 ac = vec3(0.084,0.082,0.079)*mix(1.0, as.z, 0.75)*(0.86 + 0.28*vnoise(q*0.13 + 9.0));
+        vec3 ac = vec3(0.072,0.070,0.067)*mix(1.0, as.z, 0.75)*(0.86 + 0.28*vnoise(q*0.13 + 9.0));
         // desgaste por zonas; donde más, solo queda pintura entre los granos
         float z = vnoise(q*0.31 + 5.0)*0.55 + vnoise(q*1.7)*0.3 + vnoise(q*6.1)*0.15;
         gCov = 1.0 - 0.92*smoothstep(-0.02, 0.4, (as.z - 1.0)*0.75 + (z - 0.66)*1.5);
@@ -1029,7 +1009,7 @@ function markingMaterial() {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(0.9, 0.62, gCov), 0.3, uWet);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0,0.66,0.34)*vQ.z*vQ.z*uNight*1.5*mix(0.8, 1.2, gCov);');
   };
-  m.customProgramCacheKey = () => 'marcas1';
+  m.customProgramCacheKey = () => 'marcas3';
   return m;
 }
 

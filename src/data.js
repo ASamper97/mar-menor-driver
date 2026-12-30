@@ -8,6 +8,52 @@ export function parkSides(r, urban) {
   if (r.oneway) return r.width >= 4.4 && r.lanes <= 1 ? 1 : 0;
   return r.width >= 10.5 ? 3 : 0;
 }
+// Arbolado de alineación: OpenStreetMap apenas recoge los árboles de calle, y en las avenidas y calles anchas de la zona
+// los hay casi siempre (se ve en las fotos de docs/REALIDAD.md). Es una estimación estable, no la posición real de cada árbol.
+const CT = [-11671, 9896];
+function arbolado(roads, buildingsBy, { chunkOf, key, nx, ny }, colGrid, { X0, Z0, COL, cnx }, treesBy, lampsBy) {
+  const seg = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
+  const casa = (x, z, m) => {
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      for (const b of colGrid.get((Math.floor((z - Z0) / COL) + j) * cnx + Math.floor((x - X0) / COL) + i) || []) {
+        const q = b.bbox; if (x < q[0] - m || x > q[2] + m || z < q[1] - m || z > q[3] + m) continue;
+        const p = b.p, n = p.length; let dentro = false;
+        for (let a = 0, c = n - 2; a < n; c = a, a += 2) { if (seg(x, z, p[c], p[c + 1], p[a], p[a + 1]) < m) return true; if ((p[a + 1] > z) !== (p[c + 1] > z) && x < (p[c] - p[a]) * (z - p[a + 1]) / (p[c + 1] - p[a + 1]) + p[a]) dentro = !dentro; }
+        if (dentro) return true;
+      }
+    }
+    return false;
+  };
+  const vias = new Map();   // calzadas por celdas de 100 m, para no plantar en los cruces
+  const V = roads.filter(r => STREET.has(r.kind) || r.kind === 'service' || r.kind === 'primary' || r.kind === 'trunk');
+  for (const r of V) for (let j = Math.floor((r.bbox[1] - 15) / 100); j <= Math.floor((r.bbox[3] + 15) / 100); j++) for (let i = Math.floor((r.bbox[0] - 15) / 100); i <= Math.floor((r.bbox[2] + 15) / 100); i++) { const k = j * 4096 + i; let l = vias.get(k); if (!l) vias.set(k, l = []); l.push(r); }
+  let total = 0;
+  for (const r of roads) {
+    if (r.bridge || r.tunnel || r.unpaved || r.ring || r.noaccess || !(STREET.has(r.kind) || r.kind === 'primary') || r.kind === 'unclassified') continue;
+    const [ci, cj] = chunkOf(r.p[0], r.p[1]); if (ci < 0 || cj < 0 || ci >= nx || cj >= ny || buildingsBy[key(ci, cj)].length < 25) continue;
+    const h = Math.abs(Math.sin(r.i * 91.7 + 4.1) * 9301.7) % 1, ciudad = Math.hypot(r.p[0] - CT[0], r.p[1] - CT[1]) < 4000, mayor = r.kind === 'tertiary' || r.kind === 'secondary' || r.kind === 'primary';
+    if (h > (mayor ? (ciudad ? 0.9 : 0.6) : r.width < 6 ? (ciudad ? 0.55 : 0.08) : ciudad ? 0.85 : 0.25)) continue;
+    const lados = mayor || h < (ciudad ? 0.5 : 0.12) ? [1, -1] : [h * 100 % 1 < 0.5 ? 1 : -1], paso = 8 + (h * 37 % 1) * 3, off = r.width / 2 + 1.45, p = r.p, fin = p.reduce((s, _, i) => i % 2 || i + 3 >= p.length ? s : s + Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]), 0) - 15;   // lejos de los cruces, para no cerrar el giro
+    for (const l of lados) {
+      let s = 15, hecho = 0;
+      for (let i = 0; i < p.length - 2; i += 2) {
+        const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], L = Math.hypot(dx, dz) || 1;
+        for (; s < L; s += paso) {
+          if (hecho + s > fin) break;
+          const x = p[i] + dx / L * s - dz / L * off * l, z = p[i + 1] + dz / L * s + dx / L * off * l;
+          if (Math.sin(x * 7.1 + z * 3.3) > 0.86 || casa(x, z, 2)) continue;   // alcorques vacíos
+          if ((vias.get(Math.floor(z / 100) * 4096 + Math.floor(x / 100)) || []).some(o => { const m = o.width / 2 + (o === r ? 1.1 : 6.5); for (let a = 0; a < o.p.length - 2; a += 2) if (seg(x, z, o.p[a], o.p[a + 1], o.p[a + 2], o.p[a + 3]) < m) return true; return false; })) continue;
+          const [a, b] = chunkOf(x, z); if (a < 0 || b < 0 || a >= nx || b >= ny) continue;
+          const k = key(a, b); if (treesBy[k].some(t => Math.hypot(t[0] - x, t[1] - z) < 5) || lampsBy[k].some(t => Math.hypot(t[0] - x, t[1] - z) < 2.2)) continue;
+          treesBy[k].push([x, z, 0]); total++;
+        }
+        if (hecho + s > fin) break;
+        s -= L; hecho += L;
+      }
+    }
+  }
+  return total;
+}
 export const CHUNK = 500; // tamaño de trozo del mundo, en metros
 
 async function fetchBytes(url, onProgress) {
@@ -225,6 +271,7 @@ function buildWorld(W, T) {
   const treesBy = buckets();
   for (const t of trees) { const [i, j] = chunkOf(t[0], t[1]); if (i >= 0 && j >= 0 && i < nx && j < nz) treesBy[key(i, j)].push(t); }
   const lampsBy = buckets(); { let x = 0, z = 0; const p = W.lamps; for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; const X = x / 10, Z = z / 10; const [ci, cj] = chunkOf(X, Z); if (ci >= 0 && cj >= 0 && ci < nx && cj < nz) lampsBy[key(ci, cj)].push([X, Z]); } }
+  arbolado(roads, buildingsBy, { chunkOf, key, nx, ny: nz }, colGrid, { X0, Z0, COL, cnx }, treesBy, lampsBy);
 
   // señales y mobiliario urbano de Mapillary: [x, z, tipo, ángulo en grados]
   const quad = (arr) => { const by = buckets(); if (!arr) return by; for (let i = 0; i < arr.length; i += 4) { const X = arr[i] / 10, Z = arr[i + 1] / 10; const [ci, cj] = chunkOf(X, Z); if (ci >= 0 && cj >= 0 && ci < nx && cj < nz) by[key(ci, cj)].push([X, Z, arr[i + 2], arr[i + 3] * Math.PI / 180]); } return by; };

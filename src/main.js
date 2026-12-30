@@ -7,6 +7,12 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { loadWorld, CHUNK } from './data.js';
+import { initModels } from './models.js';
+import { preloadCars } from './carbody.js';
+import { loadTruckModels } from './truck.js';
+import { cargarLugares } from './lugares.js';
+import { preloadTrees, updateVegetation } from './trees.js';
+import { preloadProps } from './props.js';
 import { SkySystem, G } from './sky.js';
 import { World, pointInPoly, segDist } from './world.js';
 import { CARS, Vehicle } from './car.js';
@@ -89,7 +95,7 @@ class Game {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.3, 26000);
     this.sky = new SkySystem(r, this.scene);
-    for (const o of [this.sky.sky, this.sky.haze, this.sky.clouds]) o.layers.enable(1); // visibles en los reflejos del coche
+    for (const o of [this.sky.sky, this.sky.haze, this.sky.clouds, this.sky.domo]) o.layers.enable(1); // visibles en los reflejos del coche
     this.sky.sun.shadow.mapSize.set(this.q.shadows || 512, this.q.shadows || 512);
     { const R = this.q.shadowR || 110, sc = this.sky.sun.shadow.camera; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.updateProjectionMatrix(); }
     this.sky.sun.castShadow = this.q.shadows > 0;
@@ -107,9 +113,9 @@ class Game {
   async load() {
     const bar = $('loadbar'), lab = $('loadlabel');
     const base = new URL('.', location.href).href;
-    loadSignFonts(base);
+    loadSignFonts(base); initModels(base, this.renderer.capabilities.getMaxAnisotropy(), this.q.tex);
     this.d = await loadWorld(base, (f) => { bar.style.width = `${Math.round(f * 80)}%`; lab.textContent = `Descargando el mapa abierto de la comarca… ${Math.round(f * 100)} %`; });
-    await Promise.all([loadSignFonts(base), loadDetail(base, this.q.tex, this.renderer.capabilities.getMaxAnisotropy())]);
+    await Promise.all([cargarLugares(base, this.renderer.capabilities.getMaxAnisotropy(), this.q.tex), preloadCars(base), loadTruckModels(), preloadTrees(base, 8), preloadProps(), loadSignFonts(base), loadDetail(base, this.q.tex, this.renderer.capabilities.getMaxAnisotropy()), this.sky.loadPhotos(base, this.q.tex >= 1024 ? 4096 : 2048)]);
     lab.textContent = 'Levantando calles y edificios…'; bar.style.width = '84%';
     await frame();
     this.world = new World(this.d, this.scene, this.renderer, this.q);
@@ -233,7 +239,7 @@ class Game {
     const prevRT = r.getRenderTarget(), auto = r.shadowMap.autoUpdate, fog = this.scene.fog.density;
     r.shadowMap.autoUpdate = false; p.mesh.visible = false;
     // el cielo, la bruma y las nubes son esferas enormes: se encogen para caber en el alcance de la cámara cúbica
-    const S = this.sky, big = [S.sky, S.haze, S.clouds], sv = big.map(o => o.scale.x);
+    const S = this.sky, big = [S.sky, S.haze, S.clouds, S.domo], sv = big.map(o => o.scale.x);
     for (const o of big) { o.scale.multiplyScalar(400 / (o === S.sky ? 20000 : o === S.haze ? 13000 : 16000)); o.updateMatrixWorld(); }
     const cp = S.clouds.position.clone(); S.clouds.position.set(C.cc.position.x, 0, C.cc.position.z); S.clouds.updateMatrixWorld();
     r.setRenderTarget(C.rt, C.face); r.render(this.scene, C.cc.children[C.face]);
@@ -253,6 +259,7 @@ class Game {
     const nr = this.graph.nearest(p.pos.x, p.pos.z, 3, e => e.road.kind !== 'track');
     if (nr && nr.d < 400) { const q = this.graph.pointAt(nr.e, nr.s); const h = Math.atan2(q.tx, q.tz); const o = nr.e.oneway && (nr.e.road.park & 1) ? -1.05 : 0; p.place(q.x - q.tz * o, q.z + q.tx * o, nr.e.oneway || Math.cos(h - p.heading) >= 0 ? h : h + Math.PI); }
     else if (s) p.place(s.x, s.z, s.heading);
+    this.traffic.despeja(p.pos.x, p.pos.z);
     this.resetCamera();
   }
   startPoints() {
@@ -425,6 +432,7 @@ class Game {
     this.updateCamera(dt);
     const env = this.sky.update(dt, this.camera.position, new THREE.Vector3(p.vel.x, 0, p.vel.y));
     this.world.update(this.camera.position, dt, this.state === 'play' ? 6 : 12);
+    { const p = this.player; updateVegetation(this.world, this.camera.position, this.camera, this.state === 'menu' || !p ? null : (this.verA ||= new THREE.Vector3()).set(p.pos.x, p.y + 1.6, p.pos.z)); }
     this.signals.update();
     // sombras centradas en el coche
     const sun = this.sky.sun; const fwd = p.forward;
@@ -454,7 +462,7 @@ class Game {
     for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
       if (i < 0 || j < 0 || i >= d.nx || j >= d.nz) continue;
       const k = d.key(i, j);
-      for (const t of d.treesBy[k]) if (Math.abs(t[0] - p.pos.x) < 60 && Math.abs(t[1] - p.pos.z) < 60) list.push([t[0], t[1], t[2] === 1 ? 0.35 : 0.3]);
+      for (const t of d.treesBy[k]) if (Math.abs(t[0] - p.pos.x) < 60 && Math.abs(t[1] - p.pos.z) < 60) list.push([t[0], t[1], t[2] === 1 ? 0.3 : 0.2]);
       for (const l of d.lampsBy[k]) if (Math.abs(l[0] - p.pos.x) < 60 && Math.abs(l[1] - p.pos.z) < 60) list.push([l[0], l[1], 0.14]);
       const ch = this.world.chunks.get(k);
       if (ch) for (const arr of [ch.knock, ch.parkedObs]) if (arr) for (const o of arr) if (Math.abs(o[0] - p.pos.x) < 60 && Math.abs(o[1] - p.pos.z) < 60 && (!o[3] || o[3].alive)) list.push(o);

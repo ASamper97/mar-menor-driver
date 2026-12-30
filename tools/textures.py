@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Genera las texturas de detalle de assets/tex: R,G = normal (tangente), B = luminosidad relativa (0,5 = neutra).
-Todas son repetibles y se calculan aquí, sin fotos de terceros. Para usar una foto con licencia libre en vez de una
-de ellas: python3 tools/textures.py --pack nombre color.jpg normal_gl.jpg
+y assets/tex/*_c.jpg: R,B = tono relativo a G, y en el azul la rugosidad (ver src/detail.js).
+Casi todas salen de materiales escaneados de Poly Haven (CC0; lista en FOTOS y autores en ATTRIBUTION.md):
+python3 tools/textures.py --fotos <carpeta con las descargas> [capas]
+El hormigón, que hace de desgaste genérico, se calcula aquí; las versiones calculadas del resto quedan de reserva.
 """
 import sys, os
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFile
+ImageFile.MAXBLOCK = 1 << 24   # texturas con mucho grano
 from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter
 N = 1024
@@ -121,6 +124,21 @@ def ladrillo():     # 2 m: cara vista, 8 x 30 hiladas a soga
     lum = (tone * (1 + 0.08 * noise(r, 0.7, 30, 400))) * m + 1.35 * (1 - m)
     save('ladrillo', h, lum, 2.0)
 
+# --- materiales escaneados de Poly Haven (CC0): capa -> (material, girar 90 grados, contraste de color, relieve)
+FOTOS = {'asfalto': ('asphalt_04', 0, 1.25, 1.2), 'enlucido': ('plastered_wall', 0, 1.6, 1.3), 'teja': ('clay_roof_tiles_02', 0, 0.85, 1.0), 'tierra': ('brown_mud_dry', 0, 1.0, 1.0),
+         'baldosa': ('floor_pavement', 0, 1.3, 1.0), 'chapa': ('painted_metal_shutter', 0, 1.1, 1.0), 'ladrillo': ('red_brick', 0, 1.0, 1.0), 'asfalto2': ('asphalt_02', 0, 1.0, 1.0),
+         'desconchado': ('white_rough_plaster', 0, 1.0, 1.0), 'arena': ('sand_01', 0, 1.0, 1.0), 'cesped': ('grass_ground', 0, 1.0, 1.0), 'muro': ('concrete_wall_008', 0, 1.3, 1.2), 'seco': ('withered_grass', 0, 1.0, 1.0)}
+
+def foto(capa, carpeta):
+    m, g, con, rel = FOTOS[capa]; im = lambda k, n=N: np.rot90(np.asarray(Image.open(os.path.join(carpeta, f'{m}_{k}_2k.jpg')).convert('RGB').resize((n, n), Image.LANCZOS), np.float32) / 255, g)
+    c = im('Diffuse') ** 2.2; l = c @ [0.2126, 0.7152, 0.0722]
+    baja = np.stack([gaussian_filter(l, N / 5, mode='wrap')] * 3, -1)[..., 0]; l = l / (0.5 * l.mean() + 0.5 * baja)   # quita manchas grandes: delatan la repetición
+    n = im('nor_gl') * 2 - 1; put(capa, n[..., 0] * rel, -n[..., 1] * rel, np.clip(1 + (l / l.mean() - 1) * con, 0, 2))
+    c = im('Diffuse', N // 2) ** 2.2; l = c @ [0.2126, 0.7152, 0.0722]; r = im('Rough', N // 2)[..., 0]   # color: cociente con su tono medio; B = rugosidad
+    q = c / np.maximum(l, 1e-3)[..., None]; q /= np.median(q, (0, 1)); o = np.stack([q[..., 0] * 0.5, q[..., 2] * 0.5, r], -1)
+    Image.fromarray((np.clip(o, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, capa + '_c.jpg'), quality=88, subsampling=0)
+    print(capa, m, 'color medio', np.round(np.median(c, (0, 1)) , 3), 'rug', round(float(r.mean()), 2))
+
 ALL = [asfalto, enlucido, hormigon, teja, tierra, baldosa, chapa, ladrillo]
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
@@ -129,6 +147,8 @@ if __name__ == '__main__':
         c = np.asarray(Image.open(col).convert('RGB').resize((N, N), Image.LANCZOS), np.float32) / 255; l = c @ [0.2126, 0.7152, 0.0722]
         n = np.asarray(Image.open(nor).convert('RGB').resize((N, N), Image.LANCZOS), np.float32) / 127.5 - 1
         put(name, n[..., 0], -n[..., 1], l / l.mean())   # OpenGL (Y arriba) -> v hacia abajo
+    elif len(sys.argv) > 1 and sys.argv[1] == '--fotos':
+        for k in sys.argv[3:] or FOTOS: foto(k, sys.argv[2])
     else:
         for f in ALL:
             if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]: f()
