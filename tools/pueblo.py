@@ -130,7 +130,7 @@ def revisa(*ids):
         for v in F.get('ruta', {}).get('via', []) or []:
             if min(l.distance(Point(v[:2])) for i, l in L.items() if RK[R['kind'][i]] in CONDUCE) > 12: err.append(f'punto de ruta lejos de una calle: {v}')
         err += [f'falta el modelo {k}' for k in F.get('lugares', {}) if not os.path.exists(os.path.join(RAIZ, f'assets/models/lugar_{k}.glb'))]
-        print(id, 'BIEN' if not err else '', f"· {len(F.get('pavimentos', []))} plazas, {len(F.get('aceras', []))} grupos de calles, {len(F.get('arboles', []))} árboles, {len(F.get('fotos', {}))} edificios mirados, {len(F.get('lugares', {}))} obras, {len(F.get('orto', []))} trozos de foto"); [print('  ✗', e) for e in err]; mal += len(err)
+        print(id, 'BIEN' if not err else '', f"· {len(F.get('pavimentos', []))} plazas, {len(F.get('aceras', []))} grupos de calles, {len(F.get('arboles', []))} árboles, {sum(not str(e[5]).startswith('estim') for e in F.get('fotos', {}).values())} edificios mirados (+{sum(str(e[5]).startswith('estim') for e in F.get('fotos', {}).values())} estimados), {len(F.get('lugares', {}))} obras, {len(F.get('orto', []))} trozos de foto"); [print('  ✗', e) for e in err]; mal += len(err)
     sys.exit(1 if mal else 0)
 
 

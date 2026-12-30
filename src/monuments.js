@@ -73,11 +73,12 @@ export function buildMonuments(world, scene) {
     B.box(ex - fx * 1.6, h0 + 1.1, ez - fz * 1.6, 58, 12.4, 1.2, dir + Math.PI / 2, piedra('#bca98c'));
   }
   // ------------------------------------------------------------ murallas (barrier=city_wall en OSM)
+  const sinMuro = (d.pueblos || []).flatMap(f => f.quitaMuros || []);   // tramos que ya están modelados como obra
   for (const w of d.walls || []) {
     const H = w.h || 8.5, p = w.p;
     for (let i = 0; i < p.length - 2; i += 2) {
       const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3], L = Math.hypot(bx - ax, bz - az);
-      if (L < 0.5) continue;
+      if (L < 0.5 || sinMuro.some(c => Math.hypot((ax + bx) / 2 - c[0], (az + bz) / 2 - c[1]) < c[2])) continue;
       const ang = Math.atan2(bx - ax, bz - az) - Math.PI / 2, mx = (ax + bx) / 2, mz = (az + bz) / 2;
       const y = Math.min(T.heightAt(ax, az), T.heightAt(bx, bz)) - 1;
       B.box(mx, y, mz, L + 0.3, H + 1, 2.6, ang, piedra('#b8a07a'));

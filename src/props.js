@@ -402,8 +402,9 @@ export function makeLighthouse(h = 30) {
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; body.push(piece(bar([Math.cos(a) * 1.84, h + 1, Math.sin(a) * 1.84], [Math.cos(a) * 1.84, h + 3.6, Math.sin(a) * 1.84], 0.07, 0.07), 0x33383a, K.fundicion)); }
   g.add(new THREE.Mesh(join(body), LMAT || (LMAT = pieceMaterial({ dirt: 0.45, dirtTop: 2 }))));
   const lan = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 2.6, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0x2a3032, emissive: 0xfff2c0, emissiveIntensity: 0, roughness: 0.12, metalness: 0.5 })); lan.position.y = h + 2.3; g.add(lan);
-  const beamG = new THREE.ConeGeometry(14, 700, 24, 1, true).rotateZ(Math.PI / 2).translate(350, 0, 0);
-  const beam = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ color: 0xfff1c8, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const beamG = new THREE.ConeGeometry(14, 700, 24, 8, true).rotateZ(Math.PI / 2).translate(350, 0, 0);   // se apaga con la distancia
+  { const P = beamG.attributes.position, c = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) c.fill(Math.pow(Math.max(0, 1 - P.getX(i) / 700), 2.2), i * 3, i * 3 + 3); beamG.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+  const beam = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ color: 0xfff1c8, vertexColors: true, transparent: true, opacity: 0.013, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   const pivot = new THREE.Group(); pivot.position.y = h + 2.1; pivot.add(beam);
   const beam2 = beam.clone(); beam2.rotation.y = Math.PI; pivot.add(beam2);
   g.add(pivot);

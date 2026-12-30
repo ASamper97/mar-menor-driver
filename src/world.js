@@ -12,7 +12,7 @@ import { StreetProps } from './streetprops.js';
 import { ParkedCars, cullParked } from './parked.js';
 import { buildSeafront } from './seafront.js';
 import { buildMonuments } from './monuments.js';
-import { buildSidewalks, sidewalkMaterials, onSidewalk, CURB } from './sidewalks.js';
+import { buildSidewalks, sidewalkMaterial, onSidewalk, CURB } from './sidewalks.js';
 import { buildCalle, calleMaterial } from './calle.js';
 import { Signage } from './signage.js';
 import { Quays } from './harbour.js';
@@ -390,7 +390,8 @@ export class World {
       T.push(() => { const mg = this.markingsGeo(x0, z0, k); c.cebras = this.chunkCebras; if (mg) add(new THREE.Mesh(mg, this.markMat)).receiveShadow = true; });
       T.push(() => {
         const lo = losasDe(`${i},${j}`, d.sidewalks?.[`${i},${j}`]), sw = d.sidewalks ? buildSidewalks(lo.polys, this.T, x0, z0, CHUNK, (x, z) => { const r = c.maskRes, px = Math.floor((x - x0) / CHUNK * r), pz = Math.floor((z - z0) / CHUNK * r); return px < 0 || pz < 0 || px >= r || pz >= r || c.maskData[(pz * r + px) * 4] > 60; }, (x, z) => this.calleDe(k, x, z), lo.fila) : null;
-        if (sw) { add(new THREE.Mesh(sw.mesh, sidewalkMaterials().top)).receiveShadow = true; c.swGrid = sw.grid; c.bordes = sw.bordes; }
+        if (sw) { const am = add(new THREE.Mesh(sw.mesh, sidewalkMaterial(mat.userData.mask, x0, z0, CHUNK))); am.receiveShadow = true; am.userData.ownMat = !!this.aceraFija; this.aceraFija ||= am.material;   // el primero no se suelta: mantiene vivo el programa
+          c.swGrid = sw.grid; c.bordes = sw.bordes; }
       });
       T.push(() => {
         const cg = buildCalle({ roads: d.roadsBy[k], trees: d.treesBy[k], lamps: d.lampsBy[k], grid: c.swGrid, bordes: c.bordes, cebras: c.cebras, cruces: this.cruces(k), T: this.T, x0, z0, size: CHUNK,

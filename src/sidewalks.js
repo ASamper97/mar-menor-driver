@@ -10,17 +10,16 @@ export const CURB = 0.15;          // altura del bordillo
 const RAST = 0.5;                  // resolución de la rejilla de alturas (m)
 const MAXSEG = 4;                  // los lados largos se parten para seguir el relieve
 
-let _mats = null;
-export function sidewalkMaterials() {
-  if (_mats) return _mats;
+// un material por trozo (mismo programa): cada uno lee los charcos de luz de las farolas en la máscara de su suelo
+export function sidewalkMaterial(mask, x0, z0, size) {
   // una sola malla y material: loseta con relieve arriba y hormigón en el bordillo (y en su franja superior)
   const m = new THREE.MeshStandardMaterial({ color: 0xa09a8f, vertexColors: true, roughness: 0.88, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uDet = uDet; sh.uniforms.uDetC = uDetC; sh.uniforms.uWet = G.uWet; sh.uniforms.uPav = uPav;
+    sh.uniforms.uDet = uDet; sh.uniforms.uDetC = uDetC; sh.uniforms.uWet = G.uWet; sh.uniforms.uPav = uPav; sh.uniforms.uNight = G.uNight; sh.uniforms.uMask = mask; sh.uniforms.uTrozo = { value: new THREE.Vector3(x0, z0, size) };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aB; varying vec3 vWP; varying vec3 vWN2; varying vec2 vK; varying vec2 vN3;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix*vec4(position,1.)).xyz; vWN2 = normal; vK = uv; vN3 = aB;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWP; varying vec3 vWN2; varying vec2 vK; varying vec2 vN3; uniform float uWet; ${NOISE} ${DETAIL_GLSL} ${DETAIL_COLOR_GLSL} ${PAV_GLSL} vec3 gN; float gRo;`)
+      varying vec3 vWP; varying vec3 vWN2; varying vec2 vK; varying vec2 vN3; uniform float uWet, uNight; uniform sampler2D uMask; uniform vec3 uTrozo; ${NOISE} ${DETAIL_GLSL} ${DETAIL_COLOR_GLSL} ${PAV_GLSL} vec3 gN; float gRo;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       diffuseColor.rgb = diffuse;
       float tipo = vColor.b; vec2 q = vK;   // vK: a lo largo y a lo ancho de la acera; tipo: 1 bordillo, 0 pavimento
@@ -33,17 +32,18 @@ export function sidewalkMaterials() {
       } else {
         // pavimento de la ficha del pueblo: en las plazas, orientado con ellas; en las calles, con la acera
         int f = int(vColor.r*255.0 + 0.5); bool pl = vColor.g < 0.5; vec2 r = pl ? pavEjes(f, vWP.xz) : q, ej = pl ? pavT(f, 3).xy : vec2(1.0, 0.0);
-        diffuseColor.rgb = pavColor(f, r, 1.0); vec3 t = det(r*0.8, pavT(f, 0).w > 5.5 ? 13.0 : 2.0); diffuseColor.rgb *= mix(1.0, t.z, 0.8); gRo = gPavR + 0.06;
+        diffuseColor.rgb = pavColor(f, r, 1.0); vec3 t = det(r*0.8, abs(pavT(f, 0).w - 6.0) < 0.5 ? 13.0 : 2.0); diffuseColor.rgb *= mix(1.0, t.z, 0.8); gRo = gPavR + 0.06;
         vec2 n2 = t.xy*0.35 - (ej*gPavN.x + vec2(-ej.y, ej.x)*gPavN.y); gN = vec3(n2.x, 0., n2.y);
       }
       if (tipo < 0.95) diffuseColor.rgb *= (0.9 + 0.17*fbm3(vWP.xz*0.45))*(1.0 - 0.05*smoothstep(0.45, 0.95, fbm3(vWP.xz*1.3)));   // suciedad: suave y sin borde, que no parezca la sombra de algo
       diffuseColor.rgb *= 1.0 - uWet*0.32;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if (uNight > 0.01) { vec2 u = (vWP.xz - uTrozo.xy)/uTrozo.z; float g = texture2D(uMask, vec2(u.x, 1.0 - u.y)).g; totalEmissiveRadiance += diffuseColor.rgb*vec3(1.0,0.66,0.34)*(g*g*uNight*4.2); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(gRo, 0.35, uWet);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n// la cara del bordillo se ve por detrás: sin deshacer el giro de la normal, la que mira al sol salía negra\nnormal = normalize(normalize(vNormal) + (viewMatrix*vec4(gN*(1.0 - uWet*0.5),0.)).xyz);');
   };
-  m.customProgramCacheKey = () => 'acera12';
-  _mats = { top: m };
-  return _mats;
+  m.customProgramCacheKey = () => 'acera14';
+  return m;
 }
 
 function decodeRing(a) {

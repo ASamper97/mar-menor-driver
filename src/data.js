@@ -14,7 +14,7 @@ export function parkSides(r, urban) {
 // los hay casi siempre (se ve en las fotos de docs/REALIDAD.md). Es una estimación estable, no la posición real de cada árbol.
 const CT = [-11671, 9896];
 
-function arbolado(roads, buildingsBy, { chunkOf, key, nx, ny }, colGrid, { X0, Z0, COL, cnx }, treesBy, lampsBy) {
+function arbolado(roads, buildingsBy, { chunkOf, key, nx, ny }, colGrid, { X0, Z0, COL, cnx }, treesBy, lampsBy, libres) {
   const seg = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
   const casa = (x, z, m) => {
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
@@ -44,7 +44,7 @@ function arbolado(roads, buildingsBy, { chunkOf, key, nx, ny }, colGrid, { X0, Z
         for (; s < L; s += paso) {
           if (hecho + s > fin) break;
           const x = p[i] + dx / L * s - dz / L * off * l, z = p[i + 1] + dz / L * s + dx / L * off * l;
-          if (Math.sin(x * 7.1 + z * 3.3) > 0.86 || casa(x, z, 2)) continue;   // alcorques vacíos
+          if (Math.sin(x * 7.1 + z * 3.3) > 0.86 || libres.some(c => Math.hypot(x - c[0], z - c[1]) < c[2]) || casa(x, z, 2)) continue;   // alcorques vacíos
           if ((vias.get(Math.floor(z / 100) * 4096 + Math.floor(x / 100)) || []).some(o => { const m = o.width / 2 + (o === r ? 1.1 : 6.5); for (let a = 0; a < o.p.length - 2; a += 2) if (seg(x, z, o.p[a], o.p[a + 1], o.p[a + 2], o.p[a + 3]) < m) return true; return false; })) continue;
           const [a, b] = chunkOf(x, z); if (a < 0 || b < 0 || a >= nx || b >= ny) continue;
           const k = key(a, b); if (treesBy[k].some(t => Math.hypot(t[0] - x, t[1] - z) < 5) || lampsBy[k].some(t => Math.hypot(t[0] - x, t[1] - z) < 2.2)) continue;
@@ -276,7 +276,7 @@ function buildWorld(W, T, pueblos) {
   const treesBy = buckets();
   for (const t of trees) { const [i, j] = chunkOf(t[0], t[1]); if (i >= 0 && j >= 0 && i < nx && j < nz) treesBy[key(i, j)].push(t); }
   const lampsBy = buckets(); { let x = 0, z = 0; const p = W.lamps; for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; const X = x / 10, Z = z / 10; const [ci, cj] = chunkOf(X, Z); if (ci >= 0 && cj >= 0 && ci < nx && cj < nz) lampsBy[key(ci, cj)].push([X, Z]); } }
-  arbolado(roads, buildingsBy, { chunkOf, key, nx, ny: nz }, colGrid, { X0, Z0, COL, cnx }, treesBy, lampsBy);
+  arbolado(roads, buildingsBy, { chunkOf, key, nx, ny: nz }, colGrid, { X0, Z0, COL, cnx }, treesBy, lampsBy, pueblos.flatMap(f => f.quitaArboles || []));
 
   // señales y mobiliario urbano de Mapillary: [x, z, tipo, ángulo en grados]
   const quad = (arr) => { const by = buckets(); if (!arr) return by; for (let i = 0; i < arr.length; i += 4) { const X = arr[i] / 10, Z = arr[i + 1] / 10; const [ci, cj] = chunkOf(X, Z); if (ci >= 0 && cj >= 0 && ci < nx && cj < nz) by[key(ci, cj)].push([X, Z, arr[i + 2], arr[i + 3] * Math.PI / 180]); } return by; };

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export const PUEBLOS = ['sanpedro', 'sanjavier', 'alcazares', 'torrepacheco', 'launion', 'cartagena'];
 
 // Pavimentos comunes de la comarca. a, b y c: color visto al sol en foto; pieza en metros [largo, ancho].
-// patron: damero (a/b) · rompejunta · recto (mezcla de a, b y c) · bandas (fondo a, cinta b cada «cada» metros) · tacos (baldosa hidráulica) · terrizo (sin juntas) · cesped
+// patron: damero (a/b) · rompejunta · recto (mezcla de a, b y c) · bandas (fondo a, cinta b cada «cada» metros) · tacos (baldosa hidráulica) · terrizo (sin juntas) · cesped · hex (pieza[0]: ancho entre caras)
 const TIPOS = {
   adoquin_ocre: { a: '#c79a78', b: '#bd8c70', c: '#a98068', pieza: [0.2, 0.16], patron: 'rompejunta' },
   adoquin_rojizo: { a: '#c48d75', b: '#b77f69', c: '#b98672', pieza: [0.2, 0.1], patron: 'rompejunta' },
@@ -18,7 +18,7 @@ const TIPOS = {
   cesped: { a: '#74794f', b: '#696f47', c: '#80845a', pieza: [1, 1], patron: 'cesped' },
   terrizo: { a: '#c9a77c', b: '#c09c71', c: '#d0b189', pieza: [1, 1], patron: 'terrizo' },
 };
-const PATRON = { damero: 0, rompejunta: 1, recto: 2, bandas: 3, tacos: 4, terrizo: 5, cesped: 6 }, ANCHO = 4;
+const PATRON = { damero: 0, rompejunta: 1, recto: 2, bandas: 3, tacos: 4, terrizo: 5, cesped: 6, hex: 7 }, ANCHO = 4;
 
 export const uPav = { value: null };
 const vacia = (() => { const t = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat); t.needsUpdate = true; return t; })();
@@ -113,6 +113,9 @@ vec3 pavColor(int f, vec2 q, float suc){
   vec3 mz = A.rgb*0.55 + B.rgb*0.3 + C.rgb*0.15, col = h < 0.55 ? A.rgb : h < 0.85 ? B.rgb : C.rgb; gPavR = E.z;
   if (pt == 0) { col = mix(A.rgb, B.rgb, mod(id.x + id.y, 2.0)); mz = (A.rgb + B.rgb)*0.5; }
   if (pt == 3) { float an = pavT(f, 4).z; vec2 g = abs(mod(q + an*0.5, E.w)); float ci = step(min(g.x, g.y), an); col = mix(h < 0.6 ? A.rgb : C.rgb, B.rgb, ci); mz = mix(A.rgb, B.rgb, mix(ci, 2.0*an/E.w, smoothstep(0.3, 1.5, fw))); }
+  if (pt == 7) { // hexágonos: cada pieza, el centro más cercano de dos rejillas; el canto, la distancia a la cara
+    vec2 s = vec2(1.0, 1.7320508)*tm.x, u = mod(q, s) - s*0.5, v = mod(q + s*0.5, s) - s*0.5; bool i1 = dot(u, u) < dot(v, v); vec2 g = i1 ? u : v, c = (q - g)/tm.x, a = abs(g); float e = tm.x*0.5 - max(a.x, a.x*0.5 + a.y*0.8660254), lj = smoothstep(0.2*tm.x, 0.9*tm.x, fw), k = hsh(floor(c*2.0 + 0.5) + 0.5);
+    gPavN = vec2(0.0); vec3 z = mix((k < 0.55 ? A.rgb : k < 0.85 ? B.rgb : C.rgb)*(0.91 + 0.18*fract(k*17.0)), mz, lj); z *= 0.88 + 0.22*fbm3(q*0.22); return mix(z, vec3(0.075, 0.066, 0.055), (1.0 - smoothstep(0.0012, 0.0035 + fw*0.65, e))*(1.0 - lj)*0.66); }
   if (pt == 6) { // césped: briznas de cerca, corros más secos y siega desigual de lejos
     gPavN = vec2(0.0); gPavR = 0.95; float n = fbm3(q*0.35), ce = 1.0 - smoothstep(0.006, 0.03, fw), md = 1.0 - smoothstep(0.05, 0.3, fw); vec3 g = mix(A.rgb, n > 0.5 ? B.rgb : C.rgb, abs(n - 0.5)*2.0);
     g = mix(g, vec3(dot(g, vec3(0.45)))*vec3(1.28, 1.1, 0.62), smoothstep(0.5, 0.75, fbm3(q*0.13 + 17.0))*0.6);

@@ -26,13 +26,14 @@ El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**,
 | `tipos` | pavimentos propios: `{a, b, c, pieza: [largo, ancho], patron, pulido, cada, ancho}`; `a`, `b` y `c` son el color visto al sol en la foto |
 | `pavimentos` | `[{nombre, tipo, angulo, poly: [[x, z], …], dato, marca}]`; `marca: false` cambia el dibujo sin pavimentar de nuevo; `losa: false` la deja a ras de suelo (las de `terrizo` ya lo están) |
 | `arboles`, `quitaArboles` | `[x, z, tipo, porte]` (porte opcional: 1 es un árbol corriente, 2 un ficus o pino grande) y zonas `[x, z, radio]` de las que se quitan los del mapa |
+| `quitaMuros` | zonas `[x, z, radio]` sin la muralla genérica, porque allí hay una modelada |
 | `margenes` | `{edificio: metros}`: pavimento alrededor de una obra (32 si no se dice) |
 | `lugares` | obras de Blender; lo escribe `tools/pueblo.py lugares` |
 | `fotos` | `{edificio: [estilo, color, zócalo, bajo, cubierta, fuente]}`; color por nombre (`PAL` en `tools/realidad.py`) o `#rrggbb`; bajo 0 vivienda, 1 portal y cochera, 2 comercio; cubierta 0 azotea, 1 a cuatro aguas, 2 y 3 a dos aguas |
 | `ruta` | `{objetivo, hora, tiempo, cubos, texto, inicio, via}` |
 | `orto` | trozos de foto fina; lo escribe `tools/orto_fina.py` |
 
-Patrones: `damero`, `rompejunta`, `recto`, `bandas` (fondo `a` con cinta `b` de `ancho` metros cada `cada`), `tacos` (baldosa hidráulica) `terrizo` y `cesped` (lo toma solo cualquier tipo que empiece por `cesped` o `jardin`). Tipos comunes: ver `TIPOS` en `src/pueblos.js`.
+Patrones: `damero`, `rompejunta`, `recto`, `bandas` (fondo `a` con cinta `b` de `ancho` metros cada `cada`), `tacos` (baldosa hidráulica) `hex` (hexágonos; `pieza[0]` es el ancho entre caras), `terrizo` y `cesped` (lo toma solo cualquier tipo que empiece por `cesped` o `jardin`). Tipos comunes: ver `TIPOS` en `src/pueblos.js`.
 
 ## Regla de honradez
 
