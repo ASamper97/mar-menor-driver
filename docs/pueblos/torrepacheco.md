@@ -28,7 +28,7 @@ Ruta (921 m): calle Estanco → torre e iglesia del Rosario → Víctor Pérez �
 | «Plaza de las terrazas» (al sur de la Casa Consistorial), Centro Cívico y aceras de Juan León | — | Nombre de la primera, puesto por nosotros; color sacado solo de la ortofoto |
 | Resto de aceras | — | Tipo elegido por parecido |
 | 64 árboles | Posición contada en la ortofoto | Especie y tamaño. El juego pone naranjos y copas redondas donde hay ficus grandes, plátanos o copas recortadas en cubo |
-| 20 edificios corrientes | Estilo y color mirados en foto; la fuente va en cada línea de la ficha. En cinco, el edificio de la foto se situó por el plano | Plantas bajas que la foto no enseña |
+| 20 edificios corrientes | Estilo y color mirados en foto; la fuente va en cada línea de la ficha. En cuatro, el edificio de la foto se situó por el plano | Plantas bajas que la foto no enseña |
 | 15 edificios corrientes | Planta y altura: catastro | Color y estilo; marcados como «estimación» en la ficha |
 | Sentidos de circulación de la ruta | — | No comprobados sobre el terreno |
 

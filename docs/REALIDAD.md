@@ -10,6 +10,10 @@
 
 - **Estimación**: el arbolado de alineación (`arbolado` en `src/data.js`) y el pavimento de cada barrio (`pavimento` en `src/sidewalks.js`). Siguen el tipo de calle y lo que se ve en las fotos, no la posición real de cada árbol o baldosa.
 
+## Centros de los seis pueblos
+
+El centro de cada pueblo se hace con su ficha (`data/pueblos/<id>.json`): obras modeladas, casas miradas en foto, suelos, árboles y ruta. El método está en [PUEBLOS.md](PUEBLOS.md), y las fuentes y lo que queda estimado, en `docs/pueblos/<id>.md`. Lo que sigue describe el resto del mapa.
+
 ## Guía por zona
 
 | Zona | Estilo | Base |
@@ -19,9 +23,9 @@
 | Torre-Pacheco | Bloques de 3 y 4 plantas de ladrillo rojizo con bandas blancas, crema y salmón; casas bajas | pocas fotos, y Dolores como tipo |
 | Campo de Cartagena (Dolores de Pacheco) | Casas de 1 y 2 plantas entre medianeras: blanco, crema, ocre o rosa; zócalo de piedra careada o azulejo; visera de hormigón o teja; rejas y cocheras | fotos |
 | San Pedro del Pinatar, casco | Bloques de 3 y 4 plantas de ladrillo ocre claro o rojo con balcones blancos y toldos; revocos salmón, arena y crema con bandas de ladrillo; casas crema o blancas de 2 plantas entre medianeras | fotos de la web municipal (2024 a 2026) |
-| San Javier | Como el Campo de Cartagena, más blanco; adosados crema con teja | casi sin fotos |
-| Los Alcázares | Más blanco y azul claro; zócalos claros o azules | **sin fotos de calle** |
-| La Unión | Casa baja con huecos altos y portón de madera, colores vivos, algo de modernismo | una foto y bibliografía |
+| San Javier, fuera del centro | Como el Campo de Cartagena, más blanco; adosados crema con teja | casi sin fotos |
+| Los Alcázares, fuera del centro | Más blanco y azul claro; zócalos claros o azules | **sin fotos de calle** |
+| La Unión, fuera del centro | Casa baja con huecos altos y portón de madera, colores vivos, algo de modernismo | una foto y bibliografía |
 
 ### San Pedro del Pinatar, edificio a edificio
 
