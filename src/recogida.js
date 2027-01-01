@@ -132,7 +132,7 @@ export function truckRoute(g, x, z, h, bx, bz) {
     for (const t of n.out) {
       if (t.e === o.e || !road(t.e)) continue;
       const u = G.pointAt(t.e, t.dir > 0 ? 0.1 : t.e.len - 0.1, {}), cs = (u.tx * hx + u.tz * hz) * t.dir; if (cs < -0.6) continue;
-      const kk = key(t.e, t.dir), nc = c + t.e.cost * (freeWidth(t.e) < 3.6 ? 5 : freeWidth(t.e) < 5 ? 2 : 1) + (cs < 0.4 ? 3 : 0);
+      const kk = key(t.e, t.dir), nc = c + t.e.cost * (freeWidth(t.e) < 3.6 ? 5 : freeWidth(t.e) < 4.5 ? 3 : freeWidth(t.e) < 5 ? 2 : 1) + (cs < 0.4 ? (Math.min(freeWidth(o.e), freeWidth(t.e)) < 5.5 ? 9 : 3) : 0);   // en calles estrechas el camión gira mal
       if (nc < (cost.get(kk) ?? Infinity)) { cost.set(kk, nc); came.set(kk, o); push(nc, { e: t.e, dir: t.dir }); }
     }
   }
@@ -354,10 +354,21 @@ export class Recogida {
   }
 }
 
-// En las calles estrechas por las que pasa un recorrido no se aparca: con un coche en el cordón no quedan ni los 2,5 m del camión
+// En las calles estrechas por las que pasa un recorrido no se aparca: con un coche en el cordón no quedan ni los 2,5 m del camión.
+// En las esquinas donde gira tampoco hay farola ni árbol pegados al bordillo: los barre el costado. Cuenta también el viaje al vertedero.
 export function despejaRutas(g) {
-  for (const { via } of g.routes) if (via?.length > 1) { let [x, z, h = 0] = via[0];
-    for (let i = 1; i < via.length; i++) { const w = truckRoute(g, x, z, h, via[i][0], via[i][1]), l = w?.length; if (!w?.aristas) break; for (const { e } of w.aristas) if (e.road.park && freeWidth(e) < 4.2) { e.road.park = 0; e.road.libre = true; } x = w[l - 2]; z = w[l - 1]; h = Math.atan2(x - w[l - 4], z - w[l - 3]); } }
+  const d = g.d, esquinas = w => {
+    const n = w.length / 2; for (let i = 1; i < n - 1; i++) {
+      const x = w[i * 2], z = w[i * 2 + 1], va = (s) => { let k = i, l = 0; while (k + s >= 0 && k + s < n && l < 7) { l += Math.hypot(w[k * 2] - w[(k + s) * 2], w[k * 2 + 1] - w[(k + s) * 2 + 1]); k += s; } const a = w[k * 2] - x, b = w[k * 2 + 1] - z, L = Math.hypot(a, b) || 1; return [a / L, b / L]; };
+      const [a, b] = va(-1), [c, e] = va(1); if (-(a * c + b * e) > 0.75) continue;
+      const lejos = (q) => { const u = q[0] - x, v = q[1] - z; if (Math.hypot(u, v) > 10) return true; const m = (p, r) => { const t = Math.max(0, u * p + v * r); return Math.hypot(u - p * t, v - r * t); }; return Math.min(m(a, b), m(c, e)) > 4.6; };
+      const [i0, j0] = d.chunkOf(x, z); for (let j = j0 - 1; j <= j0 + 1; j++) for (let h = i0 - 1; h <= i0 + 1; h++) if (h >= 0 && j >= 0 && h < d.nx && j < d.nz) for (const by of [d.lampsBy, d.treesBy]) { const k = d.key(h, j); if (!by[k].every(lejos)) by[k] = by[k].filter(lejos); }
+    }
+  };
+  const limpia = w => { for (const { e } of w.aristas) if (e.road.park && freeWidth(e) < 4.2) { e.road.park = 0; e.road.libre = true; } esquinas(w); };
+  for (const { via } of g.routes) if (via?.length > 1) { let [x, z, h = 0] = via[0], i = 1;
+    for (; i < via.length; i++) { const w = truckRoute(g, x, z, h, via[i][0], via[i][1]), l = w?.length; if (!w?.aristas) break; limpia(w); x = w[l - 2]; z = w[l - 1]; h = Math.atan2(x - w[l - 4], z - w[l - 3]); }
+    const S = i === via.length && dumpSite(g, x, z, h), w = S && truckRoute(g, x, z, h, S.x, S.z); if (w?.aristas) limpia(w); }
 }
 
 // Rutas del menú: una por pueblo, escrita en su ficha (data/pueblos/<id>.json)

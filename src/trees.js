@@ -51,6 +51,12 @@ export const treeMaterial = () => M ? farMaterial() : reserveMaterial();
 
 // La especie sale de la posición, con enteros para que el procesador y la tarjeta gráfica coincidan: por manzanas, con alguna suelta
 const hash = (x, y) => { let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return (n ^ (n >>> 16)) & 255; };
+// sitio más cercano (a menos de 3,5 m) donde ese tipo de árbol sale de la especie pedida: así las fichas pueden elegirla
+export function sitioDe(especie, kind, x, z) {
+  const e = SPECIES.indexOf(especie); let m = null, md = 3.5; if (e < 0) return [x, z];
+  for (let i = -7; i <= 7; i++) for (let j = -7; j <= 7; j++) { const r = Math.hypot(i, j) / 2; if (r < md && speciesAt(kind, x + i / 2, z + j / 2) === e) { md = r; m = [x + i / 2, z + j / 2]; } }
+  return m || [x, z];
+}
 const speciesAt = (kind, x, z) => {
   if (kind === 2) return 5;
   const i = Math.floor(x * 2), j = Math.floor(z * 2), q = hash(i, j) < 30 ? hash(i + 17, j) : hash(Math.floor(x * 0.01171875), Math.floor(z * 0.01171875));

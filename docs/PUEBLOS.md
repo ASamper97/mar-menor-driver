@@ -25,7 +25,7 @@ El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**,
 | `suelo`, `angulo` | pavimento por defecto de plazas sin definir y su dirección en grados |
 | `tipos` | pavimentos propios: `{a, b, c, pieza: [largo, ancho], patron, pulido, cada, ancho}`; `a`, `b` y `c` son el color visto al sol en la foto |
 | `pavimentos` | `[{nombre, tipo, angulo, poly: [[x, z], …], dato, marca}]`; `marca: false` cambia el dibujo sin pavimentar de nuevo; `losa: false` la deja a ras de suelo (las de `terrizo` ya lo están) |
-| `arboles`, `quitaArboles` | `[x, z, tipo, porte]` (porte opcional: 1 es un árbol corriente, 2 un ficus o pino grande) y zonas `[x, z, radio]` de las que se quitan los del mapa |
+| `arboles`, `quitaArboles` | `[x, z, tipo, porte, especie]` (porte opcional: 1 es un árbol corriente, 2 un ficus o pino grande; especie opcional: ficus, naranjo, morera, datilera o washingtonia; para darla, el motor corre el árbol hasta 3,5 m) y zonas `[x, z, radio]` de las que se quitan los del mapa |
 | `quitaMuros` | zonas `[x, z, radio]` sin la muralla genérica, porque allí hay una modelada |
 | `alturas` | `{número: metros}`: altura de un edificio que el catastro tiene mal |
 | `choques` | `{obra: [[[x, z], …], …]}`: base de las obras sin edificio de catastro, para que el camión no las atraviese |
