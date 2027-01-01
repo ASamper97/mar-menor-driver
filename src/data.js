@@ -236,6 +236,7 @@ function buildWorld(W, T, pueblos) {
     i, p, kind: W.buildingKinds[B.kind[i]], h: B.h[i] / 10, roof: B.roof[i], color: W.names[B.col[i]],
     name: W.names[B.name[i]], proc: B.proc[i], pass: B.pass ? B.pass[i] : 0, rc: B.rc ? B.rc[i] : 0, bbox: bboxOf(p),
   }));
+  for (const f of pueblos) for (const i of f.derribos || []) if (buildings[i]) buildings[i].pass = 1;   // ya no existen: no se choca con ellos (los oculta el «quita» de una obra)
   for (const f of pueblos) for (const i in f.alturas || {}) if (buildings[i]) buildings[i].h = f.alturas[i];   // alturas del catastro corregidas con foto
   const buildingsBy = buckets();
   for (const b of buildings) {

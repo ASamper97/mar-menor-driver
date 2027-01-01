@@ -98,7 +98,7 @@ def poligonos(s, M, piezas, tapa, w, capa=ENLUCIDO):
 # ================================================================ Ayuntamiento (Javier Martínez y equipo, 2011)
 @obra('torrepacheco_ayto', 9956)
 def ayuntamiento(s):
-    C = s.ancla; s.extra |= dict(mugre=[.86, .86, .86], foco=.55, quita=[9957, 9958, 9959, 9960]); W2 = lambda x, z: np.array((x, z)) - C
+    C = s.ancla; s.extra |= dict(mugre=[.86, .86, .86], foco=.55, quita=[9957, 9958, 9959, 9960, 9358]); W2 = lambda x, z: np.array((x, z)) - C
     BL, JU, LA, LAJ, VI, VJ, VO = '#f1f2f3', '#d6d9dc', '#cdd0d4', '#a4a9ae', '#d3e8e1', '#aecac3', '#a9c8c4'
     F = fachada(W2(-8703.2, -4033.7), W2(-8720.0, -3987.3)); L, J, HB, HA, HV, WV = 49.35, 22.7, 10.05, 24.2, 23.2, -9.6
     # ------------------------------------------------ fachada a la plaza: pantalla blanca, zócalo de lamas y boca de entrada
@@ -137,7 +137,7 @@ def ayuntamiento(s):
     for i in range(1, n - 2):
         a, b = P[i], P[(i + 1) % n]; M = fachada(a, b); l = largo(a, b); y0 = -1.5 if i in blanco | {6, 7, 8, 16, 17, 18} else 2.8; top = HA if i == 1 else HV
         if i in blanco:
-            v = [(1.6, l - 1.6, q, q + 1.35) for q in (4.6, 8.6, 12.6, 16.6)] if i in (5, 9, 12, 15, 19) else []; s.pared(M, rect(0, l, y0, top), [rect(*q) for q in v], BL, LISO); aplacado(s, M, 0, l, 3.25, top, .65, 1.9, JU, v)
+            v = [(1.6, l - 1.6, q, q + 1.35) for q in (4.6, 8.6, 12.6, 16.6)]; s.pared(M, rect(0, l, y0, top), [rect(*q) for q in v], BL, LISO); aplacado(s, M, 0, l, 3.25, top, .65, 1.9, JU, v)
             if y0 < 0: rayas(s, M, 0, l, np.arange(.14, 3.2, .16), LAJ, .035, .02)
             for q in v: s.jambas(M, rect(*q), .3, '#d9dcdf', LISO); muro_cortina(s, M, *q, 1.3, 5, '#4a6a70', '#c9ccd0', w=-.28, luz=.35, rug=.12)
         else: muro_cortina(s, M, 0, l, max(y0, 0), HV - .7, 1.95, 2.2, VI, VJ, bandas=[(4.9, 6.2, VO), (9.0, 10.3, VO), (13.2, 14.5, VO), (17.4, 18.7, VO)], g=.07); s.pared(M, rect(0, l, HV - .7, HV), [], BL, LISO)
@@ -155,7 +155,10 @@ def ayuntamiento(s):
     for poly_, h, c in ((((-8704.0, -3998.8), (-8709.1, -3984.5), (-8699.7, -3982.2), (-8694.9, -3995.5)), 3.6, '#5d6d69'), (((-8668.7, -3974.3), (-8656.4, -3971.2), (-8657.4, -3981.9), (-8664.9, -3984.7)), 4.4, '#cbbfa6'), (((-8660.5, -4018.3), (-8663.4, -4019.3), (-8671.1, -3998.2), (-8658.4, -3993.6)), 4.4, '#cbbfa6')):
         q = [W2(*p) for p in poly_]; s.cara([up(p, h) for p in q], c, LISO) if area(q) < 0 else s.cara([up(p, h) for p in q[::-1]], c, LISO)
     for a, b in (((-8709.1, -3984.5), (-8699.7, -3982.2)), ((-8668.7, -3974.3), (-8656.4, -3971.2)), ((-8656.4, -3971.2), (-8657.4, -3981.9)), ((-8658.4, -3993.6), (-8660.5, -4018.3)), ((-8660.5, -4018.3), (-8663.4, -4019.3))):
-        a, b = W2(*a), W2(*b); M = fachada(a, b); l = largo(a, b); s.pared(M, rect(0, l, -1.5, 4.7), [], BL, LISO); aplacado(s, M, 0, l, 3.25, 4.7, .65, 1.9, JU); rayas(s, M, 0, l, np.arange(.14, 3.2, .16), LAJ, .035, .02)
+        a, b = W2(*a), W2(*b); M = fachada(a, b); l = largo(a, b); m = int((l - .8) // 3.5)
+        v = [(u - 1.25, u + 1.25, 1.15, 2.6) for u in ((k + .5) * l / m for k in range(m))] if m else []; s.pared(M, rect(0, l, -1.5, 4.7), [rect(*q) for q in v], BL, LISO); aplacado(s, M, 0, l, 3.25, 4.7, .65, 1.9, JU); rayas(s, M, 0, l, np.arange(.14, 3.2, .16), LAJ, .035, .02, v)
+        for q in v: s.jambas(M, rect(*q), .3, '#d9dcdf', LISO); muro_cortina(s, M, *q, 1.25, 5, '#4a6a70', '#c9ccd0', w=-.28, luz=.35, rug=.12)
+        s.caja(M, 0, l, 4.7, 4.78, -.3, .04, '#d9dcdf', LISO, 't')
     s.barra(F(35, HV, -7), F(35, HV + 5.5, -7), .16, '#c0504a', g2=.05)
     # ------------------------------------------------ plaza: banderas, jardineras, bancos y velas amarillas
     d = n_(F.ex * .8 - F.ez * .6); d = (d[0], d[2])
@@ -165,6 +168,11 @@ def ayuntamiento(s):
         s.caja(M, -.9, 1.0, 0, .5, 1.1, 2.0, '#9b9b98', LISO, 'a')
     M = F.mover(11.4, 0, 16.2); s.caja(M, -1.5, 1.5, 0, .55, 0, .95, '#9b9b98', LISO, 'a'); s.caja(M, .5, 1.5, 0, .55, .95, 2.4, '#9b9b98', LISO, 'at')
     for (x, z), g_ in zip(((-8729.3, -4035.8), (-8718.6, -4030.7), (-8739.9, -4021.2), (-8722.5, -4022.1), (-8727.2, -4008.8), (-8738.4, -4002.7)), (.35, .3, .3, 1.9, .9, .35)): toldillo(s, W2(x, z), g_)
+    # quiosco de la plaza: está en el catastro (9358), pero en la ortofoto lo tapa una vela; forma estimada
+    q_ = [W2(*p) for p in ((-8728.5, -4036.9), (-8726.5, -4042.1), (-8723.7, -4041.0), (-8725.6, -4035.8))]
+    if area(q_) > 0: q_ = q_[::-1]
+    for a, b in zip(q_, q_[1:] + q_[:1]):
+        M = fachada(a, b); l = largo(a, b); h = rect(.25, l - .25, 1.05, 2.35); s.pared(M, rect(0, l, -.6, 2.6), [h], BL, LISO); rayas(s, M, 0, l, np.arange(.14, 1.0, .16), LAJ, .035, .015); muro_cortina(s, M, .25, l - .25, 1.05, 2.35, .9, 3, '#4a6a70', '#c9ccd0', w=-.08, luz=.35, rug=.12); s.caja(M, -.3, l + .3, 2.55, 2.75, -1.6, .3, '#e4e6e9', LISO, 't'); s.caja(M, .1, l - .1, 1.0, 1.06, 0, .3, '#c9ccd0', LISO, 't')
     s.extra['apoyo'] = [list(map(float, F(u, 0, 4)[[0, 2]])) for u in (6, 24, 42)]
 
 # ================================================================ antigua Casa Consistorial (Francisco José Belmonte, 1866)
@@ -196,8 +204,14 @@ def casa(s):
     s.barrido(SUELO(HC - .12), [(p[0], -p[1]) for p in (Q[0], Q[1], Q[2], Q[3])], pr, BL, ENLUCIDO, True)
     s.zoc(Q[:2] if False else [Q[0], F(c - 1.2, 0)[[0, 2]]], .28, '#d8d2c2', ENLUCIDO, .1); s.zoc([F(c + 1.2, 0)[[0, 2]], Q[1], Q[2], Q[3], Q[0]], .28, '#d8d2c2', ENLUCIDO, .1)
     # costados y trasera: la misma ventana repetida (estimado)
-    for i, n in ((1, 6), (2, 4), (3, 6)):
+    for i, n in ((1, 6), (2, 5), (3, 6)):
         a, b = Q[i], Q[(i + 1) % 4]; M = fachada(a, b); l = largo(a, b); us = [l * (k + .5) / n for k in range(n)]; s.pared(M, rect(0, l, -1.5, HC), [arco(u - .74, u + .74, .85, 3.72, .26) for u in us], CR); [ventana(M, u, zoc=False) for u in us]; pilastra(M, 0, .78); pilastra(M, l - .78, l)
+        if i == 2:   # a la calle Cartagena, más baja: zócalo de mármol en placas, cajeado bajo las ventanas, respiraderos y dos faroles (foto de regmurcia.com)
+            s.caja(M, -.13, l + .13, -1.6, .3, 0, .14, '#cbc8c2', MARMOL, 'ta'); f, s.fino = s.fino, True; [s.caja(M, u - .012, u + .012, -1.5, .3, .13, .146, '#a3a09a', LISO, 'tab') for u in np.arange(.55, l, .62)]; s.fino = f
+            for u in us: s.caja(M, u - 1.1, u + 1.1, .3, .84, 0, .07, BL, ENLUCIDO, 'ta'); s.caja(M, u - .72, u + .72, .42, .68, .06, .085, CJ, LISO, 't')
+            for u in (us[3] + .9, us[4] - .2): s.caja(M, u - .3, u + .3, -.28, .08, .13, .15, '#2b2a29', LISO, 't')
+            for u in ((us[0] + us[1]) / 2, (us[3] + us[4]) / 2):
+                N = M.mover(u, 3.0, 0); s.caja(N, -.05, .05, -.35, .3, 0, .05, NG, LISO, 't'); s.barra(N(0, .1, 0), N(0, .1, .75), .05, NG); s.barra(N(0, -.3, 0), N(0, .08, .55), .04, NG); s.torno(N(0, .1, .75), [(.05, 0), (.1, .06), (.13, .1)], NG, LISO, 6); s.torno(N(0, .2, .75), [(.13, 0), (.22, .5)], '#d9d6c4', VIDRIO, 6); s.torno(N(0, .7, .75), [(.26, 0), (.12, .16), (.05, .22), (.05, .3), (0, .34)], NG, LISO, 6)
     # ------------------------------------------------ cubierta: anillo de teja a dos aguas alrededor de un patio (ortofoto)
     P3 = lambda u, w, h: F(u, h, w); W = largo(Q[1], Q[2]); e = .42; HE, HR = HC + .2, HC + 1.75
     ext = [(-e, e), (L + e, e), (L + e, -W - e), (-e, -W - e)]; rid = [(4.1, -4.1), (L - 4.1, -4.1), (L - 4.1, -W + 4.1), (4.1, -W + 4.1)]; inn = [(6.9, -6.9), (L - 6.9, -6.9), (L - 6.9, -W + 6.9), (6.9, -W + 6.9)]
@@ -283,15 +297,20 @@ def caes(s):
     M = fachada(B, D); l = largo(B, D); planta_baja(M, l * .35); s.pared(M, rect(l * .35, l, -1.5, HF), [], PI, SILLAR); aplacado(s, M, l * .35, l, 0, HF, .55, .95, PJ)
     piedra(M, l, HF, H1, [(1.3, 1.75, 4.9, 7.4), (2.75, 3.2, 6.5, 7.4), (3.35, 3.8, 4.0, 6.4), (5.2, 5.65, 4.4, 7.1), (13, 13.5, 4.6, 7.0), (15, 17.2, 5.4, 6.8), (22, 22.5, 4.2, 6.8), (30, 33, 5.2, 6.8)])
     M = fachada(D, E_); l = largo(D, E_); s.pared(M, rect(0, l, -1.5, H1), [], PI, SILLAR); aplacado(s, M, 0, l, 0, H1, .55, .95, PJ)
-    # ------------------------------------------------ frente norte, a la calle Pedro López (estimado: solo planta y materiales)
-    M = fachada(H, I); l = largo(H, I); s.pared(M, rect(0, l, -1.5, 5.0), [rect(1.2, l - 1.2, .4, 2.9)], PI, SILLAR); aplacado(s, M, 0, l, 0, 5.0, .55, .95, PJ, [(1.2, l - 1.2, .4, 2.9)]); s.jambas(M, rect(1.2, l - 1.2, .4, 2.9), .4, OX, LISO); s.fondo(M, rect(1.2, l - 1.2, .4, 2.9), -.38, VI, VIDRIO, luz=.4)
-    M = fachada(I, K); l = largo(I, K); planta_baja(M, l, puertas=(l * .3, l * .62)); piedra(M, l, HF, H1 - 1.2, [(2, 7, 4.4, 5.6), (9.5, 11, 4.4, 5.9), (14, 24, 4.4, 5.3)])
-    M = fachada(K, A); l = largo(K, A); s.pared(M, rect(0, l, -1.5, H1 - 1.2), [], PI, SILLAR); aplacado(s, M, 0, l, 0, H1 - 1.2, .55, .95, PJ)
+    # ------------------------------------------------ frente norte, a la calle Pedro López (estimado: piedra maciza con las rendijas del costado sur y vidrio solo hacia el paseo)
+    def macizo(M, l, y1, hs, puerta=None):
+        piedra(M, l, -1.5, y1, hs)
+        if puerta: s.caja(M, puerta, puerta + 1.9, 0, 2.5, 0, .05, '#8b8f91', LISO, 't'); rayas(s, M, puerta + .08, puerta + 1.82, np.arange(.15, 2.4, .12), '#6f7376', .03, .055); s.caja(M, puerta + .94, puerta + .96, 0, 2.5, .05, .06, OX, LISO, 't')
+    M = fachada(H, I); l = largo(H, I); macizo(M, l, 5.0, [(1.1, 1.55, 1.3, 3.9), (2.3, 2.75, .8, 2.7), (3.0, 3.45, 2.1, 4.3), (4.9, 5.35, 1.0, 3.4)], 7.4)
+    M = fachada(I, K); l = largo(I, K); macizo(M, 12.0, H1 - 1.2, [(1.4, 1.85, 3.6, 6.0), (2.9, 3.35, 1.0, 3.2), (3.7, 4.15, 2.4, 5.1), (6.2, 10.6, 4.4, 5.5), (6.9, 7.35, .8, 2.9), (9.3, 9.75, 1.1, 3.3)])
+    N = M.mover(u=12.0); planta_baja(N, l - 12.0, puertas=(4.6,)); piedra(N, l - 12.0, HF, H1 - 1.2, [(2, 11.2, 4.4, 5.3), (12.9, 13.35, 4.1, 6.3), (14.2, 14.65, 4.6, 6.5)])
+    M = fachada(K, A); l = largo(K, A); macizo(M, l, H1 - 1.2, [(1.2, 1.65, 3.9, 6.3), (2.6, 3.05, 1.2, 3.6), (3.4, 3.85, 2.9, 5.6), (5.0, 5.45, 1.0, 3.0)])
     # testero este del cuerpo bajo y escalones entre cubiertas
     NW, SW = W2(-8768.0, -3862.6), W2(-8770.5, -3846.4)
-    for a, b, y0, y1 in ((G, H, -1.5, 5.0), (NW, I, 4.7, H1 - 1.2), (NW, A, H1 - 1.6, H1)): M = fachada(a, b); l = largo(a, b); s.pared(M, rect(0, l, y0, y1), [], PI, SILLAR); aplacado(s, M, 0, l, max(y0, 0), y1, .55, .95, PJ)
+    M = fachada(G, H); piedra(M, largo(G, H), -1.5, 5.0, [(.15, 2.75, .25, 2.95)])   # dato: vidrio junto a la caja y piedra ciega después (foto de la esquina)
+    for a, b, y0, y1 in ((NW, I, 4.7, H1 - 1.2), (NW, A, H1 - 1.6, H1)): M = fachada(a, b); l = largo(a, b); s.pared(M, rect(0, l, y0, y1), [], PI, SILLAR); aplacado(s, M, 0, l, max(y0, 0), y1, .55, .95, PJ)
     # cubiertas bajas y lucernarios pardos
-    for P_, y in (((A, B, D, E_, G + (-.3, .6), NW + (.1, .6)), H1 - .35), ((G, H, I, NW), 4.75), ((NW, I, K, A), H1 - 1.5)): r = [up(p, y) for p in P_]; s.cara(r if area([(p[0], p[1]) for p in P_]) < 0 else r[::-1], '#a89c88', LISO)
+    for P_, y in (((A, B, D, E_, G + (-.3, .6), NW + (.1, .6)), H1 - .35), ((G, H, I, NW), 4.75), ((NW, I, K, A), H1 - 1.5)): r = [(float(p[0]), float(p[1])) for p in P_]; [s.cara([up(q, y) for q in t[::-1]], '#a89c88', LISO) for t, c in triangula([r]) if dentro_de(r, c)]
     for x, z, y in ((-8763.5, -3869.0, H1 - 1.55), (-8773.8, -3838.6, H1 - .4), (-8757.0, -3831.5, H1 - .4)): p = up(W2(x, z), y); s.caja(Marco(p, n_(np.array([1, 0, .3])), (0, 1, 0), n_(np.array([-.3, 0, 1.]))), -4, 4, 0, .8, -1.8, 1.8, '#5b3e33', LISO, 'a')
     # ------------------------------------------------ caja de escena: chapa clara en curva, 15,8 m, con la segunda piel volada
     cur = [W2(*p) for p in ((-8747.6, -3833.6), (-8745.6, -3838.0), (-8743.6, -3842.5), (-8742.0, -3847.0), (-8740.8, -3851.0), (-8739.9, -3854.4), (-8739.3, -3857.7))]; HM, HS = 15.8, 3.45; Lc = np.r_[0, np.cumsum([largo(a, b) for a, b in zip(cur, cur[1:])])]; T = Lc[-1]
@@ -379,7 +398,27 @@ def murales(s):
     s.caja(F, p0 + .5, p1 + 1.2, Hc - .3, 12.6, -11, w - .4, '#e6e4de', ENLUCIDO, 'a'); [s.cara([F(u, 11.6, w - .38), F(u + .5, 11.6, w - .38), F(u + .5, 12.3, w - .38), F(u, 12.3, w - .38)], '#2c3336', VIDRIO, luz=.4) for u in (p0 + 1.4, p1 - .6)]
     # fachadas a las dos calles y trasera (estimadas): tres plantas con ventanas y bajo comercial
     W = largo(B, D)
-    for a, b, y1 in ((B, D, He), (E, A, He)):
+    # a la calle Cartagena (Panoramax 4f432dcc): dos plantas de balcón corrido con balaustrada blanca, terrazas hondas, toldos recogidos y bajo con escaparates
+    M = fachada(B, D); l = largo(B, D); OC, CB, BB, PV = '#c9a47c', '#e2cdb0', '#f1ede4', '#e8e9e7'; t_ = [(.9 + 7.45 * k, .9 + 7.45 * k + 3.3) for k in (0, 1)]; v_ = [(a + 4.35, a + 5.75) for a, _ in t_]; Y = (3.45, 6.4); xz = lambda u, w: M(u, 0, w)[[0, 2]]
+    ba = [rect(.7, 3.6, .35, 2.7), rect(4.5, 5.3, .1, 2.7), rect(6.1, 7.9, 0, 2.85), rect(8.7, 11.3, .35, 2.7), rect(12.2, 15.2, 0, 2.75)]
+    s.pared(M, rect(0, l, 3.2, He), [rect(a, b, y, y + 2.4) for y in Y for a, b in t_] + [rect(a, b, y + .95, y + 2.3) for y in Y for a, b in v_], OC); s.pared(M, rect(0, l, -1.5, 3.2), ba, CB)
+    for y in Y:
+        for a, b in t_:   # terraza hundida con su puerta corredera
+            s.caja(M, a, b, y, y + 2.4, -1.15, 0, '#ab8560', ENLUCIDO, 'f', dentro=True); N = M.mover(a + .35, y, -1.1); s.caja(N, 0, 2.3, 0, 2.1, 0, .05, PV, LISO, 't'); [s.caja(N, u + .07, u + 1.08, .1, 2.0, .05, .06, '#56605f', VIDRIO, 't') for u in (0, 1.15)]
+        for a, b in v_: q = rect(a, b, y + .95, y + 2.3); s.jambas(M, q, .18, OC); s.fondo(M, q, -.17, '#dfe0dc', LISO); s.caja(M, a, b, y + .95, y + 1.02, -.16, -.1, PV, LISO, 't'); s.caja(M, a, a + .07, y + .95, y + 2.3, -.16, -.1, PV, LISO, 't'); s.caja(M, b - .07, b, y + .95, y + 2.3, -.16, -.1, PV, LISO, 't')
+        s.caja(M, .1, l - .1, y - .36, y, 0, .95, OC, ENLUCIDO, 't'); s.balaustrada(xz(.1, .84), xz(l - .1, .84), y, .92, BB, ENLUCIDO, .27, 5, .2)
+        for u in (.1, l - .1): s.balaustrada(*((xz(u, .05), xz(u, .8)) if u > 1 else (xz(u, .8), xz(u, .05))), y, .92, BB, ENLUCIDO, .27, 5, .2)
+        for u in np.linspace(.12, l - .12, 5): s.caja(M, u - .14, u + .14, y, y + 1.08, .7, .98, BB, ENLUCIDO, 'a'); s.torno(M(u, y + 1.08, .84), [(.06, 0), (.05, .06), (.13, .17), (.12, .27), (0, .35)], BB, ENLUCIDO, 8)
+        for a, b in ((.3, l / 2 - .1), (l / 2 + .1, l - .3)):   # toldo recogido, con la volanta a rayas
+            s.caja(M, a, b, y + 2.52, y + 2.66, 0, .42, '#d9cbb0', LISO, 't'); n = round((b - a) / .2); g_ = (b - a) / n; f, s.fino = s.fino, True; [s.cara([M(a + k * g_, y + 2.24, .42), M(a + k * g_ + g_, y + 2.24, .42), M(a + k * g_ + g_, y + 2.54, .42), M(a + k * g_, y + 2.54, .42)], '#6d4a38' if k % 2 else '#dccfb4', LISO) for k in range(n)]; s.fino = f
+            for u in (a + 1.2, b - 1.2): s.barra(M(u, y + 2.5, .36), M(u, y + 1.75, .05), .035, '#e4e4e0')
+    for k, q in enumerate(ba):
+        s.jambas(M, q, .3 if k != 2 else 1.2, CB); s.caja(M, q[0][0], q[1][0], 2.7, 2.78, 0, .03, '#bfae92', LISO, 't')
+        if k == 2: s.fondo(M, q, -1.18, '#b08c68', ENLUCIDO); N = M.mover(q[0][0] + .25, 0, -1.17); s.caja(N, 0, .95, 0, 2.3, 0, .06, PV, LISO, 't'); [s.caja(N, .16, .79, .15 + .43 * j, .45 + .43 * j, .06, .07, '#4d5656', VIDRIO, 't') for j in range(5)]
+        elif k == 4: s.fondo(M, q, -.28, '#8d8a84', LISO); rayas(s, M, q[0][0], q[1][0], np.arange(.14, 2.7, .14), '#75726c', .03, -.27)
+        else: s.fondo(M, q, -.28, '#39403f', VIDRIO, luz=.5); [s.caja(M, u - .03, u + .03, q[0][1], q[2][1], -.28, -.2, '#1d2122', LISO, 'tab') for u in np.linspace(q[0][0] + .03, q[1][0] - .03, max(2, round((q[1][0] - q[0][0]) / 1.3) + 1))]
+    s.caja(M, 0, l, -1.5, .28, 0, .04, '#b9a68c', MARMOL, 'ta'); s.caja(M, -.1, l + .1, He - .42, He - .2, 0, .95, CB, ENLUCIDO, 't')
+    for a, b, y1 in ((E, A, He),):
         M = fachada(a, b); l = largo(a, b); hs = [rect(u - .75, u + .75, v, v + 1.35) for v in (4.2, 7.1) for u in (2.4, 6.1, 9.8, 13.5)]; ba = [rect(.9, 4.9, 0, 2.8), rect(6.2, 9.8, 0, 2.8), rect(11.2, 14.9, 0, 2.8)]; s.pared(M, rect(0, l, -1.5, y1), hs + ba, '#e3d6bb')
         for q in hs: s.hueco(M, q, .2, 0, 0, '#ddd3bd', '#e9e8e4', 2, (), .35); s.caja(M, q[0][0], q[1][0], q[2][1] - .5, q[2][1], -.14, -.1, '#d9d6cc', LISO, 't')
         for q in ba: s.jambas(M, q, .25, '#cbbf a4'.replace(' ', '')); s.fondo(M, q, -.24, '#39403f', VIDRIO, luz=.5); s.caja(M, q[0][0], q[1][0], 2.35, 2.8, -.24, -.1, '#8d8f8e', LISO, 't')
