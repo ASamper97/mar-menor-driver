@@ -5,7 +5,7 @@ import { actualizarLugares } from './lugares.js';
 import { zonasDe, losasDe, soltarZonas, tieneCalles } from './pueblos.js';
 import { groundMaterial, buildingMaterial, waterMaterial, NOISE } from './materials.js';
 import { uDet, DETAIL_GLSL } from './detail.js';
-import { makeTreeGeos, treeMaterial } from './trees.js';
+import { makeTreeGeos, treeMaterial, FORMAS } from './trees.js';
 import { makeLampGeos, lampMaterials, makeWindmill, makeLighthouse, makeSailboat, makeMotorboat, makeParasolGeo, parasolMaterials, pieceMaterial, piece, box, rev, bar, join, K, propModels } from './props.js';
 import { G, mulberry } from './sky.js';
 import { StreetProps } from './streetprops.js';
@@ -253,6 +253,13 @@ export class World {
       const dx = Math.max(c.x0 - camPos.x, 0, camPos.x - c.x0 - CHUNK), dz = Math.max(c.z0 - camPos.z, 0, camPos.z - c.z0 - CHUNK), v = Math.hypot(dx, dz) < rd * 1.7;
       if (c._roofVis === v && !(v && moved)) continue; c._roofVis = v;
       for (const o of c.objs) if (o.userData.roofProp) { o.visible = v; if (v) recorta(o, camPos.x, camPos.z, rd * o.userData.roofProp); }
+    }
+    // farolas: los postes se pierden de vista mucho antes que el trozo entero; las luces se quedan
+    const ld = (this.q.lampDist || 420) * (this.ahorro > 1 ? 0.7 : 1);
+    for (const c of this.chunks.values()) {
+      const dx = Math.max(c.x0 - camPos.x, 0, camPos.x - c.x0 - CHUNK), dz = Math.max(c.z0 - camPos.z, 0, camPos.z - c.z0 - CHUNK), v = Math.hypot(dx, dz) < ld;
+      if (c._farolas === v && !(v && moved)) continue;
+      for (const o of c.objs) if (o.userData.poste) { c._farolas = v; o.visible = v; if (v) recorta(o, camPos.x, camPos.z, ld, sr + 20); }
     }
     const ci = Math.floor((camPos.x - d.X0) / CHUNK), cj = Math.floor((camPos.z - d.Z0) / CHUNK);
     const R = this.q.radius;
@@ -835,12 +842,12 @@ export class World {
       m.castShadow = true; m.receiveShadow = true; m.userData.sharedGeo = true; m.userData.tree = true; m.count = 0; return m;
     });
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    for (const [x, z, kind, porte = 1] of list) {
+    for (const [x, z, kind, porte = 1, forma] of list) {
       const h = this.T.heightAt(x, z); if (h < 0.1) continue;
       const r = Math.abs(Math.sin(x * 12.9898 + z * 78.233)) % 1;
       q.setFromAxisAngle(up, r * 6.28);
       const sc = (kind === 1 ? 0.85 + r * 0.45 : 0.75 + r * 0.55) * porte;
-      s.set(sc, sc * (0.9 + r * 0.2), sc);
+      s.set(sc, sc * (0.9 + r * 0.2), sc); if (FORMAS[forma]) s.set(porte, porte * FORMAS[forma], porte);
       mat.compose(v.set(x, h - 0.1, z), q, s);
       const m = meshes[kind]; m.setMatrixAt(m.count++, mat);
     }
@@ -851,7 +858,7 @@ export class World {
     const list = this.d.lampsBy[k]; if (!list.length) return;
     const a = new THREE.InstancedMesh(this.lampGeos.metal, this.lampMetal, list.length);
     const b = new THREE.InstancedMesh(this.lampGeos.head, this.lampHead, list.length);
-    a.userData.sharedGeo = b.userData.sharedGeo = true; a.castShadow = true; a.userData.smallCaster = true;
+    a.userData.sharedGeo = b.userData.sharedGeo = true; a.castShadow = true; a.userData.smallCaster = true; a.userData.poste = true;
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     let n = 0;
     for (const [x, z, rumbo] of list) {
@@ -1134,12 +1141,14 @@ function slabMaterial() {
 const roofMaterial = () => pieceMaterial({ key: 'azotea', dirt: 0.35, dirtTop: 0.5, dust: 0.3, extra: `
       if (mk == ${K.pintura} && vOP.z > 1.5 && vOP.y < 2.05) c *= 1.0 - 0.45*ln(fract(vOP.y*11.0) - 0.5, 0.12, fw*11.0)*near*step(1.1, vOP.y); // lamas de la puerta` });
 // de una malla de piezas repetidas deja solo las que están a menos de D metros
-function recorta(o, x, z, D) {
+// Deja solo los ejemplares a menos de D metros. Con `S`, los que dan sombra (a menos de S) van los primeros y el pase de sombras dibuja solo esos
+function recorta(o, x, z, D, S = 0) {
   const A = o.userData.todas ||= { m: o.instanceMatrix.array.slice(), c: o.instanceColor?.array.slice(), n: o.count }, M = o.instanceMatrix.array, C = o.instanceColor?.array; let k = 0;
-  for (let i = 0; i < A.n; i++) {
-    const a = i * 16, dx = A.m[a + 12] - x, dz = A.m[a + 14] - z; if (dx * dx + dz * dz > D * D) continue;
+  for (let pase = S ? 0 : 1; pase < 2; pase++) { for (let i = 0; i < A.n; i++) {
+    const a = i * 16, dx = A.m[a + 12] - x, dz = A.m[a + 14] - z, d2 = dx * dx + dz * dz; if (d2 > D * D || (S && (d2 < S * S) !== !pase)) continue;
     for (let q = 0; q < 16; q++) M[k * 16 + q] = A.m[a + q]; if (C) for (let q = 0; q < 3; q++) C[k * 3 + q] = A.c[i * 3 + q]; k++;
-  }
+  } if (!pase) o.userData.conSombra = k; }
+  if (S && !o.userData.sombraCerca) { o.userData.sombraCerca = true; o.onBeforeShadow = () => { o.userData.n = o.count; o.count = Math.min(o.count, o.userData.conSombra); }; o.onAfterShadow = () => { o.count = o.userData.n; }; }
   o.count = k; o.instanceMatrix.needsUpdate = true; if (C) o.instanceColor.needsUpdate = true;
 }
 

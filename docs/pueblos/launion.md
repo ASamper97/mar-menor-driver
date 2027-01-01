@@ -6,7 +6,7 @@ Ruta (996 m): iglesia del Rosario → calle Juan XXIII → Andrés Pedreño → 
 
 | Obra | Sale de fotos u ortofoto | Es estimación |
 |---|---|---|
-| Antiguo Mercado Público (ya estaba) | — | — |
+| Antiguo Mercado Público | Planta; las dos fachadas: la de la escalinata, a la plaza (foto de 2015 y ortofoto), y la de ras de calle, al sur; colores de la foto de 2015 | Alas laterales; alturas medidas en perspectiva |
 | Casa del Piñón | Planta; chaflán, miradores, mansarda, cúpula y orden de huecos de las dos fachadas a la calle | Patio y fachada trasera; alturas medidas en perspectiva |
 | Iglesia de Nuestra Señora del Rosario | Planta; torre con reloj, arcos, óculos, cornisas y colores de la fachada principal | Laterales, crucero visto desde atrás y trasera |
 | Museo Minero (antiguo Liceo de Obreros) | Planta; portada con herramientas, recercados y friso de ladrillo, zócalo, ampliación de hormigón estriado y zinc | Fachada suroeste, repetida con el mismo ritmo; alturas de los volúmenes de zinc (±15 %) |
@@ -27,7 +27,7 @@ El Museo Minero y el Liceo de Obreros son el mismo edificio. Los bajos comercial
 | Aceras de Jacinto Conesa | Losa gris: foto junto al Museo | Que siga igual en toda la calle |
 | Aceras de la calle Mayor | Loseta gris: foto delante de la Casa Cortés | Que siga igual en toda la calle |
 | Resto de aceras | — | Tipo elegido por parecido; sin fotos de cerca |
-| 26 árboles | Posición contada en la ortofoto | Especie y tamaño (los de las plazas de Joaquín Costa y del Liceo se han hecho más pequeños, como en las fotos). Los cuatro árboles recortados en cubo salen con copa redonda |
+| 26 árboles | Posición contada en la ortofoto; palmeras datileras ante la iglesia, por foto | Las demás especies y tamaño (los de las plazas de Joaquín Costa y del Liceo se han hecho más pequeños, como en las fotos). Los cuatro árboles recortados en cubo salen con copa redonda |
 | 26 edificios corrientes | Estilo y color mirados en foto; la fuente va en cada línea de la ficha | Plantas bajas que la foto no enseña |
 | Otras casas de la calle Mayor y de Sor Virtudes | Planta y altura: catastro | Color y estilo |
 | Sentidos de circulación de la ruta | — | No comprobados sobre el terreno |
@@ -38,6 +38,7 @@ Ortofoto PNOA, Instituto Geográfico Nacional. Las demás son de la web municipa
 
 - Casa del Piñón: `2021/05/02-fachada.jpg`, `03-detalle_fachada.jpg` y `08-fachada02.jpg` (firmada, 2013). Autor y año (Pedro Cerdán, 1905): página municipal de la casa.
 - Iglesia: `2013/04/iglesia2.jpg`.
+- Mercado: `08-exterior_plaza` (firmada, 2015), `09-exterior_plaza2` (2014) y `2013/03/mercado.jpg` (fachada sur).
 - Museo Minero y plaza del Liceo: `2023/02/fachada_clasica_01-scaled.jpg`, `2023/02/museo_minero_trasera_01-scaled.jpg`, `2024/01/entornomuseo1` a `8`.
 - Casa Cortés: `2021/05/casacortes_restaurada01.jpg` y `02`, `casa_cortes05.jpg`, `CASA_CORTES03.jpg` (© Guillermo Cegarra Beltrí). Número 82 de la calle Mayor: página municipal del modernismo.
 - Calle Mayor: `2022/06/FERIA-COMERCIO-MODERNISTA-1-JORNADA-56-scaled.jpg` (10-06-2022).

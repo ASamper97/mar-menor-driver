@@ -764,69 +764,115 @@ def torre_pacheco(s):
 @obra('launion', 318)
 def la_union(s):
     """Antiguo Mercado Público de La Unión (1907). Foto: Nanosanchez, dominio público; interior: Juan Sáez, CC BY-SA 2.0."""
-    H = huella(318) - s.ancla; AM, LA, BL, GR, HI = '#f1ddb4', '#b39372', '#ddd8c8', '#8b8274', '#dfe3e0'; s.extra |= dict(mugre=[.68, .55, .38], foco=1.0)
+    H = huella(318) - s.ancla; AM, LA, BL, GR, HI = '#f1ddb4', '#bd7c55', '#ddd8c8', '#8b8274', '#dfe3e0'; s.extra |= dict(mugre=[.68, .55, .38], foco=1.0)
     F = fachada(H[3], H[4]); W = largo(H[3], H[4]); c = W / 2; X = lambda u, d: F(u, 0, -d)[[0, 2]]; P3 = lambda u, d, y: F(u, y, -d); DF = 10.4; s.extra['apoyo'] = [list(map(float, X(c, -4)))]
     co = [(0, 0), (.35, .1), (.35, .28), (.75, .42), (.75, .58), (1, .68), (1, .93), (0, 1)]
     def ojival(u, w, v0, v1): return [(u - w / 2, v0), (u + w / 2, v0), (u + w / 2, v1 - w * .55), (u, v1), (u - w / 2, v1 - w * .55)]
-    def vano(M, u, w, v0, v1, fino=True, prof=.22):
+    def vano(M, u, w, v0, v1, fino=True, prof=.22, romb=(.62,)):
         """Ventana apuntada con cerco de ladrillo, repisa y persiana de lamas."""
         q = ojival(u, w, v0, v1); s.jambas(M, q, prof, BL); s.barrido(M, [q[1], q[2], q[3], q[4], q[0]], [(.17, 0), (.17, .07), (0, .07)], LA, SILLAR, tapas=False); s.caja(M, u - w / 2 - .17, u + w / 2 + .17, v0 - .16, v0, 0, .13, LA, SILLAR, 't')
         s.fondo(M, q, -prof, '#5a5548', LISO); s.caja(M, u - .03, u + .03, v0, v1 - w * .3, -prof, -prof + .06, HI, LISO, 'tab'); f, s.fino = s.fino, True
         for y in np.arange(v0 + .12, v1 - w * .62, .2): s.cara([M(u - w / 2, y - .08, -prof + .05), M(u + w / 2, y - .08, -prof + .05), M(u + w / 2, y + .09, -prof + .01), M(u - w / 2, y + .09, -prof + .01)], '#b7b3a3', LISO)
-        for y in (v0 + (v1 - v0) * .62,): s.barrido(M, [(u, y - .28), (u + w * .36, y), (u, y + .28), (u - w * .36, y)], [(.03, -prof + .07), (-.03, -prof + .07)], '#f0efe8', LISO, True)
+        for y in (v0 + (v1 - v0) * r for r in romb): s.barrido(M, [(u, y - .28), (u + w * .36, y), (u, y + .28), (u - w * .36, y)], [(.03, -prof + .07), (-.03, -prof + .07)], '#f0efe8', LISO, True)
         s.fino = f
     def triple(M, u, v0, v1, w=.78, paso=1.32): [vano(M, u + k * paso, w, v0, v1) for k in (-1, 0, 1)]; return [ojival(u + k * paso, w, v0, v1) for k in (-1, 0, 1)]
     def pinaculo(p, k=1.0, t=LA): s.torno(p, [(.34 * k, 0), (.4 * k, .4 * k), (.17 * k, .6 * k), (.28 * k, .95 * k), (.23 * k, 1.15 * k), (.08 * k, 1.4 * k), (0, 1.72 * k)], t, ENLUCIDO, 8 if k > 1 else 5)
-    # ------------------------------------------------ cuerpo de entrada
-    a, b = c - 5.1, c + 5.1; hc, hp, hh, hg = 12.1, 13.7, 16.7, 20.0; sal = .55; TT = [rect(0, 0, 0, 0)]
-    for (u0, u1) in ((0, a), (b, W)):
-        m = (u0 + u1) / 2; M = F; v = [ojival(m + k * 1.32, .78, y0, y1) for k in (-1, 0, 1) for y0, y1 in ((4.3, 7.2), (9.1, 11.6))]; s.pared(M, rect(u0, u1, -1.5, hc), v, AM); triple(M, m, 4.3, 7.2); triple(M, m, 9.1, 11.6)
-    for M, L in ((fachada(X(0, DF), X(0, 0)), DF), (fachada(X(W, 0), X(W, DF)), DF)): v = [ojival(L / 2 + k * 1.32, .78, y0, y1) for k in (-1, 0, 1) for y0, y1 in ((4.3, 7.2), (9.1, 11.6))]; s.pared(M, rect(0, L, -1.5, hc), v, AM); triple(M, L / 2, 4.3, 7.2); triple(M, L / 2, 9.1, 11.6)
-    s.pared(fachada(X(W, DF + 1), X(0, DF + 1)), rect(0, W, 10, hc), [], AM); s.cara([P3(*q, hc) for q in ((0, 0), (W, 0), (W, DF + 1), (0, DF + 1))], GR, ENLUCIDO)
-    for p in ([X(0, DF), X(0, 0), X(a, 0)], [X(b, 0), X(W, 0), X(W, DF)]): s.corn(p, hc - .5, .5, .62, BL, perfil=co)
-    def pretil(u0, u1, d0, d1):
-        M = fachada(X(u0, d0), X(u1, d1)); L = largo(X(u0, d0), X(u1, d1)); n = max(1, round(L / 2.9)); s.caja(M, 0, L, hc + .1, hc + .32, -.3, 0, LA, SILLAR); s.caja(M, 0, L, hp - .22, hp, -.34, .04, LA, SILLAR); s.cara([M(0, hc + .3, -.2), M(L, hc + .3, -.2), M(L, hp - .2, -.2), M(0, hp - .2, -.2)], '#7c5433', ENLUCIDO)
+    def escalinata(F, W, DF, dy):
+        """Fachada de la plaza de Joaquín Costa: cuerpo con pretil, portada con reloj y escalinata."""
+        c = W / 2; X = lambda u, d: F(u, 0, -d)[[0, 2]]; P3 = lambda u, d, y: F(u, y, -d); fa = lambda a, b: fachada(a, b, dy)
+        # ------------------------------------------------ cuerpo de entrada
+        a, b = c - 5.1, c + 5.1; hc, hp, hh, hg = 12.1, 13.7, 16.7, 20.0; sal = .55; TT = [rect(0, 0, 0, 0)]
+        for (u0, u1) in ((0, a), (b, W)):
+            m = (u0 + u1) / 2; M = F; v = [ojival(m + k * 1.32, .78, y0, y1) for k in (-1, 0, 1) for y0, y1 in ((4.3, 7.2), (9.1, 11.6))]; s.pared(M, rect(u0, u1, -1.5, hc), v, AM); triple(M, m, 4.3, 7.2); triple(M, m, 9.1, 11.6)
+        for M, L in ((fa(X(0, DF), X(0, 0)), DF), (fa(X(W, 0), X(W, DF)), DF)): v = [ojival(L / 2 + k * 1.32, .78, y0, y1) for k in (-1, 0, 1) for y0, y1 in ((4.3, 7.2), (9.1, 11.6))]; s.pared(M, rect(0, L, -1.5, hc), v, AM); triple(M, L / 2, 4.3, 7.2); triple(M, L / 2, 9.1, 11.6)
+        s.pared(fa(X(W, DF + 1), X(0, DF + 1)), rect(0, W, 10, hc), [], AM); s.cara([P3(*q, hc) for q in ((0, 0), (W, 0), (W, DF + 1), (0, DF + 1))], GR, ENLUCIDO)
+        for p in ([X(0, DF), X(0, 0), X(a, 0)], [X(b, 0), X(W, 0), X(W, DF)]): s.corn(p, hc - .5 + dy, .5, .62, BL, perfil=co)
+        def pretil(u0, u1, d0, d1):
+            M = fa(X(u0, d0), X(u1, d1)); L = largo(X(u0, d0), X(u1, d1)); n = max(1, round(L / 2.9)); s.caja(M, 0, L, hc + .1, hc + .32, -.3, 0, LA, SILLAR); s.caja(M, 0, L, hp - .22, hp, -.34, .04, LA, SILLAR); s.cara([M(0, hc + .3, -.2), M(L, hc + .3, -.2), M(L, hp - .2, -.2), M(0, hp - .2, -.2)], '#7c5433', ENLUCIDO)
+            f, s.fino = s.fino, True
+            for u in np.arange(.15, L, .3): s.caja(M, u - .05, u + .05, hc + .32, hp - .22, -.2, -.05, LA, SILLAR, 'tab')
+            s.fino = f
+            for k in range(n + 1): u = min(L - .3, max(.3, L * k / n)); s.caja(M, u - .32, u + .32, hc + .05, hp + .12, -.42, .1, AM, ENLUCIDO, 'a'); pinaculo(M(u, hp + .12, -.16), .62)
+        pretil(0, a, 0, 0); pretil(b, W, 0, 0); pretil(0, 0, DF, 0); pretil(W, W, 0, DF)
+        # ------------------------------------------------ portada central con remate mixtilíneo
+        Z = F.mover(0, 0, sal); ar = arco(c - 2.45, c + 2.45, 2.1, 8.6, 2.1, 14); gr = [(k, 11.3 + .0, 12.9 + 2.35 * (1 - abs(k) / 3.5) + 1.0) for k in (-3.3, -2.2, -1.1, 0, 1.1, 2.2, 3.3)]
+        q8 = [ojival(c + k, .66, y0 + .35, y1) for k, y0, y1 in gr]
+        cur = [(b, hh), (b - .85, hh + .55), (b - 1.6, hh + 1.0), (c + 2.4, hh + 1.75), (c + 1.9, hh + 2.05)] + [(c + 1.65 * math.cos(t), hg - 1.35 + 1.75 * math.sin(t)) for t in np.linspace(.15, math.pi - .15, 11)] + [(c - 1.9, hh + 2.05), (c - 2.4, hh + 1.75), (a + 1.6, hh + 1.0), (a + .85, hh + .55), (a, hh)]
+        s.pared(Z, [(a, -1.5), (b, -1.5)] + cur, [ar] + q8, AM)
+        for k, y0, y1 in gr: vano(Z, c + k, .66, y0 + .35, y1)
+        for M_, L in ((fa(X(a, 1.6), X(a, -sal)), 1.6 + sal), (fa(X(b, -sal), X(b, 1.6)), 1.6 + sal)): s.pared(M_, rect(0, L, -1.5 if False else 0, hh), [], AM)
+        s.pared(fa(X(b, 1.6), X(a, 1.6)), [(b - u, v) for u, v in [(b, hc), (a, hc)][::1]] + [(b - u, v) for u, v in cur[::-1]] if False else [(0, hc), (b - a, hc)] + [(b - u, v) for u, v in cur[::-1]], [], AM)
+        s.rejilla([[Z(u, v, 0), Z(u, v, -1.6 - sal)] for u, v in cur], LA, ENLUCIDO)
+        s.barrido(Z, cur, [(.12, -.2), (.12, .3), (.05, .3), (-.2, .24), (-.3, .1), (-.42, .1), (-.55, .06), (-.55, 0)], LA)
+        for u in (a + .45, b - .45): s.caja(Z, u - .55, u + .55, hh - .9, hh + .55, -1.3, .12, AM, ENLUCIDO); s.caja(Z, u - .65, u + .65, hh + .4, hh + .65, -1.35, .22, LA, SILLAR); pinaculo(Z(u, hh + .65, -.6), 1.45)
+        # templete de remate con cupulín
+        t0 = Z(c, hg + .35, -.5); s.caja(Marco(t0, F.ex, F.ey, F.ez), -.6, .6, 0, .55, -.5, .5, LA, SILLAR); s.torno(t0 + (0, .55, 0), [(.52, 0), (.52, .1), (.36, .16)], LA, ENLUCIDO, 8)
+        for k in range(6): t = k * math.pi / 3; s.barra(t0 + (.33 * math.cos(t), .7, .33 * math.sin(t)), t0 + (.33 * math.cos(t), 1.65, .33 * math.sin(t)), .1, BL, ENLUCIDO, 6)
+        s.torno(t0 + (0, 1.65, 0), [(.44, 0), (.5, .08), (.44, .16), (.42, .35), (.33, .62), (.17, .82), (.05, .9), (.05, 1.25), (0, 1.27)], LA, ENLUCIDO, 10)
+        reloj(s, Z.mover(c, hg - 1.3, .05), .78, (4, 38), '#3d5553', LA); [s.barrido(Z, ovalo(c, hg - 1.3, r, r, 26), [(.06, .06), (.06, .14), (-.06, .14), (-.06, .06)], BL, ENLUCIDO, True) for r in (1.2,)]
+        s.torno(Z(c, hg + .05, .1), [(0, 0), (.22, .1), (.3, .4), (.18, .6), (.25, .8), (0, 1.0)], LA, ENLUCIDO, 8, esc=(1, .6))
+        # gran arco: rótulo, reja de entrada y montante de abanico
+        s.jambas(Z, ar, .5, BL, suelo=False); s.barrido(Z, ar[1:] + [ar[0]], [(.42, 0), (.42, .05), (.36, .09), (.3, .05), (0, .05), (0, 0)], BL); q = [(c + 4.38 * math.sin(k), 5.6 + 4.38 * math.cos(k)) for k in np.linspace(.9, -.9, 15)]; s.barrido(Z, q, [(.14, 0), (.14, .07), (0, .07), (0, 0)], LA, ENLUCIDO)
+        R = 3.72; cy = 9.32 - R; s.texto(lambda x, y: Z(c + (R + y) * math.sin(x / R), cy + (R + y) * math.cos(x / R), .02), 'MERCADO PÚBLICO', .52, '#8a5a30', sep=1.12)
+        s.fondo(Z, ar, -.52, '#1c1a18', VIDRIO, luz=.25); s.caja(Z, c - 2.45, c + 2.45, 6.0, 6.35, -.5, -.3, HI, LISO, 'ti'); 
+        for r in (.75, 1.5, 2.1): s.barrido(Z, [(c + r * math.cos(t), 6.4 + r * .86 * math.sin(t)) for t in np.linspace(0, math.pi, 13)], [(.03, -.42), (-.03, -.42)], HI, LISO, tapas=False)
+        for t in np.linspace(.2, math.pi - .2, 9): s.barra(Z(c + .75 * math.cos(t), 6.4 + .65 * math.sin(t), -.42), Z(c + 2.4 * math.cos(t), 6.4 + 2.05 * math.sin(t), -.42), .045, HI)
+        s.reja(Z, c - 2.42, c + 2.42, 2.15, 5.95, -.36, '#26231f', .17, .03, horiz=(3.4, 5.1)); s.caja(Z, c - 2.42, c + 2.42, 2.12, 3.2, -.42, -.38, '#5a5148', LISO, 't')
+        for u in (c - 1.0, c + 1.0): s.caja(Z, u - .05, u + .05, 2.1, 6.0, -.4, -.3, '#26231f', LISO, 'tab')
+        # escalinata entre dos casetas de ladrillo y verja
+        n = 14; hp_ = 2.1 / n
+        for k in range(n): y = 2.1 - k * hp_; s.caja(Z, c - 2.9 - .04 * k, c + 2.9 + .04 * k, -1.5, y, k * .3 - .1, .35 + k * .3, '#a59885', MARMOL, 't')
+        s.caja(Z, c - 2.9, c + 2.9, 2.0, 2.1, -.5, .1, '#a59885', MARMOL, 't')
+        for sg in (-1, 1):
+            u = c + sg * 4.05; s.caja(Z, u - .95, u + .95, -1.5, 4.55, .0, 2.5, '#dcc79c', ENLUCIDO, 't'); s.caja(Z, u - 1.15, u + 1.15, 4.35, 4.6, -.0, 2.7, LA, SILLAR, 't'); s.caja(Z, u - 1.0, u + 1.0, 4.6, 5.0, .0, 2.55, '#dcc79c', ENLUCIDO, 't')
+            for x in (u - .85, u + .85): s.caja(Z, x - .17, x + .17, 0, 4.35, 2.45, 2.6, LA, SILLAR, 't')
+            s.caja(Z, u - .66, u + .66, .9, 3.0, 2.5, 2.52, '#2a2724', LISO, 't'); s.reja(Z, u - .62, u + .62, .95, 2.95, 2.56, '#4c4a45', .14, .02, horiz=(1.9,)); s.caja(Z, u - .75, u + .75, 3.2, 3.4, 2.45, 2.62, LA, SILLAR, 't')
+            s.barra(Z(c + sg * 1.0, 2.1, .3), Z(c + sg * 1.0, .1, 4.2), .05, '#a9adad'); s.barra(Z(c + sg * 1.0, 3.0, .3), Z(c + sg * 1.0, 1.0, 4.2), .05, '#c5c9c9'); [s.barra(Z(c + sg * 1.0, 2.1 - 2 * t, .3 + 3.9 * t), Z(c + sg * 1.0, 3.0 - 2 * t, .3 + 3.9 * t), .04, '#c5c9c9') for t in (0, .5, 1)]
+            L_ = F.mover(c + sg * 6.0, 6.9); s.barra(L_(0, 0, 0), L_(0, .15, .55), .05, '#26262a'); s.torno(L_(0, -.35, .6), [(.05, 0), (.13, .08), (.2, .5), (.22, .54), (.1, .68), (0, .85)], '#d8d2bb', VIDRIO, 6); s.caja(L_, -.12, .12, -.3, .3, 0, .05, '#26262a', LISO, 't')
+        s.caja(F, a - 6.9 + .0, a - 5.6, 5.0, 9.0, .02, .06, '#a32036', LISO, 't') if False else None
+    def a_ras(F, W, DF):
+        """Fachada sur, a ras de calle (foto: mercado de La Unión desde la calle Pintor Dalí): celosías de cinco luces, arco con reja y piñón retranqueado."""
+        c = W / 2; hc = 10.2; X = lambda u, d: F(u, 0, -d)[[0, 2]]; P3 = lambda u, d, y: F(u, y, -d); ar = arco(c - 2.47, c + 2.47, 0, 8.1, 2.47, 16); hu = []; lu = []
+        for m in (5.2, W - 5.2):
+            for k in range(-2, 3):
+                lu.append((m + k * 1.37, 5.3, 8.5)); hu.append(ojival(m + k * 1.37, .95, 5.3, 8.5))
+                if k: hu.append(rect(m + k * 1.37 - .47, m + k * 1.37 + .47, 3.3, 4.75))
+        s.pared(F, rect(0, W, -1.5, hc), [ar] + hu, AM); [vano(F, u, .95, y0, y1, romb=(.24, .74)) for u, y0, y1 in lu]
+        for m in (5.2, W - 5.2):
+            for k in (-2, -1, 1, 2):
+                q = rect(m + k * 1.37 - .47, m + k * 1.37 + .47, 3.3, 4.75); s.jambas(F, q, .2, BL); s.fondo(F, q, -.2, '#b7b3a3', LISO); s.barrido(F, [(m + k * 1.37, 3.4), (m + k * 1.37 + .42, 4.02), (m + k * 1.37, 4.65), (m + k * 1.37 - .42, 4.02)], [(.03, -.12), (-.03, -.12)], HI, LISO, True)
+            for k in range(-3, 3): s.caja(F, m + (k + .5) * 1.37 - .2, m + (k + .5) * 1.37 + .2, 3.3, 7.75, 0, .06, '#a06a48', SILLAR, 't')
+            s.caja(F, m - 3.52, m + 3.52, 4.95, 5.25, 0, .16, LA, SILLAR, 't'); s.caja(F, m - 3.52, m + 3.52, 2.85, 3.1, 0, .2, LA, SILLAR, 't'); s.caja(F, m - .64, m + .64, 3.1, 4.7, .0, .1, LA, SILLAR, 't'); s.caja(F, m - .44, m + .44, 3.15, 4.4, .1, .14, '#e9d6ac', ENLUCIDO, 't')
+            for k in range(-3, 3): s.barrido(F, [(m + (k + .5) * 1.37, 7.6), (m + (k + .5) * 1.37 + .16, 7.8), (m + (k + .5) * 1.37, 8.0), (m + (k + .5) * 1.37 - .16, 7.8)], [(.06, .07), (0, .1)], BL, ENLUCIDO, True)
+        s.corn([X(0, DF), X(0, 0), X(W, 0), X(W, DF)], hc - .55, .42, .7, LA, perfil=co); s.zoc([X(0, DF), X(0, 0), X(c - 3.3, 0)], 1.05, '#d3b08c', ENLUCIDO); s.zoc([X(c + 3.3, 0), X(W, 0), X(W, DF)], 1.05, '#d3b08c', ENLUCIDO)
+        for M, L in ((fachada(X(0, DF), X(0, 0)), DF), (fachada(X(W, 0), X(W, DF)), DF)): v = [ojival(L / 2 + k * 1.32, .78, 5.3, 8.5) for k in (-2, -1, 0, 1, 2)]; s.pared(M, rect(0, L, -1.5, hc), v, AM); [vano(M, L / 2 + k * 1.32, .78, 5.3, 8.5, romb=(.24, .74)) for k in (-2, -1, 0, 1, 2)]
+        s.pared(fachada(X(W, DF + 1), X(0, DF + 1)), rect(0, W, 9, hc), [], AM); s.cara([P3(*q, hc) for q in ((0, 0), (W, 0), (W, DF + 1), (0, DF + 1))], GR, ENLUCIDO)
+        # pilastras con agujas
+        for u, g, n in ((.85, 1.5, 2), (9.2, 1.05, 1), (W - 9.2, 1.05, 1), (W - .85, 1.5, 2)):
+            s.caja(F, u - g / 2, u + g / 2, -1.5, hc - .5, 0, .24, AM, ENLUCIDO, 't'); s.caja(F, u - g / 2 - .12, u + g / 2 + .12, hc - .5, hc + .45, -.9, .55, LA, SILLAR); s.caja(F, u - g / 2 + .15, u + g / 2 - .15, hc + .45, hc + .8, -.75, .35, LA, SILLAR)
+            s.caja(F, u - .2, u + .2, hc - 1.2, hc - .5, .24, .4, LA, SILLAR, 't'); [pinaculo(F(u + (i - (n - 1) / 2) * .75, hc + .8, -.2), 1.25, BL) for i in range(n)]
+        # portada: rótulo en arco, resalto escalonado con la fecha y reja
+        s.jambas(F, ar, .6, BL, suelo=False); s.barrido(F, ar[1:] + [ar[0]], [(.3, 0), (.3, .08), (.05, .1), (0, 0)], LA); s.pared(F.mover(0, 0, .16), [(c - 2.7, hc - .2), (c + 2.7, hc - .2), (c + 2.7, hc + .75), (c + 1.1, hc + .75), (c + 1.1, hc + 1.5), (c - 1.1, hc + 1.5), (c - 1.1, hc + .75), (c - 2.7, hc + .75)], [], AM)
+        for u0, u1, y in ((c - 2.85, c - 1.0, hc + .7), (c + 1.0, c + 2.85, hc + .7), (c - 1.25, c + 1.25, hc + 1.45)): s.caja(F, u0, u1, y, y + .35, -.5, .38, LA, SILLAR)
+        for u in (c - 2.6, c - 1.0, c + 1.0, c + 2.6): s.caja(F, u - .15, u + .15, hc - .7, hc + .7, .1, .32, LA, SILLAR, 't')
+        pinaculo(F(c, hc + 1.8, 0), 1.0, BL); s.texto(lambda x, y: F(c + x, hc + .55 + y, .18), '1907', .38, LA); R = 3.25; cy = 5.63; s.texto(lambda x, y: F(c + (R + y) * math.sin(x / R), cy + (R + y) * math.cos(x / R), .03), 'MERCADO PÚBLICO', .55, '#9c6a45', sep=1.15)
+        s.fondo(F, ar, -.62, '#1c1e1e', VIDRIO, luz=.2); s.caja(F, c - 2.47, c + 2.47, 4.75, 5.25, -.6, -.1, LA, SILLAR, 'i')
         f, s.fino = s.fino, True
-        for u in np.arange(.15, L, .3): s.caja(M, u - .05, u + .05, hc + .32, hp - .22, -.2, -.05, LA, SILLAR, 'tab')
-        s.fino = f
-        for k in range(n + 1): u = min(L - .3, max(.3, L * k / n)); s.caja(M, u - .32, u + .32, hc + .05, hp + .12, -.42, .1, AM, ENLUCIDO, 'a'); pinaculo(M(u, hp + .12, -.16), .62)
-    pretil(0, a, 0, 0); pretil(b, W, 0, 0); pretil(0, 0, DF, 0); pretil(W, W, 0, DF)
-    # ------------------------------------------------ portada central con remate mixtilíneo
-    Z = F.mover(0, 0, sal); ar = arco(c - 2.45, c + 2.45, 2.1, 8.6, 2.1, 14); gr = [(k, 11.3 + .0, 12.9 + 2.35 * (1 - abs(k) / 3.5) + 1.0) for k in (-3.3, -2.2, -1.1, 0, 1.1, 2.2, 3.3)]
-    q8 = [ojival(c + k, .66, y0 + .35, y1) for k, y0, y1 in gr]
-    cur = [(b, hh), (b - .85, hh + .55), (b - 1.6, hh + 1.0), (c + 2.4, hh + 1.75), (c + 1.9, hh + 2.05)] + [(c + 1.65 * math.cos(t), hg - 1.35 + 1.75 * math.sin(t)) for t in np.linspace(.15, math.pi - .15, 11)] + [(c - 1.9, hh + 2.05), (c - 2.4, hh + 1.75), (a + 1.6, hh + 1.0), (a + .85, hh + .55), (a, hh)]
-    s.pared(Z, [(a, -1.5), (b, -1.5)] + cur, [ar] + q8, AM)
-    for k, y0, y1 in gr: vano(Z, c + k, .66, y0 + .35, y1)
-    for M_, L in ((fachada(X(a, 1.6), X(a, -sal)), 1.6 + sal), (fachada(X(b, -sal), X(b, 1.6)), 1.6 + sal)): s.pared(M_, rect(0, L, -1.5 if False else 0, hh), [], AM)
-    s.pared(fachada(X(b, 1.6), X(a, 1.6)), [(b - u, v) for u, v in [(b, hc), (a, hc)][::1]] + [(b - u, v) for u, v in cur[::-1]] if False else [(0, hc), (b - a, hc)] + [(b - u, v) for u, v in cur[::-1]], [], AM)
-    s.rejilla([[Z(u, v, 0), Z(u, v, -1.6 - sal)] for u, v in cur], LA, ENLUCIDO)
-    s.barrido(Z, cur, [(.12, -.2), (.12, .3), (.05, .3), (-.2, .24), (-.3, .1), (-.42, .1), (-.55, .06), (-.55, 0)], LA)
-    for u in (a + .45, b - .45): s.caja(Z, u - .55, u + .55, hh - .9, hh + .55, -1.3, .12, AM, ENLUCIDO); s.caja(Z, u - .65, u + .65, hh + .4, hh + .65, -1.35, .22, LA, SILLAR); pinaculo(Z(u, hh + .65, -.6), 1.45)
-    # templete de remate con cupulín
-    t0 = Z(c, hg + .35, -.5); s.caja(Marco(t0, F.ex, F.ey, F.ez), -.6, .6, 0, .55, -.5, .5, LA, SILLAR); s.torno(t0 + (0, .55, 0), [(.52, 0), (.52, .1), (.36, .16)], LA, ENLUCIDO, 8)
-    for k in range(6): t = k * math.pi / 3; s.barra(t0 + (.33 * math.cos(t), .7, .33 * math.sin(t)), t0 + (.33 * math.cos(t), 1.65, .33 * math.sin(t)), .1, BL, ENLUCIDO, 6)
-    s.torno(t0 + (0, 1.65, 0), [(.44, 0), (.5, .08), (.44, .16), (.42, .35), (.33, .62), (.17, .82), (.05, .9), (.05, 1.25), (0, 1.27)], LA, ENLUCIDO, 10)
-    reloj(s, Z.mover(c, hg - 1.3, .05), .78, (4, 38), '#3d5553', LA); [s.barrido(Z, ovalo(c, hg - 1.3, r, r, 26), [(.06, .06), (.06, .14), (-.06, .14), (-.06, .06)], BL, ENLUCIDO, True) for r in (1.2,)]
-    s.torno(Z(c, hg + .05, .1), [(0, 0), (.22, .1), (.3, .4), (.18, .6), (.25, .8), (0, 1.0)], LA, ENLUCIDO, 8, esc=(1, .6))
-    # gran arco: rótulo, reja de entrada y montante de abanico
-    s.jambas(Z, ar, .5, BL, suelo=False); s.barrido(Z, ar[1:] + [ar[0]], [(.42, 0), (.42, .05), (.36, .09), (.3, .05), (0, .05), (0, 0)], BL); q = [(c + 4.38 * math.sin(k), 5.6 + 4.38 * math.cos(k)) for k in np.linspace(.9, -.9, 15)]; s.barrido(Z, q, [(.14, 0), (.14, .07), (0, .07), (0, 0)], LA, ENLUCIDO)
-    R = 3.72; cy = 9.32 - R; s.texto(lambda x, y: Z(c + (R + y) * math.sin(x / R), cy + (R + y) * math.cos(x / R), .02), 'MERCADO PÚBLICO', .52, '#8a5a30', sep=1.12)
-    s.fondo(Z, ar, -.52, '#1c1a18', VIDRIO, luz=.25); s.caja(Z, c - 2.45, c + 2.45, 6.0, 6.35, -.5, -.3, HI, LISO, 'ti'); 
-    for r in (.75, 1.5, 2.1): s.barrido(Z, [(c + r * math.cos(t), 6.4 + r * .86 * math.sin(t)) for t in np.linspace(0, math.pi, 13)], [(.03, -.42), (-.03, -.42)], HI, LISO, tapas=False)
-    for t in np.linspace(.2, math.pi - .2, 9): s.barra(Z(c + .75 * math.cos(t), 6.4 + .65 * math.sin(t), -.42), Z(c + 2.4 * math.cos(t), 6.4 + 2.05 * math.sin(t), -.42), .045, HI)
-    s.reja(Z, c - 2.42, c + 2.42, 2.15, 5.95, -.36, '#26231f', .17, .03, horiz=(3.4, 5.1)); s.caja(Z, c - 2.42, c + 2.42, 2.12, 3.2, -.42, -.38, '#5a5148', LISO, 't')
-    for u in (c - 1.0, c + 1.0): s.caja(Z, u - .05, u + .05, 2.1, 6.0, -.4, -.3, '#26231f', LISO, 'tab')
-    # escalinata entre dos casetas de ladrillo y verja
-    n = 14; hp_ = 2.1 / n
-    for k in range(n): y = 2.1 - k * hp_; s.caja(Z, c - 2.9 - .04 * k, c + 2.9 + .04 * k, -1.5, y, k * .3 - .1, .35 + k * .3, '#a59885', MARMOL, 't')
-    s.caja(Z, c - 2.9, c + 2.9, 2.0, 2.1, -.5, .1, '#a59885', MARMOL, 't')
-    for sg in (-1, 1):
-        u = c + sg * 4.05; s.caja(Z, u - .95, u + .95, -1.5, 4.55, .0, 2.5, '#dcc79c', ENLUCIDO, 't'); s.caja(Z, u - 1.15, u + 1.15, 4.35, 4.6, -.0, 2.7, LA, SILLAR, 't'); s.caja(Z, u - 1.0, u + 1.0, 4.6, 5.0, .0, 2.55, '#dcc79c', ENLUCIDO, 't')
-        for x in (u - .85, u + .85): s.caja(Z, x - .17, x + .17, 0, 4.35, 2.45, 2.6, LA, SILLAR, 't')
-        s.caja(Z, u - .66, u + .66, .9, 3.0, 2.5, 2.52, '#2a2724', LISO, 't'); s.reja(Z, u - .62, u + .62, .95, 2.95, 2.56, '#4c4a45', .14, .02, horiz=(1.9,)); s.caja(Z, u - .75, u + .75, 3.2, 3.4, 2.45, 2.62, LA, SILLAR, 't')
-        s.barra(Z(c + sg * 1.0, 2.1, .3), Z(c + sg * 1.0, .1, 4.2), .05, '#a9adad'); s.barra(Z(c + sg * 1.0, 3.0, .3), Z(c + sg * 1.0, 1.0, 4.2), .05, '#c5c9c9'); [s.barra(Z(c + sg * 1.0, 2.1 - 2 * t, .3 + 3.9 * t), Z(c + sg * 1.0, 3.0 - 2 * t, .3 + 3.9 * t), .04, '#c5c9c9') for t in (0, .5, 1)]
-        L_ = F.mover(c + sg * 6.0, 6.9); s.barra(L_(0, 0, 0), L_(0, .15, .55), .05, '#26262a'); s.torno(L_(0, -.35, .6), [(.05, 0), (.13, .08), (.2, .5), (.22, .54), (.1, .68), (0, .85)], '#d8d2bb', VIDRIO, 6); s.caja(L_, -.12, .12, -.3, .3, 0, .05, '#26262a', LISO, 't')
-    s.caja(F, a - 6.9 + .0, a - 5.6, 5.0, 9.0, .02, .06, '#a32036', LISO, 't') if False else None
+        for x in np.arange(-2.1, 2.2, .35): h = 5.63 + math.sqrt(max(0, 2.47 ** 2 - x * x)); s.barra(F(c + x, 5.25, -.5), F(c + x, h, -.5), .03, HI)
+        for y in np.arange(5.6, 8.0, .35): h = math.sqrt(max(0, 2.47 ** 2 - max(0, y - 5.63) ** 2)); s.barra(F(c - h, y, -.5), F(c + h, y, -.5), .03, HI)
+        s.fino = f; s.reja(F, c - 2.44, c + 2.44, 1.05, 4.7, -.35, '#b9c0c4', .16, .025, horiz=(2.6, 4.1)); s.caja(F, c - 2.44, c + 2.44, 0, 1.05, -.4, -.33, '#aab4ba', LISO, 't')
+        for u in (c - .9, c, c + .9): s.caja(F, u - .04, u + .04, 0, 4.7, -.36, -.28, '#a5aeb3', LISO, 'tb')
+        # piñón retranqueado, con siete luces escalonadas, agujas y volutas
+        Z = F.mover(0, 0, -1.5); a, b = c - 4.6, c + 4.6; cu = [(b, 14.0), (b - .9, 14.0), (c + 1.25, 15.7), (c + 1.25, 16.3), (c - 1.25, 16.3), (c - 1.25, 15.7), (a + .9, 14.0), (a, 14.0)]; gr = [(k * .98, 10.6, 13.5 - abs(k) * .55) for k in range(-3, 4)]
+        s.pared(Z, [(a, hc), (b, hc)] + cu, [ojival(c + k, .66, y0, y1) for k, y0, y1 in gr], AM); [vano(Z, c + k, .66, y0, y1) for k, y0, y1 in gr]; s.pared(Z.mover(0, 0, -1.4).dentro(), [(-u, v) for u, v in ([(a, hc), (b, hc)] + cu)][::-1], [], AM)
+        s.rejilla([[Z(u, v, 0), Z(u, v, -1.4)] for u, v in cu], LA, ENLUCIDO); s.barrido(Z, cu, [(.12, -.2), (.12, .3), (.05, .32), (-.2, .24), (-.42, .1), (-.55, 0)], LA)
+        for M, L in ((fachada(X(a, 2.9), X(a, 1.5)), 1.4), (fachada(X(b, 1.5), X(b, 2.9)), 1.4)): s.pared(M, rect(0, L, hc, 14.0), [], AM)
+        for u in (a + .5, b - .5): s.caja(Z, u - .6, u + .6, 13.6, 15.0, -1.3, .25, LA, SILLAR); pinaculo(Z(u, 15.0, -.4), 1.25, BL)
+        pinaculo(Z(c, 16.3, -.5), .75, BL)
+        for sg, e in ((-1, a), (1, b)):
+            q = [(e, hc), (e + sg * 2.2, hc), (e + sg * 1.5, hc + .75), (e + sg * .75, hc + 1.25), (e + sg * .55, hc + 1.9), (e + sg * .35, hc + 2.6), (e + sg * .6, hc + 3.1), (e, hc + 3.5)]; q = q if sg > 0 else q[::-1]
+            s.pared(Z.mover(0, 0, -.1), q, [], AM); s.pared(Z.mover(0, 0, -.5).dentro(), [(-u, v) for u, v in q][::-1], [], AM); s.rejilla([[Z(u, v, .06), Z(u, v, -.56)] for u, v in (q[1:] if sg > 0 else q[:-1])], LA, ENLUCIDO); s.barrido(Z, ovalo(e + sg * .8, hc + 1.5, .42, .42, 14), [(.12, 0), (.1, .1), (-.06, .1), (-.1, 0)], LA, ENLUCIDO, True)
+    a_ras(F, W, DF); AN = largo(H[7], H[0]); WN = 22.4; Fn = fachada(H[7], H[0]); u0 = (AN - WN) / 2; escalinata(Fn.mover(u0, -2.05, .9), WN, 6.5, -2.05)
     # ------------------------------------------------ alas: tiendas con toldo, galería de ventanas y lucernario
     D = 33.4; w0 = largo(H[1], H[2]) + 0.0; UL, UR = -12.1, W + 11.7
     cota = [-1.96, -.58, -.45, -.15, -.1, -.44, -.48, -2.15]   # acera en cada vértice de la huella respecto a la entrada
@@ -850,9 +896,9 @@ def la_union(s):
         return M, L
     # planta de las alas: contorno del catastro sin el cuerpo de entrada
     N = [H[4], H[5], H[6], H[7], H[0], H[1], H[2], H[3]]
-    ala(H[1], H[2]); ala(H[5], H[6]); ala(H[6], H[7]); ala(H[0], H[1]); M, L = ala(H[7], H[0], True)
+    ala(H[1], H[2]); ala(H[5], H[6]); ala(H[6], H[7]); ala(H[0], H[1]); ala(H[7], Fn(u0, 0)[[0, 2]]); ala(Fn(u0 + WN, 0)[[0, 2]], H[0])
     # cubiertas: faldón bajo, lucernario de arcos con tracería y faldón alto hasta el tambor
-    R0 = [H[7], H[0], H[1], H[6]]; ctr = np.mean(R0, 0); up = lambda q, h: np.array([q[0], h, q[1]]); ins = lambda q, k: ctr + (np.asarray(q) - ctr) * k; ku = '#8d8577'
+    R0 = [H[7], H[0], H[1], H[6]]; ctr = np.mean(R0, 0); up = lambda q, h: np.array([q[0], h, q[1]]); ins = lambda q, k: ctr + (np.asarray(q) - ctr) * k; ku = '#87939a'
     def abanico(M, L, y0, y1, n):
         """Vidriera de arco rebajado con radios y anillos de hierro blanco."""
         s.cara([M(0, y0, -.05), M(L, y0, -.05), M(L, y1, -.05), M(0, y1, -.05)], '#39505e', VIDRIO, luz=.1); g = L / n; s.barra(M(0, y0, 0), M(L, y0, 0), .12, HI); s.barra(M(0, y1, 0), M(L, y1, 0), .14, HI)
@@ -867,7 +913,7 @@ def la_union(s):
     rr = 13.2; V = [ctr + rr * np.array([math.cos(t), math.sin(t)]) for t in (np.arange(8) + .5) * -math.pi / 4 + math.atan2(F.ez[2], F.ez[0])]; V = V[::1]
     ar_ = sum(V[i][0] * V[(i + 1) % 8][1] - V[(i + 1) % 8][0] * V[i][1] for i in range(8)); V = V if ar_ < 0 else V[::-1]
     for i in range(8):
-        a_, b_ = V[i], V[(i + 1) % 8]; M = fachada(a_, b_); L = largo(a_, b_); s.pared(M, rect(0, L, 13.4, 15.6), [], '#d9d2ba'); abanico(M, L, 15.6, 21.4, 1); o = lambda q, k, h: up(ctr + (q - ctr) * k, h); s.cara([o(a_, 1.09, 21.3), o(b_, 1.09, 21.3), o(b_, .13, 26.3), o(a_, .13, 26.3)], '#8b8a83', ESCAMA); s.cara([o(a_, 1.09, 21.3), o(b_, 1.09, 21.3), o(b_, 1, 21.5), o(a_, 1, 21.5)][::-1], '#6d6a62', LISO); s.caja(M.mover(0, 0, 1.05), -.45, L + .45, 21.1, 21.32, 0, .08, '#5e5a52', LISO)
+        a_, b_ = V[i], V[(i + 1) % 8]; M = fachada(a_, b_); L = largo(a_, b_); s.pared(M, rect(0, L, 13.4, 15.6), [], '#d9d2ba'); abanico(M, L, 15.6, 21.4, 1); o = lambda q, k, h: up(ctr + (q - ctr) * k, h); s.cara([o(a_, 1.09, 21.3), o(b_, 1.09, 21.3), o(b_, .13, 26.3), o(a_, .13, 26.3)], '#8c9ba5', ESCAMA); s.cara([o(a_, 1.09, 21.3), o(b_, 1.09, 21.3), o(b_, 1, 21.5), o(a_, 1, 21.5)][::-1], '#6d6a62', LISO); s.caja(M.mover(0, 0, 1.05), -.45, L + .45, 21.1, 21.32, 0, .08, '#5e5a52', LISO)
         s.barra(up(a_, 13.4), up(a_, 21.4), .32, HI, lados=6); M2 = fachada(o(a_, .15, 0)[[0, 2]], o(b_, .15, 0)[[0, 2]]); L2 = largo(o(a_, .15, 0)[[0, 2]], o(b_, .15, 0)[[0, 2]]); s.cara([M2(0, 26.1), M2(L2, 26.1), M2(L2, 27.3), M2(0, 27.3)], '#4a5860', VIDRIO, luz=.3); s.barra(M2(0, 26.0), M2(0, 27.4), .1, LA, lados=4)
     s.torno(up(ctr, 27.3), [(2.1, 0), (2.1, .14), (1.4, .35), (.75, .75), (.4, .95), (.42, 1.1), (.4, 1.8), (.55, 1.9), (.3, 2.2), (.05, 2.5), (.04, 3.1), (0, 3.12)], '#937a5e', LISO, 8)
 

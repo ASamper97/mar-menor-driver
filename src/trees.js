@@ -13,7 +13,10 @@ import { DRIVABLE } from './data.js';
 import { propModels } from './props.js';
 
 // ---------------------------------------------------------------- modelos de Blender
-const SPECIES = ['ficus', 'naranjo', 'morera', 'datilera', 'washingtonia', 'pino'], SCRUB = ['mataA', 'mataB', 'hierba', 'verde'];
+const SPECIES = ['ficus', 'naranjo', 'morera', 'datilera', 'washingtonia', 'pino', 'ficusG', 'ficusM'], SCRUB = ['mataA', 'mataB', 'hierba', 'verde'];
+// los ficus monumentales y los podados en mesa no salen de la posición: la ficha los pide y la matriz los marca con un alto falso (×1,5 o ÷1,5)
+export const FORMAS = { ficusG: 1.5, ficusM: 1 / 1.5 };
+const forma = (A, k) => { const r = Math.hypot(A[k], A[k + 1], A[k + 2]) / (A[k + 5] || 1); return r < 0.75 ? 6 : r > 1.35 ? 7 : -1; };
 let M = null;                                  // modelos y texturas; null mientras no estén (o si fallan)
 const uVeg = { value: new THREE.Vector4(0, 0, 0, 8) };   // cámara (x, z), radio de los árboles cercanos y ancho del fundido
 const uMata = { value: new THREE.Vector4(0, 0, 40, 0) };
@@ -42,8 +45,8 @@ export async function preloadTrees(base = document.baseURI, aniso = 4) {
 // Un cuadro por árbol; el sombreador lo encara a la cámara (o a la luz) y elige retrato. Las esquinas dan el volumen para el descarte
 export function makeTreeGeos() {
   if (!M) return reserveGeos();
-  return [[0, 3], [3, 5], [5, 6]].map(([a, b], kind) => {
-    const w = Math.max(...M.size.value.slice(a, b).map(s => s.x)) / 2, h = Math.max(...M.size.value.slice(a, b).map(s => s.y)), g = new THREE.BufferGeometry(), A = (n, v, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(v, s));
+  return [[0, 1, 2, 6, 7], [3, 4], [5]].map((L, kind) => {
+    const w = Math.max(...L.map(i => M.size.value[i].x)) / 2, h = Math.max(...L.map(i => M.size.value[i].y)), g = new THREE.BufferGeometry(), A = (n, v, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(v, s));
     A('position', [-w, 0, 0, w, 0, 0, w, h, 0, -w, h, 0], 3); A('normal', [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3); A('uv', [0, 0, 1, 0, 1, 1, 0, 1], 2); A('aKind', [kind, kind, kind, kind], 1); g.setIndex([0, 1, 2, 0, 2, 3]); return g;
   });
 }
@@ -85,22 +88,23 @@ const TINT = 'float r1 = th(floor(ip.xz*2.0)*0.013), r2 = th(ip.xz*0.021 + 7.7);
 
 // ---- lejos: vértices comunes al color y a la sombra. En la sombra la "cámara" es la luz
 const FARVERT = (depth) => /* glsl */`
-  attribute float aKind; uniform vec4 uVeg; uniform vec2 uSize[6]; varying vec4 vF; varying vec2 vQ; flat varying float vW; varying float vFade; flat varying vec3 vR, vT; varying vec3 vTint; ${COMMON}
+  attribute float aKind; uniform vec4 uVeg; uniform vec2 uSize[8]; varying vec4 vF; varying vec2 vQ; flat varying float vW; varying float vFade; flat varying vec3 vR, vT; varying vec3 vTint; ${COMMON}
   vec3 farPos(){
     vec3 ip = instanceMatrix[3].xyz; int sp = 5; ivec2 c = ivec2(floor(ip.xz*2.0));
     uint q = hh(c) < 30u ? hh(c + ivec2(17, 0)) : hh(ivec2(floor(ip.xz*0.01171875)));
     if (aKind < 0.5) sp = q < 120u ? 0 : (q < 178u ? 1 : 2); else if (aKind < 1.5) sp = q < 140u ? 3 : 4;
     vec3 to = ${depth ? 'vec3(viewMatrix[0].z, 0.0, viewMatrix[2].z)' : 'vec3(cameraPosition.x - ip.x, 0.0, cameraPosition.z - ip.z)'}; to = normalize(to + vec3(1e-5, 0.0, 0.0));
     float sx = length(instanceMatrix[0].xyz), sy = length(instanceMatrix[1].xyz);
+    if (aKind < 0.5) { float fo = sx/sy; if (fo < 0.75) { sp = 6; sy /= 1.5; } else if (fo > 1.35) { sp = 7; sy *= 1.5; } }
     float az = atan(-dot(to.xz, instanceMatrix[2].xz), dot(to.xz, instanceMatrix[0].xz))/0.785398163 + 8.0, f = floor(az);
-    vW = smoothstep(0.38, 0.62, az - f); vF = vec4(mod(f, 8.0), mod(f + 1.0, 8.0), float(sp), 0.0)/vec4(8.0, 8.0, 6.0, 1.0);
+    vW = smoothstep(0.38, 0.62, az - f); vF = vec4(mod(f, 8.0), mod(f + 1.0, 8.0), float(sp), 0.0)/vec4(8.0, 8.0, 8.0, 1.0);
     vQ = vec2(uv.x, 1.0 - uv.y); vT = to; vR = cross(vec3(0.0, 1.0, 0.0), to); ${TINT} if (sp == 5) vTint *= 0.84;
     vFade = smoothstep(uVeg.z - uVeg.w, uVeg.z, distance(ip.xz, uVeg.xy));
     if (vFade <= ${depth ? '0.5' : '0.0'}) return vec3(0.0, -1e4, 0.0);
     return ip + vR*(uv.x - 0.5)*uSize[sp].x*sx + vec3(0.0, uv.y*uSize[sp].y*sy, 0.0);
   }`;
 const FARFRAG = `uniform sampler2D uFarN; varying vec4 vF; varying vec2 vQ; flat varying float vW; varying float vFade; flat varying vec3 vR, vT; varying vec3 vTint; ${DITHER} ${ALPHA}
-  vec2 cel(float f){ return vec2(f, vF.z) + clamp(vQ, 0.004, 0.996)*vec2(0.125, 1.0/6.0); }`;
+  vec2 cel(float f){ return vec2(f, vF.z) + clamp(vQ, 0.004, 0.996)*vec2(0.125, 1.0/8.0); }`;
 function farMaterial() {
   const m = new THREE.MeshStandardMaterial({ map: M.farC, roughness: 0.85, side: THREE.DoubleSide, alphaTest: CUTA, alphaToCoverage: true });
   m.onBeforeCompile = (sh) => {
@@ -109,7 +113,7 @@ function farMaterial() {
       .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix*vec4(fp, 1.0); gl_Position = projectionMatrix*mvPosition;')
       .replace('#include <worldpos_vertex>', '#if defined(USE_SHADOWMAP) || defined(USE_ENVMAP)\nvec4 worldPosition = vec4(fp + vT*0.6, 1.0);\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FARFRAG)
-      .replace('#include <map_fragment>', `vec2 dx = dFdx(vQ)*vec2(0.125, 1.0/6.0), dy = dFdy(vQ)*vec2(0.125, 1.0/6.0);
+      .replace('#include <map_fragment>', `vec2 dx = dFdx(vQ)*vec2(0.125, 1.0/8.0), dy = dFdy(vQ)*vec2(0.125, 1.0/8.0);
         vec4 f0 = textureGrad(map, cel(vF.x), dx, dy), f1 = textureGrad(map, cel(vF.y), dx, dy); float w1 = vW*f1.a/max(1e-3, (1.0 - vW)*f0.a + vW*f1.a);
         diffuseColor = vec4(mix(f0.rgb, f1.rgb, w1)*vTint*0.96, mipA(mix(f0.a, f1.a, vW), dx, dy, 2048.0)); if (vFade < 1.0 && ign(gl_FragCoord.xy) >= vFade) discard;`)
       .replace('#include <normal_fragment_maps>', `vec3 fn = mix(textureGrad(uFarN, cel(vF.x), dx, dy).xyz, textureGrad(uFarN, cel(vF.y), dx, dy).xyz, w1)*2.0 - 1.0;
@@ -117,14 +121,14 @@ function farMaterial() {
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.5; material.specularF90 = 0.06;')
       .replace('#include <lights_fragment_maps>', LIGHTMAPS).replace('#include <lights_fragment_end>', LEAFLIGHT('f0.g > f0.r*1.05'));
   };
-  m.customProgramCacheKey = () => 'arbolLejos1';
+  m.customProgramCacheKey = () => 'arbolLejos2';
   M.farDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: M.farC, alphaTest: 0.4, side: THREE.DoubleSide });
   M.farDepth.onBeforeCompile = (sh) => {
     sh.uniforms.uVeg = uVeg; sh.uniforms.uSize = M.size;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + FARVERT(true)).replace('#include <begin_vertex>', 'vec3 fp = farPos(); vec3 transformed = fp;').replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix*vec4(fp, 1.0); gl_Position = projectionMatrix*mvPosition;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FARFRAG).replace('#include <map_fragment>', 'diffuseColor.a = texture2D(map, cel(vW < 0.5 ? vF.x : vF.y)).a;');
   };
-  M.farDepth.customProgramCacheKey = () => 'arbolLejosS1';
+  M.farDepth.customProgramCacheKey = () => 'arbolLejosS2';
   return m;
 }
 
@@ -222,7 +226,7 @@ function nearTrees(v, cam) {
   list.sort((a, b) => a[0] - b[0]);
   uVeg.value.set(cam.x, cam.z, list.length > v.cap ? list[v.cap][0] : R, 7);     // con muchos árboles el radio se encoge: nunca hay más de `cap`
   for (const m of v.near) m.count = 0;
-  for (const [, A, k, kind] of list.slice(0, v.cap)) { const m = v.near[speciesAt(kind, A[k + 12], A[k + 14])]; m.instanceMatrix.array.set(A.subarray(k, k + 16), 16 * m.count++); }
+  for (const [, A, k, kind] of list.slice(0, v.cap)) { const fo = kind === 0 ? forma(A, k) : -1, m = v.near[fo < 0 ? speciesAt(kind, A[k + 12], A[k + 14]) : fo], q = 16 * m.count++; m.instanceMatrix.array.set(A.subarray(k, k + 16), q); if (fo > 0) m.instanceMatrix.array[q + 5] *= fo === 6 ? 1 / 1.5 : 1.5; }
   for (const m of v.near) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, m.count * 16); m.instanceMatrix.needsUpdate = true; } }
 }
 

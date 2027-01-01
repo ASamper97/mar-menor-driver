@@ -8,7 +8,7 @@ const { chromium } = require('playwright'); const [,, modo, id, L, HORA = '', TP
   const c = await b.newContext(movil ? { viewport: { width: 790, height: 341 }, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true } : { viewport: { width: 1200, height: 750 } }), p = await c.newPage();
   p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => ['error', 'warning'].includes(m.type()) && !/GL Driver|GPU stall/.test(m.text()) && console.log('CON', m.text().slice(0, 300)));
   await p.addInitScript(q => localStorage.setItem('mmd-settings', JSON.stringify({ v: 3, quality: q, car: 'salicornia', volume: 0, cycle: false })), q);
-  await p.goto(process.env.URL_JUEGO || 'http://localhost:8123/index.html'); await p.waitForFunction(() => window.__game?.state === 'menu', null, { timeout: 90000 });
+  await p.goto(process.env.URL_JUEGO || 'http://localhost:8123/index.html'); await p.waitForFunction(() => window.__game?.state === 'menu', null, { timeout: 90000 }); await p.evaluate(() => { __game.ritmo = null; });
   await p.evaluate(([id, H, W, m]) => {
     const g = __game, i = g.d.pueblos.filter(p => p.ruta).findIndex(p => p.id === id); g.play(); g.missions.start(g.routes[i]); g.renderer.setAnimationLoop(null); document.getElementById('banner').style.display = 'none';
     if (H) g.sky.hour = +H; if (W) { g.sky.setWeather(W); for (let i = 0; i < 60; i++) g.sky.update(1, g.camera.position, { x: 0, y: 0, z: 0 }); }

@@ -603,10 +603,10 @@ def museo(s):
     s.caja(A, .1, 1.7, 2.62, 2.8, -6, 6, VO, LISO); s.caja(A, -5.3, -4.3, 1.75, 1.82, -1.9, 1.9, VO, LISO); s.caja(A, -5.4, -4.5, 1.7, 3.0, -.05, .05, VO, LISO); s.caja(A, .5, 1.9, 2.0, 2.5, -.61, .61, '#26313a', VIDRIO); s.torno(A(3.7, 1.6, 0), [(.0, 0), (.18, .1), (.18, .25), (0, .4)], '#b9322c', LISO, 8)
     for z in (-1, 1): s.barra(A(1.2, 1.5, z * .4), A(1.2, .35, z * .95), .12, VO); s.torno(A(1.2, .0, z * .95), [(.1, 0), (.34, .2), (.34, .5), (.1, .7)], '#1a1a1a', LISO, 8)
     # ------------------------------------------------ explanada: muro del rótulo y arriates de ladrillo (posición: ortofoto)
-    M = Marco(F(15.2, suelo(s, X(15.2, 7.4)) + .1, 7.4), F.ex, F.ey, F.ez); a = 2.35
-    for u in (-a - .75, a): s.caja(M, u, u + .75, -1, 1.38, -.38, .38, LAD, LADRILLO, 'a'); s.caja(M, u - .08, u + .83, 1.38, 1.5, -.46, .46, OCR, ENLUCIDO)
-    s.caja(M, -a, a, -1, .32, -.42, .5, LAD, LADRILLO, 'a'); cur = [(a, 1.05), (a - .75, 1.05)] + [(1.6 * math.cos(t), 1.05 + .18 + .75 * math.sin(t)) for t in np.linspace(.0, math.pi, 13)] + [(-a + .75, 1.05), (-a, 1.05)]
+    M = Marco(F(10.9, suelo(s, X(10.9, 8.7)) + .1, 8.7), F.ex, F.ey, F.ez); a = 1.62   # a la izquierda de la puerta, junto a la palmera: foto frontal del museo y ortofoto
+    for u in (-a - .55, a): s.caja(M, u, u + .55, -1, 1.2, -.3, .3, LAD, LADRILLO, 'a'); s.caja(M, u - .07, u + .62, 1.2, 1.31, -.37, .37, OCR, ENLUCIDO)
+    s.caja(M, -a, a, -1, .32, -.42, .5, LAD, LADRILLO, 'a'); cur = [(a, 1.05), (a - .5, 1.05)] + [(1.02 * math.cos(t), 1.05 + .1 + .5 * math.sin(t)) for t in np.linspace(.0, math.pi, 13)] + [(-a + .5, 1.05), (-a, 1.05)]
     s.pared(M.mover(w=.2), [(-a, .3), (a, .3)] + cur, [], CAL); D = M.dentro().mover(0, 0, .2); s.pared(D, [(-a, .3), (a, .3)] + cur, [], CAL); s.barrido(M, cur, [(-.02, -.24), (-.02, .27), (.08, .27), (.08, -.24)], OCR); inn = [(u * .9, .32 + (v - .3) * .82) for u, v in cur]; s.barrido(M.mover(w=.2), inn + [(-a * .9, .42), (a * .9, .42)], [(0, 0), (0, .03), (.07, .03), (.07, 0)], OCR, cerrado=True)
-    for j, t in enumerate(('MUSEO', 'DE', 'SAN JAVIER')): s.texto(lambda x, y, j=j: M(x, 1.33 - j * .32 + y, .215), t, .19, '#1c1c1c', sep=1.1)
+    for j, t in enumerate(('MUSEO', 'DE', 'SAN JAVIER')): s.texto(lambda x, y, j=j: M(x, 1.18 - j * .26 + y, .215), t, .155, '#1c1c1c', sep=1.1)
     for u, w, l in ((8.6, 7.2, 2.6), (21.6, 6.2, 2.4)):
         Q = F.mover(u, suelo(s, X(u, w)) + .1, w); s.caja(Q, -l / 2, l / 2, -1, .55, -.7, .7, LAD, LADRILLO, 'a'); fi, s.fino = s.fino, True; [mata(s, Q(s.rnd.uniform(-l / 2 + .4, l / 2 - .4), .5, s.rnd.uniform(-.35, .35)), s.rnd.uniform(.2, .34), '#5b7a3a') for _ in range(14)]; s.fino = fi

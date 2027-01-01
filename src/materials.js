@@ -28,8 +28,9 @@ export function groundMaterial(map, maskMap, zona) {
       .replace('#include <map_fragment>', `#include <map_fragment>
       vec3 mk = texture2D(uMask, vMapUv).rgb;
       gAsph = mk.r;
-      float dn = fbm3(vWPos.xz*0.9);
-      float dn2 = vnoise(vWPos.xz*7.0);
+      float lejos = length(fwidth(vWPos.xz));   // metros de suelo por píxel: el ruido más fino que un píxel se apaga, o en los montes sale una trama
+      float dn = mix(fbm3(vWPos.xz*0.9), 0.5, smoothstep(0.35, 1.1, lejos));
+      float dn2 = mix(vnoise(vWPos.xz*7.0), 0.5, smoothstep(0.05, 0.15, lejos));
       gRel = vec2(0.0); gRo = 0.95;
       diffuseColor.rgb *= 0.92 + dn*0.12;
       // asfalto: árido con relieve, rodadas algo más claras, parches y manchas de aceite
@@ -85,11 +86,21 @@ export function groundMaterial(map, maskMap, zona) {
       float verde = smoothstep(0.012, 0.05, diffuseColor.g - max(diffuseColor.r, diffuseColor.b))*(1.0 - gAsph)*(1.0 - side);
       if (verde > 0.01) { vec3 vd = det2(vWPos.xz/2.2, 11.0, smoothstep(0.35, 0.65, vnoise(vWPos.xz*0.31))); float l1 = dot(diffuseColor.rgb, vec3(0.3,0.6,0.1));
         float br = vnoise(vWPos.xz*vec2(23., 61.))*0.5 + vnoise(vWPos.zx*vec2(29., 71.))*0.5; br = mix(0.5, br, 1.0 - smoothstep(0.01, 0.06, length(fwidth(vWPos.xz))));
-        vec3 gc = mix(vec3(0.075,0.088,0.036), vec3(0.17,0.145,0.075), smoothstep(0.35, 0.7, fbm3(vWPos.xz*0.23)))*(0.6 + 1.1*br)*(0.65 + min(l1, 0.5)*1.6);
+        vec3 gc = mix(vec3(0.118,0.142,0.052), vec3(0.235,0.2,0.1), smoothstep(0.35, 0.7, fbm3(vWPos.xz*0.23)))*(0.6 + 1.1*br)*(0.65 + min(l1, 0.5)*1.6);
         diffuseColor.rgb = mix(diffuseColor.rgb, gc*vd.z*mix(vec3(1.0), detC(vWPos.xz/2.2, 11.0).rgb, 0.6), verde); gRel += vd.xy*0.8*verde; }
       float gris = (1.0 - verde)*(1.0 - gAsph)*(1.0 - side)*(1.0 - soil)*(1.0 - arena)*step(0.4, vWPos.y);
       if (gris > 0.01) { vec3 hd = det2(vWPos.xz*0.25, 2.0, smoothstep(0.35, 0.65, vnoise(vWPos.xz*0.19))), g2 = det(vWPos.xz/2.5, 0.0);
         diffuseColor.rgb *= mix(1.0, mix(1.0, hd.z, 0.45)*mix(1.0, g2.z, 0.6), gris); gRel += (hd.xy*0.7 + g2.xy*0.4)*gris; }
+      // solares y descampados: la ortofoto de cerca es una mancha borrosa; a ras de suelo hay grava, terrones, corros de hierba seca y rodadas
+      float solar = max(soil, gris)*(1.0 - smoothstep(0.35, 1.3, length(fwidth(vWPos.xz))));
+      if (solar > 0.01) { vec2 q = vWPos.xz; float fw = length(fwidth(q)), lu = dot(diffuseColor.rgb, vec3(0.3,0.6,0.1)), nb = fbm3(q*0.11 + 31.0);
+        vec3 base = mix(vec3(1.17,1.0,0.77), vec3(1.07,1.0,0.88), nb)*mix(lu, 0.25, 0.5); diffuseColor.rgb = mix(diffuseColor.rgb, base*mix(vec3(1.0), diffuseColor.rgb/max(lu, 0.01), 0.35), solar*0.8);
+        float gr = smoothstep(0.4, 0.62, fbm3(q*0.31 + 8.0)), ch = 0.0;
+        for (int i = 0; i < 2; i++) { float e = i == 0 ? 5.5 : 15.0; vec2 c = floor(q*e), o = vec2(hsh(c + 2.7), hsh(c + 8.3))*0.6 + 0.2, d = fract(q*e) - o; float t = hsh(c + 5.1), r = mix(0.1, 0.3, t), v = 1.0 - smoothstep(0.12, 0.45, fw*e), k = (1.0 - smoothstep(r*0.75, r, length(d*vec2(1.0, 0.75 + 0.5*t))))*step(mix(0.82, 0.45, gr), hsh(c + 12.9))*v*solar;
+          diffuseColor.rgb *= 1.0 - 0.3*(1.0 - smoothstep(r, r*1.7, length(d - vec2(0.09, 0.07))))*step(mix(0.82, 0.45, gr), hsh(c + 12.9))*v*solar; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30,0.275,0.235)*(0.65 + 0.75*t), k*0.85); gRel += d/r*0.55*k; ch = max(ch, k); }
+        float hi = smoothstep(0.56, 0.7, fbm3(q*0.47 + 14.0)*0.72 + vnoise(q*2.6)*0.28)*(1.0 - ch)*solar, bz = vnoise(vec2(q.x*47.0 + 4.0*vnoise(q*4.0), q.y*13.0))*0.5 + vnoise(vec2(q.x*15.0, q.y*43.0 + 4.0*vnoise(q*5.0 + 9.0)))*0.5; bz = mix(bz, 0.5, smoothstep(0.02, 0.09, fw));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.2,0.165,0.085), vec3(0.115,0.12,0.052), smoothstep(0.35, 0.65, vnoise(q*0.21 + 3.0)))*(0.35 + 1.5*bz), hi*0.8);
+        diffuseColor.rgb *= 1.0 + (vnoise(q*3.7) - 0.5)*0.3*solar*(1.0 - smoothstep(0.1, 0.4, fw)); }
       // la ortofoto quema los descampados claros: ningún suelo seco refleja más de un tercio de la luz
       { float lu = dot(diffuseColor.rgb, vec3(0.2126,0.7152,0.0722)), cl = (1.0 - gAsph)*(1.0 - arena); diffuseColor.rgb *= mix(1.0, min(1.0, (0.2 + 0.13*(1.0 - exp(-max(lu - 0.2, 0.0)*4.0)))/max(lu, 0.001)), cl*step(0.2, lu)); }
       // tipo de orilla (muelle / roca) y pendiente del terreno
@@ -99,11 +110,16 @@ export function groundMaterial(map, maskMap, zona) {
       float slope = 1.0 - abs(fN.y);
       float wy = vWPos.y;
       // roca: costa rocosa de Cabo de Palos y Calblanque y laderas empinadas (no en calles)
-      float rockM = max(cst.a*smoothstep(26.0, 6.0, csd), smoothstep(0.09, 0.22, slope)) * (1.0 - gAsph);
+      // montes: esparto y matorral sobre tierra parda, con vaguadas más oscuras y calvas de piedra (sierra minera, Carrascoy)
+      float monte = smoothstep(0.004, 0.035, slope)*(1.0 - gAsph)*(1.0 - side)*(1.0 - arena)*smoothstep(3.0, 9.0, wy);
+      if (monte > 0.01) { vec2 q = vWPos.xz; float m1 = fbm3(q*0.021 + 7.0), m2 = mix(fbm3(q*0.13 + vWPos.y*0.05), 0.5, smoothstep(2.0, 7.0, lejos)), m3 = mix(vnoise(q*0.62 + 3.0), 0.5, smoothstep(0.5, 1.5, lejos)), l2 = dot(diffuseColor.rgb, vec3(0.3,0.6,0.1));
+        vec3 tierra = mix(vec3(0.2,0.167,0.13), vec3(0.262,0.215,0.158), m1)*(0.78 + l2*0.9), mata = mix(vec3(0.098,0.1,0.056), vec3(0.15,0.142,0.082), m3);
+        vec3 mc = mix(tierra, mata, clamp(smoothstep(0.36, 0.62, m2*0.55 + m3*0.25 + (1.0 - m1)*0.24)*0.8, 0.0, 0.8)); diffuseColor.rgb = mix(diffuseColor.rgb, mc, monte*0.85); }
+      float rockM = max(cst.a*smoothstep(26.0, 6.0, csd), smoothstep(0.17, 0.34, slope)*0.75) * (1.0 - gAsph);
       if (rockM > 0.01) {
-        float rn = fbm3(vWPos.xz*0.35 + vWPos.y*0.2), rc = vnoise(vWPos.xz*2.3 + vWPos.y*1.7);
-        vec3 rockCol = mix(vec3(0.30,0.28,0.25), vec3(0.55,0.48,0.38), rn) * (0.8 + rc*0.35);
-        rockCol *= 1.0 - smoothstep(0.62, 0.72, vnoise(vWPos.xz*0.9 + vWPos.y))*0.35; // grietas
+        float rn = mix(fbm3(vWPos.xz*0.35 + vWPos.y*0.2), 0.5, smoothstep(0.8, 2.6, lejos)), rc = mix(vnoise(vWPos.xz*2.3 + vWPos.y*1.7), 0.5, smoothstep(0.15, 0.45, lejos));
+        vec3 rockCol = mix(vec3(0.30,0.28,0.25), vec3(0.55,0.48,0.38), rn*(0.45 + 0.55*cst.a)) * (0.8 + rc*0.35);
+        rockCol *= 1.0 - smoothstep(0.62, 0.72, vnoise(vWPos.xz*0.9 + vWPos.y))*0.35*(1.0 - smoothstep(0.35, 1.1, lejos)); // grietas
         rockCol = mix(rockCol, vec3(0.16,0.2,0.14), smoothstep(0.4, -0.2, wy)*0.7); // algas bajo el agua
         vec3 rd = det(vWPos.xz/3.0 + vWPos.y*0.3, 4.0); rockCol *= rd.z; gRel = mix(gRel, rd.xy*1.2, rockM);
         diffuseColor.rgb = mix(diffuseColor.rgb, rockCol, rockM);
@@ -136,7 +152,7 @@ export function groundMaterial(map, maskMap, zona) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       totalEmissiveRadiance += vec3(1.0,0.66,0.34)*mk.g*mk.g*uNight*1.5;`);
   };
-  m.customProgramCacheKey = () => 'ground19';
+  m.customProgramCacheKey = () => 'ground21';
   return m;
 }
 

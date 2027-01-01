@@ -15,7 +15,7 @@ const TIPOS = {
   baldosa_tacos: { a: '#b9b5ab', b: '#afaba2', c: '#c0bbaf', pieza: [0.2, 0.2], patron: 'tacos' },
   losa_clara: { a: '#d3c9b6', b: '#cbc0ac', c: '#d9d1c1', pieza: [0.6, 0.4], patron: 'rompejunta' },
   granito: { a: '#aaa8a5', b: '#9f9d9b', c: '#b5b2ad', pieza: [0.6, 0.3], patron: 'rompejunta' },
-  cesped: { a: '#74794f', b: '#696f47', c: '#80845a', pieza: [1, 1], patron: 'cesped' },
+  cesped: { a: '#8c9a4a', b: '#7a8f40', c: '#a2a35a', pieza: [1, 1], patron: 'cesped' },
   terrizo: { a: '#c9a77c', b: '#c09c71', c: '#d0b189', pieza: [1, 1], patron: 'terrizo' },
 };
 const PATRON = { damero: 0, rompejunta: 1, recto: 2, bandas: 3, tacos: 4, terrizo: 5, cesped: 6, hex: 7 }, ANCHO = 4;
@@ -119,7 +119,7 @@ vec3 pavColor(int f, vec2 q, float suc){
   if (pt == 6) { // césped: briznas de cerca, corros más secos y siega desigual de lejos
     gPavN = vec2(0.0); gPavR = 0.95; float n = fbm3(q*0.35), ce = 1.0 - smoothstep(0.006, 0.03, fw), md = 1.0 - smoothstep(0.05, 0.3, fw); vec3 g = mix(A.rgb, n > 0.5 ? B.rgb : C.rgb, abs(n - 0.5)*2.0);
     g = mix(g, vec3(dot(g, vec3(0.45)))*vec3(1.28, 1.1, 0.62), smoothstep(0.5, 0.75, fbm3(q*0.13 + 17.0))*0.6);
-    float br = vnoise(vec2(q.x*61.0 + 3.0*vnoise(q*5.0), q.y*17.0))*0.5 + vnoise(vec2(q.x*19.0, q.y*57.0 + 3.0*vnoise(q*6.0 + 9.0)))*0.5; g *= mix(1.0, 0.45 + 1.1*br, ce); return g*(1.0 + (vnoise(q*6.5) - 0.5)*0.5*md)*(0.82 + 0.36*fbm3(q*0.9 + 3.0)); }
+    float br = vnoise(vec2(q.x*61.0 + 3.0*vnoise(q*5.0), q.y*17.0))*0.5 + vnoise(vec2(q.x*19.0, q.y*57.0 + 3.0*vnoise(q*6.0 + 9.0)))*0.5; g *= mix(1.0, 0.62 + 1.0*br, ce); return g*(1.0 + (vnoise(q*6.5) - 0.5)*0.5*md)*(0.82 + 0.36*fbm3(q*0.9 + 3.0))*1.12; }
   if (pt == 5) { gPavN = vec2(0.0); gPavR = 0.95; float n = fbm3(q*0.35); return mix(A.rgb, n > 0.5 ? B.rgb : C.rgb, abs(n - 0.5)*2.0)*(0.9 + 0.2*vnoise(q*9.0)*(1.0 - lejos) + 0.1*fbm3(q*0.07)); }
   col = mix(col*(0.91 + 0.18*h2), mz, lejos); gPavN = -sign(fr)*vec2(step(bor.x, bor.y), step(bor.y, bor.x))*(1.0 - smoothstep(0.002, 0.008, d))*(1.0 - lejos)*0.25;
   if (pt == 4) { vec2 t = fract(b)*3.0, u = abs(fract(t) - 0.5); float s = max(u.x, u.y), v = 1.0 - smoothstep(0.02, 0.09, fw); col *= 1.0 - 0.34*smoothstep(0.4, 0.45, s)*v; gPavN += -sign(fract(t) - 0.5)*step(vec2(s), u)*smoothstep(0.34, 0.42, s)*0.22*v; }

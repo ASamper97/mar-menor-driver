@@ -111,7 +111,7 @@
     "paseo_malva": {"a": "#a98a90", "b": "#ddd3c4", "c": "#a08087", "pieza": [0.4, 0.4], "patron": "bandas", "cada": 5.2, "ancho": 0.6},
     "atrio": {"a": "#c79f86", "b": "#bb917a", "c": "#cda991", "pieza": [0.2, 0.1], "patron": "rompejunta"},
     "asfalto_claro": {"a": "#8f8e8b", "b": "#898885", "c": "#959490", "pieza": [3, 3], "patron": "recto"},
-    "cesped": {"a": "#5d7a58", "b": "#566f52", "c": "#64805e", "pieza": [2, 2], "patron": "recto"}},
+    "cesped": {"a": "#7f9650", "b": "#728b46", "c": "#8f9f58", "pieza": [2, 2], "patron": "recto"}},
   "pavimentos": [
     {"nombre": "Explanada del Ayuntamiento", "tipo": "espiga_ocre", "angulo": 64, "origen": [258, -3784], "poly": [[233, -3752], [251, -3749], [251, -3754.1], [258.7, -3777.8], [263.7, -3788], [277.6, -3808.9], [268, -3816], [260, -3819]], "dato": "contorno: ortofoto PNOA; color: losalcazares.es (fachada del Ayuntamiento)"},
     {"nombre": "Plaza de Santa Isabel", "tipo": "hex_gris", "angulo": 10, "origen": [290, -3765], "poly": [[237, -3753], [236, -3747], [262, -3741], [276, -3738.5], [313, -3731.5], [315.5, -3737], [311, -3768], [309.5, -3779], [293.5, -3780.5], [299, -3800], [302, -3811], [268, -3820], [262, -3811], [279, -3809.5], [292, -3800], [281, -3783], [282, -3777], [275, -3768], [267, -3749], [252, -3753.5]], "dato": "contorno: ortofoto PNOA; color: losalcazares.es (actos en la plaza)"},

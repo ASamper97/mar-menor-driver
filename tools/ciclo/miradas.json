@@ -1,0 +1,47 @@
+{
+ "sanjavier": [
+  {"nombre": "Iglesia, fachada", "v": [1778, -11147, 1.7, 1766, 9, -11176, 66], "foto": "sj_iglesia.jpg", "parecido": 7, "falta": "la foto es anterior a la restauración: vale para la forma, no para el color; molduras algo simples"},
+  {"nombre": "Iglesia, cabecera", "v": [1733, -11203, 2, 1756, 8, -11187, 66], "foto": "sj_cabecera.jpg", "parecido": 6, "falta": "planta y colores bien; faltan la torre al fondo y el lienzo blanco"},
+  {"nombre": "Ayuntamiento", "v": [1807, -11148, 1.8, 1779, 6.5, -11117, 52], "foto": "sj_ayto.jpg", "parecido": 8, "falta": "reloj poco visible, sobra el mástil"},
+  {"nombre": "Museo", "v": [1674, -11232, 1.8, 1649, 4, -11252, 55], "foto": "sj_museo.jpg", "parecido": 7, "falta": "cartel ya en su sitio; faltan flores y farolas antiguas"},
+  {"nombre": "Parque Almansa, fuente", "v": [1897, -10900, 2, 1872, 3, -10940, 62], "foto": "sj_fuente.jpg", "parecido": 7, "falta": "césped y ficus ya como en la foto; faltan flores y el agua es oscura"},
+  {"nombre": "Parque Almansa, ficus", "v": [1880, -10918, 1.7, 1897, 5, -10955, 62], "foto": "sj_ficus.jpg", "parecido": 7, "falta": "ficus monumental ya de verdad; faltan bancos y farolas antiguas"},
+  {"nombre": "Parque Almansa, teatro", "v": [1868, -10912, 1.8, 1905, 7, -10965, 62], "foto": "sj_teatro.jpg", "parecido": 7, "falta": "faltan setos y farolas antiguas"}
+ ],
+ "torrepacheco": [
+  {"nombre": "Ayuntamiento", "v": [-8738, -4043, 1.8, -8704, 9, -4017, 62], "foto": "tp_ayto.jpg", "parecido": 7, "falta": "forma y color bien; faltan maceteros y sobra una farola"},
+  {"nombre": "Casa Consistorial, fachada", "v": [-8700, -4134, 1.8, -8680, 4, -4123, 66], "foto": "tp_casa.jpg", "parecido": 8, "falta": "pared más amarillenta y manchada que la real"},
+  {"nombre": "Casa Consistorial, lado a calle Cartagena", "v": [-8648, -4137, 2.2, -8666, 2.5, -4117, 65], "foto": "tp_casa_lado.jpg", "parecido": 8, "falta": "ventanas algo oscuras"},
+  {"nombre": "Centro de Artes Escénicas, esquina de cristal", "v": [-8790, -3885, 2.5, -8765, 5, -3870, 72], "foto": "tp_caes.jpg", "parecido": 6, "falta": "falta la cubierta inclinada que sube hacia la esquina"},
+  {"nombre": "Centro de Artes Escénicas, testero", "v": [-8725, -3860, 2.5, -8742, 4, -3860, 70], "foto": "tp_caes_testero.jpg", "parecido": 7, "falta": "falta la raya vertical de ventana"},
+  {"nombre": "Avenida Fontes", "v": [-8729.5, -4204, 1.8, -8714, 2.6, -4258, 56], "foto": "tp_fontes.jpg", "parecido": 6, "falta": "ficus en mesa ya puestos; faltan las farolas con flores y los bancos"}
+ ],
+ "sanpedro": [
+  {"nombre": "Iglesia", "v": [5615, -14355, 1.8, 5588, 9, -14382, 62], "foto": "sp_iglesia.jpg", "parecido": 8, "falta": "faltan los faroles de la fachada"},
+  {"nombre": "Ayuntamiento", "v": [5598, -14483, 1.8, 5574, 5, -14507, 64], "foto": "sp_ayto.jpg", "parecido": 8, "falta": "faltan la magnolia delantera y dos palmeras"},
+  {"nombre": "Palacio del Barón", "v": [5506, -14667, 1.8, 5469, 5, -14688, 66], "foto": "sp_palacio.jpg", "parecido": 7, "falta": "pinos y palmeras en su sitio; falta el césped al pie"},
+  {"nombre": "Casa del Reloj", "v": [6028, -15206, 1.8, 5992, 9, -15223, 56], "foto": "sp_reloj.jpg", "parecido": 9, "falta": "falta la lantana del jardín"},
+  {"nombre": "Santísima Trinidad", "v": [5616, -14816, 1.8, 5577, 6, -14832, 55], "foto": "sp_trinidad.jpg", "parecido": 8, "falta": "faltan palmeras en maceta y setos"}
+ ],
+ "launion": [
+  {"nombre": "Mercado desde la plaza", "v": [-1812, 9686, 13, -1813, 11, 9790, 44], "foto": "lu_mercado.jpg", "parecido": 8, "falta": "faltan farolas de cuatro focos, bancos y quiosco"},
+  {"nombre": "Casa del Piñón", "v": [-2011, 9716, 1.8, -2041, 8, 9695, 62], "foto": "lu_pinon.jpg", "parecido": 7, "falta": "chaflán con dos puertas en vez de una; faltan banderas y maceteros"},
+  {"nombre": "Casa Cortés", "v": [-1874, 9667, 1.8, -1874, 5, 9681, 66], "foto": "lu_cortes.jpg", "parecido": 9, "falta": "algo más oscura que la real"},
+  {"nombre": "Iglesia del Rosario", "v": [-1842, 9501, 1.8, -1764, 12, 9499, 42], "foto": "lu_iglesia.jpg", "parecido": 8, "falta": "faltan la escalinata y las barandas de la plaza"},
+  {"nombre": "Liceo de Obreros", "v": [-2185, 9579, 1.8, -2164, 4, 9600, 58], "foto": "lu_museo.jpg", "parecido": 8, "falta": "escalones oscuros: son de mármol claro"}
+ ],
+ "alcazares": [
+  {"nombre": "Ayuntamiento, plaza", "v": [300, -3762, 1.8, 266, 7, -3779, 60], "foto": "al_ayto.jpg", "parecido": 8, "falta": "faltan los maceteros con palmeras"},
+  {"nombre": "Ayuntamiento, avenida", "v": [262, -3831, 1.8, 266, 7, -3779, 52], "foto": "al_ayto2.jpg", "parecido": 7, "falta": "faltan las letras vegetales y la palmera de la esquina"},
+  {"nombre": "Iglesia de la Asunción", "v": [644, -4336, 1.8, 619, 8, -4361, 58], "foto": "al_asuncion.jpg", "parecido": 6, "falta": "los árboles reales son más frondosos y hacen túnel; faltan los óculos rojizos"},
+  {"nombre": "Balneario La Encarnación", "v": [585, -3728, 1.8, 555, 6, -3754, 55], "foto": "al_encarnacion.jpg", "parecido": 7, "falta": "faltan los toldos de la planta baja y el seto"},
+  {"nombre": "Paseo de la Feria", "v": [414, -3680, 1.8, 388, 4, -3695, 66], "foto": "al_feria.jpg", "parecido": 5, "falta": "la foto antigua tiene arcos anaranjados, maceteros y farola de tres brazos: hace falta foto actual"}
+ ],
+ "cartagena": [
+  {"nombre": "Gran Hotel", "v": [-11611, 11443, 1.8, -11575, 15, 11447, 68], "foto": "ct_hotel.jpg", "parecido": 8, "falta": "adornos del torreón simplificados"},
+  {"nombre": "Puerta del Arsenal", "v": [-11740, 11561, 1.7, -11766, 11, 11575, 55], "foto": "ct_arsenal.jpg", "parecido": 9, "falta": "las farolas reales son de disco"},
+  {"nombre": "Héroes de Cavite", "v": [-11515, 11845, 1.8, -11521, 7, 11809, 55], "foto": "ct_cavite.jpg", "parecido": 8, "falta": "faltan flores rojas y anclas con cadena"},
+  {"nombre": "Palacio Pascual de Riquelme", "v": [-11504, 11731, 1.8, -11468, 8, 11731, 62], "foto": "ct_riquelme.jpg", "parecido": 8, "falta": "sobra una farola delante"},
+  {"nombre": "Muralla del Mar, escalinata", "v": [-11236, 11826, 1.7, -11243, 6, 11790, 55], "foto": "ct_muralla.jpg", "parecido": 7, "falta": "faltan los balaustres del tramo alto y el pino"}
+ ]
+}

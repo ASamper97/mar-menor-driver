@@ -2,7 +2,7 @@
 // Datos © OpenStreetMap contributors (ODbL 1.0). Relieve: Mapzen Terrain Tiles (AWS Open Data).
 
 import { cargarPueblos } from './pueblos.js';
-import { sitioDe } from './trees.js';
+import { sitioDe, FORMAS } from './trees.js';
 
 const STREET = new Set(['residential', 'living_street', 'unclassified', 'tertiary', 'secondary']);
 // lados con aparcamiento de una calle: 1 = a la derecha del sentido (sentido único), 3 = ambos lados
@@ -277,7 +277,7 @@ function buildWorld(W, T, pueblos) {
   for (const a of areas) addByBox(areasBy, a, a.bbox, 2);
 
   // árboles y farolas
-  const trees = []; { let x = 0, z = 0; const p = W.trees.p; for (let i = 0; i < W.trees.k.length; i++) { x += p[i * 2]; z += p[i * 2 + 1]; trees.push([x / 10, z / 10, W.trees.k[i]]); } for (const f of pueblos) { const q = f.quitaArboles || []; if (q.length) for (let i = trees.length - 1; i >= 0; i--) if (q.some(c => Math.hypot(trees[i][0] - c[0], trees[i][1] - c[1]) < c[2])) trees.splice(i, 1); for (const a of f.arboles || []) trees.push(a[4] ? [...sitioDe(a[4], a[2], a[0], a[1]), a[2], a[3] || 1] : a); } }
+  const trees = []; { let x = 0, z = 0; const p = W.trees.p; for (let i = 0; i < W.trees.k.length; i++) { x += p[i * 2]; z += p[i * 2 + 1]; trees.push([x / 10, z / 10, W.trees.k[i]]); } for (const f of pueblos) { const q = f.quitaArboles || []; if (q.length) for (let i = trees.length - 1; i >= 0; i--) if (q.some(c => Math.hypot(trees[i][0] - c[0], trees[i][1] - c[1]) < c[2])) trees.splice(i, 1); for (const a of f.arboles || []) trees.push(FORMAS[a[4]] ? [a[0], a[1], 0, a[3] || 1, a[4]] : a[4] ? [...sitioDe(a[4], a[2], a[0], a[1]), a[2], a[3] || 1] : a); } }
   const treesBy = buckets();
   for (const t of trees) { const [i, j] = chunkOf(t[0], t[1]); if (i >= 0 && j >= 0 && i < nx && j < nz) treesBy[key(i, j)].push(t); }
   const lampsBy = buckets(); { let x = 0, z = 0; const p = W.lamps; for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; const X = x / 10, Z = z / 10; const [ci, cj] = chunkOf(X, Z); if (ci >= 0 && cj >= 0 && ci < nx && cj < nz) lampsBy[key(ci, cj)].push([X, Z]); } }

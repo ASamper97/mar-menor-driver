@@ -360,6 +360,10 @@ export class Traffic {
       }
       const acc = tgt > c.speed ? 3.2 : -7.5;
       c.speed = Math.max(0, c.speed + Math.sign(tgt - c.speed) * Math.min(Math.abs(tgt - c.speed), Math.abs(acc) * dt));
+      // cara a cara con el camión parado: a los 5 s da marcha atrás unos metros, si no lleva a nadie pegado detrás
+      if (big && dist < 14 && player.speed < 0.6 && c.speed < 0.2 && gap < 9) c.cara = (c.cara || 0) + dt; else if (!(c.rev > 0)) c.cara = 0;
+      if (c.cara > 5) { c.cara = 0; c.rev = 4; }
+      if (c.rev > 0) { c.rev -= dt; c.speed = 0; const q = this.cars.some(o => { if (o === c) return false; const dx = o.pos.x - c.pos.x, dz = o.pos.z - c.pos.z, a = -(dx * f.x + dz * f.y); return a > 0 && a < 7 && Math.abs(dx * f.y - dz * f.x) < 2; }); if (!q && c.s > 1) c.s -= 1.7 * dt; else c.rev = 0; }
       c.s += c.speed * dt;
       while (c.s > c.e.len) {
         c.s -= c.e.len;

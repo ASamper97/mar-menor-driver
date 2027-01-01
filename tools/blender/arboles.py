@@ -298,7 +298,7 @@ def cortezas():
 
 # ---------------------------------------------------------------- árboles
 # papel de cada vértice (_MAT.w): 0-4 corteza, 5 hoja ancha, 6 fronda, 7 fronda seca, 8 dátiles, 9 acícula
-LISO, SURCO, PINO, ANILLO, TABALA, HOJA, FRONDA, SECA, DATIL, ACICULA = range(10); NOMBRES = ['ficus', 'naranjo', 'morera', 'datilera', 'washingtonia', 'pino']
+LISO, SURCO, PINO, ANILLO, TABALA, HOJA, FRONDA, SECA, DATIL, ACICULA = range(10); NOMBRES = ['ficus', 'naranjo', 'morera', 'datilera', 'washingtonia', 'pino', 'ficusG', 'ficusM']
 nrm = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9)
 class Arbol:
     def __init__(s): s.p, s.n, s.uv, s.k, s.ao, s.tono, s.mece, s.f, s.tar = [], [], [], [], [], [], [], [], []
@@ -342,9 +342,11 @@ class Arbol:
             if s.n[i] is None: s.n[i] = fuera[i]; s.ao[i] = 0.34 + 0.66 * luz[i] ** 0.8
             else: s.ao[i] = min(s.ao[i], 0.42 + 0.58 * min(1, luz[i] * 1.5))
 
-def coloniza(rng, tronco, atra, paso=0.3, ve=1.6, mata=0.55, tope=60, tropismo=0.12):
+def coloniza(rng, tronco, atra, paso=0.3, ve=1.6, mata=0.55, tope=60, tropismo=0.12, cimales=()):
     """Colonización del espacio (Runions): cada nodo crece hacia los atractores que tiene más cerca."""
     P = [np.array(p, float) for p in tronco]; pa = [-1] + list(range(len(tronco) - 1)); A = np.array(atra)
+    for c in cimales:   # ramas principales dadas: salen todas del final del tronco
+        for i, q in enumerate(c): pa.append(len(tronco) - 1 if i == 0 else len(P) - 1); P.append(np.array(q, float))
     for _ in range(tope):
         Q = np.array(P); D = np.linalg.norm(A[:, None] - Q[None], axis=2); c = D.argmin(1); m = D[np.arange(len(A)), c]; sel = m < ve
         if not sel.any(): ve *= 1.5; continue
@@ -357,12 +359,12 @@ def coloniza(rng, tronco, atra, paso=0.3, ve=1.6, mata=0.55, tope=60, tropismo=0
         if not len(A) or not nuevo: break
     return np.array(P), np.array(pa)
 
-def frondosa(semilla, capa, tronco, r0, lobulos, cel, lado, cartas, papel=HOJA, expo=2.35, atr=520, mira=0.55, base=1.35, minr=0.016, bulto=0.035, pisos=0.0):
+def frondosa(semilla, capa, tronco, r0, lobulos, cel, lado, cartas, papel=HOJA, expo=2.35, atr=520, mira=0.55, base=1.35, minr=0.016, bulto=0.035, pisos=0.0, cimales=()):
     rng = np.random.default_rng(semilla); A = Arbol(); at = []
     vol = np.array([a * b * c for _, (a, b, c) in lobulos]); vol = vol / vol.sum()
     for (c, r), k in zip(lobulos, (vol * atr).astype(int)):
         u = nrm(rng.normal(size=(k, 3))) * rng.uniform(0.25, 1, (k, 1)) ** (1 / 2.2); at.append(np.array(c) + u * np.array(r))
-    P, pa = coloniza(rng, tronco, np.concatenate(at)); n = len(P); hijos = [[] for _ in range(n)]
+    P, pa = coloniza(rng, tronco, np.concatenate(at), cimales=cimales); n = len(P); hijos = [[] for _ in range(n)]
     for i in range(1, n): hijos[pa[i]].append(i)
     R = np.zeros(n)
     for i in range(n - 1, -1, -1): R[i] = sum(R[j] ** expo for j in hijos[i]) ** (1 / expo) if hijos[i] else 0.011
@@ -382,6 +384,7 @@ def frondosa(semilla, capa, tronco, r0, lobulos, cel, lado, cartas, papel=HOJA, 
         r = R[cad].copy()
         if desde is not None: r[0] = min(r[0], r[1] * 1.25)
         Q = P[cad].copy(); sel = [0] + [q for q in range(1, len(cad) - 1) if desde is None and q < nt or q % 3 == 0 or any(R[j] > minr for j in hijos[cad[q]] if j != cad[q + 1])] + [len(cad) - 1]; Q, r = Q[sel], r[sel]
+        if cimales: r[-1] *= 0.3   # sin muñones
         L = 10 if r[0] > 0.13 else 6 if r[0] > 0.06 else 4 if r[0] > 0.03 else 3; A.tubo(Q, r, L, capa, 0.9 if desde is None else 0.6, None, bulto if desde is None else 0, rng.random(), 0.2 if desde is not None else 0.0, rng.random() * 6)
     fin = np.array([i for i in range(nt, n) if R[i] < 0.055]); centro = np.array(P[nt:].mean(0)); orden = np.argsort([R[i] for i in fin]); prob = 1 / (0.012 + R[fin]); prob /= prob.sum()
     for q in range(cartas):
@@ -417,7 +420,20 @@ def especies():
         f = i / 45; az = i * 2.39996 + g.normal(0, 0.15); el = 1.40 - 1.65 * f + g.normal(0, 0.10); W.fronda(o + np.array([math.cos(az), math.sin(az), 0]) * 0.08 + (0, 0, 0.15 - 0.35 * f), az, el, 0.55 + 0.45 * f + g.normal(0, 0.10), 2.45 * g.uniform(0.86, 1.06), 1.28, 'abanico', FRONDA, 5, g.uniform(0.84, 1.14) * (1.05 - 0.15 * f), 0.13 - 0.05 * f, g.normal(0, 0.55), 2.4, (0.45, 1.0 - 0.18 * f), 0.9)
     for i in range(58):
         f = i / 57; az = i * 2.39996 + g.normal(0, 0.3); b = o - (0, 0, 0.25 + 1.75 * f) - (eje[-1] - eje[-3]) * 0.2 * f; W.fronda(b + np.array([math.cos(az), math.sin(az), 0]) * 0.13, az, -0.75 - 0.55 * f - g.random() * 0.2, 0.55, 1.5 * g.uniform(0.8, 1.15), 0.78, 'abanico', SECA, 3, g.uniform(0.62, 1.1), -0.10, g.normal(0, 0.5), 0.8, (0.35, 0.8 - 0.2 * f), 0.25)
-    return dict(zip(NOMBRES, (ficus, naranjo, morera, D, W, pino)))
+    # ficus monumental de parque, en metros reales: fuste grueso con raíces tabulares que se abre en cimales y copa en sombrilla. Se modela a un tercio y se amplía
+    q = r(41); E = 3.0; anillo = lambda n, R, z, t, g=0.0: [((R * math.cos(a), R * 0.94 * math.sin(a), z + 0.1 * (i % 3)), t) for i, a in enumerate(np.arange(n) / n * TAU + g)]
+    cim = []
+    for i in range(5):
+        a = i / 5 * TAU + q.normal(0, 0.18); R_, Z_ = q.uniform(0.95, 1.3), q.uniform(2.1, 2.45); cim.append([(0.06 + R_ * t ** 1.25 * math.cos(a + 0.25 * math.sin(4 * t + i)), -0.04 + R_ * t ** 1.25 * math.sin(a + 0.25 * math.sin(4 * t + i)), 0.95 + (Z_ - 0.95) * t ** 0.9) for t in np.linspace(0.16, 1, 7)])
+    grande = frondosa(12, LISO, recta(r(4), 0.95, 7, 0.06, -0.04, 0.03), 0.21, [((0, 0, 2.95), (1.5, 1.45, 0.62))] + anillo(9, 1.75, 2.45, (0.78, 0.78, 0.52)) + anillo(5, 1.0, 3.05, (0.8, 0.8, 0.5), 0.5), ('ficusA', 'ficusB'), 0.46, 2300, base=1.75, minr=0.018, bulto=0.09, atr=700, cimales=cim)
+    grande.p = [np.array(p) * E for p in grande.p]; grande.uv = [(u * (E if k < HOJA else 1), v * (E if k < HOJA else 1)) for (u, v), k in zip(grande.uv, grande.k)]
+    grande.tono = [t * (1.22 if k >= HOJA else 1) for t, k in zip(grande.tono, grande.k)]
+    for i in range(8):   # contrafuertes
+        a = i / 8 * TAU + q.normal(0, 0.2); d = np.array([math.cos(a), math.sin(a), 0]); L = q.uniform(1.0, 1.7); grande.tubo([d * 0.34 + (0, 0, 1.25), d * 0.56 + (0, 0, 0.55), d * (0.56 + L * 0.45) + (0, 0, 0.2), d * (0.56 + L) + (0, 0, -0.08)], [0.16, 0.24, 0.17, 0.05], 6, LISO, 0.9)
+    while len(grande.ao) < len(grande.p): grande.ao.append(0.6)
+    # ficus de calle podado en mesa: copa plana y cerrada sobre un fuste limpio de dos metros
+    mesa = frondosa(14, LISO, recta(r(5), 1.85, 7, 0.05, 0.04), 0.115, [((0, 0, 2.9), (1.2, 1.2, 0.62))] + anillo(9, 1.35, 2.82, (0.66, 0.66, 0.58)) + anillo(5, 0.75, 3.12, (0.66, 0.66, 0.46), 0.4), ('ficusA', 'ficusB'), 0.58, 1350, base=1.5, minr=0.022, pisos=0.12)
+    return dict(zip(NOMBRES, (ficus, naranjo, morera, D, W, pino, grande, mesa)))
 def uvc(cel, u, v):   # 'hierbaV': la espiga puesta a lo largo de la fronda
     if cel == 'hierbaV': u, v, cel = v, 1 - u, 'hierba'
     x, y, w, h = CELDAS[cel]; return (x + 2 + u * (w - 4)) / 2048, (y + 2 + v * (h - 4)) / 2048
@@ -456,11 +472,11 @@ LADOS, TL = 8, 256
 def cuadro(A):
     """Ancho y alto en metros del cuadro que encierra el árbol visto desde cualquier lado; viaja en el GLB (extras)."""
     p = np.array(A.p); return round(float(np.quantile(np.hypot(p[:, 0], p[:, 1]), 0.998)) * 2 + 0.1, 2), round(float(p[:, 2].max()) + 0.1, 2)
-def lejos(arboles):
+def lejos(arboles, solo=None):
     from mathutils import Vector
     cz = Image.open(os.path.join(SAL, 'arbol_corteza_col.jpg'))
     for i in range(5): cz.crop((0, i * 512, 512, i * 512 + 512)).save(os.path.join(TMP, f'cz{i}.png'))
-    Image.open(os.path.join(SAL, 'arbol_col.webp')).save(os.path.join(TMP, 'atlas.png')); COL, NOR = [np.zeros((TL * 6, TL * LADOS, 4), np.float32) for _ in range(2)]
+    Image.open(os.path.join(SAL, 'arbol_col.webp')).save(os.path.join(TMP, 'atlas.png')); COL, NOR = [np.zeros((TL * len(NOMBRES), TL * LADOS, 4), np.float32) for _ in range(2)]
     def mat(img, modo, papel):
         m = bpy.data.materials.new('l'); m.use_nodes = True; N, K = m.node_tree.nodes, m.node_tree.links; N.clear(); out = N.new('ShaderNodeOutputMaterial'); e = N.new('ShaderNodeEmission'); t = N.new('ShaderNodeVertexColor'); t.layer_name = 'tono'; i = N.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(img, check_existing=True); i.image.alpha_mode = 'CHANNEL_PACKED'
         if modo == 'nor': K.new(t.outputs[0], e.inputs[0])
@@ -469,6 +485,7 @@ def lejos(arboles):
         if papel < HOJA: K.new(e.outputs[0], out.inputs[0]); return m
         tr = N.new('ShaderNodeBsdfTransparent'); mx = N.new('ShaderNodeMixShader'); g = N.new('ShaderNodeMath'); g.operation = 'GREATER_THAN'; g.inputs[1].default_value = 0.42; K.new(i.outputs[1], g.inputs[0]); K.new(g.outputs[0], mx.inputs[0]); K.new(tr.outputs[0], mx.inputs[1]); K.new(e.outputs[0], mx.inputs[2]); K.new(mx.outputs[0], out.inputs[0]); return m
     for fila, nom in enumerate(NOMBRES):
+        if solo and nom not in solo: continue
         A = arboles[nom]; W, H = cuadro(A); P, NN, UV, k = np.array(A.p), nrm(np.array(A.n, float)), np.array(A.uv), np.array(A.k); UV = np.c_[UV[:, 0], 1 - UV[:, 1]]
         for lado in range(LADOS):
             az = lado * TAU / LADOS; cam = np.array([math.cos(az), math.sin(az), 0]); der = np.array([-math.sin(az), math.cos(az), 0])
@@ -479,10 +496,15 @@ def lejos(arboles):
                 D[fila * TL:(fila + 1) * TL, lado * TL:(lado + 1) * TL] = foto(f'{nom}{lado}_{modo}', modo == 'nor', 20)
         print(nom, 'retratado', flush=True)
     a = COL[..., 3]; a[::TL] = a[TL - 1::TL] = 0; a[:, ::TL] = a[:, TL - 1::TL] = 0
-    for f in range(6):
+    for f in range(len(NOMBRES)):
         for l in range(LADOS): s = np.s_[f * TL:(f + 1) * TL, l * TL:(l + 1) * TL]; COL[s][..., :3] = sangra(COL[s][..., :3], a[s]); NOR[s][..., :3] = sangra(NOR[s][..., :3], a[s])
-    Image.fromarray(np.clip(COL, 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(SAL, 'arbol_lejos_col.webp'), quality=80, alpha_quality=80, method=6, exact=True)
-    Image.fromarray(np.clip(NOR[..., :3], 0, 255).astype(np.uint8)).resize((TL * LADOS // 2, TL * 3), Image.LANCZOS).save(os.path.join(SAL, 'arbol_lejos_nor.jpg'), quality=84)
+    ic, im = Image.fromarray(np.clip(COL, 0, 255).astype(np.uint8), 'RGBA'), Image.fromarray(np.clip(NOR[..., :3], 0, 255).astype(np.uint8)).resize((TL * LADOS // 2, TL * len(NOMBRES) // 2), Image.LANCZOS)
+    if solo:   # las demás filas, tal como estaban
+        vc, vn = Image.open(os.path.join(SAL, 'arbol_lejos_col.webp')).convert('RGBA'), Image.open(os.path.join(SAL, 'arbol_lejos_nor.jpg')).convert('RGB')
+        for f, nom in enumerate(NOMBRES):
+            if nom not in solo: ic.paste(vc.crop((0, f * TL, TL * LADOS, f * TL + TL)), (0, f * TL)); im.paste(vn.crop((0, f * TL // 2, TL * LADOS // 2, (f * TL + TL) // 2)), (0, f * TL // 2))
+    ic.save(os.path.join(SAL, 'arbol_lejos_col.webp'), quality=80, alpha_quality=80, method=6, exact=True)
+    im.save(os.path.join(SAL, 'arbol_lejos_nor.jpg'), quality=84)
 
 if __name__ == '__main__':
     pasos = [a for a in sys.argv[1:] if '=' not in a] or ['ramitas', 'cortezas', 'mallas', 'lejos']; solo = next((a[5:].split(',') for a in sys.argv if a.startswith('solo=')), None)
@@ -491,4 +513,4 @@ if __name__ == '__main__':
     if 'mallas' in pasos or 'lejos' in pasos:
         A = especies()
         if 'mallas' in pasos: glb(os.path.join(SAL, 'arbol.glb'), {**A, **matas()})
-        if 'lejos' in pasos: lejos(A)
+        if 'lejos' in pasos: lejos(A, solo)

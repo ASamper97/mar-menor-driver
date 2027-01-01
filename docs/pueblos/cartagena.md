@@ -24,7 +24,7 @@ La ronda baja por la calle Real junto a la tapia del Arsenal, pasa por su puerta
 | Plaza del Rey y paseo de la calle Real | Contorno y color, de la foto aérea | Despiece; en la foto aérea hay manchas onduladas que no están |
 | Plaza de José María Artés | Contorno, de la foto aérea | Pavimento |
 | Aceras de las calles Mayor, del Aire, Jara y Honda | Losa gris rosada pulida, por el tono de las fotos del casco | Que las cuatro lleven la misma |
-| Árboles (193) | Contados y situados sobre la foto aérea | Especie (palmera o copa redonda); los que caían en la calzada se han corrido menos de 4 m; los ficus gigantes del paseo (copas de hasta 40 m) se forman con varios árboles juntos |
+| Árboles (190) | Contados y situados sobre la foto aérea; datileras y ficus monumental de Héroes de Cavite, por foto | Las demás especies (palmera o copa redonda); los que caían en la calzada se han corrido menos de 4 m; los ficus gigantes del paseo (copas de hasta 40 m) se forman con varios árboles juntos |
 | Edificios corrientes (48 números de catastro) | Estilo y color mirados en foto | En los de la calle Muralla del Mar la foto es nocturna: el tono es aproximado |
 | Resto de edificios | Planta y plantas del catastro | Estilo y color, por sorteo según el barrio |
 

@@ -13,7 +13,7 @@ El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**,
 7. **Edificios corrientes de la ruta.** Los que se ven en foto llevan su estilo y color reales (`fotos`). Luego, `python3 tools/realidad.py`.
 8. **Ruta.** `ruta.via` pasa por delante de todo lo anterior: puntos `[x, z]` sobre calles por las que cabe el camión.
 9. **Comparar.** `node tools/captura.js libre <id> "x,z,alto,tx,talto,tz,fov"` desde el mismo punto de la foto, y `ruta` para verlo como en el móvil. Se corrige hasta que alguien del pueblo lo reconozca sin leer el nombre.
-10. **Comprobar.** `python3 tools/pueblo.py revisa <id>`, la ronda completa y la tabla de dato y estimación en `docs/pueblos/<id>.md`.
+10. **Comprobar.** `python3 tools/pueblo.py revisa <id>`, el ciclo de mejora (`docs/CICLO.md`) y la tabla de dato y estimación en `docs/pueblos/<id>.md`.
 
 ## La ficha
 
@@ -25,7 +25,7 @@ El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**,
 | `suelo`, `angulo` | pavimento por defecto de plazas sin definir y su dirección en grados |
 | `tipos` | pavimentos propios: `{a, b, c, pieza: [largo, ancho], patron, pulido, cada, ancho}`; `a`, `b` y `c` son el color visto al sol en la foto |
 | `pavimentos` | `[{nombre, tipo, angulo, poly: [[x, z], …], dato, marca}]`; `marca: false` cambia el dibujo sin pavimentar de nuevo; `losa: false` la deja a ras de suelo (las de `terrizo` ya lo están) |
-| `arboles`, `quitaArboles` | `[x, z, tipo, porte, especie]` (porte opcional: 1 es un árbol corriente, 2 un ficus o pino grande; especie opcional: ficus, naranjo, morera, datilera o washingtonia; para darla, el motor corre el árbol hasta 3,5 m) y zonas `[x, z, radio]` de las que se quitan los del mapa |
+| `arboles`, `quitaArboles` | `[x, z, tipo, porte, especie]` (porte opcional: 1 es un árbol corriente, 2 un ficus o pino grande; especie opcional: ficus, naranjo, morera, datilera, washingtonia, pino, `ficusG` (monumental, de tronco múltiple: copa de 15 m con porte 1) o `ficusM` (de calle, podado en mesa: 4,4 m de ancho); para darla, el motor corre el árbol hasta 3,5 m) y zonas `[x, z, radio]` de las que se quitan los del mapa |
 | `quitaMuros` | zonas `[x, z, radio]` sin la muralla genérica, porque allí hay una modelada |
 | `derribos` | números de edificios que el catastro aún dibuja y ya no existen; los oculta el `quita` de una obra |
 | `alturas` | `{número: metros}`: altura de un edificio que el catastro tiene mal |

@@ -31,6 +31,10 @@ class AOPass extends GTAOPass {
     this.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.4, thickness: 2.5, distanceFallOff: 1.0, scale: 1.15, samples: 10, screenSpaceRadius: false });
     this.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, radiusExponent: 1, rings: 2, samples: 10 });
     this._dt = null;
+    // de lejos la profundidad no da para calcular sombra de contacto y salían rayas oscuras en los montes: se apaga entre 110 y 240 m, y más allá ni se calcula
+    const g = this.gtaoMaterial, a = 'vec3 viewPos = getViewPosition(vUv, depth);', b = 'ao = pow(ao, scale);';
+    if (!g.fragmentShader.includes(a) || !g.fragmentShader.includes(b)) console.error('GTAO: el sombreador ha cambiado');
+    g.fragmentShader = g.fragmentShader.replace(a, a + ' if (viewPos.z < -240.0) { gl_FragColor = vec4(1.0); return; }').replace(b, b + ' ao = mix(ao, 1.0, smoothstep(110.0, 240.0, -viewPos.z));');
   }
   setSize(w, h) { super.setSize(Math.max(1, Math.round(w * this.scaleF)), Math.max(1, Math.round(h * this.scaleF))); }
   render(renderer, writeBuffer, readBuffer, dt, mask) {
@@ -56,14 +60,15 @@ import { missionCatalog, MissionRunner } from './missions.js';
 import { garbageRoutes, despejaRutas } from './recogida.js';
 import { loadSignFonts } from './signage.js';
 import { loadDetail } from './detail.js';
+import { Ritmo } from './ritmo.js';
 
 const $ = (id) => document.getElementById(id);
 const TACTIL = matchMedia('(pointer: coarse)').matches;
 const QUALITY = {
-  baja: { pr: 0.8, msaa: 0, shadows: 0, tex: 256, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, ao: 0, reflect: 0, farBuildings: false },
+  baja: { pr: 0.8, msaa: 0, shadows: 0, tex: 256, bloom: false, radius: 3, near: 560, mid: 1050, far: 1450, texNear: 384, traffic: 45, people: 80, parkDist: 160, lampDist: 180, ao: 0, reflect: 0, farBuildings: false },
   media: { pr: 1.35, msaa: 2, shadows: 2048, tex: 1024, bloom: true, radius: 4, near: 760, mid: 1500, far: 2050, texNear: 768, traffic: 90, people: 170, parkDist: 280, ao: 0.5, reflect: 128, farBuildings: true },
-  equilibrada: { pr: 1.25, msaa: 0, shadows: 1024, tex: 512, bloom: false, radius: 4, near: 520, mid: 1200, far: 2050, texNear: 768, traffic: 55, people: 90, parkDist: 140, ao: 0.5, reflect: 0, shadowR: 75, roofDist: 160, farBuildings: true },
-  alta: { pr: 2, msaa: 4, shadows: 4096, tex: 1024, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, parkDist: 450, ao: 0.75, reflect: 256, farBuildings: true },
+  equilibrada: { pr: 1.25, msaa: 0, shadows: 1024, tex: 512, bloom: false, radius: 4, near: 520, mid: 1200, far: 2050, texNear: 768, traffic: 55, people: 90, parkDist: 140, ao: 0.5, reflect: 0, shadowR: 75, roofDist: 160, lampDist: 230, farBuildings: true },
+  alta: { pr: 2, msaa: 4, shadows: 4096, tex: 1024, bloom: true, radius: 6, near: 960, mid: 2050, far: 3000, texNear: 1024, traffic: 140, people: 260, parkDist: 450, lampDist: 620, ao: 0.75, reflect: 256, farBuildings: true },
 };
 
 class Game {
@@ -107,7 +112,7 @@ class Game {
     this.keys = new Set(); this.input = { steer: 0, throttle: 0, brake: 0, handbrake: false };
     this.camMode = 0; this.state = 'loading';
     this.camPos = new THREE.Vector3(); this.camLook = new THREE.Vector3(); this.shake = 0;
-    this.sirenLevel = 0; this.dyn = 1; this.fpsAcc = 0; this.fpsN = 0;
+    this.sirenLevel = 0; this.dyn = 1; this.ritmo = new Ritmo({ tactil: TACTIL });
     addEventListener('resize', () => this.resize());
     this.bindInput();
   }
@@ -434,7 +439,7 @@ class Game {
 
   // ---------------------------------------------------------------- bucle
   loop() {
-    const dt = Math.min(0.05, this.clock.getDelta());
+    const real = this.clock.getDelta(), dt = Math.min(0.05, real);
     const p = this.player;
     if (this.state === 'play') {
       this.readInput(dt);
@@ -471,16 +476,14 @@ class Game {
     this.updateReflections();
     this.composer.render();
     // resolución dinámica
-    this.fpsAcc += dt; this.fpsN++;
-    if (this.fpsAcc > 2) {
-      const fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0;
-      const old = this.dyn;
-      const lo = TACTIL ? 27 : 34, up = TACTIL ? 38 : 50, mn = TACTIL ? 0.7 : 0.6;
-      if (fps < lo && this.dyn > mn) this.dyn = Math.max(mn, this.dyn - 0.1);
-      else if (fps > up && this.dyn < 1) this.dyn = Math.min(1, this.dyn + 0.05);
-      if (old !== this.dyn) this.resize();
-      $('fps').textContent = `${Math.round(fps)} fps`;
-    }
+    if (this.ritmo?.paso(real)) this.ajusta();
+    if (this.ritmo?.D.length === 0) $('fps').textContent = this.ritmo.texto;
+  }
+  // aplica lo que diga el ajuste automático: nitidez, oclusión ambiental y cuánta gente, coches y farolas se ven
+  ajusta() {
+    const r = this.ritmo, a = r.ahorro; if (this.ao) { this.ao.enabled = a < 1; this.aoMix.uniforms.uAO.value = a < 1 ? 1 : 0; }
+    this.world.ahorro = a; this.traffic.max = Math.round(this.q.traffic * (a > 1 ? 0.65 : 1)); this.people.max = Math.round(this.q.people * (a > 1 ? 0.65 : 1));
+    if (this.dyn !== r.dyn) { this.dyn = r.dyn; this.resize(); }
   }
   gatherObstacles() {
     const p = this.player, d = this.d, list = [];

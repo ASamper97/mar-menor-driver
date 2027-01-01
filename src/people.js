@@ -537,6 +537,7 @@ export class People {
     if (r() < 0.14) {
       const n = 2 + Math.floor(r() * 3), p0 = this.g.pointAt(nr.e, nr.s, {});
       const cx = p0.x - p0.tz * off0 * side, cz = p0.z + p0.tx * off0 * side;
+      { const q = this.g.nearest(cx, cz, 1, e => !/track/.test(e.road.kind)); if (q && q.d < q.e.road.width / 2 + 0.9) return; }   // junto a una esquina caerían en la otra calle
       for (let i = 0; i < n && this.list.length < want; i++) {
         const ang = i / n * 6.28 + r() * 0.4, p = this.newPerson(r() < 0.1, r() < 0.2);
         Object.assign(p, { mode: 'idle', x: cx + Math.cos(ang) * 0.55, z: cz + Math.sin(ang) * 0.55, h: Math.atan2(-Math.cos(ang), -Math.sin(ang)), e: nr.e, s: nr.s, side, off: off0 });
@@ -667,7 +668,8 @@ export class People {
           let off = p.off * p.side;
           off += (p.la || 0) * p.dir; // de «a su derecha» a «a la derecha de la calle»
           const dx = p.x - P.x, dz = p.z - P.z, along = dx * pf.x + dz * pf.y, lat = dx * -pf.y + dz * pf.x;
-          if (pspd > 3 && along > -2 && along < 4 + pspd * 0.8 && Math.abs(lat) < 2.6) p.dodge = Math.min(2.2, p.dodge + dt * 4);
+          // si va por la calzada y le llega un vehículo despacio, también se hace a un lado
+          if (along > -2 && along < (pspd > 3 ? 4 + pspd * 0.8 : 11) && Math.abs(lat) < (pspd > 3 ? 2.6 : 1.9)) p.dodge = Math.min(2.2, p.dodge + dt * 4);
           else p.dodge = Math.max(0, p.dodge - dt * 0.8);
           off += p.side * p.dodge;
           let nx = pt.x - pt.tz * off, nz = pt.z + pt.tx * off;
