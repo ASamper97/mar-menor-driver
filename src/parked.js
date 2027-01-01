@@ -12,13 +12,39 @@ const NEAR = 20, NMAX = 12; // a menos de NEAR metros, los NMAX coches más pró
 // colores del parque español: mandan el blanco, los grises, la plata y el negro; el resto, apagados y pocos
 const PALETTE = [['#dcddda', 30], ['#e3e1d8', 4], ['#a9acaf', 14], ['#7b7f83', 9], ['#4a4d51', 11], ['#17181a', 12], ['#1b2a44', 6], ['#34506e', 3], ['#5a1518', 4], ['#7d1f1b', 3], ['#8d8574', 2], ['#38443a', 1], ['#6e8794', 1]]
   .flatMap(([c, n]) => new Array(n).fill(c));
+const LEJOS = 50; // a partir de aquí, el modelo ligero
+
+// Añade a un modelo dos versiones ligeras hechas agrupando vértices en celdas: [todo, de lejos, sombra], como tramos de un
+// mismo índice. Así la sombra de un coche quieto cuesta unas decenas de triángulos sin otra malla.
+function aligera(g) {
+  const P = g.attributes.position, N = g.attributes.normal, n = P.count, q = new THREE.BufferGeometry(), src = Array.from(g.index.array), idx = [...src], tramos = [[0, src.length]], celdas = [0.17, 0.34];
+  const pos = new Float32Array(n * 3 * 3); for (let i = 0; i < n; i++) for (let v = 0; v < 3; v++) { pos[(v * n + i) * 3] = P.getX(i); pos[(v * n + i) * 3 + 1] = P.getY(i); pos[(v * n + i) * 3 + 2] = P.getZ(i); }
+  celdas.forEach((C, v) => {
+    const sitio = new Map(), rep = new Map(), a = new Array(n), cel = new Array(n), ini = idx.length, off = (v + 1) * n, vistos = new Set();
+    for (let i = 0; i < n; i++) {
+      const c = cel[i] = [P.getX(i), P.getY(i), P.getZ(i)].map(x => Math.round(x / C)).join(); let s = sitio.get(c); if (!s) sitio.set(c, s = [0, 0, 0, 0]);
+      s[0] += P.getX(i); s[1] += P.getY(i); s[2] += P.getZ(i); s[3]++;
+      const k = v ? c : c + '|' + [N.getX(i), N.getY(i), N.getZ(i)].map(x => Math.round(x * 1.4)).join(); if (!rep.has(k)) rep.set(k, i); a[i] = rep.get(k);
+    }
+    for (let i = 0; i < n; i++) { const s = sitio.get(cel[i]); for (let e = 0; e < 3; e++) pos[(off + i) * 3 + e] = s[e] / s[3]; }
+    for (let t = 0; t < src.length; t += 3) {
+      const [x, y, z] = [src[t], src[t + 1], src[t + 2]]; if (cel[x] === cel[y] || cel[y] === cel[z] || cel[x] === cel[z]) continue;
+      const k = [cel[x], cel[y], cel[z]].sort().join('/'); if (vistos.has(k)) continue; vistos.add(k); idx.push(off + a[x], off + a[y], off + a[z]);
+    }
+    tramos.push([ini, idx.length - ini]);
+  });
+  for (const k in g.attributes) { const A = g.attributes[k]; if (k === 'position') continue; const s = A.itemSize, o = new A.array.constructor(n * s * 3); for (let v = 0; v < 3; v++) for (let i = 0; i < n; i++) for (let e = 0; e < s; e++) o[(v * n + i) * s + e] = A.isInterleavedBufferAttribute ? A.data.array[i * A.data.stride + A.offset + e] : A.array[i * s + e]; q.setAttribute(k, new THREE.BufferAttribute(o, s, A.normalized)); }
+  q.setAttribute('position', new THREE.BufferAttribute(pos, 3)); q.setIndex(idx); q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; q.setDrawRange(...tramos[0]); q.userData.tramos = tramos; return q;
+}
+const conSombraLigera = (m, t) => { const g = m.geometry; m.onBeforeShadow = () => g.setDrawRange(...g.userData.tramos[2]); m.onAfterShadow = () => g.setDrawRange(...g.userData.tramos[t]); };
+
 export class ParkedCars {
   constructor() {
     // una sola malla y un material por modelo: el color de la instancia solo tiñe la chapa
     this.models = {}; this.mats = {}; this.near = {}; this.live = new Set();
     for (const k of new Set(STREET)) {
       const K = carKit(k); if (K) {
-        this.models[k] = K.far; this.mats[k] = kitMaterial(K, 'quieto', false);
+        this.models[k] = aligera(K.far); const l = (this.lejos ||= {})[k] = shareGeo(this.models[k]); l.userData.tramos = this.models[k].userData.tramos; l.setDrawRange(...l.userData.tramos[1]); this.mats[k] = kitMaterial(K, 'quieto', false);
         const a = this.near[k] = new THREE.InstancedMesh(shareGeo(K.near), kitMaterial(K, 'quieto', true), NMAX); a.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NMAX * 3), 3);
         a.count = 0; a.frustumCulled = false; a.castShadow = a.receiveShadow = true; a.renderOrder = -1; continue;
       }
@@ -119,6 +145,10 @@ export class ParkedCars {
       // copia de todas las instancias: cada poco se dejan delante solo las cercanas a la cámara (ver cull)
       a.userData.all = { m: a.instanceMatrix.array.slice(), c: a.instanceColor.array.slice(), xz: arr.map(([x, z]) => [x, z]) };
       a.userData.sharedGeo = true; a.renderOrder = -1; a.castShadow = true; a.receiveShadow = true; a.computeBoundingSphere(); add(a); meshes.push(a);
+      const gl = this.lejos?.[kind]; if (gl) {
+        const b = a.userData.lejos = new THREE.InstancedMesh(gl, this.mats[kind], arr.length); b.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(arr.length * 3), 3); b.count = 0;
+        b.userData.sharedGeo = true; b.renderOrder = -1; b.castShadow = b.receiveShadow = true; b.boundingSphere = a.boundingSphere; conSombraLigera(a, 0); conSombraLigera(b, 1); add(b);
+      }
       if (this.near[kind]) { a.userData.kind = kind; this.live.add(a); a.onBeforeRender = (r, scene, cam) => this.swap(scene, cam); }
     }
     // obstáculos: tres círculos por coche
@@ -156,14 +186,16 @@ export class ParkedCars {
 // deja al principio del búfer solo los coches a menos de D metros y dibuja solo esos
 export function cullParked(mesh, cx, cz, D) {
   const A = mesh.userData.all, near = mesh.userData.near; if (!A) return; mesh.userData.cut = [cx, cz, D];
-  const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array, D2 = D * D;
-  let k = 0;
+  const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array, D2 = D * D, l = mesh.userData.lejos, L2 = l ? LEJOS * LEJOS : Infinity;
+  let k = 0, kl = 0;
   for (let i = 0; i < A.xz.length; i++) {
     const dx = A.xz[i][0] - cx, dz = A.xz[i][1] - cz;
     if (dx * dx + dz * dz > D2 || near?.has(i)) continue;
+    if (dx * dx + dz * dz > L2) { l.instanceMatrix.array.set(A.m.subarray(i * 16, i * 16 + 16), kl * 16); l.instanceColor.array.set(A.c.subarray(i * 3, i * 3 + 3), kl * 3); kl++; continue; }
     if (k !== i) { M.set(A.m.subarray(i * 16, i * 16 + 16), k * 16); C.set(A.c.subarray(i * 3, i * 3 + 3), k * 3); }
     k++;
   }
+  if (l && (kl || l.count)) { l.count = kl; l.instanceMatrix.needsUpdate = l.instanceColor.needsUpdate = true; }
   if (k !== mesh.count || k) { mesh.count = k; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; }
 }
 
