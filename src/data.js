@@ -235,6 +235,7 @@ function buildWorld(W, T, pueblos) {
     i, p, kind: W.buildingKinds[B.kind[i]], h: B.h[i] / 10, roof: B.roof[i], color: W.names[B.col[i]],
     name: W.names[B.name[i]], proc: B.proc[i], pass: B.pass ? B.pass[i] : 0, rc: B.rc ? B.rc[i] : 0, bbox: bboxOf(p),
   }));
+  for (const f of pueblos) for (const i in f.alturas || {}) if (buildings[i]) buildings[i].h = f.alturas[i];   // alturas del catastro corregidas con foto
   const buildingsBy = buckets();
   for (const b of buildings) {
     const cx = (b.bbox[0] + b.bbox[2]) / 2, cz = (b.bbox[1] + b.bbox[3]) / 2;

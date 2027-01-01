@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { G } from './sky.js';
 
-const CAPAS = [['enlucido', 2], ['sillar', 1.5], ['marmol', 2], ['teja', 2.5], ['tabla', 1.6], ['plana', 4], ['escama', 1.5], ['ladrillo', 2]]; // en la malla: 0 a 6 mosaicos, 7 liso, 8 vidrio, 9 ladrillo
+const CAPAS = [['enlucido', 2], ['sillar', 1.5], ['marmol', 2], ['teja', 2.5], ['tabla', 1.6], ['plana', 4], ['escama', 1.5], ['ladrillo', 2], ['mampuesto', 2]]; // en la malla: 0 a 6 mosaicos, 7 liso, 8 vidrio, 9 ladrillo, 10 mampuesto
 const obras = [], VISTA = 1700, DETALLE = 190; let enCurso = 0;
 let base = document.baseURI, mos = null, aniso = 4;
 

@@ -89,9 +89,9 @@
     {"tipo": "loseta_gris", "calles": ["Avenida del Pinatar", "Calle Martínez Tornel", "Calle Correos", "Calle Luis Garay", "Avenida Párroco Antonio López Martínez"]},
     {"tipo": "adoquin_gris", "calles": ["Avenida de Calderón de la Barca", "Calle Andrés Baquero"]}],
   "arboles": [
-    [1871.5, -11005.0, 0, 2.6],
+    [1871.0, -11005.0, 0, 2.6],
     [1887.1, -10996.3, 0, 2.6],
-    [1858.5, -10993.7, 0, 2.6],
+    [1859.0, -10993.7, 0, 2.6],
     [1842.9, -11018.0, 0, 1.7],
     [1829.0, -11011.1, 0, 1.9],
     [1900.9, -10940.9, 0],

@@ -14,9 +14,9 @@ from mathutils import Vector, geometry
 from mathutils.bvhtree import BVHTree
 from PIL import Image
 
-ENLUCIDO, SILLAR, MARMOL, TEJA, TABLA, PLANA, ESCAMA, LISO, VIDRIO, LADRILLO = range(10)      # capas del mosaico (LISO y VIDRIO, sin textura)
+ENLUCIDO, SILLAR, MARMOL, TEJA, TABLA, PLANA, ESCAMA, LISO, VIDRIO, LADRILLO, MAMPUESTO = range(11)      # capas del mosaico (LISO y VIDRIO, sin textura)
 MOSAICO = {ENLUCIDO: ('enlucido', 'painted_plaster_wall', 2.0), SILLAR: ('sillar', 'marble_01', 1.5), MARMOL: ('marmol', 'marble_rock_02', 2.0),
-           TEJA: ('teja', 'clay_roof_tiles_02', 2.5), TABLA: ('tabla', 'distressed_painted_planks', 1.6), PLANA: ('plana', 'roof_tiles', 4.0), ESCAMA: ('escama', 'grey_roof_tiles_02', 1.5), LADRILLO: ('ladrillo', 'medieval_red_brick', 2.0)}
+           TEJA: ('teja', 'clay_roof_tiles_02', 2.5), TABLA: ('tabla', 'distressed_painted_planks', 1.6), PLANA: ('plana', 'roof_tiles', 4.0), ESCAMA: ('escama', 'grey_roof_tiles_02', 1.5), LADRILLO: ('ladrillo', 'medieval_red_brick', 2.0), MAMPUESTO: ('mampuesto', 'old_stone_wall', 2.0)}
 def hexa(h): h = h.lstrip('#'); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 n_ = lambda v: v / (np.linalg.norm(v) or 1)
 
