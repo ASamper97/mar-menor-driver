@@ -129,6 +129,12 @@ def revisa(*ids):
             if v: err.append(f'árbol en la calzada: {a} ({N[R["name"][v[0]]]})')
         for v in F.get('ruta', {}).get('via', []) or []:
             if min(l.distance(Point(v[:2])) for i, l in L.items() if RK[R['kind'][i]] in CONDUCE) > 12: err.append(f'punto de ruta lejos de una calle: {v}')
+        calza = lambda q, m=0: [i for i, l in L.items() if RK[R['kind'][i]] in CONDUCE and l.distance(q) < (R['w'][i] / 20 if 'w' in R else 2.5) + m]
+        err += [f'farola en la calzada: {a}' for a in F.get('farolas', []) if calza(Point(a[:2]), 0.2)]
+        for k, l in F.get('choques', {}).items():
+            if k not in F.get('lugares', {}): err.append(f'choque de una obra que no existe: {k}')
+            err += [f'choque no válido o en la calzada: {k}' for p in l if not Polygon(p).is_valid or calza(Polygon(p))]
+        err += [f'vela que no existe: {k}' for k in F.get('velas', []) if k not in F.get('lugares', {})]
         err += [f'falta el modelo {k}' for k in F.get('lugares', {}) if not os.path.exists(os.path.join(RAIZ, f'assets/models/lugar_{k}.glb'))]
         print(id, 'BIEN' if not err else '', f"· {len(F.get('pavimentos', []))} plazas, {len(F.get('aceras', []))} grupos de calles, {len(F.get('arboles', []))} árboles, {sum(not str(e[5]).startswith('estim') for e in F.get('fotos', {}).values())} edificios mirados (+{sum(str(e[5]).startswith('estim') for e in F.get('fotos', {}).values())} estimados), {len(F.get('lugares', {}))} obras, {len(F.get('orto', []))} trozos de foto"); [print('  ✗', e) for e in err]; mal += len(err)
     sys.exit(1 if mal else 0)

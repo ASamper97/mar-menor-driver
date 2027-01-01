@@ -27,6 +27,9 @@ El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**,
 | `pavimentos` | `[{nombre, tipo, angulo, poly: [[x, z], …], dato, marca}]`; `marca: false` cambia el dibujo sin pavimentar de nuevo; `losa: false` la deja a ras de suelo (las de `terrizo` ya lo están) |
 | `arboles`, `quitaArboles` | `[x, z, tipo, porte]` (porte opcional: 1 es un árbol corriente, 2 un ficus o pino grande) y zonas `[x, z, radio]` de las que se quitan los del mapa |
 | `quitaMuros` | zonas `[x, z, radio]` sin la muralla genérica, porque allí hay una modelada |
+| `choques` | `{obra: [[[x, z], …], …]}`: base de las obras sin edificio de catastro, para que el camión no las atraviese |
+| `farolas` | `[x, z, rumbo]`: farolas de plazas y paseos; el rumbo del brazo, en grados, se puede omitir |
+| `velas` | obras de toldos: la tela que queda entre la cámara y el camión se vuelve transparente |
 | `margenes` | `{edificio: metros}`: pavimento alrededor de una obra (32 si no se dice) |
 | `lugares` | obras de Blender; lo escribe `tools/pueblo.py lugares` |
 | `fotos` | `{edificio: [estilo, color, zócalo, bajo, cubierta, fuente]}`; color por nombre (`PAL` en `tools/realidad.py`) o `#rrggbb`; bajo 0 vivienda, 1 portal y cochera, 2 comercio; cubierta 0 azotea, 1 a cuatro aguas, 2 y 3 a dos aguas |

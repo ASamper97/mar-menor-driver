@@ -36,16 +36,16 @@ export async function cargarLugares(b, an = 4, tam = 1024) {
   try { const [c, n] = await Promise.all([capas('col', Math.min(1024, tam)), capas('nor', Math.min(1024, tam))]); mos = { c: { value: c }, n: { value: n } }; return true; } catch (e) { console.warn('sin mosaicos de los lugares', e); return false; }
 }
 
-export async function cargarObra(k) {
+export async function cargarObra(k, vela) {
   const [g, im] = await Promise.all([malla(new GLTFLoader(), k), imagen(`lugar_${k}_uso.jpg`)]);
   let m; g.scene.traverse(o => { if (o.isMesh) m = o; }); const geo = m.geometry, e = m.userData.base ? m.userData : geo.userData;
   geo.setAttribute('aM', geo.attributes._m); geo.deleteAttribute('_m'); geo.setAttribute('aUso', geo.attributes.uv1); geo.deleteAttribute('uv1'); geo.setAttribute('aTinte', geo.attributes.color); geo.deleteAttribute('color');
   const uso = new THREE.Texture(im); uso.flipY = false; uso.anisotropy = aniso; uso.needsUpdate = true;
-  return { geo, e, uso, mat: material(uso, e) };
+  return { geo, e, uso, mat: material(uso, e, vela) };
 }
 
-function material(uso, { mugre = [0.6, 0.54, 0.45], foco = 0.6 }) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+function material(uso, { mugre = [0.6, 0.54, 0.45], foco = 0.6 }, vela) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); if (vela) m.defines.VELA = 1;   // toldos: la tela pegada a la cámara se deshace para no tapar el camión
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uMosC: mos.c, uMosN: mos.n, uUso: { value: uso }, uNight: G.uNight, uWet: G.uWet, uMugre: { value: new THREE.Vector3(...mugre) }, uFoco: { value: foco } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
@@ -55,6 +55,10 @@ function material(uso, { mugre = [0.6, 0.54, 0.45], foco = 0.6 }) {
       uniform highp sampler2DArray uMosC, uMosN; uniform sampler2D uUso; uniform float uNight, uWet, uFoco; uniform vec3 uMugre;
       varying vec2 vMt, vUso; varying vec3 vTi, vPl, vNl; varying vec3 vMx; flat varying float vCapa; float gAo, gVid, gRug; vec3 gNt;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+      
+      #ifdef VELA
+        if (abs(vNl.y) > 0.35 && smoothstep(8.0, 21.0, length(vViewPosition)) <= fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+      #endif
       int cp = int(vCapa + 0.5); bool plano = cp == 7 || cp == 8; vec4 us = texture2D(uUso, vUso); gAo = us.r*vMx.x; gVid = cp == 8 ? 1.0 : 0.0;
       float esc = ${CAPAS.map(([, m], i) => `cp == ${i > 6 ? i + 2 : i} ? ${(1 / m).toFixed(5)} : `).join('')}0.9;
       vec3 q = vec3(vMt*esc, plano ? 0.0 : cp > 8 ? float(cp - 2) : float(cp)), tc = pow(texture(uMosC, q).rgb, vec3(2.2))*2.0, tn = texture(uMosN, q).rgb;
@@ -86,7 +90,7 @@ function material(uso, { mugre = [0.6, 0.54, 0.45], foco = 0.6 }) {
       .replace('#include <aomap_fragment>', `
       { float a = mix(gAo, 1.0, gVid*0.6); reflectedLight.indirectDiffuse *= a; reflectedLight.indirectSpecular *= a*(gVid > 0.5 ? 1.0 : 0.6); reflectedLight.directDiffuse *= mix(1.0, a, 0.35); }`);
   };
-  m.customProgramCacheKey = () => 'lugar'; return m;
+  m.customProgramCacheKey = () => vela ? 'lugarv' : 'lugar'; return m;
 }
 
 // Apunta las obras de todas las fichas y marca su edificio genérico (b.lugar) para que world.js no lo dibuje. La colisión sigue siendo la del catastro.
@@ -95,7 +99,7 @@ export function colocarLugares(world, scene) {
   for (const p of world.d.pueblos) for (const [k, l] of Object.entries(p.lugares || {})) {
     if (l.edificio !== undefined && !B[l.edificio]) continue;
     for (const i of [l.edificio, ...(l.quita || [])]) if (B[i]) B[i].lugar = true;
-    obras.push({ k, l, world, scene, lod: null, pide: false });
+    obras.push({ k, l, world, scene, lod: null, pide: false, vela: (p.velas || []).includes(k) });
   }
 }
 
@@ -106,7 +110,7 @@ export function actualizarLugares(x, z) {
     if (o.lod && d > VISTA + 1300) { o.scene.remove(o.lod); o.res.geo.dispose(); o.res.lejos.dispose(); o.res.uso.dispose(); o.res.mat.dispose(); o.lod = o.res = null; }
     else if (!o.lod && !o.pide && d < VISTA + 200 && enCurso < 3) {
       o.pide = true; enCurso++;
-      cargarObra(o.k).then(r => { o.pide = false; monta(o, r); }).catch(e => { console.warn('sin lugar', o.k, e); for (const i of [o.l.edificio, ...(o.l.quita || [])]) if (o.world.d.buildings[i]) o.world.d.buildings[i].lugar = false; }).finally(() => enCurso--);
+      cargarObra(o.k, o.vela).then(r => { o.pide = false; monta(o, r); }).catch(e => { console.warn('sin lugar', o.k, e); for (const i of [o.l.edificio, ...(o.l.quita || [])]) if (o.world.d.buildings[i]) o.world.d.buildings[i].lugar = false; }).finally(() => enCurso--);
     }
   }
   return obras.reduce((a, o) => a + (!o.lod && Math.hypot(o.l.ancla[0] - x, o.l.ancla[1] - z) < VISTA + 200), 0);

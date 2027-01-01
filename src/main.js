@@ -14,6 +14,7 @@ import { cargarLugares } from './lugares.js';
 import { preloadTrees, updateVegetation } from './trees.js';
 import { preloadProps } from './props.js';
 import { SkySystem, G } from './sky.js';
+import { SombraLejana } from './sombras.js';
 import { World, pointInPoly, segDist } from './world.js';
 import { CARS, Vehicle } from './car.js';
 import { collideCar } from './collide.js';
@@ -100,6 +101,7 @@ class Game {
     this.sky.sun.shadow.mapSize.set(this.q.shadows || 512, this.q.shadows || 512);
     { const R = this.q.shadowR || 110, sc = this.sky.sun.shadow.camera; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.updateProjectionMatrix(); }
     this.sky.sun.castShadow = this.q.shadows > 0;
+    if (this.q.shadows) this.sombraL = new SombraLejana(this.scene, this.sky.sun, { radio: TACTIL ? 330 : 480, tam: Math.max(1024, this.q.shadows / 2) });
     this.sky.timeSpeed = this.settings.cycle ? 1 / 60 : 0;
     this.audio = new Audio(); this.audio.setVolume(this.settings.volume);
     this.keys = new Set(); this.input = { steer: 0, throttle: 0, brake: 0, handbrake: false };
@@ -363,6 +365,12 @@ class Game {
     const bk = p.spec.L > 6 ? 15 : 9; this.camPos.set(p.pos.x - f.x * bk, p.y + bk * 0.39, p.pos.z - f.y * bk); this.camLook.set(p.pos.x, p.y + 1, p.pos.z);
     this.camHeading = p.heading;
   }
+  // sombras centradas en el coche, un poco por delante
+  sombras(dt) {
+    const p = this.player, f = p.forward, c = (this.sbC ||= new THREE.Vector3()).set(p.pos.x + f.x * 40, p.y, p.pos.z + f.y * 40), sol = this.sky.sun;
+    sol.target.position.copy(c); sol.position.copy(c).addScaledVector(G.uSunDir.value.y > -0.03 ? G.uSunDir.value : new THREE.Vector3(0.3, 0.8, 0.2).normalize(), 400);
+    this.sombraL?.update(dt, c, this.world.version, v => this.world.sombraArboles(v && this.qName !== 'equilibrada'));
+  }
   updateCamera(dt) {
     const p = this.player, cam = this.camera;
     if (this.state === 'menu') {
@@ -395,7 +403,7 @@ class Game {
       const x = p.pos.x - fx * dist * s, z = p.pos.z - fz * dist * s;
       let blocked = false;
       for (const b of this.d.buildingsNear(x, z)) {
-        if (x < b.bbox[0] || x > b.bbox[2] || z < b.bbox[1] || z > b.bbox[3]) continue;
+        if (b.choque || x < b.bbox[0] || x > b.bbox[2] || z < b.bbox[1] || z > b.bbox[3]) continue;
         if (pointInPoly(x, z, b.p)) { blocked = true; break; }
       }
       if (blocked) { const k = Math.max(0.2, s - 0.2); want.set(p.pos.x - fx * dist * k, p.y + height + (1 - k) * 2, p.pos.z - fz * dist * k); break; }
@@ -455,10 +463,7 @@ class Game {
     { const p = this.player; updateVegetation(this.world, this.camera.position, this.camera, this.state === 'menu' || !p ? null : (this.verA ||= new THREE.Vector3()).set(p.pos.x, p.y + 1.6, p.pos.z)); }
     this.signals.update(this.camera.position);
     // sombras centradas en el coche
-    const sun = this.sky.sun; const fwd = p.forward;
-    const c = new THREE.Vector3(p.pos.x + fwd.x * 40, p.y, p.pos.z + fwd.y * 40);
-    sun.target.position.copy(c); sun.position.copy(c).addScaledVector(G.uSunDir.value.y > -0.03 ? G.uSunDir.value : new THREE.Vector3(0.3, 0.8, 0.2).normalize(), 400);
-    const ts = 2; sun.position.x = Math.round(sun.position.x / ts) * ts; sun.position.z = Math.round(sun.position.z / ts) * ts;
+    this.sombras(dt);
     // audio
     const sd = this.d.terrain.sdAt(p.pos.x, p.pos.z);
     if (this.state === 'play') this.audio.update(p, { coast: Math.max(0, 1 - Math.abs(sd) / 120) * (env.night > 0.5 ? 0.8 : 1), rain: G.uRain.value, siren: this.sirenLevel, hydro: this.missions.rec?.hydro });

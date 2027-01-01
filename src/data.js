@@ -251,7 +251,9 @@ function buildWorld(W, T, pueblos) {
   // rejilla fina para colisiones (50 m)
   const COL = 50, cnx = Math.ceil((X1 - X0) / COL), cnz = Math.ceil((Z1 - Z0) / COL);
   const colGrid = new Map();
-  for (const b of buildings) {
+  // obras sin edificio de catastro (monumentos, escalinatas…): su base también para el camión
+  const choques = pueblos.flatMap(f => Object.values(f.choques || {}).flat()).map(q => { const p = q.flat(); return { p, bbox: bboxOf(p), h: 3, kind: 'choque', choque: true }; });
+  for (const b of [...buildings, ...choques]) {
     if ((b.kind === 'greenhouse' && b.h < 3) || b.pass) continue;
     const [a, c, d, e] = b.bbox;
     for (let j = Math.floor((c - Z0) / COL); j <= Math.floor((e - Z0) / COL); j++)
@@ -276,6 +278,7 @@ function buildWorld(W, T, pueblos) {
   const treesBy = buckets();
   for (const t of trees) { const [i, j] = chunkOf(t[0], t[1]); if (i >= 0 && j >= 0 && i < nx && j < nz) treesBy[key(i, j)].push(t); }
   const lampsBy = buckets(); { let x = 0, z = 0; const p = W.lamps; for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; const X = x / 10, Z = z / 10; const [ci, cj] = chunkOf(X, Z); if (ci >= 0 && cj >= 0 && ci < nx && cj < nz) lampsBy[key(ci, cj)].push([X, Z]); } }
+  for (const f of pueblos) for (const l of f.farolas || []) { const [i, j] = chunkOf(l[0], l[1]); if (i >= 0 && j >= 0 && i < nx && j < nz) lampsBy[key(i, j)].push(l); }   // [x, z, rumbo del brazo en grados]
   arbolado(roads, buildingsBy, { chunkOf, key, nx, ny: nz }, colGrid, { X0, Z0, COL, cnx }, treesBy, lampsBy, pueblos.flatMap(f => f.quitaArboles || []));
 
   // señales y mobiliario urbano de Mapillary: [x, z, tipo, ángulo en grados]

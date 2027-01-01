@@ -250,9 +250,9 @@ export class World {
     }
     const rd = this.q.roofDist || 260;
     for (const c of this.chunks.values()) {
-      const dx = Math.max(c.x0 - camPos.x, 0, camPos.x - c.x0 - CHUNK), dz = Math.max(c.z0 - camPos.z, 0, camPos.z - c.z0 - CHUNK), v = Math.hypot(dx, dz) < rd;
-      if (c._roofVis === v) continue; c._roofVis = v;
-      for (const o of c.objs) if (o.userData.roofProp) o.visible = v;
+      const dx = Math.max(c.x0 - camPos.x, 0, camPos.x - c.x0 - CHUNK), dz = Math.max(c.z0 - camPos.z, 0, camPos.z - c.z0 - CHUNK), v = Math.hypot(dx, dz) < rd * 1.7;
+      if (c._roofVis === v && !(v && moved)) continue; c._roofVis = v;
+      for (const o of c.objs) if (o.userData.roofProp) { o.visible = v; if (v) recorta(o, camPos.x, camPos.z, rd * o.userData.roofProp); }
     }
     const ci = Math.floor((camPos.x - d.X0) / CHUNK), cj = Math.floor((camPos.z - d.Z0) / CHUNK);
     const R = this.q.radius;
@@ -283,7 +283,7 @@ export class World {
       if (w.refresh && old) { this.repaint(old); built++; continue; }
       const c = this.buildChunk(w.i, w.j, w.lod, old);
       if (old) this.disposeChunk(old, c);
-      this.chunks.set(k, c);
+      this.chunks.set(k, c); this.version = (this.version || 0) + 1;
       built++;
     }
     this.pending = jobs.length - built;
@@ -346,6 +346,9 @@ export class World {
     m.map = ta; m.userData.mask.value = tm; m.needsUpdate = true;
   }
 
+  // los árboles que quedan fuera de las sombras de cerca solo proyectan mientras se rehace el mapa de sombras lejano
+  sombraArboles(v) { for (const c of this.chunks.values()) for (const o of c.objs) if (o.userData.tree) o.castShadow = v || !!c._shadowNear; }
+
   disposeChunk(c, keep) {
     c.disposed = true; c.tasks = null; if (!keep) soltarZonas(c.x0, c.z0);
     for (const o of c.objs) {
@@ -403,7 +406,7 @@ export class World {
       T.push(() => this.lamps(k, add));
       T.push(() => { c.knock = this.street.build(this.d.signsBy[k], this.d.propsBy[k], { heightAt: hAt }, add); });
       T.push(() => { const pk = this.parked.build(d, k, x0, z0, CHUNK, hAt, add); c.parkedObs = pk.obs; c.parkedMeshes = pk.meshes; c._roofVis = undefined; });
-      T.push(() => { this.roofProps(d.buildingsBy[k], k, add); c._roofVis = undefined; c._shadowNear = undefined; });
+      T.push(() => { this.roofProps(d.buildingsBy[k], k, add); c._roofVis = undefined; c._shadowNear = undefined; this.version = (this.version || 0) + 1; });
       T.push(() => this.beachProps(x0, z0, k, add));
       T.push(() => buildSeafront(this, k, x0, z0, CHUNK, add));
       T.push(() => this.signage.plates(k, { heightAt: hAt }, add));
@@ -670,10 +673,10 @@ export class World {
   // azoteas con vida: casetón de escalera, depósitos, aires acondicionados, antenas y termos solares
   roofProps(list, k, add) {
     if (!this.roofGeos) this.roofGeos = makeRoofGeos();
-    const T = this.T, rnd = mulberry(k * 977 + 3), items = [[], [], [], [], []];
+    const T = this.T, rnd = mulberry(k * 977 + 3), items = [[], [], [], [], [], [], []];
     for (const b of list) {
       const p = b.p, n = p.length / 2;
-      if (n < 3 || b.lugar || b.h < 4.5 || this.fach.de(b).cub || b.kind === 'church') continue;
+      if (n < 3 || b.lugar || b.h < 2.9 || this.fach.de(b).cub || b.kind === 'church') continue;
       const bb = b.bbox, w = bb[2] - bb[0], dpt = bb[3] - bb[1];
       if (w < 5 || dpt < 5) continue;
       let base = Infinity; for (let q = 0; q < n; q++) base = Math.min(base, T.heightAt(p[q * 2], p[q * 2 + 1]));
@@ -690,11 +693,13 @@ export class World {
       };
       if (ind) { for (let i = 0; i < Math.min(6, area / 300); i++) tryPut(1, 1, 0); continue; }
       if (b.h >= 8 && area > 90) tryPut(0, 2.2, Math.round(rnd() * 4) * Math.PI / 2);
-      const m = Math.min(6, Math.floor(area / 70) + 1);
+      const m = Math.min(9, Math.floor(area / 55) + 1);
       for (let i = 0; i < m; i++) {
         const r = rnd();
-        tryPut(r < 0.3 ? 2 : r < 0.6 ? 1 : r < 0.8 ? 4 : 3, 1.2);
+        tryPut(r < 0.34 ? 2 : r < 0.5 ? 1 : r < 0.66 ? 4 : r < 0.82 ? 3 : 6, 1.1);
       }
+      if (b.kind !== 'public' && area > 45 && rnd() < 0.45) tryPut(5, 1.9);   // ropa tendida
+      if (b.h < 8 && area > 130 && rnd() < 0.3) tryPut(0, 2.2, Math.round(rnd() * 4) * Math.PI / 2);
     }
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
     items.forEach((arr, type) => {
@@ -706,7 +711,7 @@ export class World {
         q.setFromAxisAngle(up, a); mat.compose(v.set(x, y, z), q, one); m.setMatrixAt(i, mat);
         if (type === 0) m.setColorAt(i, this.fach.de(b).col);
       });
-      m.castShadow = false; m.receiveShadow = true; m.userData.sharedGeo = true; m.userData.roofProp = true; m.computeBoundingSphere(); add(m);
+      m.castShadow = true; m.userData.smallCaster = true; m.receiveShadow = true; m.userData.sharedGeo = true; m.userData.roofProp = type === 0 ? 1.7 : 1; m.computeBoundingSphere(); add(m);   // el casetón se ve desde más lejos
     });
   }
 
@@ -849,10 +854,10 @@ export class World {
     a.userData.sharedGeo = b.userData.sharedGeo = true; a.castShadow = true; a.userData.smallCaster = true;
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     let n = 0;
-    for (const [x, z] of list) {
+    for (const [x, z, rumbo] of list) {
       // orientar el brazo hacia la calle más cercana
-      let best = null, bd = 30;
-      for (const r of this.d.roadsBy[k]) {
+      let best = rumbo === undefined ? null : [x + Math.sin(rumbo * Math.PI / 180), z - Math.cos(rumbo * Math.PI / 180)], bd = 30;
+      if (!best) for (const r of this.d.roadsBy[k]) {
         if (!DRIVABLE.has(r.kind)) continue;
         const p = r.p;
         for (let i = 0; i < p.length / 2 - 1; i++) {
@@ -1128,6 +1133,16 @@ function slabMaterial() {
 // ---------------------------------------------------------------- objetos de azotea
 const roofMaterial = () => pieceMaterial({ key: 'azotea', dirt: 0.35, dirtTop: 0.5, dust: 0.3, extra: `
       if (mk == ${K.pintura} && vOP.z > 1.5 && vOP.y < 2.05) c *= 1.0 - 0.45*ln(fract(vOP.y*11.0) - 0.5, 0.12, fw*11.0)*near*step(1.1, vOP.y); // lamas de la puerta` });
+// de una malla de piezas repetidas deja solo las que están a menos de D metros
+function recorta(o, x, z, D) {
+  const A = o.userData.todas ||= { m: o.instanceMatrix.array.slice(), c: o.instanceColor?.array.slice(), n: o.count }, M = o.instanceMatrix.array, C = o.instanceColor?.array; let k = 0;
+  for (let i = 0; i < A.n; i++) {
+    const a = i * 16, dx = A.m[a + 12] - x, dz = A.m[a + 14] - z; if (dx * dx + dz * dz > D * D) continue;
+    for (let q = 0; q < 16; q++) M[k * 16 + q] = A.m[a + q]; if (C) for (let q = 0; q < 3; q++) C[k * 3 + q] = A.c[i * 3 + q]; k++;
+  }
+  o.count = k; o.instanceMatrix.needsUpdate = true; if (C) o.instanceColor.needsUpdate = true;
+}
+
 function makeRoofGeos() {
   const P = Math.PI, G_ = 0x8a8e90;
   // 0) casetón de escalera (color de la fachada por instancia): puerta con marco, forjado volado y tubo de ventilación
@@ -1161,7 +1176,19 @@ function makeRoofGeos() {
     piece(rev([[0.0, -0.56], [0.24, -0.53], [0.24, 0.53], [0, 0.56]], 7).rotateZ(P / 2).translate(0, 1.27, -0.72), 0xc9c9c2, K.pintura, 0.4, 0.1),
     ...[-0.45, 0.45].map(x => piece(bar([x, 0, -0.75], [x, 1.1, -0.75], 0.04, 0.04), G_, K.galva)),
   ]);
-  return [cas, tank, ac, ant, sol];
+  // 5) tendedero: dos postes, tres cuerdas y la colada
+  const ropa = [[-1.05, 0, 0.62, 0.8, 0xe4e2da], [-0.3, 0, 0.5, 0.62, 0x5f7389], [0.45, 0, 0.7, 0.9, 0xd9d3c4], [-0.75, 1, 0.42, 0.55, 0x9a4f46], [0.15, 1, 0.95, 1.05, 0xeceae4], [-0.1, 2, 0.45, 0.6, 0x3d4650], [0.75, 2, 0.5, 0.7, 0xc9b98f]];
+  const ten = join([
+    ...[-1.6, 1.6].flatMap(x => [piece(bar([x, 0, 0], [x, 1.85, 0], 0.045, 0.045), G_, K.galva), piece(bar([x, 1.82, -0.6], [x, 1.82, 0.6], 0.035, 0.035), G_, K.galva)]),
+    ...[-0.55, 0, 0.55].map(z => piece(bar([-1.6, 1.84, z], [1.6, 1.8, z], 0.008, 0.008), 0xd8d8d0, K.plastico)),
+    ...ropa.map(([x, l, w, h, c]) => piece(box(w, h, 0.012, x, 1.81 - h / 2, (l - 1) * 0.55), c, K.tela)),
+  ]);
+  // 6) chimenea de obra con su caperuza, y claraboya baja al lado
+  const chi = join([
+    piece(box(0.5, 1.25, 0.5, 0, 0.62, 0, 'b'), 0xddd6c8, K.enlucido), piece(box(0.64, 0.07, 0.64, 0, 1.5, 0), 0xa9a298, K.hormigon),
+    ...[[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].map(([x, z]) => piece(box(0.08, 0.24, 0.08, x, 1.36, z, 'tb'), 0xddd6c8, K.enlucido)),
+  ]);
+  return [cas, tank, ac, ant, sol, ten, chi];
 }
 
 // ---------------------------------------------------------------- gente de playa: cuerpo en piel (color por instancia), bañador y pelo

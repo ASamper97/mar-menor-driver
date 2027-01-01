@@ -527,7 +527,7 @@ export class Relieve {
     this.mesh.visible = true; uCerca.value = RADIO - PASO - 2;
     if (Math.hypot(x - this.px, z - this.pz) < PASO) return;
     this.px = x; this.pz = z; this.v = this.e = 0; const vistos = new Set(), d = this.F.d;
-    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const b of d.buildingsNear(x + i * 40, z + j * 40)) {
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const b of d.buildingsNear(x + i * 40, z + j * 40)) { if (b.choque) continue;
       if (b.lugar || vistos.has(b)) continue; vistos.add(b); const q = b.bbox; if (Math.hypot(Math.max(q[0] - x, 0, x - q[2]), Math.max(q[1] - z, 0, z - q[3])) < RADIO) this.edificio(b, x, z);
     }
     for (const a of Object.values(this.at)) { a.clearUpdateRanges(); a.addUpdateRange(0, this.v * a.itemSize); a.needsUpdate = true; } this.idx.clearUpdateRanges(); this.idx.addUpdateRange(0, this.e); this.idx.needsUpdate = true;

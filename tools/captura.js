@@ -23,7 +23,7 @@ const { chromium } = require('playwright'); const [,, modo, id, L, HORA = '', TP
     await p.screenshot({ path: `${SAL}${id}_${a}.png` }); console.log(JSON.stringify(r));
   } else if (modo === 'libre') for (const a of L.split(';')) {
     await p.evaluate(async v => { const g = __game, [x, z, h, tx, ty, tz, f = 55] = v, T = g.world.T, c = g.camera; c.fov = f; c.position.set(x, T.heightAt(x, z) + h, z); c.lookAt(tx, T.heightAt(tx, tz) + ty, tz); c.updateProjectionMatrix(); c.updateMatrixWorld(); await asienta(c.position); const V = await import(new URL('src/trees.js', location.href).href); for (let i = 0; i < 3; i++) V.updateVegetation(g.world, c.position, c, null);
-      g.sky.update(.05, c.position, { x: 0, y: 0, z: 0 }); const s = g.sky.sun, d = s.position.clone().sub(s.target.position); s.target.position.set((x + tx) / 2, T.heightAt(tx, tz), (z + tz) / 2); s.position.copy(s.target.position).add(d); s.target.updateMatrixWorld(); g.composer.render(); g.composer.render(); }, a.split(',').map(Number));
+      g.sky.update(.05, c.position, { x: 0, y: 0, z: 0 }); const s = g.sky.sun, d = s.position.clone().sub(s.target.position); s.target.position.set((x + tx) / 2, T.heightAt(tx, tz), (z + tz) / 2); s.position.copy(s.target.position).add(d); s.target.updateMatrixWorld(); g.sombraL?.update(9, s.target.position.clone(), Math.random(), v => g.world.sombraArboles(v)); g.composer.render(); g.sombraL?.update(0, g.sombraL.c.clone(), g.sombraL.ver, v => g.world.sombraArboles(v)); g.composer.render(); }, a.split(',').map(Number));
     await p.screenshot({ path: `${SAL}${id}_l${n}.png` }); console.log(n++);
   }
   await b.close();
