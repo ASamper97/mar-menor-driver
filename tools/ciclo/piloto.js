@@ -3,6 +3,7 @@
 // fallos del mapa o del juego, no para presumir de nota: si falla él, hay que arreglarlo a él.
 import { collideCar } from '/src/collide.js';
 import { G } from '/src/sky.js';
+import { carril } from '/src/data.js';
 
 const DT = 1 / 30, CARRIL = /foot|path|cycle|steps|pedes|track/, r1 = v => Math.round(v * 10) / 10;
 const tramo = (x, z, ax, az, bx, bz) => { const ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1e-6))); return { t, d: Math.hypot(x - ax - ex * t, z - az - ez * t) }; };
@@ -20,10 +21,10 @@ export class Piloto {
       if (CARRIL.test(r.kind) || x < r.bbox[0] - 9 || x > r.bbox[2] + 9 || z < r.bbox[1] - 9 || z > r.bbox[3] + 9) continue;
       for (let q = r.p, i = 0; i < q.length - 2; i += 2) {
         const ex = q[i + 2] - q[i], ez = q[i + 3] - q[i + 1], L = Math.hypot(ex, ez) || 1, c = (ex * ux + ez * uz) / L; if (Math.abs(c) < 0.85) continue;
-        const k = tramo(x, z, q[i], q[i + 1], q[i + 2], q[i + 3]); if (k.d < md) { md = k.d; const s = Math.sign(c); m = { x: q[i] + ex * k.t, z: q[i + 1] + ez * k.t, r, ux: ex / L * s, uz: ez / L * s }; }
+        const k = tramo(x, z, q[i], q[i + 1], q[i + 2], q[i + 3]); if (k.d < md) { md = k.d; const s = Math.sign(c); m = { x: q[i] + ex * k.t, z: q[i + 1] + ez * k.t, r, s, ux: ex / L * s, uz: ez / L * s }; }
       }
     }
-    if (!m) return [x, z]; const junta = m.r.oneway && this.juntas(m.r, x, z, ux, uz), o = m.r.oneway && !junta ? 0 : Math.max(0, Math.min(1.9, m.r.width / 4, m.r.width / 2 - 1.6)); return [m.x - m.uz * o, m.z + m.ux * o];
+    if (!m) return [x, z]; const junta = m.r.oneway && this.juntas(m.r, x, z, ux, uz), o = m.r.oneway && !junta ? carril(m.r, m.s) : m.r.park && !m.r.oneway ? Math.min(1.9, carril(m.r, m.s) - (m.r.park & (m.s > 0 ? 1 : 2) ? 0.3 : 0)) : Math.max(0, Math.min(1.9, m.r.width / 4, m.r.width / 2 - 1.6)); return [m.x - m.uz * o, m.z + m.ux * o];
   }
   // ¿se está juntando esta calzada con la de sentido contrario? entonces hay que ir por la derecha
   juntas(yo, x, z, ux, uz) {

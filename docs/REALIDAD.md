@@ -9,6 +9,7 @@
 - **Estimación** (`src` = 0, casi todo lo demás): sorteo estable con pesos por pueblo, plantas, medianeras, huella y tejado. **No afirma cómo es esa casa en concreto.** No hay año de construcción: el servicio del Catastro no estuvo accesible.
 
 - **Visto desde el aire**, en los trozos con foto fina de los ocho tramos: sitio y copa de cada árbol, coches aparcados, explanadas asfaltadas, teja o azotea, dirección de la cumbrera y color de la acera (`tools/real.py`). Es lectura automática: se le escapan palmeras pequeñas y árboles en sombra, y alguna sombra pasa por mata.
+- **Leído en el vuelo de 5 cm (2022)**, en las calles de siete de las ocho rutas: pasos de cebra, líneas, flechas, rótulos y zonas amarillas de la calzada, palmeras de la Gran Vía de La Manga y del paseo de Alfonso XII, aparcamientos en batería, apartaderos de autobús, lado en el que aparca la gente y ancho de varias calles (`tools/marcas.py`). En esas calles no se pinta nada que no se vea. La Manga norte y el Arsenal de Cartagena no salen en ese vuelo.
 - **Estimación**: fuera de esos trozos, el arbolado de alineación (`arbolado` en `src/data.js`) y el pavimento de cada barrio. Siguen el tipo de calle, no la posición real.
 
 ## Centros de los seis pueblos

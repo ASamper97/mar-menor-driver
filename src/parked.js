@@ -85,9 +85,10 @@ export class ParkedCars {
         if (L < 14) continue;
         const tx = dx / L, tz = dz / L, rx = -tz, rz = tx; // derecha del sentido (−tz, tx)
         const head = Math.atan2(tx, tz);
-        for (const side of sides === 3 ? [1, -1] : [1]) {
+        for (const side of sides === 3 ? [1, -1] : sides === 2 ? [-1] : [1]) {
           const off = w / 2 - 1.05;
-          for (let s = 7; s < L - 7; s += 5.6 + rnd() * 0.8) {
+          const hueco = r.cordon && !r.oneway ? 11 : 7;   // en las avenidas de doble sentido el camión necesita la esquina libre para girar
+          for (let s = hueco; s < L - hueco; s += 5.6 + rnd() * 0.8) {
             if (rnd() > 0.72) continue;
             const x = ax + tx * s + rx * off * side, z = az + tz * s + rz * off * side;
             if (!inChunk(x, z) || near(x, z, r, 3.5)) continue;
@@ -97,7 +98,7 @@ export class ParkedCars {
       }
     }
     // 2) aparcamientos en superficie. Los medidos en la foto aérea vienen en la ficha: [x0, z0, x1, z1, rumbo, plazas]
-    const filas = (d.pueblos || []).flatMap(f => f.filas || []);
+    const filas = (d.pueblos || []).flatMap(f => f.filas || []).concat(d.filas || []);
     for (const [ax, az, bx, bz, r, n] of filas) {
       const g = r * Math.PI / 180, lleno = 0.6 + rnd() * 0.3;
       for (let i = 0; i < n; i++) {
@@ -145,7 +146,9 @@ export class ParkedCars {
     const X = (d.crossings || []).filter(c => c[0] > x0 - 8 && c[0] < x0 + size + 8 && c[1] > z0 - 8 && c[1] < z0 + size + 8);
     // ni encima de otro coche: en las esquinas se juntan los cordones de dos calles
     const ok = [], pisa = (a, b) => { const fx = Math.sin(a[2]), fz = Math.cos(a[2]); for (const u of [-1, -0.5, 0, 0.5, 1]) for (const w of [-0.9, 0.9]) { const l = LEN[a[3]] / 2 * u, x = a[0] + fx * l + fz * w - b[0], z = a[1] + fz * l - fx * w - b[1], gx = Math.sin(b[2]), gz = Math.cos(b[2]); if (Math.abs(x * gx + z * gz) < LEN[b[3]] / 2 && Math.abs(x * gz - z * gx) < 0.95) return true; } return false; };
-    for (const c of out) if (!X.some(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < LEN[c[3]] / 2 + 3.2) && !ok.some(b => Math.abs(b[0] - c[0]) < 7 && Math.abs(b[1] - c[1]) < 7 && (pisa(c, b) || pisa(b, c)))) ok.push(c);
+    // ni delante de los contenedores de una parada
+    const P = (d.paradas || []).filter(q => q[0] > x0 - 12 && q[0] < x0 + size + 12 && q[1] > z0 - 12 && q[1] < z0 + size + 12);
+    for (const c of out) if (!P.some(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < 9.5) && !X.some(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < LEN[c[3]] / 2 + 3.2) && !ok.some(b => Math.abs(b[0] - c[0]) < 7 && Math.abs(b[1] - c[1]) < 7 && (pisa(c, b) || pisa(b, c)))) ok.push(c);
     return ok;
   }
 

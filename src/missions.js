@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G } from './sky.js';
 import { makePoliceMesh } from './traffic.js';
 import { CARS } from './car.js';
-import { Recogida, planRoute, planTour, dumpSite, truckRoute } from './recogida.js';
+import { Recogida, planRoute, planTour, dumpSite, truckRoute, carrilDe } from './recogida.js';
 import { ponLibrea } from './truck.js';
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -82,7 +82,7 @@ export class MissionRunner {
     const st = m.start; const nr = g.graph.nearest(st.x, st.z, 3, e => e.road.kind !== 'track');
     let x = st.x, z = st.z, h = 0;
     if (nr) { const p = g.graph.pointAt(nr.e, nr.s); x = p.x; z = p.z; h = Math.atan2(p.tx, p.tz); if (st.toward) { const d = Math.atan2(st.toward[0] - x, st.toward[1] - z); if (Math.cos(d - h) < 0) h += Math.PI; } }
-    if (plan) { const a = plan.pts; h = Math.atan2(a[2] - a[0], a[3] - a[1]); const e = g.graph.nearest(a[0], a[1], 1), o = e && !e.e.oneway ? Math.max(0, e.e.road.width / 4) : 0; x = a[0] - Math.cos(h) * o + Math.sin(h) * 6; z = a[1] + Math.sin(h) * o + Math.cos(h) * 6; }
+    if (plan) { const a = plan.pts; h = Math.atan2(a[2] - a[0], a[3] - a[1]); const o = carrilDe(g, a[0], a[1], h); x = a[0] - Math.cos(h) * o + Math.sin(h) * 6; z = a[1] + Math.sin(h) * o + Math.cos(h) * 6; }
     g.player.place(x, z, h); g.player.damage = 0; g.resetCamera();
     g.traffic.clear(); g.people.list.length = 0;
     if (plan) { this.rec = new Recogida(g, plan, m.target); this.marker.scale.set(0.24, 1, 0.24); this.marker.children[1].scale.y = 0.28; this.recNext(); } else this.next();

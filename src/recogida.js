@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mulberry } from './sky.js';
 import { pointInPoly, segDist } from './world.js';
+import { carril } from './data.js';
 import { choquesDe, colocarAdornos } from './adornos.js';
 import { ARM_Z, BIN, FRACTIONS, buildBin } from './truck.js';
 
@@ -16,13 +17,16 @@ const smooth = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 *
 const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
 const inBuilding = (d, x, z) => { for (const b of d.buildingsNear(x, z)) if (x >= b.bbox[0] && x <= b.bbox[2] && z >= b.bbox[1] && z <= b.bbox[3] && pointInPoly(x, z, b.p)) return true; return false; };
+// metros a la derecha de la línea por donde circula quien va con rumbo h: su carril, apartado de los coches aparcados
+export const carrilDe = (g, x, z, h) => { const q = g.graph.nearest(x, z, 1); if (!q) return 0; const p = g.graph.pointAt(q.e, q.s, {}), dir = p.tx * Math.sin(h) + p.tz * Math.cos(h) >= 0 ? 1 : -1; return carril(q.e.road, dir); };
+const freePlan = (e) => (e.road.w0 || e.road.width) - 2.1 * ((e.road.park0 & 1) + (e.road.park0 >> 1 & 1)); // lo mismo para planear: así las rutas no cambian de calle al corregir un lado
 const freeWidth = (e) => e.road.width - 2.1 * ((e.road.park & 1) + (e.road.park >> 1 & 1)); // calzada que dejan los coches aparcados
-const passable = (e) => STREETS.has(e.road.kind) && !e.road.tunnel && !e.road.unpaved && e.road.width >= (e.road.park || e.road.libre ? 6.4 : 4);
+const passable = (e) => STREETS.has(e.road.kind) && !e.road.tunnel && !e.road.unpaved && (e.road.w0 || e.road.width) >= (e.road.park0 || e.road.libre ? 6.4 : 4);
 
 // sitio libre para una isla de tres contenedores en la arista e (sentido dir), a s metros del comienzo del sentido
 function islandAt(g, o, s, rnd, target) {
   const d = g.d, e = o.e, r = e.road;
-  if (r.park || r.libre || r.bridge || r.ring && r.kind !== 'service') return null;
+  if (r.park0 || r.libre || r.bridge || r.ring && r.kind !== 'service') return null;
   const p = g.graph.pointAt(e, o.dir > 0 ? s : e.len - s, {}), tx = p.tx * o.dir, tz = p.tz * o.dir;
   const off = r.width / 2 + 0.4 + BIN.w / 2, h = Math.atan2(tx, tz), bins = [];
   const trees = [], [ci, cj] = d.chunkOf(p.x, p.z);
@@ -56,7 +60,7 @@ export function planRoute(g, x, z, n, target, seed) {
     const rnd = mulberry(seed * 977 + t * 131), seen = new Map(), islands = [], pts = [];
     let cur = { e: start.e, dir: start.e.oneway || rnd() < 0.5 ? 1 : -1 }, len = 0, since = 0, rep = 0, justo = 0;
     for (let k = 0; k < 160 && islands.length < n; k++) {
-      const e = cur.e, was = seen.get(e.id) || 0; seen.set(e.id, was + 1); if (was) rep += e.len; if (freeWidth(e) < 5.8) justo += e.len;
+      const e = cur.e, was = seen.get(e.id) || 0; seen.set(e.id, was + 1); if (was) rep += e.len; if (freePlan(e) < 5.8) justo += e.len;
       const m = e.pts.length / 2; const base = len;
       for (let i = 0; i < m; i++) { const q = cur.dir > 0 ? i : m - 1 - i; if (pts.length && i === 0) continue; pts.push(e.pts[q * 2], e.pts[q * 2 + 1]); }
       if (!was) for (let s = 22; s < e.len - 9 && islands.length < n; s += 5) {
@@ -151,7 +155,7 @@ export function truckRoute(g, x, z, h, bx, bz, tope = 40000) {
     for (const t of n.out) {
       if (t.e === o.e || !road(t.e)) continue;
       const u = G.pointAt(t.e, t.dir > 0 ? 0.1 : t.e.len - 0.1, {}), cs = (u.tx * hx + u.tz * hz) * t.dir; if (cs < -0.6) continue;
-      const kk = key(t.e, t.dir), nc = c + t.e.cost * (alVertedero && t.e.barrida ? 0.6 : 1) * (freeWidth(t.e) < 3 ? 40 : freeWidth(t.e) < 3.6 ? 5 : freeWidth(t.e) < 4.5 ? 3 : freeWidth(t.e) < 5 ? 2 : 1) + apuro(g, t.e) + (cs < 0.6 ? 3 + Math.max(0, 6.4 - esquina(g, n)) * 7 : 0);   // en calles estrechas el camión gira mal
+      const kk = key(t.e, t.dir), nc = c + t.e.cost * (alVertedero && t.e.barrida ? 0.6 : 1) * (freePlan(t.e) < 3 ? 40 : freePlan(t.e) < 3.6 ? 5 : freePlan(t.e) < 4.5 ? 3 : freePlan(t.e) < 5 ? 2 : 1) + apuro(g, t.e) + (cs < 0.6 ? 3 + Math.max(0, 6.4 - esquina(g, n)) * 7 : 0);   // en calles estrechas el camión gira mal
       if (nc < (cost.get(kk) ?? Infinity)) { cost.set(kk, nc); came.set(kk, o); push(nc, { e: t.e, dir: t.dir }); }
     }
   }
@@ -172,7 +176,7 @@ export function dumpSite(g, x, z, h) {
   let best = null, bl = Infinity;
   for (const { a, cx, cz, dist } of list.sort((p, q) => p.dist - q.dist).slice(0, 14)) {
     if (dist > bl) break;
-    const nr = g.graph.nearest(cx, cz, 2, e => e.road.kind !== 'track' && !/motorway|trunk/.test(e.road.kind) && freeWidth(e) >= 5); if (!nr || nr.d > 220) continue;
+    const nr = g.graph.nearest(cx, cz, 2, e => e.road.kind !== 'track' && !/motorway|trunk/.test(e.road.kind) && freePlan(e) >= 5); if (!nr || nr.d > 220) continue;
     const p = g.graph.pointAt(nr.e, nr.s, {}), w = truckRoute(g, x, z, h, p.x, p.z); if (!w) continue;
     let l = 0; for (let i = 2; i < w.length; i += 2) l += Math.hypot(w[i] - w[i - 2], w[i + 1] - w[i - 1]);
     l = Math.max(l, dist) + (w.coste || 0) * 6;   // no gana el más cercano si para llegar hay que meterse por callejones
@@ -340,7 +344,7 @@ export class Recogida {
   atajo() {
     const V = this.site?.viaje, g = this.g; if (!V || this.restan() < 1500) return;
     let i = V.length - 2, l = 0; while (i > 2 && l < 700) { l += Math.hypot(V[i] - V[i - 2], V[i + 1] - V[i - 1]); i -= 2; }
-    const h = Math.atan2(V[i + 2] - V[i], V[i + 3] - V[i + 1]), e = g.graph.nearest(V[i], V[i + 1], 1), o = e && !e.e.oneway ? Math.max(0, e.e.road.width / 4) : 0;
+    const h = Math.atan2(V[i + 2] - V[i], V[i + 3] - V[i + 1]), o = carrilDe(g, V[i], V[i + 1], h);
     g.player.place(V[i] - Math.cos(h) * o, V[i + 1] + Math.sin(h) * o, h); g.resetCamera(); g.traffic.clear(); g.people.list.length = 0; g.obsAt = null;
     this.hasta = i; this.dumpLen = l; g.missions.recRoute(); g.hud.banner(this.site.name, 'Estás llegando a la entrada.', 4);
   }
@@ -415,17 +419,18 @@ export function despejaRutas(g) {
       const [i0, j0] = d.chunkOf(x, z); for (let j = j0 - 1; j <= j0 + 1; j++) for (let h = i0 - 1; h <= i0 + 1; h++) if (h >= 0 && j >= 0 && h < d.nx && j < d.nz) for (const by of [d.lampsBy, d.treesBy, d.adornosBy, d.signsBy, d.propsBy]) { const k = d.key(h, j); if (!by[k].every(lejos)) by[k] = by[k].filter(lejos); }
     }
   };
-  const quita = e => { e.road.park = 0; e.road.libre = true; }, limpia = w => {
+  const quita = e => { const p = e.road.park; e.road.park = e.road.park0 = 0; e.road.libre = true; if (e.road.cordon && e.road.width - 2.1 * ((p & 1) + (p >> 1)) >= 3.3) e.road.park = p; }, limpia = w => {
     for (const { e } of w.aristas) e.barrida = true;
-    for (const { e } of w.aristas) if (e.road.park && freeWidth(e) < 4.2) quita(e);
+    for (const { e } of w.aristas) if (e.road.park0 && freePlan(e) < 4.2) quita(e); else if (e.road.park && freeWidth(e) < 3.3) e.road.park = 0;   // los coches que se ven en la foto se quedan si el camión cabe
     // y si uno se equivoca de calle, que tampoco se quede encajado en la de al lado
-    for (let i = 0; i < w.length; i += 2) for (const e of g.graph.edgesNear(w[i], w[i + 1], 1)) if (e.road.park && freeWidth(e) < 3 && Math.min(Math.hypot(e.a.x - w[i], e.a.z - w[i + 1]), Math.hypot(e.b.x - w[i], e.b.z - w[i + 1])) < 45) quita(e);
+    for (let i = 0; i < w.length; i += 2) for (const e of g.graph.edgesNear(w[i], w[i + 1], 1)) if ((e.road.park0 && freePlan(e) < 3 || e.road.park && freeWidth(e) < 3) && Math.min(Math.hypot(e.a.x - w[i], e.a.z - w[i + 1]), Math.hypot(e.b.x - w[i], e.b.z - w[i + 1])) < 45) quita(e);
     esquinas(w); pasillo(w);
   };
   for (const m of g.routes) if (m.via?.length > 1) {
     const { via } = m; let [x, z, h = 0] = via[0], i = 1;
     for (; i < via.length; i++) { const w = truckRoute(g, x, z, h, via[i][0], via[i][1]), l = w?.length; if (!w?.aristas) break; limpia(w); x = w[l - 2]; z = w[l - 1]; h = Math.atan2(x - w[l - 4], z - w[l - 3]); }
     m.plan = i === via.length ? planTour(g, via, m.n, m.target, m.seed) : null;   // las paradas ya no cambian: el viaje al vertedero sale de la última
+    for (const I of m.plan?.islands || []) (d.paradas ||= []).push([I.x, I.z]);
     const J = d.viajes?.[m.pueblo], I = m.plan?.islands.at(-1);
     if (J && I) {   // a la planta de verdad: el camino viene calculado de casa, aquí solo se despeja
       const V = []; let x = 0, z = 0; for (let i = 0; i < J.p.length; i += 2) { x += J.p[i]; z += J.p[i + 1]; V.push(x / 10, z / 10); }

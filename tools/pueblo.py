@@ -62,6 +62,7 @@ def plazas(*ids):
     def sup(g): return shapely.union_all([q for q in shapely.get_parts(g) if q.geom_type == 'Polygon'])   # al recortar salen también líneas y puntos sueltos
     dif = lambda a, b: sup(shapely.difference(sup(a), sup(b), grid_size=G))
     partes = lambda g: [[cod(q.exterior), *(cod(h) for h in q.interiors)] for q in shapely.get_parts(g) if q.geom_type == 'Polygon' and q.area > 0.4]
+    FI = [Polygon(np.array(p).reshape(-1, 2) / 10).buffer(0) for p in json.load(open(D('marcas.json'))).get('firmes', [])] if os.path.exists(D('marcas.json')) else []
     for id in ids:
         F = json.load(open(D('pueblos', id + '.json'))); s = open(os.path.join(RAIZ, 'src/pueblos.js')).read(); terr = set(re.findall(r"^  (\w+): .*patron: 'terrizo'", s, re.M)) | {k for k, t in F.get('tipos', {}).items() if t.get('patron') == 'terrizo'}; out = {}
         Z = [(i, shapely.set_precision(Polygon(z['poly']).buffer(0), G)) for i, z in enumerate(F.get('pavimentos', [])) if z.get('losa', z['tipo'] not in terr)]
@@ -70,6 +71,7 @@ def plazas(*ids):
             for r in range(len(rn)):
                 q = RP[ro[r]:ro[r + 1]]; k = RK[R['kind'][r]]
                 if rn[r] > 1 and k in CONDUCE and q[:, 0].min() < x1 + 9 and q[:, 0].max() > x0 - 9 and q[:, 1].min() < z1 + 9 and q[:, 1].max() > z0 - 9: quita.append(LineString(q).buffer(R['w'][r] / 20 + 0.05, quad_segs=4))
+            quita += [p for p in FI if p.intersects(z)]   # asfalto leído en la foto (tools/marcas.py)
             z = dif(z, shapely.union_all(quita)) if quita else z
             for cj in range(int((z0 - Z0) // 500), int((z1 - Z0) // 500) + 1):
                 for ci in range(int((x0 - X0) // 500), int((x1 - X0) // 500) + 1):

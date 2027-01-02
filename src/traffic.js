@@ -1,6 +1,6 @@
 // Grafo de calles, GPS (A*), tráfico con IA, semáforos y peatones.
 import * as THREE from 'three';
-import { DRIVABLE } from './data.js';
+import { DRIVABLE, carril } from './data.js';
 import { CARS, buildCarMesh, buildLiteCar } from './car.js';
 import { Fleet, KINDS } from './fleet.js';
 import { skinPatch } from './carbody.js';
@@ -281,9 +281,9 @@ export class Traffic {
   laneOffset(c) {
     const w = c.e.road.width;
     const park = c.e.road.park || 0;
-    if (c.kind === 'bike') return (c.e.oneway ? w / 2 - 0.7 : w / 2 - 0.6) - (park ? 2.1 : 0);
+    if (c.kind === 'bike') return (c.e.oneway ? w / 2 - 0.7 : w / 2 - 0.6) - (park & (c.dir > 0 ? 1 : 2) ? 2.1 : 0);
     if (c.e.oneway) { const iz = park & 2 ? 2.1 : 0, wd = w - iz - (park & 1 ? 2.1 : 0); return -w / 2 + iz + (c.lane + 0.5) * wd / c.lanes; }
-    return (c.lane + 0.5) * (park === 3 ? w / 2 - 2.1 : w / 2) / c.lanes;
+    const q = carril(c.e.road, c.dir), m = (w - 2.1 * ((park & 1) + (park >> 1))) / 4; return q - m + (c.lane + 0.5) * 2 * m / c.lanes;
   }
   place(c) {
     const p = this.g.pointAt(c.e, c.dir > 0 ? c.s : c.e.len - c.s, this.tmp);

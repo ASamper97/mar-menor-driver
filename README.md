@@ -71,7 +71,7 @@ index.html            interfaz (menú, HUD, mapa)
 src/main.js           arranque, bucle, cámara, entrada, menús
 src/data.js           carga y decodificación de los datos, relieve y costa
 src/world.js          mundo por trozos de 500 m: suelo pintado, edificios, marcas viales, árboles, farolas, agua, puentes
-src/real.js           lo leído en la foto aérea: árboles, coches aparcados y asfalto (data/real.json, data/anchos.json)
+src/real.js           lo leído en la foto aérea: árboles, coches aparcados y asfalto (data/real.json, data/anchos.json); la pintura, las palmeras de avenida y los lados de aparcamiento, en data/marcas.json
 src/materials.js      sombreadores: fachadas procedurales, suelo, agua del Mar Menor y del Mediterráneo
 src/sky.js            cielo, sol, luna, nubes, niebla, lluvia, ciclo día/noche
 src/car.js            modelos de coche procedurales y física de conducción

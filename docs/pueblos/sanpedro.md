@@ -14,12 +14,14 @@ Ruta: avenida El Pilar → parque Condesa Villar de Felices → Palacio del Bar�
 | Solar al oeste de la avenida | Es tierra también en la foto | — |
 | Adosados de la avenida Santiago | Cubierta de teja y cumbrera | Fachadas |
 | Ancho de la avenida El Pilar: unos 7,6 m, antes 6 | Medido de bordillo a bordillo | — |
+| Pasos de cebra, STOP, círculos de 30, isletas rayadas de la rotonda, franja azul al borde de la avenida, aparcamiento en batería del pabellón | Uno a uno, del vuelo de 5 cm de 2022 | Letra de los rótulos; las cebras, con franjas de medida normal |
+| Coches aparcados en la avenida El Pilar: solo al lado derecho | El lado | Cuántos y cuáles |
 | Aceras | Gris claro, medido pegado a las casas | Dibujo de la loseta |
 
 ## Pendiente
 
 - **Fachadas.** No hay fotos libres a pie de calle del centro: Panoramax tiene una sola y los datos de Mapillary del mapa no traen ningún objeto en 600 m. Solo 22 edificios están mirados en foto (web municipal).
-- En las calles de doble sentido ensanchadas no se dibujan coches en cordón, aunque los haya: el tráfico todavía no sabe esquivarlos.
+- El vuelo de 5 cm es de agosto y septiembre de 2022: lo pintado o quitado después no consta.
 
 ## Fuentes
 

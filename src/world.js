@@ -554,6 +554,7 @@ export class World {
       a.stroke();
       if (!r.unpaved) { m.beginPath(); pathLine(m, r.p); m.lineWidth = r.width; m.strokeStyle = '#ff0000'; m.stroke(); }
     }
+    for (const { p, bbox: b } of d.firmes) if (b[0] < x0 + CHUNK && b[2] > x0 && b[1] < z0 + CHUNK && b[3] > z0) for (const [c, col] of [[a, ASPH.residential], [m, '#ff0000']]) { c.beginPath(); pathPoly(c, p); c.fillStyle = c.strokeStyle = col; c.lineWidth = 0.9; c.fill(); c.stroke(); }
     // viales dentro de un aparcamiento asfaltado: el canal del pavimento sigue por debajo, o en el borde asoma una franja de tierra
     for (const q of firmes) { m.save(); m.beginPath(); q.poly.forEach((v, n) => n ? m.lineTo(v[0], v[1]) : m.moveTo(v[0], v[1])); m.clip(); m.strokeStyle = '#ff0080'; for (const r of roads) if (DRIVABLE.has(r.kind) && !r.unpaved) { m.beginPath(); pathLine(m, r.p); m.lineWidth = r.width; m.stroke(); } m.restore(); }
     // charcos de luz de las farolas (canal verde de la máscara)
@@ -806,6 +807,7 @@ export class World {
       I.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
     };
     let r0 = null; const cruces = this.cruces(k), enCruce = (x, z) => cruces(r0, x, z), cebras = this.chunkCebras = [];
+    const reales = d.cebras.filter(c => c.x > x0 - 20 && c.x < x0 + CHUNK + 20 && c.z > z0 - 20 && c.z < z0 + CHUNK + 20), enCebra = (x, z) => reales.some(c => c.r === r0 && Math.abs((x - c.x) * c.tx + (z - c.z) * c.tz) < c.largo / 2 + 0.4 && Math.abs((z - c.z) * c.tx - (x - c.x) * c.tz) < r0.width / 2 + 1);
     const line = (p, off, w, dash, gap, col) => {
       let acc = 0, on = true, rem = dash;
       for (let q = 0; q < p.length / 2 - 1; q++) {
@@ -822,7 +824,7 @@ export class World {
             for (let r = 0; r < segs; r++) {
               const px = sx + (ex - sx) * r / segs, pz = sz + (ez - sz) * r / segs, qx = (ex - sx) / segs, qz = (ez - sz) / segs, n = Math.max(1, Math.round(Math.hypot(qx, qz)));
               for (let i = 0, a = -1; i <= n; i++) { // tramos seguidos fuera de los cruces, de metro en metro
-                const libre = i < n && !enCruce(px + qx * (i + 0.5) / n, pz + qz * (i + 0.5) / n);
+                const libre = i < n && !enCruce(px + qx * (i + 0.5) / n, pz + qz * (i + 0.5) / n) && !enCebra(px + qx * (i + 0.5) / n, pz + qz * (i + 0.5) / n);
                 if (libre) { if (a < 0) a = i; } else if (a >= 0) { quad(px + qx * a / n, pz + qz * a / n, px + qx * i / n, pz + qz * i / n, w, col); a = -1; }
               }
             }
@@ -838,14 +840,14 @@ export class World {
       if (!DRIVABLE.has(r.kind) || r.unpaved || r.kind === 'service' || r.kind === 'track' || r.kind === 'living_street') continue;
       const w = r.width; r0 = r;
       const big = /motorway|trunk|primary/.test(r.kind);
-      if (!r.oneway && w >= 5.5) line(r.p, 0, 0.12, big ? 1e9 : 3, big ? 0 : 4.5, white);
+      if (r.vista ? r.centro : !r.oneway && w >= 5.5) { const s = r.vista ? r.centro === 's' : big; line(r.p, 0, 0.12, s ? 1e9 : 3, s ? 0 : 4.5, white); }
       const lanes = r.lanes || (r.oneway ? Math.max(1, Math.round(w / 3.3)) : Math.max(2, Math.round(w / 3.3)));
       if (r.oneway && lanes >= 2) for (let l = 1; l < lanes; l++) line(r.p, -w / 2 + l * w / lanes, 0.12, 3, 6, white);
       if (!r.oneway && lanes >= 4) for (const s of [-1, 1]) line(r.p, s * w / 4, 0.12, 3, 6, white);
       if (big || r.kind === 'secondary') for (const s of [-1, 1]) line(r.p, s * (w / 2 - 0.35), urb ? 0.1 : 0.15, 1e9, 0, urb ? gastada : white);
       // línea amarilla de prohibido aparcar, frecuente en las calles de los cascos (estimación)
       const az = Math.abs(Math.sin(r.i * 47.3) * 1931.7) % 1;
-      if (urb && !big && r.kind !== 'secondary' && w >= 4.4 && az < 0.3) line(r.p, -(w / 2 - 0.22), 0.1, 1e9, 0, amarilla);
+      if (urb && !r.vista && !big && r.kind !== 'secondary' && w >= 4.4 && az < 0.3) line(r.p, -(w / 2 - 0.22), 0.1, 1e9, 0, amarilla);
     }
     // pasos de cebra: en los semáforos y en los pasos reales (OpenStreetMap y Mapillary)
     for (const [sx, sz] of d.signals.concat(d.crossings)) {
@@ -859,7 +861,7 @@ export class World {
           if (dd.d < bd) { bd = dd.d; best = { r, q, t: dd.t }; }
         }
       }
-      if (!best) continue;
+      if (!best || best.r.vista) continue;   // en las calles vistas, solo las cebras de la foto
       const p = best.r.p, q = best.q;
       const ax = p[q * 2], az = p[q * 2 + 1], bx = p[q * 2 + 2], bz = p[q * 2 + 3];
       const L = Math.hypot(bx - ax, bz - az); const tx = (bx - ax) / L, tz = (bz - az) / L;
@@ -869,6 +871,15 @@ export class World {
         quad(px - tx * 2, pz - tz * 2, px + tx * 2, pz + tz * 2, 0.5, white, 0.08);
       }
     }
+    for (const { x, z, tx, tz, r, largo, elevado } of reales) {
+      if (!inChunk(x, z)) continue;
+      const w = r.width, h = largo / 2; if (!elevado) cebras.push([x, z, tx, tz, w]);
+      // elevado: losas claras a lo ancho; si no, las franjas de siempre, con el largo medido
+      if (elevado) for (let s = -3; s <= 3; s += 0.6) quad(x + tx * s + tz * (w / 2 - 0.2), z + tz * s - tx * (w / 2 - 0.2), x + tx * s - tz * (w / 2 - 0.2), z + tz * s + tx * (w / 2 - 0.2), 0.44, [0.36, 0.33, 0.25], 0.075);
+      else for (let s = -w / 2 + 0.4; s < w / 2 - 0.3; s += 1.0) { const px = x - tz * s, pz = z + tx * s; quad(px - tx * h, pz - tz * h, px + tx * h, pz + tz * h, 0.5, white, 0.08); }
+    }
+    const tinta = [white, amarilla, [0.25, 0.32, 0.36]];   // blanco, amarillo y el azul gastado de los carriles bici
+    for (const [ax, az, bx, bz, w, c] of d.trazosBy[k]) { const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 4)); for (let i = 0; i < n; i++) quad(ax + (bx - ax) * i / n, az + (bz - az) * i / n, ax + (bx - ax) * (i + 1) / n, az + (bz - az) * (i + 1) / n, w, tinta[c], c === 2 ? 0.06 : 0.076); }
     if (!P.length) return null;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
