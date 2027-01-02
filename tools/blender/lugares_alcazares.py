@@ -150,6 +150,7 @@ def los_alcazares(s):
     s.cara([A(u, T1 + .02, z) for u, z in ((0, -3.4), (WB, -3.4), (WB, 0), (0, 0))][::-1], '#8b8478', LISO); s.cara([A(u, T1 + .02, z) for u, z in ((0, -3.4), (WB, -3.4), (WB, 0), (0, 0))], '#8b8478', LISO)
     # delante: letras de seto, mástiles y macetones
     L_ = np.array((243.6, -3756.2)) - s.ancla; e = n_(np.array([1, 0, -.2])); L3 = Marco((L_[0], -.28, L_[1]), e, (0, 1, 0), np.cross(e, (0, 1, 0)))
+    n = n_(np.array([5.5, -1.4])); ct = np.array([246.2, -3757.8]) - s.ancla; L3 = Marco((ct[0], L3.o[1], ct[1]), (-n[1], 0, n[0]), (0, 1, 0), (-n[0], 0, -n[1])); L3 = L3 if np.cross(L3.ex, L3.ey) @ L3.ez > 0 else Marco(L3.o, -L3.ex, L3.ey, L3.ez)   # ortofoto: la fila sigue la avenida, entre (245,5, -3755) y (246,9, -3760,5), y mira a la calzada
     letras(s, L3.mover(-1.55, 1.3, 0), 'LOS', 1.12, .55, '#3f6a2a'); letras(s, L3.mover(0, .08, .1), 'ALCÁZARES', 1.12, .55, '#386226')
     for k, (col) in enumerate((('#8e1f2c', '#8e1f2c'), ('#b3202a', '#e0a81e'), ('#4f9fd0', '#f0f0ee'))):
         b = A(-3.6 - 1.7 * k, -.3, 4.4); s.barra(b, b + (0, 9.2, 0), .11, '#d5d7d8', lados=6, g2=.07); s.rug = .8; P2 = lambda i, j: b + (0, 9.0 - 1.1 * j / 4 - .3 * (i / 6) ** 1.4, 0) + d3 * -1.45 * i / 6 + no * .14 * math.sin(i * 1.2 + j * .3)
@@ -198,13 +199,13 @@ def asuncion(s):
             pu, ho = arco(m - 1.15, m + 1.15, 0, 3.3, 1.1, 10), arco(m - .75, m + .75, 9.6, 12.5, .75, 8); oc = [ovalo(m, 5.3, .5, .5, 14), ovalo(m, 7.9, .5, .5, 14)]
             s.pared(T, rect(0, tw, -1, HT), [pu, ho] + oc, BL); s.jambas(T, pu, .5, MO, SILLAR, suelo=False); s.fondo(T, pu, -.48, '#4a2c1c', TABLA); s.barrido(T, pu[2:], [(0, 0), (.0, .1), (.32, .1), (.32, 0)][::-1], MO, SILLAR)
             for x in (m - .55, m, m + .55): s.caja(T, x - .035, x + .035, 0, 3.0, -.48, -.42, '#2e1a10', LISO, 't')
-            for q in oc: s.jambas(T, q, .3, BL); s.fondo(T, q, -.28, '#3c4a50', VIDRIO, luz=.4); s.barrido(T, q, [(0, 0), (0, .08), (.2, .08), (.2, 0)][::-1], MO, SILLAR, True)
+            for q in oc: s.jambas(T, q, .3, BL); s.fondo(T, q, -.28, '#8a5240', VIDRIO, luz=.4); s.barrido(T, q, [(0, 0), (0, .08), (.2, .08), (.2, 0)][::-1], MO, SILLAR, True)
             s.jambas(T, ho, 1.1, BL); s.fondo(T, ho, -1.05, '#8d7a5e', ENLUCIDO); s.barrido(T, ho, [(0, 0), (0, .07), (.18, .07), (.18, 0)][::-1], MO, SILLAR, True); s.torno(T(m, 9.6, -.5), [(.32, 0), (.3, .5), (.36, 1.1), (.26, 1.45), (.12, 1.55), (.16, 1.75), (.0, 1.95)], '#8fa9c4', LISO, 10)
         elif k == 2: s.pared(T, rect(0, tw, HE - 1, HT), [], BL)
         else:       # costados: arco ciego, dos óculos y ventana de medio punto
             pu, ho = arco(m - .95, m + .95, 1.05, 3.2, .9, 8), arco(m - .55, m + .55, 9.7, 12.4, .55, 8); oc = [ovalo(m, 5.3, .42, .42, 12), ovalo(m, 7.9, .42, .42, 12)]
             s.pared(T, rect(0, tw, -1, HT), [pu, ho] + oc, BL); s.jambas(T, pu, .18, BL); s.fondo(T, pu, -.17, BL, ENLUCIDO)
-            for q in [ho] + oc: s.jambas(T, q, .3, BL); s.fondo(T, q, -.28, '#3c4a50', VIDRIO, luz=.4)
+            for q in [ho] + oc: s.jambas(T, q, .3, BL); s.fondo(T, q, -.28, '#8a5240', VIDRIO, luz=.4)
             for q, g in [(pu[2:], .16), (ho, .2)] + [(q, .18) for q in oc]: s.barrido(T, q, [(0, 0), (0, .07), (g, .07), (g, 0)][::-1], MO, SILLAR, q is not pu[2:] and len(q) != len(pu[2:]))
         for v, h, w in ((4.15, .16, .09), (6.6, .16, .09), (9.15, .18, .12), (HT - .12, .2, .3), (HT + .08, .3, .42)): s.caja(T, -w, tw + w, v, v + h, 0, w, MO, ENLUCIDO, 'tab')
         for u in (.24, tw - .24): s.caja(T, u - .24, u + .24, -1, HT - .12, 0, .06, '#e3d4ae', SILLAR, 't')
@@ -295,6 +296,58 @@ def feria(s):
     s.rug = None
     for q in A3: s.barra(np.array([q[0], -.3, q[2]]), q, .14, '#e8e6df', lados=8)
     for x, z, h in ((366, -3700.6, 4.4), (367.4, -3699.6, 4.0), (368.9, -3699, 4.6), (370, -3697.6, 3.8), (371.6, -3697.2, 4.3)): p = np.array([x - s.ancla[0], -.2, z - s.ancla[1]]); s.barra(p, p + (0, h, 0), .2, s.rnd.choice(['#5f7f5a', '#4d6b4c', '#8fa277']), lados=8)
+
+@obra('alcazares_paseo', 58644, 768)
+def paseo_feria(s):
+    """Paseo de la Feria: los dos frentes que se miran, con soportal de arcos, dos plantas de balcones corridos de chapa blanca y alero de madera
+    (foto antigua de Región de Murcia Digital), y los toldos en rombo de la ortofoto. Color y altura de las plantas, de la foto; número de vanos, estimado."""
+    NA, NB, PI, BL, MA, TE, CA = '#cf8a5c', '#d99a6c', '#e3c9a2', '#e9e8e3', '#6b4a33', '#93705a', '#4b3a2e'; s.extra |= dict(mugre=[.8, .74, .66], foco=.9, quita=[58641, 58639]); W2 = lambda x, z: np.array((x, z)) - s.ancla; up = lambda q, h: np.array([q[0], h, q[1]])
+    def cuerpo(a, b, fondo, pisos, seed):
+        """Frente de a hasta b visto desde el paseo; el soportal ocupa los primeros 2,6 m del fondo."""
+        M = fachada(a, b); L = largo(a, b); n = max(2, round(L / 4.1)); p = L / n; H0, DP = 3.75, 2.95; HE = H0 + DP * pisos; r = random.Random(seed)
+        ar = [arco(k * p + .5, (k + 1) * p - .5, 0, 3.1, None if p < 4 else 1.45, 10) for k in range(n)]; s.pared(M, rect(0, L, -1, H0), ar, NA); R = M.mover(w=-2.6)
+        for k, q in enumerate(ar):
+            s.jambas(M, q, .42, NB, suelo=False)
+            for u in (q[0][0], q[1][0]): s.caja(M, u - .12, u + .12, 1.55, 1.75, -.46, .07, PI, SILLAR)
+            lo = rect(q[0][0] - .1, q[1][0] + .1, .25, 2.75); s.pared(R, rect(k * p, (k + 1) * p, -.5, H0), [lo], NB, luz=.12); s.fondo(R, lo, -.12, r.choice(['#2e3a40', '#39464c', '#20262a']), VIDRIO, luz=.75); m = (lo[0][0] + lo[1][0]) / 2
+            [s.caja(R, x - .04, x + .04, .25, 2.75, -.12, -.03, CA, LISO, 't') for x in (lo[0][0] + .04, m, lo[1][0] - .04)]
+        s.cara([M(0, H0 - .35, 0), M(0, H0 - .35, -2.6), M(L, H0 - .35, -2.6), M(L, H0 - .35, 0)][::-1], '#b98a66', ENLUCIDO)
+        for f in range(pisos):   # balcón corrido volado: antepecho de chapa blanca, pies derechos y carpintería al fondo
+            y = H0 + DP * f; s.caja(M, 0, L, y - .12, y + .1, -.1, 1.15, '#d8cdbd', ENLUCIDO, 't'); s.caja(M, 0, L, y + .1, y + 1.05, 1.06, 1.12, BL, LISO, ''); f_, s.fino = s.fino, True
+            for u in np.arange(.15, L, .3): s.caja(M, u - .012, u + .012, y + .14, y + 1.0, 1.12, 1.135, '#b9bab6', LISO, 't')
+            s.fino = f_; B = M.mover(w=-.9); hs = []
+            for k in range(n): hs += [rect(k * p + .55, k * p + p - .55, y + .1, y + 2.25)] if (k + f) % 3 else [rect(k * p + .6, k * p + 1.5, y + .1, y + 2.25), rect(k * p + 2.3, k * p + p - .5, y + .95, y + 2.2)]
+            s.pared(B, rect(0, L, y, y + DP), hs, NB if f else NA); s.cara([M(0, y + .1, 1.1), M(L, y + .1, 1.1), M(L, y + .1, -.9), M(0, y + .1, -.9)], '#b7a084', LISO); s.cara([M(0, y + DP - .12, -.9), M(L, y + DP - .12, -.9), M(L, y + DP - .12, 1.1), M(0, y + DP - .12, 1.1)], '#d9c4a6', ENLUCIDO)
+            for q in hs: s.jambas(B, q, .12, NB); s.fondo(B, q, -.1, r.choice(['#35434a', '#46555c', '#5d6c72', '#c9c2b4']), VIDRIO if r.random() < .8 else TABLA, luz=.3 if r.random() < .3 else .06); m = (q[0][0] + q[1][0]) / 2; s.caja(B, m - .03, m + .03, q[0][1], q[2][1], -.1, -.04, BL, LISO, 'tab')
+            for k in range(n + 1): u = min(L - .05, max(.05, k * p)); s.caja(M, u - .05, u + .05, y + 1.05, y + DP - .12, 1.02, 1.12, BL, LISO, 'ab')
+            for k in range(n):
+                if r.random() < .4: u = k * p + r.uniform(.6, p - .6); s.torno(M(u, y + 1.05, 1.09), [(.09, 0), (.13, .18), (.1, .3), (0, .42)], r.choice(['#55772f', '#6a8a3a', '#a8434a']), LISO, 6)
+        # alero de madera y tejado a dos aguas
+        e = 1.75; f_, s.fino = s.fino, True; [s.barra(M(u, HE - .05, -.9), M(u, HE - .22, e - .1), .1, MA, lados=4) for u in np.arange(.25, L, .8)]; s.fino = f_
+        y0, y1 = HE - .1, HE - .1 + .34 * (fondo / 2 + e); s.tejado([M(-.3, y0, e), M(L + .3, y0, e), M(L + .3, y1, -fondo / 2), M(-.3, y1, -fondo / 2)], TE); s.tejado([M(L + .3, y0, -fondo - .6), M(-.3, y0, -fondo - .6), M(-.3, y1, -fondo / 2), M(L + .3, y1, -fondo / 2)], TE)
+        s.cara([M(-.3, y0 - .06, -.9), M(L + .3, y0 - .06, -.9), M(L + .3, y0 - .06, e), M(-.3, y0 - .06, e)], '#8a6647', TABLA); s.caja(M, -.3, L + .3, y0 - .14, y0 + .04, e - .04, e + .02, MA, TABLA, '')
+        for a_, b_ in (((0, 0), (0, -fondo)), ((0, -fondo), (L, -fondo)), ((L, -fondo), (L, 0))):   # testeros y trasera
+            c, d = M(a_[0], 0, a_[1])[[0, 2]], M(b_[0], 0, b_[1])[[0, 2]]; N = fachada(c, d); l = largo(c, d); tri = a_[0] == b_[0]; g = [(0, -1), (l, -1), (l, HE), (0, HE)] if not tri else [(0, -1), (l, -1), (l, HE - .2), (l / 2, y1 - .1), (0, HE - .2)]; m = max(1, int(l // 4)); hs = [rect((k + .5) * l / m - .55, (k + .5) * l / m + .55, H0 + DP * f + .9, H0 + DP * f + 2.1) for k in range(m) for f in range(pisos)] + [rect((k + .5) * l / m - .9, (k + .5) * l / m + .9, .15, 2.6) for k in range(m)]
+            s.pared(N, g, hs, NA)
+            for q in hs: s.jambas(N, q, .16, NB); s.fondo(N, q, -.14, cristal(s), VIDRIO, luz=.3)
+    # norte arriba: 58641 y 58639 miran al sur; 58644, al norte
+    cuerpo(W2(405.3, -3713.9), W2(429.8, -3723.0), 7.0, 2, 3); cuerpo(W2(430.5, -3724.4), W2(450.7, -3732.0), 6.4, 2, 5)
+    A, B, C, D = W2(415.0, -3682.6), W2(460.7, -3700.5), W2(452.3, -3721.8), W2(406.6, -3703.9); cuerpo(C, D, 11.0, 1, 7)
+    # mitad sur del bloque grande (estimada)
+    M = fachada(A, B); L = largo(A, B); n = round(L / 4.2); hs = [rect((k + .5) * L / n - 1, (k + .5) * L / n + 1, .1, 2.7) for k in range(n)] + [rect((k + .5) * L / n - .65, (k + .5) * L / n + .65, 4.6, 5.9) for k in range(n)]; s.pared(M, rect(0, L, -1, 6.7), hs, NA)
+    for q in hs: s.jambas(M, q, .18, NB); s.fondo(M, q, -.16, cristal(s), VIDRIO, luz=.4)
+    for a, b in ((B, C), (D, A)):
+        N = fachada(a, b); l = largo(a, b); k0, k1 = ((0, l - 11) if a is B else (11, l)); s.pared(N, rect(k0, k1, -1, 6.7), [], NA)
+    d = n_(np.array([*(B - A)])); q = np.array([C[0] - B[0], C[1] - B[1]]); q = q / np.linalg.norm(q); y0, y1 = 6.6, 9.7
+    for o, r0, r1 in ((A, 0, 1),):
+        P = [up(A - q * .8 - d * .3, y0), up(B - q * .8 + d * .3, y0), up(B + q * 11.9 + d * .3, y1), up(A + q * 11.9 - d * .3, y1)]; nn = np.cross(P[1] - P[0], P[2] - P[0]); s.tejado(P if nn[1] > 0 else P[::-1], TE)
+    # toldos en rombo sobre el eje, a 7 m: tres filas al tresbolillo con los colores de la ortofoto
+    o = W2(407.0, -3709.5); e = n_(np.array([.938, -.346])); w = np.array([-e[1], e[0]]); k = 0; s.rug = .85
+    for i in range(36):
+        for j in (-1, 1) if i % 2 else (-2, 0, 2):
+            c = o + e * (i * 1.28 + .6) + w * (j * 1.02 + .4); h = 7.0 + .12 * math.sin(i * 1.7 + j); q_ = [up(c + e * 1.15, h), up(c + w * .95, h - .1), up(c - e * 1.15, h), up(c - w * .95, h - .1)]; t_ = ('#dfe98f', '#8fb08a', '#e9a877')[(i + (j + 2) * 2) % 3]; nn = np.cross(q_[1] - q_[0], q_[2] - q_[0]); q_ = q_ if nn[1] > 0 else q_[::-1]; s.cara(q_, t_, LISO); s.cara(q_[::-1], tuple(int(x * .82) for x in hexa(t_)), LISO)
+    s.rug = None; s.fino = True; [s.barra(up(o + w * x, 7.05), up(o + e * 46 + w * x, 7.05), .02, '#50524f', lados=3) for x in (-1.7, .4, 2.5)]; s.fino = False
+    s.extra['apoyo'] = [[float(x) for x in o], [float(x) for x in o + e * 40]]
 
 @obra('alcazares_caridad', 57769, 512)
 def caridad(s):

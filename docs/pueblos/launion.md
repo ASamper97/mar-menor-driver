@@ -32,6 +32,10 @@ El Museo Minero y el Liceo de Obreros son el mismo edificio. Los bajos comercial
 | Otras casas de la calle Mayor y de Sor Virtudes | Planta y altura: catastro | Color y estilo |
 | Sentidos de circulación de la ruta | — | No comprobados sobre el terreno |
 
+## Muebles de plaza
+
+Monumento al minero, quiosco, farolas de cuatro focos, bancos, parasol, globos y setos de la plaza de la iglesia, y banderas de la Casa del Piñón: tipo y color, en foto; número y sitio, leídos en la foto de calle o estimados. Los bolardos y casi todas las macetas de la calle Mayor no se han puesto: la acera del juego es allí más estrecha que la real y quedarían en la calzada.
+
 ## Fuentes (solo para mirar; no se ha copiado ninguna imagen al juego)
 
 Ortofoto PNOA, Instituto Geográfico Nacional. Las demás son de la web municipal, www.ayto-launion.org; la carpeta indica cuándo se subieron. No consta licencia.

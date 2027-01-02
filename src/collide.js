@@ -46,7 +46,7 @@ export function collideCar(car, world, extraCircles = [], debris = null) {
       const dx = cx - px, dz = cz - pz, d = Math.hypot(dx, dz);
       if (d < rad + pr && d > 1e-3) {
         // objetos ligeros (señales, papeleras, bancos): salen volando si vas lanzado
-        if (ref && debris && car.speed > 2.2) { hit = Math.max(hit, debris.knock(ref, car)); continue; }
+        if (ref && debris && car.speed > (car.spec.L > 6 ? 0.4 : 2.2)) { hit = Math.max(hit, debris.knock(ref, car)); continue; }   // a un camión no lo para un cubo ni una señal, ni maniobrando
         hit = Math.max(hit, resolve(car, dx / d, dz / d, rad + pr - d, 0.3, o, cx - dx / d * rad, cz - dz / d * rad));
       }
     }

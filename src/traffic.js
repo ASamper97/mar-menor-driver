@@ -362,8 +362,11 @@ export class Traffic {
       c.speed = Math.max(0, c.speed + Math.sign(tgt - c.speed) * Math.min(Math.abs(tgt - c.speed), Math.abs(acc) * dt));
       // cara a cara con el camión parado: a los 5 s da marcha atrás unos metros, si no lleva a nadie pegado detrás
       if (big && dist < 14 && player.speed < 0.6 && c.speed < 0.2 && gap < 9) c.cara = (c.cara || 0) + dt; else if (!(c.rev > 0)) c.cara = 0;
-      if (c.cara > 5) { c.cara = 0; c.rev = 4; }
-      if (c.rev > 0) { c.rev -= dt; c.speed = 0; const q = this.cars.some(o => { if (o === c) return false; const dx = o.pos.x - c.pos.x, dz = o.pos.z - c.pos.z, a = -(dx * f.x + dz * f.y); return a > 0 && a < 7 && Math.abs(dx * f.y - dz * f.x) < 2; }); if (!q && c.s > 1) c.s -= 1.7 * dt; else c.rev = 0; }
+      if (c.cara > 5) {   // retrocede con él toda la fila que lleva pegada; si a la segunda sigue sin salida, se retira
+        c.cara = 0; c.veces = (c.veces || 0) + 1; if (c.veces > 1 && !c.keep && !c.police) { this.remove(c); continue; }
+        for (const fila = [c]; fila.length;) { const a = fila.pop(), h = a.forward; a.rev = 4; for (const o of this.cars) if (!(o.rev > 0) && !o.chase && Math.cos(o.heading - a.heading) > 0.7) { const dx = o.pos.x - a.pos.x, dz = o.pos.z - a.pos.z, b = -(dx * h.x + dz * h.y); if (b > 0 && b < 9 && Math.abs(dx * h.y - dz * h.x) < 2) fila.push(o); } }
+      } else if (c.speed > 3) c.veces = 0;
+      if (c.rev > 0) { c.rev -= dt; c.speed = 0; const q = this.cars.some(o => { if (o === c || o.rev > 0) return false; const dx = o.pos.x - c.pos.x, dz = o.pos.z - c.pos.z, a = -(dx * f.x + dz * f.y); return a > 0 && a < 7 && Math.abs(dx * f.y - dz * f.x) < 2; }); if (!q && c.s > 1) c.s -= 1.7 * dt; else c.rev = 0; }
       c.s += c.speed * dt;
       while (c.s > c.e.len) {
         c.s -= c.e.len;
@@ -378,7 +381,8 @@ export class Traffic {
       this.sync(c, dt);
       // choque con el jugador
       const hit = collideBodies(player, c);
-      if (hit > 0.05) { c.lastHit = hit; player.lastHitCar = c; if (hit > 0.25 && !c.flee && !c.police) c.wreck = 25; c.speed *= 0.3; }
+      if (hit > 0.05) { c.lastHit = hit; player.lastHitCar = c; if (hit > 0.25 && !c.flee && !c.police) c.wreck = big && player.speed < 5 ? 4 : 25;   // un toque del camión maniobrando: el otro para un momento y sigue
+      c.speed *= 0.3; }
     }
     this.fleet.end();
   }

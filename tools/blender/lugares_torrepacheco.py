@@ -244,7 +244,7 @@ def casa(s):
         p = F(u, 0, .75)
         if k: s.torno(p, [(.16, 0), (.2, .12), (.4, .42), (.43, .46), (0, .44)], '#3a3532', LISO, 10); s.torno(p + (0, .44, 0), [(.38, 0), (.34, .16), (0, .24)], '#a52233', ENLUCIDO, 9)
         else: s.torno(p, [(.28, 0), (.46, .3), (.46, .5), (.4, .54), (0, .5)], '#cfc6b2', ENLUCIDO, 12); s.torno(p + (0, .5, 0), [(.3, 0), (.52, .25), (.5, .55), (.28, .8), (0, .88)], '#2f4a26', ENLUCIDO, 9)
-    ps = '#c6c2b8'; s.caja(F, -.2, L + .2, -1.5, 0, 0, 1.5, ps, MARMOL, 'ta')
+    ps = '#e8e4da'; s.caja(F, -.2, L + .2, -1.5, 0, 0, 1.5, ps, MARMOL, 'ta')
     for k in range(4): s.caja(F, 1.6 - .02 * k, L - 2.6, -1.5, -.17 * (k + 1), 1.5, 1.5 + .36 * (k + 1), ps, MARMOL, 'ta')
     for x0, x1, t in ((-.2, 1.5, 0), (L - 2.5, L + .2, 1)): s.caja(F, x0, x1, -1.5, .12, 1.3, 1.5, '#aaa79f', MARMOL, 'a')
     d = n_(F.ex * .7 + F.ez * .7); d = (d[0], d[2])
@@ -275,7 +275,8 @@ def casa(s):
 @obra('torrepacheco_caes', 9340)
 def caes(s):
     C = s.ancla; s.extra |= dict(mugre=[.68, .62, .52], foco=.5, quita=[9334, 9335, 9336, 9337, 9338, 9339]); W2 = lambda x, z: np.array((x, z)) - C; up = lambda q, h: np.array([q[0], h, q[1]])
-    PI, PJ, OX, VI, AL, ZN = '#ddd3c0', '#b3a792', '#3b2622', '#5b716f', '#9aa0a3', '#d3d5d6'; HF, H1 = 3.3, 8.2
+    PI, PJ, OX, VI, AL, ZN = '#ddd3c0', '#b3a792', '#3b2622', '#5b716f', '#9aa0a3', '#d3d5d6'; HF, H1, HN = 3.3, 10.4, 7.0   # el volumen de piedra mide unas 2,6 veces el vidrio en la foto de la esquina; HN, cuerpo norte, estimado
+    k_ = (H1 - HF) / 4.9; sube = lambda hs: [(a, b, HF + (c - HF) * k_, HF + (d - HF) * k_) for a, b, c, d in hs]
     A, B, D, E_, G, H, I = (W2(*p) for p in ((-8778.9, -3869.8), (-8791.0, -3843.4), (-8754.0, -3825.3), (-8746.5, -3835.9), (-8739.6, -3857.7), (-8738.5, -3867.7), (-8749.3, -3870.0))); K = W2(-8776.9, -3875.9)
     def planta_baja(M, l, paso=1.9, ret=.55, puertas=()):
         R = M.mover(w=-ret); s.cara([R(0, .25), R(l, .25), R(l, HF), R(0, HF)], VI, VIDRIO, luz=.4); s.caja(R, 0, l, -1.5, .25, -.1, .12, OX, LISO, 'ta'); n = max(1, round(l / paso))
@@ -288,30 +289,30 @@ def caes(s):
         for h in hs: q = rect(*h); s.jambas(M, q, prof, OX, LISO); s.fondo(M, q, -prof + .02, VI if h[1] - h[0] > .6 else '#1d2224', VIDRIO, luz=luz); [s.caja(M, u - .04, u + .04, h[2], h[3], -prof + .02, -prof + .1, AL, LISO, 'tab') for u in np.arange(h[0] + 1.35, h[1] - .5, 1.35)]
     # ------------------------------------------------ fachada al paseo: cuerpo de piedra volado sobre la planta de vidrio
     M = fachada(A, B); l = largo(A, B); planta_baja(M, l, puertas=(3.4, 8.2, 22.8))
-    hs = [(1.4, 2.7, 4.35, 6.1), (3.4, 16.2, 4.45, 5.45), (16.7, 17.75, 4.45, 5.6), (24.4, 27.2, 4.35, 6.4), (6.4, 8.0, 7.05, 7.3), (16.4, 20.6, 6.95, 7.35)]
-    piedra(M, l, HF, H1, hs); w = .02; s.caja(M, 24.4, 27.2, 5.35, 5.45, -.43, -.33, AL, LISO, 't'); s.caja(M, 25.6, 26.4, 4.05, 4.36, -.4, .02, OX, LISO, 't')
+    hs = [(1.4, 2.7, 4.35, 6.1), (3.4, 16.2, 4.45, 5.45), (16.7, 17.75, 4.45, 5.6), (24.4, 27.2, 4.35, 6.4), (6.4, 8.0, 7.05, 7.3), (16.4, 20.6, 6.95, 7.35)]; hs = sube(hs)
+    piedra(M, l, HF, H1, hs); w = .02; s.caja(M, 24.4, 27.2, 6.2, 6.3, -.43, -.33, AL, LISO, 't'); s.caja(M, 25.6, 26.4, 4.45, 4.84, -.4, .02, OX, LISO, 't')
     # visera: vuela mucho sobre el paseo en el extremo norte y muere hacia la esquina sur
     q = [(0, 2.3, H1 - .2), (24.5, .12, H1 + .3)]; a0, b0 = (M(q[0][0], q[0][2], q[0][1]), M(q[1][0], q[1][2], q[1][1])); a1, b1 = M(0, H1 - .75, 0), M(24.5, H1 - .1, 0); t = np.array([0, .28, 0])
     s.cara([a0, a1, b1, b0], '#efe6d2', ENLUCIDO); s.cara([a0, b0, b0 + t, a0 + t], PI, SILLAR); s.cara([a0 + t, b0 + t, M(24.5, H1 + .3, -.3), M(0, H1 + .1, -.3)], '#bdb5a6', LISO); s.cara([a1, a0, a0 + t, M(0, H1 + .1, 0)], PI, SILLAR)
     # ------------------------------------------------ costado sur con las rendijas verticales
     M = fachada(B, D); l = largo(B, D); planta_baja(M, l * .35); s.pared(M, rect(l * .35, l, -1.5, HF), [], PI, SILLAR); aplacado(s, M, l * .35, l, 0, HF, .55, .95, PJ)
-    piedra(M, l, HF, H1, [(1.3, 1.75, 4.9, 7.4), (2.75, 3.2, 6.5, 7.4), (3.35, 3.8, 4.0, 6.4), (5.2, 5.65, 4.4, 7.1), (13, 13.5, 4.6, 7.0), (15, 17.2, 5.4, 6.8), (22, 22.5, 4.2, 6.8), (30, 33, 5.2, 6.8)])
+    piedra(M, l, HF, H1, sube([(1.3, 1.75, 4.9, 7.4), (2.75, 3.2, 6.5, 7.4), (3.35, 3.8, 4.0, 6.4), (5.2, 5.65, 4.4, 7.1), (13, 13.5, 4.6, 7.0), (15, 17.2, 5.4, 6.8), (22, 22.5, 4.2, 6.8), (30, 33, 5.2, 6.8)]))
     M = fachada(D, E_); l = largo(D, E_); s.pared(M, rect(0, l, -1.5, H1), [], PI, SILLAR); aplacado(s, M, 0, l, 0, H1, .55, .95, PJ)
     # ------------------------------------------------ frente norte, a la calle Pedro López (estimado: piedra maciza con las rendijas del costado sur y vidrio solo hacia el paseo)
     def macizo(M, l, y1, hs, puerta=None):
         piedra(M, l, -1.5, y1, hs)
         if puerta: s.caja(M, puerta, puerta + 1.9, 0, 2.5, 0, .05, '#8b8f91', LISO, 't'); rayas(s, M, puerta + .08, puerta + 1.82, np.arange(.15, 2.4, .12), '#6f7376', .03, .055); s.caja(M, puerta + .94, puerta + .96, 0, 2.5, .05, .06, OX, LISO, 't')
     M = fachada(H, I); l = largo(H, I); macizo(M, l, 5.0, [(1.1, 1.55, 1.3, 3.9), (2.3, 2.75, .8, 2.7), (3.0, 3.45, 2.1, 4.3), (4.9, 5.35, 1.0, 3.4)], 7.4)
-    M = fachada(I, K); l = largo(I, K); macizo(M, 12.0, H1 - 1.2, [(1.4, 1.85, 3.6, 6.0), (2.9, 3.35, 1.0, 3.2), (3.7, 4.15, 2.4, 5.1), (6.2, 10.6, 4.4, 5.5), (6.9, 7.35, .8, 2.9), (9.3, 9.75, 1.1, 3.3)])
-    N = M.mover(u=12.0); planta_baja(N, l - 12.0, puertas=(4.6,)); piedra(N, l - 12.0, HF, H1 - 1.2, [(2, 11.2, 4.4, 5.3), (12.9, 13.35, 4.1, 6.3), (14.2, 14.65, 4.6, 6.5)])
-    M = fachada(K, A); l = largo(K, A); macizo(M, l, H1 - 1.2, [(1.2, 1.65, 3.9, 6.3), (2.6, 3.05, 1.2, 3.6), (3.4, 3.85, 2.9, 5.6), (5.0, 5.45, 1.0, 3.0)])
+    M = fachada(I, K); l = largo(I, K); macizo(M, 12.0, HN, [(1.4, 1.85, 3.6, 6.0), (2.9, 3.35, 1.0, 3.2), (3.7, 4.15, 2.4, 5.1), (6.2, 10.6, 4.4, 5.5), (6.9, 7.35, .8, 2.9), (9.3, 9.75, 1.1, 3.3)])
+    N = M.mover(u=12.0); planta_baja(N, l - 12.0, puertas=(4.6,)); piedra(N, l - 12.0, HF, HN, [(2, 11.2, 4.4, 5.3), (12.9, 13.35, 4.1, 6.3), (14.2, 14.65, 4.6, 6.5)])
+    M = fachada(K, A); l = largo(K, A); macizo(M, l, HN, [(1.2, 1.65, 3.9, 6.3), (2.6, 3.05, 1.2, 3.6), (3.4, 3.85, 2.9, 5.6), (5.0, 5.45, 1.0, 3.0)])
     # testero este del cuerpo bajo y escalones entre cubiertas
     NW, SW = W2(-8768.0, -3862.6), W2(-8770.5, -3846.4)
     M = fachada(G, H); piedra(M, largo(G, H), -1.5, 5.0, [(.15, 2.75, .25, 2.95)])   # dato: vidrio junto a la caja y piedra ciega después (foto de la esquina)
-    for a, b, y0, y1 in ((NW, I, 4.7, H1 - 1.2), (NW, A, H1 - 1.6, H1)): M = fachada(a, b); l = largo(a, b); s.pared(M, rect(0, l, y0, y1), [], PI, SILLAR); aplacado(s, M, 0, l, max(y0, 0), y1, .55, .95, PJ)
+    for a, b, y0, y1 in ((NW, I, 4.7, HN), (NW, A, HN - .4, H1)): M = fachada(a, b); l = largo(a, b); s.pared(M, rect(0, l, y0, y1), [], PI, SILLAR); aplacado(s, M, 0, l, max(y0, 0), y1, .55, .95, PJ)
     # cubiertas bajas y lucernarios pardos
-    for P_, y in (((A, B, D, E_, G + (-.3, .6), NW + (.1, .6)), H1 - .35), ((G, H, I, NW), 4.75), ((NW, I, K, A), H1 - 1.5)): r = [(float(p[0]), float(p[1])) for p in P_]; [s.cara([up(q, y) for q in t[::-1]], '#a89c88', LISO) for t, c in triangula([r]) if dentro_de(r, c)]
-    for x, z, y in ((-8763.5, -3869.0, H1 - 1.55), (-8773.8, -3838.6, H1 - .4), (-8757.0, -3831.5, H1 - .4)): p = up(W2(x, z), y); s.caja(Marco(p, n_(np.array([1, 0, .3])), (0, 1, 0), n_(np.array([-.3, 0, 1.]))), -4, 4, 0, .8, -1.8, 1.8, '#5b3e33', LISO, 'a')
+    for P_, y in (((A, B, D, E_, G + (-.3, .6), NW + (.1, .6)), H1 - .35), ((G, H, I, NW), 4.75), ((NW, I, K, A), HN - .3)): r = [(float(p[0]), float(p[1])) for p in P_]; [s.cara([up(q, y) for q in t[::-1]], '#a89c88', LISO) for t, c in triangula([r]) if dentro_de(r, c)]
+    for x, z, y in ((-8763.5, -3869.0, HN - .35), (-8773.8, -3838.6, H1 - .4), (-8757.0, -3831.5, H1 - .4)): p = up(W2(x, z), y); s.caja(Marco(p, n_(np.array([1, 0, .3])), (0, 1, 0), n_(np.array([-.3, 0, 1.]))), -4, 4, 0, .8, -1.8, 1.8, '#5b3e33', LISO, 'a')
     # ------------------------------------------------ caja de escena: chapa clara en curva, 15,8 m, con la segunda piel volada
     cur = [W2(*p) for p in ((-8747.6, -3833.6), (-8745.6, -3838.0), (-8743.6, -3842.5), (-8742.0, -3847.0), (-8740.8, -3851.0), (-8739.9, -3854.4), (-8739.3, -3857.7))]; HM, HS = 15.8, 3.45; Lc = np.r_[0, np.cumsum([largo(a, b) for a, b in zip(cur, cur[1:])])]; T = Lc[-1]
     def en(u): k = min(max(np.searchsorted(Lc, u) - 1, 0), len(cur) - 2); t = (u - Lc[k]) / (Lc[k + 1] - Lc[k]); p = cur[k] * (1 - t) + cur[k + 1] * t; a, b = cur[max(k - 1, 0)], cur[k + 1]; a2, b2 = cur[k], cur[min(k + 2, len(cur) - 1)]; e = n_((b - a) / largo(a, b) * (1 - t) + (b2 - a2) / largo(a2, b2) * t); return p, np.array([-e[1], e[0]]) * -1   # punto y normal hacia fuera
@@ -329,7 +330,7 @@ def caes(s):
     for a, b in zip(cur[::-1], cur[::-1][1:]): M = fachada(b, a); M = M if np.dot(M.ez[[0, 2]], en(T / 2)[1]) > 0 else fachada(a, b); planta_baja(M.mover(w=-.1), largo(a, b), 1.4, .3)
     for u, g in ((T, G), (0, cur[0])): r = [sa(u, HS, .15), up(g, HS), up(g, HM), sa(u, HM + .1, .15)]; s.cara(r, '#b9bcbe', LISO); s.cara(r[::-1], '#b9bcbe', LISO)
     # caras norte y sur de la caja: chapa grecada oscura con remate curvo que baja al oeste
-    NW, SW = W2(-8768.0, -3862.6), W2(-8770.5, -3846.4); per = lambda t: HM - (HM - 8.6) * t ** 2.2
+    NW, SW = W2(-8768.0, -3862.6), W2(-8770.5, -3846.4); per = lambda t: HM - (HM - H1 - .5) * t ** 2.2
     for a, b, hueco in ((G, NW, True), (cur[0], SW, False)):
         m = 26; l = largo(a, b); M = fachada(a, b); dentro = np.dot(M.ez[[0, 2]], (a + b) / 2 - W2(-8755, -3849)) < 0; S_ = lambda t, y, w: M(l * t, y, -w if dentro else w)
         for k in range(m):

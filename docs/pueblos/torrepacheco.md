@@ -47,6 +47,12 @@ De los 15 edificios que estaban como «estimación» solo ha aparecido foto de u
 - `choques`: arco, fuente, 16 postes de los toldos grandes y 18 de las velas amarillas. `velas`: la tela de los toldos se deshace si la cámara queda debajo.
 - Los cambios de la clave `fotos` no se ven hasta que se ejecute `tools/realidad.py`.
 
+## Muebles de plaza
+
+Farolas con geranios, buzón, macetas de boj y bancos de la avenida Fontes, y bloques de granito ante el Ayuntamiento y el Centro de Artes: tipo y color, en foto; número y sitio, estimados.
+
+El volumen de piedra del Centro de Artes se ha subido de 8,2 a 10,4 m: en la foto de la esquina mide unas 2,6 veces el cuerpo de vidrio, que se toma de 3,3 m. Es una medida sacada de la foto, no un dato oficial.
+
 ## Pendiente
 
 - Los ficus de avenida Fontes y calle Mayor están recortados en cubo. El juego no tiene esa copa; se usan ficus pequeños de copa redonda.

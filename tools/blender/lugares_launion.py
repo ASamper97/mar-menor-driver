@@ -314,7 +314,9 @@ def museo(s):
     s.caja(Z, -1.6, 1.6, 3.86, 4.42, -.3, .1, CR, ENLUCIDO, 't'); s.texto(lambda x, y: Z(x, 4.0 + y, .11), 'LICEO DE OBREROS', .22, '#c4ab78', sep=1.1)
     for sg in (-1, 1): [modillon(s, Z, sg * 1.3 + (k - 1.5) * .15, 3.45, 3.86, .16, .1, OC if k % 2 else CR, -.28) for k in range(4)]
     s.caja(Z, -.42, .42, 7.0, 7.42, -.45, .16, OC, ENLUCIDO, 'a'); s.caja(Z, -.3, .3, 7.42, 7.6, -.4, .1, OC, ENLUCIDO, 'a'); s.torno(Z(0, 7.55, -.15), [(.1, 0), (.24, .12), (.3, .34), (.24, .56), (.1, .68), (0, .7)], '#d9d4c5', MARMOL, 10)
-    for k in range(5): y = .95 - k * .19; s.caja(F, c - 1.25 - k * .42, c + 1.25 + k * .42, 0, y, 0, .75 + .36 * k, PI, MARMOL, 'ta')
+    for k in range(5):   # peldaños de mármol claro: cada uno es una U alrededor del anterior, sin caras escondidas que ensucien la oclusión
+        y, h, w0, w1, c_ = .95 - k * .19, 1.25 + k * .42, (.75 + .36 * (k - 1) if k else 0), .75 + .36 * k, ('#efe9dd', '#e2dacb')[k % 2]; s.caja(F, c - h, c + h, 0, y, w0, w1, c_, MARMOL, 'ta')
+        if k: [s.caja(F, a, a + .42, 0, y, 0, w0, c_, MARMOL, 'tafi' if a > c else 'tafd') for a in (c - h, c + h - .42)]
     # ------------------------------------------------ alas laterales
     def corrida(L, n, a=.42): return [((k + .5) * L / n, a) for k in range(n)]
     DN = n_(E - N); DS = n_(S_ - E); A1 = N + DN * 15.6; A2 = S_ - DS * 17.6; ala(fachada(A1, N), 15.6, corrida(15.6, 5)); ala(fachada(S_, A2), 17.6, corrida(17.6, 6)); LO = largo(S_, O); ala(fachada(O, S_), LO, corrida(LO, 12))

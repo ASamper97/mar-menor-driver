@@ -101,7 +101,7 @@ export class MissionRunner {
     const g = this.g, r = this.rec, I = r.plan.islands[r.done];
     if (I) { this.tx = I.x; this.tz = I.z; g.hud.objective(`Contenedor de ${r.current.kind === "papel" ? "papel y cartón" : r.current.kind} · parada ${r.done + 1} de ${r.plan.islands.length}`); }
     else {
-      const S = dumpSite(g, g.player.pos.x, g.player.pos.z, g.player.heading); if (!S) return this.finishRec();
+      const S = r.plan.site || dumpSite(g, g.player.pos.x, g.player.pos.z, g.player.heading); if (!S) return this.finishRec();
       r.startDump(S); this.tx = S.x; this.tz = S.z; this.marker.scale.set(1, 1, 1);
       g.hud.objective('Descarga en la zona industrial'); g.hud.toast('¡Ruta completa! Ahora, a vaciar el camión.');
     }

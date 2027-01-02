@@ -3,6 +3,7 @@
 
 import { cargarPueblos } from './pueblos.js';
 import { sitioDe, FORMAS } from './trees.js';
+import { leeAdornos, alumbra } from './adornos.js';
 
 const STREET = new Set(['residential', 'living_street', 'unclassified', 'tertiary', 'secondary']);
 // lados con aparcamiento de una calle: 1 = a la derecha del sentido (sentido único), 3 = ambos lados
@@ -281,6 +282,10 @@ function buildWorld(W, T, pueblos) {
   const treesBy = buckets();
   for (const t of trees) { const [i, j] = chunkOf(t[0], t[1]); if (i >= 0 && j >= 0 && i < nx && j < nz) treesBy[key(i, j)].push(t); }
   const lampsBy = buckets(); { let x = 0, z = 0; const p = W.lamps; for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; const X = x / 10, Z = z / 10; const [ci, cj] = chunkOf(X, Z); if (ci >= 0 && cj >= 0 && ci < nx && cj < nz) lampsBy[key(ci, cj)].push([X, Z]); } }
+  for (const f of pueblos) { const q = f.quitaFarolas || []; if (q.length) for (const k in lampsBy) if (lampsBy[k].length) lampsBy[k] = lampsBy[k].filter(l => !q.some(c => Math.hypot(l[0] - c[0], l[1] - c[1]) < c[2])); }
+  for (const f of pueblos) for (const [x, z, r, t, a = 0] of f.modeloFarolas || []) for (const k in lampsBy) if (lampsBy[k].length) lampsBy[k] = lampsBy[k].filter(l => { if (Math.hypot(l[0] - x, l[1] - z) > r) return true; (f.adornos ||= {}); (f.adornos[t] ||= []).push([l[0], l[1], a]); return false; });   // las del mapa, con el modelo de la foto
+  const adornosBy = buckets();   // mobiliario de la ficha; sus farolas alumbran como las demás (ver adornos.js)
+  for (const f of pueblos) for (const a of leeAdornos(f)) { const [i, j] = chunkOf(a[0], a[1]); if (i >= 0 && j >= 0 && i < nx && j < nz) { adornosBy[key(i, j)].push(a); if (alumbra(a)) lampsBy[key(i, j)].push(a); } }
   for (const f of pueblos) for (const l of f.farolas || []) { const [i, j] = chunkOf(l[0], l[1]); if (i >= 0 && j >= 0 && i < nx && j < nz) lampsBy[key(i, j)].push(l); }   // [x, z, rumbo del brazo en grados]
   arbolado(roads, buildingsBy, { chunkOf, key, nx, ny: nz }, colGrid, { X0, Z0, COL, cnx }, treesBy, lampsBy, pueblos.flatMap(f => f.quitaArboles || []));
 
@@ -301,7 +306,7 @@ function buildWorld(W, T, pueblos) {
 
   return {
     raw: W, terrain, X0, Z0, X1, Z1, nx, nz, key, chunkOf,
-    roads, roadsBy, buildings, buildingsBy, colGrid, COL, cnx, areas, areasBy, treesBy, lampsBy, signsBy, propsBy, rails,
+    roads, roadsBy, buildings, buildingsBy, colGrid, COL, cnx, areas, areasBy, treesBy, lampsBy, adornosBy, signsBy, propsBy, rails,
     signals: W.signals, walls: (W.walls || []).map(w => ({ p: decodeFeatures(w.p, [w.n])[0], h: w.h })), lights: W.lights || [], crossings: W.crossings || [], windmills: W.windmills, lighthouses: W.lighthouses, places, pois, peaks: W.peaks,
     origin: W.origin, ortho: W.ortho || null, pueblos,
     buildingsNear(x, z) { return colGrid.get(Math.floor((z - Z0) / COL) * cnx + Math.floor((x - X0) / COL)) || []; },

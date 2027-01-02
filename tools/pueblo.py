@@ -131,6 +131,7 @@ def revisa(*ids):
             if min(l.distance(Point(v[:2])) for i, l in L.items() if RK[R['kind'][i]] in CONDUCE) > 12: err.append(f'punto de ruta lejos de una calle: {v}')
         calza = lambda q, m=0: [i for i, l in L.items() if RK[R['kind'][i]] in CONDUCE and l.distance(q) < (R['w'][i] / 20 if 'w' in R else 2.5) + m]
         err += [f'farola en la calzada: {a}' for a in F.get('farolas', []) if calza(Point(a[:2]), 0.2)]
+        err += [f'adorno en la calzada: {k} {a}' for k, l in F.get('adornos', {}).items() for a in l if (len(a) < 4 or a[3] < 2) and calza(Point(a[:2]), 0.25)]
         for k, l in F.get('choques', {}).items():
             if k not in F.get('lugares', {}): err.append(f'choque de una obra que no existe: {k}')
             err += [f'choque no válido o en la calzada: {k}' for p in l if not Polygon(p).is_valid or calza(Polygon(p))]

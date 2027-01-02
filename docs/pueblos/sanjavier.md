@@ -43,6 +43,10 @@ El edificio blanco junto al auditorio, dado como posible mercado o centro cívic
 - Panoramax: 12 edificios del norte del pueblo; no tiene fotos del centro.
 - No se pudieron consultar www.sanjavier.es ni noticieromarmenor.com (rechazaron las peticiones), y en la última vuelta tampoco Commons ni turismoregiondemurcia.es (limitaron o cortaron la conexión).
 
+## Muebles de plaza
+
+Jardineras de ladrillo del Museo, farolas altas, bancos, setos y flores del parque Almansa: tipo y color, en foto; número y sitio, estimados sobre la ortofoto.
+
 ## Lo que aún no se parece
 
 - Las fotos nuevas de casas y las alturas corregidas solo se ven enteras cuando se vuelva a ejecutar `tools/realidad.py`.

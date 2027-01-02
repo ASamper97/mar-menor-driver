@@ -13,7 +13,8 @@ El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**,
 7. **Edificios corrientes de la ruta.** Los que se ven en foto llevan su estilo y color reales (`fotos`). Luego, `python3 tools/realidad.py`.
 8. **Ruta.** `ruta.via` pasa por delante de todo lo anterior: puntos `[x, z]` sobre calles por las que cabe el camión.
 9. **Comparar.** `node tools/captura.js libre <id> "x,z,alto,tx,talto,tz,fov"` desde el mismo punto de la foto, y `ruta` para verlo como en el móvil. Se corrige hasta que alguien del pueblo lo reconozca sin leer el nombre.
-10. **Comprobar.** `python3 tools/pueblo.py revisa <id>`, el ciclo de mejora (`docs/CICLO.md`) y la tabla de dato y estimación en `docs/pueblos/<id>.md`.
+10. **Amueblar.** Con las fotos de cada plaza delante, los bancos, farolas antiguas, macetas, setos, terrazas y estatuas van en `adornos`. El sitio se lee en la foto aérea cuando se distingue; si no, se reparte como en la foto de calle y se dice que es estimado.
+11. **Comprobar.** `python3 tools/pueblo.py revisa <id>`, el ciclo de mejora (`docs/CICLO.md`) y la tabla de dato y estimación en `docs/pueblos/<id>.md`.
 
 ## La ficha
 
@@ -31,6 +32,9 @@ El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**,
 | `alturas` | `{número: metros}`: altura de un edificio que el catastro tiene mal |
 | `choques` | `{obra: [[[x, z], …], …]}`: base de las obras sin edificio de catastro, para que el camión no las atraviese |
 | `farolas` | `[x, z, rumbo]`: farolas de plazas y paseos; el rumbo del brazo, en grados, se puede omitir |
+| `adornos` | `{pieza: [[x, z, rumbo, alto], …]}`: mobiliario y plantas (piezas, abajo); rumbo hacia donde mira, 0 norte y 90 este; `alto`, opcional, en metros sobre el suelo |
+| `quitaFarolas` | `[x, z, radio]`: farolas del mapa que no existen, tapan un monumento o pisan el giro del camión |
+| `modeloFarolas` | `[x, z, radio, pieza, rumbo]`: las farolas del mapa de esa zona toman ese modelo |
 | `velas` | obras de toldos: la tela que queda entre la cámara y el camión se vuelve transparente |
 | `margenes` | `{edificio: metros}`: pavimento alrededor de una obra (32 si no se dice) |
 | `lugares` | obras de Blender; lo escribe `tools/pueblo.py lugares` |
@@ -39,6 +43,17 @@ El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**,
 | `orto` | trozos de foto fina; lo escribe `tools/orto_fina.py` |
 
 Patrones: `damero`, `rompejunta`, `recto`, `bandas` (fondo `a` con cinta `b` de `ancho` metros cada `cada`), `tacos` (baldosa hidráulica) `hex` (hexágonos; `pieza[0]` es el ancho entre caras), `terrizo` y `cesped` (lo toma solo cualquier tipo que empiece por `cesped` o `jardin`). Tipos comunes: ver `TIPOS` en `src/pueblos.js`.
+
+## Muebles de plaza
+
+`python3 tools/blender/adornos.py` modela todas las piezas en un solo archivo, `assets/models/lugar_adornos.glb`, y `src/adornos.js` las junta por manzanas de 110 m: una llamada de dibujo por manzana, con las hojas solo de cerca. Las piezas grandes cuentan como obstáculo para el camión. `tools/pueblo.py revisa` avisa si alguna cae en la calzada.
+
+- Farolas: `farola_villa`, `farola_brazos`, `farola_flores`, `farola_cuatro`, `farola_disco`, `farola_globo`, `farola_parque`, `farol_pared`.
+- Asientos y terrazas: `banco_forja`, `banco_piedra`, `banco_bloque`, `terraza`, `sombrilla_roja`, `sombrilla_blanca`, `toldo_rojo`, `toldo_azul`.
+- Plantas: `maceta_boj`, `maceta_flores`, `tiesto_flores`, `macetero_madera`, `macetero_cubo`, `macetero_cajon`, `jardinera_ladrillo`, `seto`, `seto_alto`, `flores_rojas`, `flores_mixtas`, `lantana`, `mata`, `agave`, `palmito`.
+- Lo demás: `quiosco`, `buzon`, `bolardo_f`, `baranda`, `ancla`, `minero`, `banderas`.
+
+Para una pieza nueva, una función con `@pieza` en `adornos.py`; si es un obstáculo, su radio en la tabla `CHOCA` de `src/adornos.js`.
 
 ## Regla de honradez
 

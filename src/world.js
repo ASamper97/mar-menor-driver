@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CHUNK, DRIVABLE } from './data.js';
 import { actualizarLugares } from './lugares.js';
+import { actualizarAdornos } from './adornos.js';
 import { zonasDe, losasDe, soltarZonas, tieneCalles } from './pueblos.js';
 import { groundMaterial, buildingMaterial, waterMaterial, NOISE } from './materials.js';
 import { uDet, DETAIL_GLSL } from './detail.js';
@@ -309,7 +310,7 @@ export class World {
       const l = this.finas.map(c => ({ ...c, d: Math.hypot(Math.max(c.x0 - camPos.x, 0, camPos.x - c.x0 - CHUNK), Math.max(c.z0 - camPos.z, 0, camPos.z - c.z0 - CHUNK)) })).filter(c => c.d < 450).sort((a, b) => a.d - b.d);
       actualizarAzoteas(l, k => this.orthoSet.has(k) ? this.pideOrtho(k, `data/orto/${k.slice(0, -1)}.jpg`).img : null);
     }
-    if ((this._lu = (this._lu || 0) + 1) % 10 === 1) this.faltanLugares = actualizarLugares(camPos.x, camPos.z);
+    if ((this._lu = (this._lu || 0) + 1) % 10 === 1) this.faltanLugares = actualizarLugares(camPos.x, camPos.z) + actualizarAdornos(camPos.x, camPos.z, Math.min(320, (this.q.lampDist || 420) * 0.75) * (this.ahorro > 1 ? 0.7 : 1));
     // el agua y el terreno lejano siguen a la cámara
     this.water.position.set(Math.round(camPos.x / 100) * 100, 0, Math.round(camPos.z / 100) * 100);
     // animaciones de elementos singulares
@@ -855,7 +856,7 @@ export class World {
   }
 
   lamps(k, add) {
-    const list = this.d.lampsBy[k]; if (!list.length) return;
+    const list = this.d.lampsBy[k].filter(l => !l[3]); if (!list.length) return;   // las de las fichas con modelo propio las pone adornos.js
     const a = new THREE.InstancedMesh(this.lampGeos.metal, this.lampMetal, list.length);
     const b = new THREE.InstancedMesh(this.lampGeos.head, this.lampHead, list.length);
     a.userData.sharedGeo = b.userData.sharedGeo = true; a.castShadow = true; a.userData.smallCaster = true; a.userData.poste = true;

@@ -32,7 +32,8 @@ La ronda baja por la calle Real junto a la tapia del Arsenal, pasa por su puerta
 
 - Del CIM (`cartagena_cim`) solo hay foto del lado de la calle Real: las caras norte, oeste y la que da al muelle repiten ese alzado, y el número de ventanas es estimado.
 - El edificio de la Mancomunidad de los Canales del Taibilla, entre el Palacio Riquelme y la muralla, tiene en la realidad una torre con reloj que no está hecha. El catastro le da 10,2 m; en `alturas` se le ponen 23,5 m, estimados por sus siete plantas.
-- Las farolas de las plazas son de dos brazos o de globos, y el juego solo tiene un modelo de calle.
+- Las farolas de la zona del Arsenal (de disco), la plaza del Ayuntamiento (de villa) y Héroes de Cavite (de globo) ya tienen su modelo; las de las demás plazas siguen siendo las de calle.
+- Flores rojas, anclas con cadena, macetas y bancos de Héroes de Cavite: tipo, en foto; número, estimado.
 - El juego traza como calzada un vial del muelle, al oeste de la explanada, que en la foto aérea es solado.
 - La escalinata de Carlos III lleva delante una rampa que no existe, porque el terreno del juego sube.
 - El Gran Hotel no se ve desde la ruta: está en la zona peatonal, igual que el Palacio Riquelme.

@@ -6,6 +6,7 @@ import { Builder, tint } from './seafront.js';
 import { K, pieceMaterial } from './props.js';
 import { pointInPoly } from './world.js';
 import { colocarLugares } from './lugares.js';
+import { colocarAdornos } from './adornos.js';
 
 const LAT0 = 37.705, LON0 = -0.855, KX = 111320 * Math.cos(LAT0 * Math.PI / 180), KZ = 110574;
 const at = (lat, lon) => [(lon - LON0) * KX, (LAT0 - lat) * KZ];
@@ -14,6 +15,7 @@ const col = (h, kind = K.pintura, rough = 0.7, metal = 0) => tint(h, kind, rough
 export function buildMonuments(world, scene) {
   const d = world.d, T = world.T, B = new Builder();
   try { colocarLugares(world, scene); } catch (e) { console.warn('sin lugares', e); } // marca b.lugar en los edificios que sustituye
+  try { colocarAdornos(world, scene); } catch (e) { console.warn('sin adornos', e); }
   // ------------------------------------------------------------ Palacio Consistorial: cúpulas en las esquinas
   const pal = d.buildings.find(b => /palacio consistorial de cartagena/i.test(b.name || ''));
   if (pal && !pal.lugar) { // reserva: solo si no ha cargado el modelo de Blender
