@@ -61,6 +61,7 @@ import { missionCatalog, MissionRunner } from './missions.js';
 import { garbageRoutes, despejaRutas } from './recogida.js';
 import { loadSignFonts } from './signage.js';
 import { loadDetail } from './detail.js';
+import { Prueba, ensena, texto as textoPrueba } from './prueba.js';
 import { Ritmo } from './ritmo.js';
 
 const $ = (id) => document.getElementById(id);
@@ -444,12 +445,13 @@ class Game {
     const real = this.clock.getDelta(), dt = Math.min(0.05, real);
     const p = this.player;
     if (this.state === 'play') {
-      this.readInput(dt);
+      if (this.prueba) this.prueba.paso(real, dt); else this.readInput(dt);
+      if (this.state !== 'play') return;   // la prueba acaba de terminar
       const steps = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / steps;
       for (let i = 0; i < steps; i++) p.step(h, this.input);
       // obstáculos cercanos (árboles, farolas)
       if (!this.obsAt || Math.hypot(p.pos.x - this.obsAt[0], p.pos.z - this.obsAt[1]) > 25) this.gatherObstacles();
-      const hit = collideCar(p, this.world, this.obstacles, this.debris);
+      const hit = this.prueba ? 0 : collideCar(p, this.world, this.obstacles, this.debris);
       p.settle(dt);
       if (hit > 0.05) { this.audio.thump(hit); this.shake = Math.max(this.shake, hit * 0.5); }
       if (p.impact > 0.1) { this.audio.thump(p.impact * 0.6); this.shake = Math.max(this.shake, p.impact * 0.4); p.impact = 0; }
@@ -564,6 +566,9 @@ class Game {
       for (const p of document.querySelectorAll('.pane')) p.hidden = p.id !== t.dataset.p;
     };
     $('freeplay').onclick = () => this.play();
+    const ult = $('pruebaultima'); try { const v = localStorage.getItem('mmd-prueba'); ult.hidden = !v; ult.textContent = v ? `Última vez: ${v}` : ''; } catch { }
+    $('pruebaempieza').onclick = () => { this.prueba = new Prueba(this, r => { if (r) try { localStorage.setItem('mmd-prueba', textoPrueba(r).split('\n')[1]); } catch { } ensena(r); this.buildMenu(); }); };
+    $('pruebapara').onclick = () => this.prueba?.fin(true);
     this.sky.hour = 19.4;
   }
   play() {

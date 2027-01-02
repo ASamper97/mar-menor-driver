@@ -17,11 +17,13 @@ FOTOS=~/fotos SAL=/tmp/ciclo node tools/ciclo.js launion --solo vistas
 | Prueba | Cómo | Nota |
 |---|---|---|
 | `conduce` | Un piloto automático hace la ruta entera con tráfico, recoge todos los cubos y vuelve. Cada semilla es un tráfico distinto | `puntos` de 0 a 100 (cubos, tiempo, golpes, atascos), `alineacion` del camión con el cubo, `golpes`, `atascos` |
-| `peatones` | Sigue a cada peatón fotograma a fotograma y mira si pisa un coche, una pared, un árbol o a otro | `atraviesan`: fotogramas con cruce |
+| `peatones` | Sigue a cada peatón fotograma a fotograma y mira si pisa un coche, una pared, un árbol o a otro | `atraviesan`: fotogramas con cruce. `entre`: dos personas a menos de 0,28 m; `rozan`: a menos de 0,40 m |
 | `peso` | Recorre la ruta con la calidad de un móvil y apunta el momento más cargado | `triangulos`, `llamadas` de dibujo |
 | `vistas` | Captura desde el mismo punto que cada foto real y las pone juntas en una hoja | `parecido` de 0 a 10, puesto a mano |
 
 Aparte, `node tools/ciclo/ritmo.mjs` prueba con aparatos simulados el control que ajusta la calidad sobre la marcha (`src/ritmo.js`).
+
+Los fotogramas de un móvil de verdad se miden en el propio móvil: menú, «Rendimiento», «Empezar la prueba». El camión recorre solo San Pedro, Cartagena, La Manga y La Manga sur (`src/prueba.js`), sin chocar ni recoger, y al final da la media, el 5 % más flojo, los tirones de más de una décima y la nitidez a la que se ha quedado. En este entorno no hay gráfica, así que aquí solo se comprueba que la prueba acaba.
 
 ## Una vuelta
 

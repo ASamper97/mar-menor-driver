@@ -40,7 +40,7 @@ El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**,
 | `margenes` | `{edificio: metros}`: pavimento alrededor de una obra (32 si no se dice) |
 | `lugares` | obras de Blender; lo escribe `tools/pueblo.py lugares` |
 | `fotos` | `{edificio: [estilo, color, zócalo, bajo, cubierta, fuente]}`; color por nombre (`PAL` en `tools/realidad.py`) o `#rrggbb`; bajo 0 vivienda, 1 portal y cochera, 2 comercio; cubierta 0 azotea, 1 a cuatro aguas, 2 y 3 a dos aguas |
-| `ruta` | `{objetivo, hora, tiempo, cubos, texto, inicio, via, principal}`; `principal: true` deja recoger también en calles de primer orden |
+| `ruta` | `{objetivo, hora, tiempo, cubos, texto, inicio, via, principal, servicio}`; `principal: true` deja recoger también en calles de primer orden y `servicio: true`, en vías de servicio de 3,5 m o más |
 | `anchos` | `[x, z, metros]`: ancho medido en la ortofoto para la calle que pasa por ese punto |
 | `filas` | `[x0, z0, x1, z1, rumbo, plazas]`: fila de coches aparcados en batería, de un extremo al otro |
 | `orto` | trozos de foto fina; lo escribe `tools/orto_fina.py` |

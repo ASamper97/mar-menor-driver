@@ -22,7 +22,7 @@ const passable = (e) => STREETS.has(e.road.kind) && !e.road.tunnel && !e.road.un
 // sitio libre para una isla de tres contenedores en la arista e (sentido dir), a s metros del comienzo del sentido
 function islandAt(g, o, s, rnd, target) {
   const d = g.d, e = o.e, r = e.road;
-  if (r.park || r.libre || r.bridge || r.ring) return null;
+  if (r.park || r.libre || r.bridge || r.ring && r.kind !== 'service') return null;
   const p = g.graph.pointAt(e, o.dir > 0 ? s : e.len - s, {}), tx = p.tx * o.dir, tz = p.tz * o.dir;
   const off = r.width / 2 + 0.4 + BIN.w / 2, h = Math.atan2(tx, tz), bins = [];
   const trees = [], [ci, cj] = d.chunkOf(p.x, p.z);
@@ -102,7 +102,7 @@ export function planTour(g, via, n, target, seed) {
   let previa = null; for (const o of aristas) {
     // recién doblada la esquina el camión aún va torcido: ahí no se pone la isla
     let s0 = 14; if (previa) { const a = g.graph.pointAt(previa.e, previa.dir > 0 ? previa.e.len - 0.1 : 0.1, {}), b = g.graph.pointAt(o.e, o.dir > 0 ? 0.1 : o.e.len - 0.1, {}); if ((a.tx * b.tx + a.tz * b.tz) * previa.dir * o.dir < 0.8) s0 = 21; } previa = o;
-    if (vistas.has(o.e.id)) continue; vistas.add(o.e.id); if (!passable(o.e) && !(via.principal && o.e.road.kind === 'primary')) continue;
+    if (vistas.has(o.e.id)) continue; vistas.add(o.e.id); if (!passable(o.e) && !(via.principal && o.e.road.kind === 'primary') && !(via.servicio && o.e.road.kind === 'service' && o.e.road.width >= 3.5)) continue;
     for (let s = s0; s < o.e.len - 9 && islands.length < n; s += 4) {
       p = g.graph.pointAt(o.e, o.dir > 0 ? s : o.e.len - s, p);
       let k = seg; for (; k < cum.length - 1; k++) { const a = segDist(p.x, p.z, pts[k * 2], pts[k * 2 + 1], pts[k * 2 + 2], pts[k * 2 + 3]); if (a.d < 0.5) { p.a = cum[k] + a.t * (cum[k + 1] - cum[k]); break; } }
@@ -441,6 +441,6 @@ export function despejaRutas(g) {
 export function garbageRoutes(data) {
   return data.pueblos.filter(p => p.ruta).map(({ id, nombre, ruta: r }, i) => {
     const p = r.inicio ? { x: r.inicio[0], z: r.inicio[1] } : data.places.find(q => q.name === nombre);
-    return p && { id: `basura-${i}`, pueblo: id, title: nombre, zone: `Hoy toca ${FRACTIONS[r.objetivo].name}`, target: r.objetivo, hour: r.hora, weather: r.tiempo, car: 'salicornia', brief: r.texto, n: r.cubos, garbage: true, seed: i + 3, start: { x: p.x, z: p.z }, via: r.via && Object.assign(r.via, { principal: !!r.principal }), stages: [] };
+    return p && { id: `basura-${i}`, pueblo: id, title: nombre, zone: `Hoy toca ${FRACTIONS[r.objetivo].name}`, target: r.objetivo, hour: r.hora, weather: r.tiempo, car: 'salicornia', brief: r.texto, n: r.cubos, garbage: true, seed: i + 3, start: { x: p.x, z: p.z }, via: r.via && Object.assign(r.via, { principal: !!r.principal, servicio: !!r.servicio }), stages: [] };
   }).filter(Boolean);
 }

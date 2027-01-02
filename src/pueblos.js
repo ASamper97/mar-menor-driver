@@ -2,7 +2,7 @@
 // fina y edificios mirados en foto) vive en su ficha; el motor es el mismo para todos. Formato y método: docs/PUEBLOS.md
 import * as THREE from 'three';
 
-export const PUEBLOS = ['sanpedro', 'sanjavier', 'alcazares', 'torrepacheco', 'launion', 'cartagena', 'lamanga', 'planta_sanjavier', 'planta_gorguel'];   // las dos últimas son las plantas de residuos donde se descarga
+export const PUEBLOS = ['sanpedro', 'sanjavier', 'alcazares', 'torrepacheco', 'launion', 'cartagena', 'lamanga', 'lamangasur', 'planta_sanjavier', 'planta_gorguel'];   // las dos últimas son las plantas de residuos donde se descarga
 
 // Pavimentos comunes de la comarca. a, b y c: color visto al sol en foto; pieza en metros [largo, ancho].
 // patron: damero (a/b) · rompejunta · recto (mezcla de a, b y c) · bandas (fondo a, cinta b cada «cada» metros) · tacos (baldosa hidráulica) · terrizo (sin juntas) · cesped · hex (pieza[0]: ancho entre caras) · plazas (asfalto a con rayas b de «ancho» cada «cada» metros)

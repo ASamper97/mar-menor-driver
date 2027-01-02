@@ -75,6 +75,7 @@ src/materials.js      sombreadores: fachadas procedurales, suelo, agua del Mar M
 src/sky.js            cielo, sol, luna, nubes, niebla, lluvia, ciclo día/noche
 src/car.js            modelos de coche procedurales y física de conducción
 src/collide.js        colisiones
+src/prueba.js         prueba de rendimiento que se lanza desde el menú
 src/traffic.js        grafo de calles, GPS (A*), tráfico, semáforos y peatones
 src/missions.js       misiones
 src/hud.js            velocímetro, minimapa y mapa grande

@@ -81,6 +81,8 @@ kbd{font:600 12px Archivo,sans-serif;background:#ffffff18;border:1px solid #ffff
 #reloadnote{color:var(--salt);font-size:13px}
 @media (max-width:760px){#menu{grid-template-columns:1fr}#menu>.side{background:#0b2230ee}}
 </style>
+<div id="pruebahud" hidden><span id="pruebatxt"></span><div class="via"><div id="pruebabar"></div></div><button id="pruebapara" type="button">Cancelar</button></div>
+<div id="pruebares" class="overlay" hidden><div class="hoja"><h2 style="margin-top:0">Prueba de rendimiento</h2><div id="pruebadatos"></div><div class="ac"><button class="cta" id="pruebacopia" type="button">Copiar resultado</button><button id="pruebacierra" type="button">Cerrar</button></div></div></div>
 <section id="menu" hidden>
   <div class="side">
     <div>
@@ -93,6 +95,7 @@ kbd{font:600 12px Archivo,sans-serif;background:#ffffff18;border:1px solid #ffff
       <button class="tab" data-p="p-missions" type="button">Misiones</button>
       <button class="tab" data-p="p-settings" type="button">Ajustes</button>
       <button class="tab" data-p="p-help" type="button">Controles</button>
+      <button class="tab" data-p="p-prueba" type="button">Rendimiento</button>
     </div>
     <div class="pane" id="p-basura">
       <h2>Elige tu ruta</h2>
@@ -123,6 +126,12 @@ kbd{font:600 12px Archivo,sans-serif;background:#ffffff18;border:1px solid #ffff
       </label>
       <label class="chk"><input type="checkbox" id="cycle"> Ciclo de día y noche (1 hora de juego por minuto)</label>
       <label>Volumen <input type="range" id="volume" min="0" max="1" step="0.05"></label>
+    </div>
+    <div class="pane" id="p-prueba" hidden>
+      <h2>¿Cómo va en este aparato?</h2>
+      <p class="note" style="margin-top:0">El camión recorre solo cuatro pueblos durante un minuto y medio y mide los fotogramas por segundo. No toques la pantalla ni cambies de aplicación. Al acabar sale el resultado: hazle una captura o cópialo.</p>
+      <p style="margin:14px 0 0"><button class="cta" id="pruebaempieza" type="button">Empezar la prueba</button></p>
+      <p id="pruebaultima" class="note" hidden></p>
     </div>
     <div class="pane" id="p-help" hidden>
       <div class="keys">
@@ -242,6 +251,10 @@ kbd{font:600 12px Archivo,sans-serif;background:#ffffff18;border:1px solid #ffff
 <div id="tsys" hidden><button id="tcam" type="button" aria-label="Cambiar de cámara"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button id="tpau" type="button" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button></div>
 
 <style>
+#pruebahud{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));z-index:25;background:#0b2230ee;border-radius:12px;padding:12px 16px;width:min(340px,86vw);display:grid;gap:8px;font-size:14px}
+#pruebahud[hidden]{display:none}#pruebahud .via{height:6px;border-radius:3px;background:#ffffff2e;overflow:hidden}#pruebabar{height:100%;width:0;background:var(--salt)}#pruebahud button{justify-self:end}#pruebahud button,#pruebacierra{background:#ffffff1f;color:var(--ink);border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;min-height:44px}
+#pruebares{z-index:40;overflow:auto;padding:16px}#pruebares[hidden]{display:none}#pruebares .hoja{background:#0b2230;border-radius:16px;padding:22px;width:min(430px,100%)}#pruebares .gordo{display:flex;align-items:baseline;gap:12px}#pruebares .gordo b{font-size:64px;line-height:1;font-variant-numeric:tabular-nums}
+#pruebares table{width:100%;border-collapse:collapse;margin:12px 0;font-variant-numeric:tabular-nums}#pruebares th,#pruebares td{text-align:right;padding:6px 0;border-bottom:1px solid #ffffff22}#pruebares th:first-child,#pruebares td:first-child{text-align:left}#pruebares .nota{font-weight:600;margin:8px 0}#pruebares .pie{font-size:13px;opacity:.8;margin:0 0 14px}#pruebares .ac{display:flex;gap:10px;flex-wrap:wrap}
 .overlay{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#05121acc}
 .card{background:var(--sea);border-radius:16px;padding:26px;width:min(420px,90vw);display:grid;gap:10px;border-top:5px solid var(--salt)}
 .card h2{margin:0 0 6px;font-size:36px;font-weight:900;font-stretch:72%}

@@ -10,7 +10,7 @@ const PLANTAS = { sanjavier: { nombre: 'Centro de Gestión de Residuos de San Ja
   const r = await p.evaluate(async PL => {
     const g = __game, R = await import(new URL('src/recogida.js', location.href).href), o = {}; g.renderer.setAnimationLoop(null);
     for (const m of g.routes) {
-      const I = m.plan.islands.at(-1), D = PL[['cartagena', 'lamanga'].includes(m.pueblo) ? 'gorguel' : 'sanjavier'], w = R.truckRoute(g, I.x, I.z, I.h, D.x, D.z, 400000); if (!w?.aristas) { console.log('sin camino', m.pueblo); continue; }
+      const I = m.plan.islands.at(-1), D = PL[['cartagena', 'lamanga', 'lamangasur'].includes(m.pueblo) ? 'gorguel' : 'sanjavier'], w = R.truckRoute(g, I.x, I.z, I.h, D.x, D.z, 400000); if (!w?.aristas) { console.log('sin camino', m.pueblo); continue; }
       w.push(...D.patio.flat());   // dentro de la planta ya no hay calle en OpenStreetMap: el patio, medido en la ortofoto
       const q = [w[0], w[1]]; for (let i = 2; i < w.length; i += 2) if (i === w.length - 2 || Math.hypot(w[i] - q.at(-2), w[i + 1] - q.at(-1)) > 1.5) q.push(w[i], w[i + 1]);
       let l = 0, x = 0, z = 0; const d = []; for (let i = 0; i < q.length; i += 2) { if (i) l += Math.hypot(q[i] - q[i - 2], q[i + 1] - q[i - 1]); const a = Math.round(q[i] * 10), c = Math.round(q[i + 1] * 10); d.push(a - x, c - z); x = a; z = c; }

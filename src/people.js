@@ -616,6 +616,32 @@ export class People {
     if (!la) p.lado = 0;
     return { la, para };
   }
+  // mira con quién va a coincidir en el próximo segundo y medio y da el paso de lado a tiempo: m/s hacia su derecha (+) o su izquierda
+  // de frente, cada uno por su derecha; si se cortan el paso en ángulo, hacia el lado por el que ya iban a pasar
+  esquiva(p, gente) {
+    const vx = p.vx || 0, vz = p.vz || 0, dx = -Math.cos(p.h), dz = Math.sin(p.h); let e = 0; if (Math.hypot(vx, vz) < 0.2) return 0;
+    for (const q of gente) if (q !== p && q.mode !== 'sit') {
+      const x = q.x - p.x, z = q.z - p.z, d = Math.hypot(x, z); if (d > 4.5) continue;
+      const wx = (q.vx || 0) - vx, wz = (q.vz || 0) - vz, w = wx * wx + wz * wz; if (w < 0.09) continue;   // al mismo paso: van juntos
+      const t = -(x * wx + z * wz) / w; if (t <= 0 || t > 1.6) continue;
+      const mx = x + wx * t, mz = z + wz * t, m = Math.hypot(mx, mz); if (m > 0.62) continue;
+      const l = mx * dx + mz * dz, frente = vx * (q.vx || 0) + vz * (q.vz || 0) < -0.5, s = frente && Math.abs(l) < 0.3 ? 1 : l > 0 ? -1 : l < 0 ? 1 : 1;
+      const f = s * (0.62 - m) * 1.5 / Math.max(0.35, t); if (Math.abs(f) > Math.abs(e)) e = f;
+    }
+    return Math.max(-1.1, Math.min(1.1, e));
+  }
+  // dos cuerpos no ocupan el mismo sitio: se reparte la separación entre los dos, y nadie acaba metido en un vehículo
+  separa(junto, autos, player, obs, dt) {
+    const R = 0.46, out = this._out;
+    for (let v = 0; v < 2; v++) for (let i = 0; i < junto.length; i++) { const p = junto[i]; if (p.mode === 'sit') continue;
+      for (let j = i + 1; j < junto.length; j++) { const q = junto[j], dx = p.x - q.x, dz = p.z - q.z; if (dx > R || dx < -R || dz > R || dz < -R || q.mode === 'sit') continue;
+        const d = Math.hypot(dx, dz); if (d >= R) continue;
+        const a = d > 0.02 ? Math.atan2(dz, dx) : p.ph, m = Math.min((R - d) / 2, Math.max(0.02, 2.2 * dt)) / (v + 1), pq = p.mode === 'idle' ? 0.3 : 1, qq = q.mode === 'idle' ? 0.3 : 1;
+        for (const [o, k] of [[p, pq], [q, -qq]]) { const x = o.x + Math.cos(a) * m * k, z = o.z + Math.sin(a) * m * k; if (this.fueraDe(player, x, z, 0.3, out) || autos.some(c => Math.abs(c.pos.x - x) < 7 && Math.abs(c.pos.z - z) < 7 && this.fueraDe(c, x, z, 0.3, out)) || obs.some(b => (!b[3] || b[3].alive) && Math.abs(b[0] - x) < b[2] + 0.1 && Math.abs(b[1] - z) < b[2] + 0.1 && Math.hypot(b[0] - x, b[1] - z) < b[2] + 0.1)) continue; o.ox += x - o.x; o.oz += z - o.z; o.x = o.fx = x; o.z = o.fz = z; }
+      } }
+    // lo último, los vehículos: quien haya quedado dentro de uno sale del todo
+    for (const p of junto) if (p.mode !== 'sit') for (const c of [player, ...autos]) if (Math.abs(c.pos.x - p.x) < 8 && Math.abs(c.pos.z - p.z) < 8 && this.fueraDe(c, p.x, p.z, 0.03, out)) { p.x += out.x; p.z += out.z; p.ox += out.x; p.oz += out.z; p.fx = p.x; p.fz = p.z; }
+  }
   // al llegar al final de la calle: girar en la esquina o cruzar
   nextEdge(p) {
     const node = p.dir > 0 ? p.e.b : p.e.a;
@@ -653,7 +679,6 @@ export class People {
     const obs = window.__game?.obstacles || [], autos = (window.__game?.traffic?.cars || []).filter(c => Math.abs(c.pos.x - P.x) < 65 && Math.abs(c.pos.z - P.z) < 65);
     const junto = this.list.filter(p => Math.abs(p.x - P.x) < 60 && Math.abs(p.z - P.z) < 60), out = this._out ||= { x: 0, z: 0 }, cerca = { obs, gente: junto };
     for (const p of this.list) {
-      if (i >= this.max) break;
       let moving = 0; const visto = Math.abs(p.x - P.x) < 60 && Math.abs(p.z - P.z) < 60;
       p.ox ||= 0; p.oz ||= 0;
       if (p.mode === 'walk') {
@@ -725,7 +750,7 @@ export class People {
         for (const c of [player, ...autos]) if (this.fueraDe(c, x, z, 0.38, out, Math.max(0, Math.abs(c.speed || 0) - 0.5) * 1.2 * dt)) { x += out.x; z += out.z; toca = true; }
         // ni dentro de otra persona ni de una farola o un contenedor (también quien espera o charla)
         if (!toca) {
-          for (const q of junto) if (q !== p && q.mode !== 'sit') { const dx = x - q.x, dz = z - q.z; if (Math.abs(dx) < 0.42 && Math.abs(dz) < 0.42) { const d = Math.hypot(dx, dz); if (d < 0.42) { const k = (0.42 - d) * 0.6, a = d > 0.01 ? Math.atan2(dz, dx) : p.ph; x += Math.cos(a) * k; z += Math.sin(a) * k; } } }
+          if (p.mode !== 'idle') { const e = this.esquiva(p, junto), k = e * dt; if (k) { x -= Math.cos(p.h) * k; z += Math.sin(p.h) * k; } }
           for (const o of obs) if ((!o[3] || o[3].alive)) { const dx = x - o[0], dz = z - o[1], r = o[2] + 0.2; if (Math.abs(dx) < r && Math.abs(dz) < r) { const d = Math.hypot(dx, dz) || 0.01; if (d < r) { x += dx / d * (r - d); z += dz / d * (r - d); } } }
         }
         // camión en marcha: el hueco que va a ocupar enseguida también se despeja, hacia el lado más cercano
@@ -734,7 +759,13 @@ export class People {
         p.ox += qx * k; p.oz += qz * k; if ((toca || sale) && q > 0.02) moving = Math.max(moving, 2.4);
         if (Math.hypot(p.ox, p.oz) < 0.01) p.ox = p.oz = 0;
       } else p.ox = p.oz = 0;
-      p.x += p.ox; p.z += p.oz; p.fx = p.x; p.fz = p.z;
+      p.x += p.ox; p.z += p.oz; p.fx = p.x; p.fz = p.z; p.mov = moving;
+    }
+    this.separa(junto, autos, player, obs, dt);
+    for (const p of this.list) {
+      if (i >= this.max) break;
+      const moving = p.mov || 0;
+      if (p.ux !== undefined && dt > 0) { const k = Math.min(1, dt * 8), a = (p.x - p.ux) / dt, b = (p.z - p.uz) / dt; if (a * a + b * b < 25) { p.vx = (p.vx || 0) + (a - (p.vx || 0)) * k; p.vz = (p.vz || 0) + (b - (p.vz || 0)) * k; } } p.ux = p.x; p.uz = p.z;
       if (moving) p.ph = (p.ph + dt * 5.2 * Math.sqrt(moving / 1.35) / p.sc) % (2 * Math.PI);
       if (cam && !this._fr.intersectsSphere(this._sp.set(this._v.set(p.x, this.w.groundAt(p.x, p.z) + 0.9, p.z), 1.2))) continue;
       this.pose(p, i++, moving, Math.hypot(p.x - cx, p.z - cz));

@@ -374,6 +374,23 @@ def yuca(o):   # drácena de varios pies con penachos rígidos
 def marquesina_coches(o):   # cubierta de aparcamiento de 5 x 5 m: chapa clara sobre ménsulas
     m = M0(); o.caja(m, -2.55, 2.55, 2.45, 2.53, -2.5, 2.5, '#dedbd2', LISO, ''); [o.caja(m, x, x + .1, 2.3, 2.45, -2.5, 2.5, '#9b9d9c', LISO, 'b') for x in (-2.5, -.05, 2.4)]
     for z in (-2.3, 2.3): o.caja(m, 2.15, 2.3, 0, 2.4, z - .07, z + .07, '#9b9d9c', LISO, 'ab'); o.barra(V(2.2, 1.7, z), V(.9, 2.35, z), .07, '#9b9d9c'); o.caja(m, -2.5, 2.5, 2.2, 2.34, z - .05, z + .05, '#9b9d9c', LISO, '')
+@pieza
+def marquesina_uralita(o):   # aparcamiento del Hexagonal: placa ondulada clara sobre postes blancos, 5 x 5 m
+    g = '#b9b2a2'; n = 24
+    for i in range(n):
+        a, b = -2.5 + 5 * i / n, -2.5 + 5 * (i + 1) / n; c = (a + b) / 2
+        for p, q, y0, y1 in ((a, c, 2.3, 2.38), (c, b, 2.38, 2.3)): h = lambda x, y, z: V(x, y + .02 * z, z); o.cara([h(p, y0, 2.6), h(q, y1, 2.6), h(q, y1, -2.6), h(p, y0, -2.6)], g, ENLUCIDO); o.cara([h(q, y1 - .01, 2.6), h(p, y0 - .01, 2.6), h(p, y0 - .01, -2.6), h(q, y1 - .01, -2.6)], '#8f8a7e', ENLUCIDO)
+    m = M0(); [o.caja(m, -2.5, 2.5, 2.16, 2.28, z - .05, z + .05, '#e9e7e0', LISO, '') for z in (-2.2, 2.2)]; [o.barra(V(x, 0, z), V(x, 2.2, z), .1, '#eceae4', lados=6) for x in (-2.3, 2.3) for z in (-2.2, 2.2)]
+@pieza
+def sombrilla_brezo(o):   # sombrilla de playa de brezo, con flecos
+    o.barra(V(0, 0, 0), V(0, 2.2, 0), .09, '#8a6a48', lados=6); n = 14
+    for i in range(n):
+        a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n; p = lambda r, y, t: V(r * math.cos(t), y, r * math.sin(t))
+        for r0, y0, r1, y1, c in ((.02, 2.75, .8, 2.38, '#8b7153'), (.72, 2.42, 1.5, 2.02, '#7c6449')): o.cara([p(r0, y0, a), p(r0, y0, b), p(r1, y1, b), p(r1, y1, a)], c, ENLUCIDO); o.cara([p(r0, y0 - .03, b), p(r0, y0 - .03, a), p(r1, y1 - .03, a), p(r1, y1 - .03, b)], '#4f3f2e', ENLUCIDO)
+        o.cara([p(1.5, 2.02, a), p(1.5, 2.02, b), p(1.53, 1.86, (a + b) / 2)], '#7c6449', ENLUCIDO); o.cara([p(1.5, 2.02, b), p(1.5, 2.02, a), p(1.53, 1.86, (a + b) / 2)], '#7c6449', ENLUCIDO)
+@pieza
+def lentisco(o):   # mata grande de las laderas de Monte Blanco, más alta que una persona
+    copa(o, (0, 1.0, 0), 1.15, 150, ['#4f6a2a', '#5f7a33', '#6f8a3c', '#465f25'], .27, .8, '#25340f', .95, -.7, seg=8); copa(o, (1.1, .7, .5), .8, 60, ['#5f7a33', '#6f8a3c', '#55702c'], .25, .75, '#25340f', .95, -.7, seg=7)
 
 # ---------------------------------------------------------------- salida: cada pieza lejos de las demás para la oclusión, y luego todas al origen
 def main():

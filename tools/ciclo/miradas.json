@@ -48,7 +48,13 @@
   {"nombre": "Banco Popular, esquina", "v": [11475, 4698, 1.7, 11451, 3.4, 4711, 44], "foto": "lm_banco1.jpg", "parecido": 9, "falta": "falta el suelo de adoquín blanco y rosa de la esquina y la verja negra"},
   {"nombre": "Banco Popular, lado largo", "v": [11479, 4722, 1.7, 11453, 3, 4713.5, 44], "foto": "lm_banco2.jpg", "parecido": 9, "falta": "el hormigón real está más manchado; falta el solar de tierra de delante"},
   {"nombre": "Hotel Galúa desde la playa", "v": [11730, 4660, 1.7, 11815, 9, 4590, 50], "foto": "lm_galua.jpg", "parecido": 7, "falta": "bien el volumen y las terrazas; la roca real es más baja y oscura, y falta el pino de la terraza"},
-  {"nombre": "Gran Vía hacia Monte Blanco", "v": [11469.5, 4668, 1.7, 11466, 6, 4600, 62], "foto": "lm_granvia.jpg", "parecido": 6, "falta": "semáforo, farolas y paso de cebra bien; las casas de Monte Blanco se ven lisas, sin terrazas escalonadas, y una palmera tapa el arco"},
-  {"nombre": "La Manga desde Monte Blanco", "v": [11336.5, 4397, 6.2, 11395, 2, 4560, 78], "foto": "lm_monteblanco.jpg", "parecido": 6, "falta": "mirador, teja y persianas granate bien; faltan matas más altas junto al pretil y el terreno entierra una planta de las casas"}
+  {"nombre": "Gran Vía hacia Monte Blanco", "v": [11469.5, 4668, 1.7, 11466, 6, 4600, 62], "foto": "lm_granvia.jpg", "parecido": 7, "falta": "semáforo, farolas, paso de cebra, carril azul e hileras blancas bien; la obra de la izquierda ya no existe"},
+  {"nombre": "La Manga desde Monte Blanco", "v": [11337.5, 4399.5, 7.5, 11395, 2, 4560, 70], "foto": "lm_mirador2.jpg", "parecido": 7, "falta": "azotea, teja y persianas granate bien; en la foto los lentiscos tapan el pie de la casa y hay tres palmeras delante de la media luna"},
+  {"nombre": "Hileras de Monte Blanco", "v": [11459, 4536, 1.9, 11428, 12, 4484, 52], "foto": "lm_hileras.jpg", "parecido": 8, "falta": "hileras, aleros, chimeneas y portones bien; en la foto la fila alta es crema con persianas granate y el solar tiene flores"}
+ ],
+ "lamangasur": [
+  {"nombre": "Conjunto Hexagonal, bloque bajo", "v": [12668, 7164, 1.8, 12656, 8, 7140, 56], "foto": "ls_bloque.jpg", "parecido": 8, "falta": "bloque, mallorquinas y gres bien; la torre asoma menos que en la foto y falta la marquesina de uralita en primer plano"},
+  {"nombre": "Conjunto Hexagonal, torre", "v": [12596, 7104, 1.7, 12624, 20, 7122, 68], "foto": "ls_torre.jpg", "parecido": 8, "falta": "piedra, ventanas y toldos blancos bien; la piedra real tiene más contraste entre piezas"},
+  {"nombre": "Hotel Entremares desde su calle", "v": [12532, 6922, 1.8, 12566, 11, 6864, 62], "foto": "ls_hotel.jpg", "parecido": 8, "falta": "terrazas, arcos y marquesina bien; el rótulo dice solo HOTEL y falta la roca de la entrada"}
  ]
 }
