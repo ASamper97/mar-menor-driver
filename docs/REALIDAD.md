@@ -8,7 +8,8 @@
 - **Mirado en foto** (`src` = 1): estilo, color y zócalo de los edificios de `FOTO` y `GRUPOS`, y de los cuerpos traseros pegados a ellos. Se identificaron cruzando posición y rumbo de la foto con la planta; el color es aproximado, porque depende de la luz.
 - **Estimación** (`src` = 0, casi todo lo demás): sorteo estable con pesos por pueblo, plantas, medianeras, huella y tejado. **No afirma cómo es esa casa en concreto.** No hay año de construcción: el servicio del Catastro no estuvo accesible.
 
-- **Estimación**: el arbolado de alineación (`arbolado` en `src/data.js`) y el pavimento de cada barrio (`pavimento` en `src/sidewalks.js`). Siguen el tipo de calle y lo que se ve en las fotos, no la posición real de cada árbol o baldosa.
+- **Visto desde el aire**, en los trozos con foto fina de los ocho tramos: sitio y copa de cada árbol, coches aparcados, explanadas asfaltadas, teja o azotea, dirección de la cumbrera y color de la acera (`tools/real.py`). Es lectura automática: se le escapan palmeras pequeñas y árboles en sombra, y alguna sombra pasa por mata.
+- **Estimación**: fuera de esos trozos, el arbolado de alineación (`arbolado` en `src/data.js`) y el pavimento de cada barrio. Siguen el tipo de calle, no la posición real.
 
 ## Centros de los seis pueblos
 

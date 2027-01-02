@@ -264,7 +264,7 @@ class Game {
   }
   spawnAt(x, z) {
     const nr = this.graph.nearest(x, z, 4, e => e.road.kind !== 'track' && e.road.kind !== 'service');
-    if (nr) { const p = this.graph.pointAt(nr.e, nr.s); const rw = nr.e.road.width, pk = nr.e.road.park || 0; const off = nr.e.oneway ? (pk & 1 ? -1.05 : 0) : (pk === 3 ? (rw / 2 - 2.1) / 2 : rw / 4); this.player.place(p.x - p.tz * off, p.z + p.tx * off, Math.atan2(p.tx, p.tz)); }
+    if (nr) { const p = this.graph.pointAt(nr.e, nr.s); const rw = nr.e.road.width, pk = nr.e.road.park || 0; const off = nr.e.oneway ? (pk === 1 ? -1.05 : 0) : (pk === 3 ? (rw / 2 - 2.1) / 2 : rw / 4); this.player.place(p.x - p.tz * off, p.z + p.tx * off, Math.atan2(p.tx, p.tz)); }
     else this.player.place(x, z, 0);
     this.traffic?.clear(); if (this.people) this.people.list.length = 0;
     this.resetCamera();
@@ -272,7 +272,7 @@ class Game {
   respawn() {
     const p = this.player, s = p.lastSafe;
     const nr = this.graph.nearest(p.pos.x, p.pos.z, 3, e => e.road.kind !== 'track');
-    if (nr && nr.d < 400) { const q = this.graph.pointAt(nr.e, nr.s); const h = Math.atan2(q.tx, q.tz); const o = nr.e.oneway && (nr.e.road.park & 1) ? -1.05 : 0; p.place(q.x - q.tz * o, q.z + q.tx * o, nr.e.oneway || Math.cos(h - p.heading) >= 0 ? h : h + Math.PI); }
+    if (nr && nr.d < 400) { const q = this.graph.pointAt(nr.e, nr.s); const h = Math.atan2(q.tx, q.tz); const o = nr.e.oneway && nr.e.road.park === 1 ? -1.05 : 0; p.place(q.x - q.tz * o, q.z + q.tx * o, nr.e.oneway || Math.cos(h - p.heading) >= 0 ? h : h + Math.PI); }
     else if (s) p.place(s.x, s.z, s.heading);
     this.traffic.despeja(p.pos.x, p.pos.z);
     this.resetCamera();

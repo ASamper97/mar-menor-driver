@@ -399,9 +399,9 @@ export function despejaRutas(g) {
   const d = g.d, pasillo = w => {   // calles estrechas: en lo que barre la caja no hay postes (en la realidad van en la pared)
     for (let i = 0; i < w.length - 2; i += 2) {
       const x = w[i], z = w[i + 1], a = w[i + 2] - x, b = w[i + 3] - z, L2 = a * a + b * b; if (L2 < 1) continue;
-      const sep = q => { const t = Math.max(0, Math.min(1, ((q[0] - x) * a + (q[1] - z) * b) / L2)); return Math.hypot(x + a * t - q[0], z + b * t - q[1]); }, lejos = q => sep(q) > 3.4, fuera = q => sep(q) > 2.9;   // señales y semáforos de las fotos de calle: algunos caen en plena calzada por el error del GPS
+      const sep = q => { const t = Math.max(0, Math.min(1, ((q[0] - x) * a + (q[1] - z) * b) / L2)); return Math.hypot(x + a * t - q[0], z + b * t - q[1]); }, lejos = q => sep(q) > 3.4, fuera = q => sep(q) > 2.9, sitio = q => sep(q) > 4.6;   // señales y semáforos de las fotos de calle: algunos caen en plena calzada por el error del GPS
       const A = d.chunkOf(Math.min(x, x + a) - 4, Math.min(z, z + b) - 4), B = d.chunkOf(Math.max(x, x + a) + 4, Math.max(z, z + b) + 4);
-      for (let j = Math.max(0, A[1]); j <= Math.min(d.nz - 1, B[1]); j++) for (let h = Math.max(0, A[0]); h <= Math.min(d.nx - 1, B[0]); h++) for (const by of [d.lampsBy, d.treesBy, d.adornosBy, d.signsBy, d.propsBy]) { const k = d.key(h, j), vale = by === d.signsBy || by === d.propsBy ? fuera : lejos; if (by[k] && !by[k].every(vale)) by[k] = by[k].filter(vale); }
+      for (let j = Math.max(0, A[1]); j <= Math.min(d.nz - 1, B[1]); j++) for (let h = Math.max(0, A[0]); h <= Math.min(d.nx - 1, B[0]); h++) for (const by of [d.lampsBy, d.treesBy, d.adornosBy, d.signsBy, d.propsBy, d.cochesBy]) { const k = d.key(h, j), vale = by === d.cochesBy ? sitio : by === d.signsBy || by === d.propsBy ? fuera : lejos; if (by[k] && !by[k].every(vale)) by[k] = by[k].filter(vale); }
     }
   }, esquinas = w => {
     const n = w.length / 2; for (let i = 1; i < n - 1; i++) {
@@ -430,7 +430,8 @@ export function despejaRutas(g) {
     if (J && I) {   // a la planta de verdad: el camino viene calculado de casa, aquí solo se despeja
       const V = []; let x = 0, z = 0; for (let i = 0; i < J.p.length; i += 2) { x += J.p[i]; z += J.p[i + 1]; V.push(x / 10, z / 10); }
       V.aristas = []; const ya = new Set(); for (let i = 0; i < V.length - 2; i += 2) { const q = g.graph.nearest((V[i] + V[i + 2]) / 2, (V[i + 1] + V[i + 3]) / 2, 1); if (q && q.d < 2 && !ya.has(q.e)) { ya.add(q.e); V.aristas.push({ e: q.e }); } }
-      limpia(V); m.plan.site = { x: V.at(-2), z: V.at(-1), name: J.nombre, viaje: V }; continue;
+      limpia(V); { const X = V.at(-2), Z = V.at(-1); for (const k in d.cochesBy) if (d.cochesBy[k].length) d.cochesBy[k] = d.cochesBy[k].filter(c => Math.hypot(c[0] - X, c[1] - Z) > 18); }   // y sitio para maniobrar en la descarga
+      m.plan.site = { x: V.at(-2), z: V.at(-1), name: J.nombre, viaje: V }; continue;
     }
     const S = I && dumpSite(g, I.x, I.z, I.h), w = S && truckRoute(g, I.x, I.z, I.h, S.x, S.z); if (w?.aristas) { limpia(w); m.plan.site = S; }
   }

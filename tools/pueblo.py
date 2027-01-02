@@ -130,6 +130,7 @@ def revisa(*ids):
         for v in F.get('ruta', {}).get('via', []) or []:
             if min(l.distance(Point(v[:2])) for i, l in L.items() if RK[R['kind'][i]] in CONDUCE) > 12: err.append(f'punto de ruta lejos de una calle: {v}')
         AN = {min((i for i in L if RK[R['kind'][i]] in CONDUCE), key=lambda i: L[i].distance(Point(x, z))): w for x, z, w in F.get('anchos', [])}
+        AN = {int(i): w / 10 for i, w in json.load(open(os.path.join(RAIZ, 'data/anchos.json'))).items()} | AN
         calza = lambda q, m=0: [i for i, l in L.items() if RK[R['kind'][i]] in CONDUCE and l.distance(q) < (AN[i] / 2 if i in AN else R['w'][i] / 20 if 'w' in R else 2.5) + m]
         err += [f'farola en la calzada: {a}' for a in F.get('farolas', []) if calza(Point(a[:2]), 0.2)]
         err += [f'adorno en la calzada: {k} {a}' for k, l in F.get('adornos', {}).items() for a in l if (len(a) < 4 or a[3] < 2) and calza(Point(a[:2]), 0.25)]

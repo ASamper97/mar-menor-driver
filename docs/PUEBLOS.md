@@ -8,6 +8,7 @@ El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**,
 2. **Situar.** `python3 tools/pueblo.py plano salida.jpg x z medio` dibuja la foto aérea oficial con los edificios numerados, las calles y las coordenadas del juego. `edificio <n>` da la planta y la altura; `coord` pasa de grados a metros.
 3. **Alturas.** `python3 tools/lidar.py` mide los edificios de todo el mapa con el LIDAR del IGN y apunta en `data/alturas.json` los que el catastro da claramente más bajos: una planta entera en viviendas, dos metros en naves y edificios públicos. `--mira <id>` enseña los de un pueblo sin escribir.
 4. **Foto fina.** `python3 tools/orto_fina.py <id>` baja la ortofoto del casco a 0,5 m por píxel y le quita las sombras. Da el suelo de patios, parques y solares, y las cubiertas.
+   Lo primero, `python3 tools/anchos.py` mide cada calle de bordillo a bordillo (`data/anchos.json`) y `python3 tools/anchos.py aceras` recorta las aceras que quedan debajo; solo ensancha, respeta lo puesto a mano en las fichas, y deja el ancho del mapa donde la sombra o los árboles no dejan ver. Después, `python3 tools/real.py` lee la foto a 0,25 m y apunta lo que se ve: cada árbol con su copa, cada coche aparcado fuera de la calzada, las explanadas asfaltadas y qué edificios tienen teja y hacia dónde va la cumbrera. `python3 tools/real.py aceras` mide el color de la acera de cada calle, pegado a las casas, y le da su pavimento (`acerasVistas`). Por último, `python3 tools/realidad.py`.
 5. **Plazas y calles.** Contorno, pavimento, color y dirección de cada plaza (`pavimentos`) y pavimento de las calles principales (`aceras`). El contorno se calca de la foto aérea, de bordillo a fachada, y `python3 tools/pueblo.py plazas <id>` construye la plaza enrasada con la acera: recorta calzadas y edificios. Se repite cada vez que cambian `pavimentos`.
 6. **Árboles.** Los que se cuentan en la foto aérea, uno a uno (`arboles`: x, z, tipo; 0 copa redonda, 1 palmera). `python3 tools/pueblo.py copas <id>` mide después el diámetro de cada copa en esa foto y apunta el porte.
 7. **Edificios singulares.** De cuatro a seis obras en Blender (`tools/blender/lugares_<id>.py`), sobre su planta catastral. `python3 tools/pueblo.py lugares <id>` las apunta en la ficha.
@@ -24,6 +25,8 @@ El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**,
 | `centro`, `radio` | centro del casco [x, z] y alcance en metros |
 | `acera` | pavimento de las aceras: un tipo o un reparto por barrios `{tipo: peso}` |
 | `aceras` | `[{tipo, calles: [nombres]}]`: calles con un pavimento propio |
+| `acerasVistas` | `{tipo: [calles]}`: pavimento por el color medido en la ortofoto; lo escribe `tools/real.py aceras`. `aceras`, mirado en foto de calle, manda |
+| `pinares` | `[x, z, radio]`: los árboles que la ortofoto enseña ahí son pinos |
 | `suelo`, `angulo` | pavimento por defecto de plazas sin definir y su dirección en grados |
 | `tipos` | pavimentos propios: `{a, b, c, pieza: [largo, ancho], patron, pulido, cada, ancho}`; `a`, `b` y `c` son el color visto al sol en la foto |
 | `pavimentos` | `[{nombre, tipo, angulo, poly: [[x, z], …], dato, marca}]`; `marca: false` cambia el dibujo sin pavimentar de nuevo; `losa: false` la deja a ras de suelo (las de `terrizo` ya lo están) |
@@ -66,7 +69,9 @@ Para una pieza nueva, una función con `@pieza` en `adornos.py`; si es un obstá
 | Planta de edificios | Catastro | contorno y número de plantas |
 | Altura de edificios | PNOA-LiDAR, edificación a 2,5 m (`wcs-mds.idee.es`, CC BY 4.0 scne.es) | altura medida; vuelo de la primera cobertura, hacia 2009 |
 | Relieve | MDT05 del IGN | comparado con el LIDAR de terreno a 2 m en seis cascos: diferencia típica de 0,14 m o menos, no hace falta cambiarlo |
-| Suelos, árboles, cubiertas | ortofoto PNOA | color y sitio |
+| Árboles, coches aparcados, asfalto fuera de la calzada, teja o azotea, color de la acera | ortofoto PNOA a 0,25 m, con `tools/real.py` (`data/real.json`, `data/tejados.json`) | lo que había el día del vuelo; la especie del árbol no se distingue |
+| Ancho de las calles | ortofoto PNOA a 0,25 m, con `tools/anchos.py` | de bordillo a bordillo, ± 0,5 m; un coche claro aparcado puede acortarlo |
+| Suelos y cubiertas | ortofoto PNOA | color y sitio |
 | Bancos, papeleras, especie de árboles | OpenStreetMap, con `tools/osm.py` | sitio real; lo que cae en calzada o dentro de una casa se descarta |
 | Planta de residuos | resolución ambiental de la CARM y OpenStreetMap | sitio real de la descarga |
 

@@ -1,6 +1,7 @@
 // El suelo de la calle a ras de camión: rodadas, aceite, grietas y polvo junto al bordillo; tapas, imbornales, alcorques,
 // baldosa podotáctil, parches, malas hierbas y hojas. Todo un trozo va en una sola malla que se funde sobre el suelo.
 // Las piezas salen del atlas assets/tex/calle.webp (tools/calle.py). Su sitio exacto es una estimación: no hay un censo público de tapas.
+import { enBlando } from './pueblos.js';
 import * as THREE from 'three';
 import { G } from './sky.js';
 import { NOISE } from './materials.js';
@@ -124,7 +125,7 @@ export function buildCalle(c) {
 
   // 3. alcorques: todo árbol que nace en acera o plaza
   for (const [x, z] of c.trees) {
-    if (!dentro(x, z)) continue; const up = acera(x, z); if (!up && !c.plaza(x, z)) continue;
+    if (!dentro(x, z)) continue; const up = acera(x, z); if (!up && !c.plaza(x, z) || enBlando(x, z)) continue;
     let bd = 12, tx = 1, tz = 0; for (const b of cerca(x, z)) { const d = Math.hypot((b[0] + b[2]) / 2 - x, (b[1] + b[3]) / 2 - z); if (d < bd) { bd = d; tx = b[5]; tz = -b[4]; } }
     const h = h1(x, z); pieza(up || h < 0.35 ? Z.tierra : Z.rejilla, x, z, tx, tz, 1.15, 1.15, up, 1, 0.05);
     if (h > 0.35) pieza(Z.hojas, x + (h - 0.6) * 1.2, z + (h1(z, x) - 0.5), Math.cos(h * 40), Math.sin(h * 40), 2, 2, up, 0.95, 0.06);

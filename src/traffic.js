@@ -282,7 +282,7 @@ export class Traffic {
     const w = c.e.road.width;
     const park = c.e.road.park || 0;
     if (c.kind === 'bike') return (c.e.oneway ? w / 2 - 0.7 : w / 2 - 0.6) - (park ? 2.1 : 0);
-    if (c.e.oneway) { const wd = park & 1 ? w - 2.1 : w; return -w / 2 + (c.lane + 0.5) * wd / c.lanes; }
+    if (c.e.oneway) { const iz = park & 2 ? 2.1 : 0, wd = w - iz - (park & 1 ? 2.1 : 0); return -w / 2 + iz + (c.lane + 0.5) * wd / c.lanes; }
     return (c.lane + 0.5) * (park === 3 ? w / 2 - 2.1 : w / 2) / c.lanes;
   }
   place(c) {

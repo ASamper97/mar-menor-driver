@@ -1,4 +1,5 @@
 // Gestor del mundo por trozos: terreno pintado, edificios, marcas viales, árboles, farolas, agua y puentes.
+import { sueloReal } from './real.js';
 import * as THREE from 'three';
 import { CHUNK, DRIVABLE } from './data.js';
 import { actualizarLugares } from './lugares.js';
@@ -507,6 +508,9 @@ export class World {
       if (ar.cls === 'plaza' || (centro && /park|forest|scrub|pitch|cemetery|rock|golf|pool|water/.test(ar.cls))) { m.beginPath(); pathPoly(m, ar.p); m.fillStyle = m.strokeStyle = ar.cls === 'plaza' ? '#000080' : '#000'; m.fill(); if (ar.cls === 'plaza') { m.lineWidth = 5; m.stroke(); } }
       if (ar.cls === 'beach' || ar.cls === 'sand' || (ar.cls === 'bare' && !centro && !firmes.length)) { m.beginPath(); pathPoly(m, ar.p); m.fillStyle = '#0000ff'; m.fill(); }
     }
+    // explanadas asfaltadas que el mapa no trae: se leen en la ortofoto
+    const asf = sueloReal(i, j, 1, [255, 0, 0]);
+    if (asf) { m.imageSmoothingEnabled = a.imageSmoothingEnabled = true; m.drawImage(asf, x0, z0, CHUNK, CHUNK); a.globalAlpha = 0.6; a.drawImage(sueloReal(i, j, 1, [88, 86, 84]), x0, z0, CHUNK, CHUNK); a.globalAlpha = 1; }
     firmes.forEach(pinta);   // soleras de las plantas de residuos: mandan sobre el suelo desnudo del mapa
     // calles
     const roads = d.roadsBy[k];
@@ -622,7 +626,7 @@ export class World {
       // color real del tejado (ortofoto PNOA), en lineal
       let rc = [1, 1, 1], rflag = 0;
       if (b.rc) { const t = new THREE.Color(((b.rc >> 16) & 255) / 255, ((b.rc >> 8) & 255) / 255, (b.rc & 255) / 255).convertSRGBToLinear(); rc = [t.r, t.g, t.b]; rflag = 2; }
-      const R = f.cub && !simple ? rectangulo(p, 0.85) : null;
+      const R = f.cub && !simple ? rectangulo(p, f.cub > 3 ? 0 : 0.85) : null;
       // azotea con peto (no en los tejados ni en casetas bajas ni en naves)
       const par = !simple && !R && H >= 4.5 && f.kit !== 9 ? (H > 12 ? 1.1 : 0.9) : 0;
       let calle = null; const vecinos = [];
@@ -639,7 +643,7 @@ export class World {
         }
       });
       const rs = [f.kit, 0, 0, f.aco], rl = [sid, 0];
-      if (R) this.tejado(R, top, f, calle, quad, [seed, kindIdx, H], rc, rflag, wc, rs, rl, vecinos);
+      if (R) this.tejado(R, top, f, calle, quad, [seed, kindIdx, H], rc, rflag, wc, rs, rl, vecinos, p);
       else {
         const contour = []; for (let q = 0; q < n; q++) contour.push(new THREE.Vector2(p[q * 2], p[q * 2 + 1]));
         let tris; try { tris = THREE.ShapeUtils.triangulateShape(contour, []); } catch { tris = []; }
@@ -664,8 +668,33 @@ export class World {
     return g;
   }
 
+  // dos aguas sobre una planta cualquiera: 4 cumbrera a lo largo del lado mayor, 5 de través. Cada faldón es la planta recortada por la cumbrera
+  faldones(R, top, f, quad, bb, rc, rflag, wc, rs, rl, p) {
+    let { ux, uz, v0, v1, u0, u1 } = R; if (f.cub === 5) { [ux, uz] = [-uz, ux]; [v0, v1] = [-u1, -u0]; }
+    const vx = -uz, vz = ux, vm = (v0 + v1) / 2, W = v1 - v0, h = Math.min(W * 0.17, 2.6), m = 2 * h / W, tb = [...bb, 1 + rflag], pb = [...bb, 0], V = (q) => q[0] * vx + q[1] * vz, Y = (v) => top + 0.03 + h - Math.abs(v - vm) * m;
+    const C = []; for (let q = 0; q < p.length; q += 2) C.push([p[q], p[q + 1]]);
+    for (const s of [-1, 1]) {
+      const r = []; C.forEach((a, q) => { const b = C[(q + 1) % C.length], da = (V(a) - vm) * s, db = (V(b) - vm) * s; if (da >= 0) r.push(a); if (da * db < 0) { const t = da / (da - db); r.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } });
+      if (r.length < 3) continue;
+      let T = []; try { T = THREE.ShapeUtils.triangulateShape(r.map(a => new THREE.Vector2(a[0], a[1])), []); } catch { }
+      const n = new THREE.Vector3(vx * s * m, 1, vz * s * m).normalize(), N = [n.x, n.y, n.z];
+      for (let [a, b, c] of T) { const A = r[a], B = r[b], D = r[c]; if ((B[1] - A[1]) * (D[0] - A[0]) - (B[0] - A[0]) * (D[1] - A[1]) < 0) [b, c] = [c, b]; const P = (q) => [r[q][0], Y(V(r[q])), r[q][1]]; quad(P(a), P(b), P(c), P(c), N, rc, [0, bb[2], 0, bb[2]], tb, rs, rl); }
+    }
+    // la pared sube hasta la teja: hastiales y retranqueos
+    const giroP = C.reduce((s, a, q) => { const b = C[(q + 1) % C.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) > 0;
+    C.forEach((a, q) => {
+      const b = C[(q + 1) % C.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.1) return; const va = V(a), vb = V(b), c = (va - vm) * (vb - vm) < 0 ? (vm - va) / (vb - va) : 0, n = giroP ? [(b[1] - a[1]) / L, 0, -(b[0] - a[0]) / L] : [-(b[1] - a[1]) / L, 0, (b[0] - a[0]) / L];
+      for (const [t0, t1] of c ? [[0, c], [c, 1]] : [[0, 1]]) {
+        const at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], A = at(t0), B = at(t1), ya = Y(V(A)), yb = Y(V(B)); if (Math.max(ya, yb) < top + 0.05) continue;
+        const g = giroP ? [[B[0], top, B[1]], [A[0], top, A[1]], [A[0], ya, A[1]], [B[0], yb, B[1]]] : [[A[0], top, A[1]], [B[0], top, B[1]], [B[0], yb, B[1]], [A[0], ya, A[1]]];
+        quad(...g, n, wc, [0, bb[2], L * (t1 - t0), bb[2] + Math.max(ya, yb) - top], pb, [rs[0], 0, 0, rs[3]], rl);
+      }
+    });
+  }
+
   // tejado sobre el rectángulo de la planta: 1 cuatro aguas, 2 dos aguas con la cumbrera paralela a la calle, 3 un agua hacia la calle
-  tejado(R, top, f, calle, quad, bb, rc, rflag, wc, rs, rl, vecinos = []) {
+  tejado(R, top, f, calle, quad, bb, rc, rflag, wc, rs, rl, vecinos = [], planta = null) {
+    if (f.cub > 3) return this.faldones(R, top, f, quad, bb, rc, rflag, wc, rs, rl, planta);
     const med = (x, z) => vecinos.some(q => q[0] * x + q[1] * z > 0.7) ? 2 : 0;   // solo el hastial que da a un vecino es medianera desconchada
     let { ux, uz, u0, u1, v0, v1 } = R, vx = -uz, vz = ux;
     const uCalle = !calle || Math.abs(calle[0] * ux + calle[1] * uz) > 0.7;   // la calle corre a lo largo de u

@@ -1,6 +1,8 @@
 // Coches aparcados: aparcamientos en superficie llenos por filas y cordón en las calles de sentido único
 // (y en las de doble sentido muy anchas). Son estáticos, se dibujan por trozo con mallas instanciadas
 // y chocan como obstáculos.
+import { real } from './real.js';
+import { enPlaza } from './pueblos.js';
 import * as THREE from 'three';
 import { carModel, carShader, carKit, kitMaterial, shareGeo } from './carbody.js';
 import { DRIVABLE } from './data.js';
@@ -103,8 +105,15 @@ export class ParkedCars {
         out.push([x, z, Math.atan2(Math.sin(g), -Math.cos(g)) + (rnd() < 0.3 ? Math.PI : 0) + (rnd() - 0.5) * 0.05, KINDS[Math.floor(rnd() * KINDS.length)]]);
       }
     }
+    // los que se ven en la foto aérea (data/real.json), uno a uno; las filas medidas a mano mandan
+    const [ci, cj] = d.chunkOf(x0 + size / 2, z0 + size / 2), visto = real.get(ci + ',' + cj);
+    if (visto) for (const [x, z, h] of d.cochesBy[k]) {
+      if (enPlaza(x, z)) continue;   // el día del vuelo había uno descargando, pero ahí no se aparca
+      if (near(x, z, null, 1.3) || filas.some(f => { const dx = f[2] - f[0], dz = f[3] - f[1], t = Math.max(0, Math.min(1, ((x - f[0]) * dx + (z - f[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - f[0] - dx * t, z - f[1] - dz * t) < 4; })) continue;
+      out.push([x, z, h + (rnd() < 0.5 ? Math.PI : 0), KINDS[Math.floor(rnd() * KINDS.length)]]);
+    }
     // los demás: filas en la dirección del lado más largo
-    for (const a of d.areasBy[k]) {
+    if (!visto) for (const a of d.areasBy[k]) {
       if (a.cls !== 'parking' || a.p.length < 6 || filas.some(f => inPoly((f[0] + f[2]) / 2, (f[1] + f[3]) / 2, a.p))) continue;
       const p = a.p; let best = 0, ang = 0;
       for (let i = 0; i < p.length - 2; i += 2) { const l = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); if (l > best) { best = l; ang = Math.atan2(p[i + 3] - p[i + 1], p[i + 2] - p[i]); } }

@@ -1,6 +1,7 @@
 // Carga y decodifica los datos del mundo (data/world.json, data/elevation.png y data/coast.png).
 // Datos © OpenStreetMap contributors (ODbL 1.0). Relieve: Mapzen Terrain Tiles (AWS Open Data).
 
+import { cargaReal, real } from './real.js';
 import { cargarPueblos } from './pueblos.js';
 import { sitioDe, FORMAS } from './trees.js';
 import { leeAdornos, alumbra } from './adornos.js';
@@ -9,7 +10,7 @@ const STREET = new Set(['residential', 'living_street', 'unclassified', 'tertiar
 // lados con aparcamiento de una calle: 1 = a la derecha del sentido (sentido único), 3 = ambos lados
 export function parkSides(r, urban) {
   if (!urban || r.bridge || r.tunnel || r.unpaved || r.ring || r.noaccess || !STREET.has(r.kind)) return 0;
-  if (r.oneway) return r.width >= 4.4 && r.lanes <= 1 ? 1 : 0;
+  if (r.oneway) return r.lanes > 1 ? 0 : r.medida && r.width >= 7.8 ? 3 : r.width >= 4.4 ? 1 : 0;
   return r.width >= 10.5 ? 3 : 0;
 }
 // Arbolado de alineación: OpenStreetMap apenas recoge los árboles de calle, y en las avenidas y calles anchas de la zona
@@ -35,7 +36,7 @@ function arbolado(roads, buildingsBy, { chunkOf, key, nx, ny }, colGrid, { X0, Z
   let total = 0;
   for (const r of roads) {
     if (r.bridge || r.tunnel || r.unpaved || r.ring || r.noaccess || !(STREET.has(r.kind) || r.kind === 'primary') || r.kind === 'unclassified') continue;
-    const [ci, cj] = chunkOf(r.p[0], r.p[1]); if (ci < 0 || cj < 0 || ci >= nx || cj >= ny || buildingsBy[key(ci, cj)].length < 25) continue;
+    const [ci, cj] = chunkOf(r.p[0], r.p[1]); if (ci < 0 || cj < 0 || ci >= nx || cj >= ny || real.has(ci + ',' + cj) || buildingsBy[key(ci, cj)].length < 25) continue;
     const h = Math.abs(Math.sin(r.i * 91.7 + 4.1) * 9301.7) % 1, ciudad = Math.hypot(r.p[0] - CT[0], r.p[1] - CT[1]) < 4000, mayor = r.kind === 'tertiary' || r.kind === 'secondary' || r.kind === 'primary';
     if (h > (mayor ? (ciudad ? 0.9 : 0.6) : r.width < 6 ? (ciudad ? 0.55 : 0.08) : ciudad ? 0.85 : 0.25)) continue;
     const lados = mayor || h < (ciudad ? 0.5 : 0.12) ? [1, -1] : [h * 100 % 1 < 0.5 ? 1 : -1], paso = 8 + (h * 37 % 1) * 3, off = r.width / 2 + 1.45, p = r.p, fin = p.reduce((s, _, i) => i % 2 || i + 3 >= p.length ? s : s + Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]), 0) - 15;   // lejos de los cruces, para no cerrar el giro
@@ -48,7 +49,7 @@ function arbolado(roads, buildingsBy, { chunkOf, key, nx, ny }, colGrid, { X0, Z
           const x = p[i] + dx / L * s - dz / L * off * l, z = p[i + 1] + dz / L * s + dx / L * off * l;
           if (Math.sin(x * 7.1 + z * 3.3) > 0.86 || libres.some(c => Math.hypot(x - c[0], z - c[1]) < c[2]) || casa(x, z, 2)) continue;   // alcorques vacíos
           if ((vias.get(Math.floor(z / 100) * 4096 + Math.floor(x / 100)) || []).some(o => { const m = o.width / 2 + (o === r ? 1.1 : 6.5); for (let a = 0; a < o.p.length - 2; a += 2) if (seg(x, z, o.p[a], o.p[a + 1], o.p[a + 2], o.p[a + 3]) < m) return true; return false; })) continue;
-          const [a, b] = chunkOf(x, z); if (a < 0 || b < 0 || a >= nx || b >= ny) continue;
+          const [a, b] = chunkOf(x, z); if (a < 0 || b < 0 || a >= nx || b >= ny || real.has(a + ',' + b)) continue;
           const k = key(a, b); if (treesBy[k].some(t => Math.hypot(t[0] - x, t[1] - z) < 5) || lampsBy[k].some(t => Math.hypot(t[0] - x, t[1] - z) < 2.2)) continue;
           treesBy[k].push([x, z, 0]); total++;
         }
@@ -104,7 +105,7 @@ function bboxOf(p) {
 
 export async function loadWorld(base, progress) {
   let wb = 0, wt = 12.5e6;
-  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays, pueblos, alturas, osm, viajes, lineas] = await Promise.all([
+  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays, pueblos, alturas, osm, viajes, lineas, visto, anchos] = await Promise.all([
     fetchBytes(base + 'data/world.json', (g, t) => { wb = g; if (t) wt = t; progress?.(Math.min(1, wb / wt)); }),
     fetch(base + 'data/terrain.json').then(r => r.json()),
     loadPixels(base + 'data/elevation.png'),
@@ -118,10 +119,13 @@ export async function loadWorld(base, progress) {
     fetch(base + 'data/osm.json').then(r => r.ok ? r.json() : null).catch(() => null),
     fetch(base + 'data/viajes.json').then(r => r.ok ? r.json() : {}).catch(() => ({})),
     fetch(base + 'data/lineas.json').then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(base + 'data/real.json').then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(base + 'data/anchos.json').then(r => r.ok ? r.json() : {}).catch(() => ({})),
   ]);
   const W = JSON.parse(new TextDecoder().decode(wbytes));
   const T = decodeTerrain(meta, elevImg, coastImg, shoreImg);
-  const world = buildWorld(W, T, pueblos, alturas, osm); world.viajes = viajes; world.lineas = lineas;   // camino de cada pueblo a su planta de residuos (tools/viajes.js)
+  cargaReal(visto, W.bounds[0][0], W.bounds[0][1], CHUNK);
+  const world = buildWorld(W, T, pueblos, alturas, osm, anchos); world.viajes = viajes; world.lineas = lineas;   // camino de cada pueblo a su planta de residuos (tools/viajes.js)
   world.base = base; world.sidewalks = sidewalks?.chunks || null; world.signage = signage; world.quays = quays?.quays || [];
   return world;
 }
@@ -213,7 +217,7 @@ export class Terrain {
   }
 }
 
-function buildWorld(W, T, pueblos, alturas = {}, osm = null) {
+function buildWorld(W, T, pueblos, alturas = {}, osm = null, anchos = {}) {
   const terrain = new Terrain(T);
   const [[X0, Z0], [X1, Z1]] = W.bounds;
   const nx = Math.ceil((X1 - X0) / CHUNK), nz = Math.ceil((Z1 - Z0) / CHUNK);
@@ -231,6 +235,7 @@ function buildWorld(W, T, pueblos, alturas = {}, osm = null) {
   }));
   let ni = 0;
   for (const r of roads) { r.nodes = R.nodes.slice(ni, ni + r.p.length / 2); ni += r.p.length / 2; r.width = R.w ? R.w[r.i] / 10 : roadWidth(r); }
+  for (const i in anchos) if (roads[i]) { const r = roads[i]; r.width = anchos[i] / 10; r.medida = true; if (!r.lanes) r.lanes = r.oneway ? 1 : 2; }   // bordillo a bordillo en la ortofoto (tools/anchos.py)
   for (const f of pueblos) for (const [x, z, w] of f.anchos || []) {   // ancho medido en la foto aérea donde OpenStreetMap solo da el tipo de vía
     let m = 6, k = null; for (const r of roads) if (x > r.bbox[0] - 6 && x < r.bbox[2] + 6 && z > r.bbox[1] - 6 && z < r.bbox[3] + 6 && !/footway|cycleway|steps|path/.test(r.kind)) for (let i = 0; i < r.p.length - 2; i += 2) { const ax = r.p[i], az = r.p[i + 1], dx = r.p[i + 2] - ax, dz = r.p[i + 3] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d < m) { m = d; k = r; } }
     if (k) { k.width = w; k.medida = true; }
@@ -250,6 +255,7 @@ function buildWorld(W, T, pueblos, alturas = {}, osm = null) {
   for (const f of pueblos) for (const i in f.alturas || {}) if (buildings[i]) buildings[i].h = f.alturas[i];   // alturas del catastro corregidas con foto
   const buildingsBy = buckets();
   for (const b of buildings) {
+    if (b.proc === 1) continue;   // relleno del generador donde el Catastro no tiene nada: no existe
     const cx = (b.bbox[0] + b.bbox[2]) / 2, cz = (b.bbox[1] + b.bbox[3]) / 2;
     const [i, j] = chunkOf(cx, cz);
     if (i >= 0 && j >= 0 && i < nx && j < nz) buildingsBy[key(i, j)].push(b);
@@ -267,6 +273,7 @@ function buildWorld(W, T, pueblos, alturas = {}, osm = null) {
   // obras sin edificio de catastro (monumentos, escalinatas…): su base también para el camión
   const choques = pueblos.flatMap(f => Object.values(f.choques || {}).flat()).map(q => { const p = q.flat(); return { p, bbox: bboxOf(p), h: 3, kind: 'choque', choque: true }; });
   for (const b of [...buildings, ...choques]) {
+    if (b.proc === 1) continue;
     if ((b.kind === 'greenhouse' && b.h < 3) || b.pass) continue;
     const [a, c, d, e] = b.bbox;
     for (let j = Math.floor((c - Z0) / COL); j <= Math.floor((e - Z0) / COL); j++)
@@ -289,6 +296,16 @@ function buildWorld(W, T, pueblos, alturas = {}, osm = null) {
   // árboles y farolas
   const trees = []; { let x = 0, z = 0; const p = W.trees.p; for (let i = 0; i < W.trees.k.length; i++) { x += p[i * 2]; z += p[i * 2 + 1]; trees.push([x / 10, z / 10, W.trees.k[i]]); }
     if (osm?.arboles.length) { const e = new Map(); for (let i = 0, a = osm.arboles; i < a.length; i += 4) e.set(a[i] + ',' + a[i + 1], [a[i + 2], a[i + 3] / 100]); for (const t of trees) { const q = e.get(Math.round(t[0] * 10) + ',' + Math.round(t[1] * 10)); if (q) { t[2] = q[0]; if (q[1] !== 1) t[3] = q[1]; } } }   // palmeras, palmitos y pinos según su especie (tools/osm.py)
+    // donde hay foto fina, los árboles son los que se ven en ella; los del mapa solo dicen cuáles son palmeras o de qué especie
+    if (real.size) {
+      const viejos = new Map(); for (let i = trees.length - 1; i >= 0; i--) { const t = trees[i], k = chunkOf(t[0], t[1]).join(','); if (!real.has(k)) continue; if (t[2] || t[4]) { let l = viejos.get(k); if (!l) viejos.set(k, l = []); l.push(t); } trees.splice(i, 1); }
+      const pin = (pueblos || []).flatMap(f => f.pinares || []);
+      for (const [k, e] of real) for (const [x, z, r] of e.arboles) {
+        const v = (viejos.get(k) || []).find(t => Math.hypot(t[0] - x, t[1] - z) < 3.5), pino = pin.some(c => Math.hypot(x - c[0], z - c[1]) < c[2]), p = Math.max(0.55, Math.min(1.9, 2 * r / 6.5 * (pino ? 1.3 : 1)));
+        if (pueblos.some(f => (f.quitaArboles || []).some(c => Math.hypot(x - c[0], z - c[1]) < c[2]) || (f.arboles || []).some(a => Math.hypot(x - a[0], z - a[1]) < 2.5 + r * 0.6))) continue;
+        trees.push(v?.[4] ? [x, z, v[2], p, v[4]] : [x, z, v?.[2] ?? (pino ? 2 : 0), p]);
+      }
+    }
     for (const f of pueblos) { const q = f.quitaArboles || []; if (q.length) for (let i = trees.length - 1; i >= 0; i--) if (q.some(c => Math.hypot(trees[i][0] - c[0], trees[i][1] - c[1]) < c[2])) trees.splice(i, 1); for (const a of f.arboles || []) trees.push(FORMAS[a[4]] ? [a[0], a[1], 0, a[3] || 1, a[4]] : a[4] ? [...sitioDe(a[4], a[2], a[0], a[1]), a[2], a[3] || 1] : a); } }
   const treesBy = buckets();
   for (const t of trees) { const [i, j] = chunkOf(t[0], t[1]); if (i >= 0 && j >= 0 && i < nx && j < nz) treesBy[key(i, j)].push(t); }
@@ -304,6 +321,19 @@ function buildWorld(W, T, pueblos, alturas = {}, osm = null) {
   const quad = (arr) => { const by = buckets(); if (!arr) return by; for (let i = 0; i < arr.length; i += 4) { const X = arr[i] / 10, Z = arr[i + 1] / 10; const [ci, cj] = chunkOf(X, Z); if (ci >= 0 && cj >= 0 && ci < nx && cj < nz) by[key(ci, cj)].push([X, Z, arr[i + 2], arr[i + 3] * Math.PI / 180]); } return by; };
   const signsBy = quad(W.mly?.signs), propsBy = quad([...(W.mly?.props || []), ...(osm?.piezas || [])]);   // postes, papeleras y bancos: fotos de Mapillary y OpenStreetMap
 
+  // farolas, postes y árboles puestos para la calle estrecha: se apartan a la acera de la calle ensanchada
+  for (const r of roads) if (r.medida) {
+    const [a0, b0] = chunkOf(r.bbox[0] - 8, r.bbox[1] - 8), [a1, b1] = chunkOf(r.bbox[2] + 8, r.bbox[3] + 8), H = r.width / 2 + 0.35, p = r.p;
+    for (let j = Math.max(0, b0); j <= Math.min(nz - 1, b1); j++) for (let i = Math.max(0, a0); i <= Math.min(nx - 1, a1); i++) for (const by of [lampsBy, treesBy, signsBy, propsBy]) for (const o of by[key(i, j)]) {
+      if (o[0] < r.bbox[0] - H || o[0] > r.bbox[2] + H || o[1] < r.bbox[1] - H || o[1] > r.bbox[3] + H) continue;
+      let m = H, fx = 0, fz = 0;
+      for (let s = 0; s < p.length - 2; s += 2) { const dx = p[s + 2] - p[s], dz = p[s + 3] - p[s + 1], t = ((o[0] - p[s]) * dx + (o[1] - p[s + 1]) * dz) / (dx * dx + dz * dz || 1); if (t < 0 || t > 1) continue; const u = o[0] - p[s] - dx * t, v = o[1] - p[s + 1] - dz * t, d = Math.hypot(u, v); if (d < m && d > 0.05) { m = d; fx = u / d; fz = v / d; } }
+      if (m < H) { o[0] += fx * (r.width / 2 + 0.55 - m); o[1] += fz * (r.width / 2 + 0.55 - m); }
+    }
+  }
+
+  const cochesBy = buckets(); for (const e of real.values()) for (const c of e.coches) { const [i, j] = chunkOf(c[0], c[1]); if (i >= 0 && j >= 0 && i < nx && j < nz) cochesBy[key(i, j)].push(c); }   // aparcados en la foto aérea
+
   const rails = W.rails.map(r => ({ kind: r.k, p: decodeFeatures(r.p, [r.n])[0] }));
 
   function addByBox(target, item, bb, margin) {
@@ -317,7 +347,7 @@ function buildWorld(W, T, pueblos, alturas = {}, osm = null) {
 
   return {
     raw: W, terrain, X0, Z0, X1, Z1, nx, nz, key, chunkOf,
-    roads, roadsBy, buildings, buildingsBy, colGrid, COL, cnx, areas, areasBy, treesBy, lampsBy, adornosBy, signsBy, propsBy, rails,
+    roads, roadsBy, buildings, buildingsBy, colGrid, COL, cnx, areas, areasBy, treesBy, lampsBy, adornosBy, signsBy, propsBy, cochesBy, rails,
     signals: W.signals, walls: (W.walls || []).map(w => ({ p: decodeFeatures(w.p, [w.n])[0], h: w.h })), lights: W.lights || [], crossings: W.crossings || [], windmills: W.windmills, lighthouses: W.lighthouses, places, pois, peaks: W.peaks,
     origin: W.origin, ortho: W.ortho || null, pueblos,
     buildingsNear(x, z) { return colGrid.get(Math.floor((z - Z0) / COL) * cnx + Math.floor((x - X0) / COL)) || []; },

@@ -82,6 +82,13 @@ function delaunay(P, T) {
 }
 
 // geometría (losa + bordillo) y rejilla de un trozo
+// una acera suele rodear la manzana entera: manda la calle que más metros tiene a su lado
+function calleDe(r, calle) {
+  const v = new Map(); let n = 0;
+  r.map((a, i) => [a, r[(i + 1) % r.length], a.distanceTo(r[(i + 1) % r.length])]).sort((p, q) => q[2] - p[2]).slice(0, 10).forEach(([a, b, l]) => { const c = calle((a.x + b.x) / 2, (a.y + b.y) / 2); if (c) v.set(c, (v.get(c) || 0) + l); });
+  let m = ''; for (const [c, l] of v) if (l > n) { n = l; m = c; } return m;
+}
+
 export function buildSidewalks(polys, T, x0, z0, size, calzada = () => true, calle = () => '', fila = []) {
   if (!polys || !polys.length) return null;
   const top = { p: [], n: [], uv: [], idx: [], t: [] }, side = { p: [], n: [], uv: [], b: [] }, bordes = [];   // bordes: tramos de bordillo que dan a la calzada [ax, az, bx, bz, nx, nz hacia la calle]
@@ -94,7 +101,7 @@ export function buildSidewalks(polys, T, x0, z0, size, calzada = () => true, cal
     // el pavimento se coloca en la dirección del lado más largo, y es el mismo en todo el barrio
     let ca = 1, sa = 0, best = 0, mx = 0, mz = 0;
     { const r0 = decodeRing(poly[0]); r0.forEach((a, i) => { const b = r0[(i + 1) % r0.length], l = a.distanceTo(b); mx += a.x / r0.length; mz += a.y / r0.length; if (l > best) { best = l; ca = (b.x - a.x) / l; sa = (b.y - a.y) / l; } }); }
-    const tipo = fila[np] ? -fila[np] : pavAcera(rings[0], mx, mz, calle(mx, mz));
+    const tipo = fila[np] ? -fila[np] : pavAcera(rings[0], mx, mz, calleDe(decodeRing(poly[0]), calle) || calle(mx, mz));
     // losa
     const contour = rings[0], holes = rings.slice(1); let r0i = 0;
     let tris;

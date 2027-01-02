@@ -37,11 +37,12 @@ export async function cargarPueblos(base) {
   fichas = l.filter(Boolean); filas = []; porChunk = new Map(); fila(null, 'adoquin_ocre');                     // fila 0: sin ficha
   for (const p of fichas) {
     // acera: «tipo» o reparto por barrios { tipo: peso }; aceras: calles o zonas con un pavimento concreto
-    const r = typeof p.acera === 'string' ? { [p.acera]: 1 } : p.acera || { adoquin_ocre: 1 }, s = Object.values(r).reduce((a, b) => a + b, 0); let ac = 0;
+    const vistas = Object.entries(p.acerasVistas || {}).map(([t, l]) => [t, l.length]), r = vistas.length ? Object.fromEntries(vistas) : typeof p.acera === 'string' ? { [p.acera]: 1 } : p.acera || { adoquin_ocre: 1 }, s = Object.values(r).reduce((a, b) => a + b, 0); let ac = 0;
     p._acera = Object.entries(r).map(([t, w]) => [ac += w / s, fila(p, t)]);
     p._suelo = fila(p, p.suelo || Object.keys(r)[0], p.angulo || 0, p.centro);
-    p._calles = new Map(); for (const a of p.aceras || []) { const f = fila(p, a.tipo, a.angulo || 0, p.centro); for (const c of a.calles || []) p._calles.set(c, f); }
-    p._zonas = (p.pavimentos || []).filter(z => z.poly?.length > 2).map((z, n) => { const xs = z.poly.map(q => q[0]), zs = z.poly.map(q => q[1]); return { n, poly: z.poly, marca: z.marca !== false, firme: !!z.firme, f: fila(p, z.tipo, z.angulo || 0, z.origen || z.poly[0]), bb: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] }; });
+    p._calles = new Map(); for (const [t, l] of Object.entries(p.acerasVistas || {})) { const f = fila(p, t, 0, p.centro); for (const c of l) p._calles.set(c, f); }
+    for (const a of p.aceras || []) { const f = fila(p, a.tipo, a.angulo || 0, p.centro); for (const c of a.calles || []) p._calles.set(c, f); }
+    p._zonas = (p.pavimentos || []).filter(z => z.poly?.length > 2).map((z, n) => { const xs = z.poly.map(q => q[0]), zs = z.poly.map(q => q[1]); return { n, poly: z.poly, marca: z.marca !== false, firme: !!z.firme, blando: /cesped|hierba|tierra|pinocha|arena|duna|ladera|solar/.test(z.tipo), aparca: /aparc|servicio/i.test(z.nombre || ''), f: fila(p, z.tipo, z.angulo || 0, z.origen || z.poly[0]), bb: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] }; });
   }
   const n = filas.length, D = new Float32Array(n * 5 * 4); filas.forEach((v, i) => D.set(v, i * 20));
   uPav.value = new THREE.DataTexture(D, 5, n, THREE.RGBAFormat, THREE.FloatType); uPav.value.needsUpdate = true;
@@ -64,6 +65,9 @@ export function pavAcera(pts, x, z, calle) {
   const c = p._calles.get(calle); if (c) return c;
   const h = Math.sin(Math.floor(x / 320) * 127.1 + Math.floor(z / 320) * 311.7) * 43758.5453, r = h - Math.floor(h); return (p._acera.find(a => r <= a[0]) || p._acera[0])[1];
 }
+// ¿pisa una plaza, un parque o una calle peatonal de la ficha?
+export const enPlaza = (x, z) => { for (const p of fichas) for (const q of p._zonas) if (!q.aparca && !q.firme && x > q.bb[0] && x < q.bb[2] && z > q.bb[1] && z < q.bb[3] && dentro(q.poly, x, z)) return true; return false; };
+export const enBlando = (x, z) => { let b = false; for (const p of fichas) for (const q of p._zonas) if (x > q.bb[0] && x < q.bb[2] && z > q.bb[1] && z < q.bb[3] && dentro(q.poly, x, z)) b = q.blando; return b; };   // césped o tierra: manda la última zona, como al pintarlas
 export const tieneCalles = (x, z) => !!puebloDe(x, z)?._calles.size;
 
 // zonas pavimentadas que tocan un trozo, y su textura (1 m por texel, sin filtrar): R zona, G zona vecina, B distancia a la linde.

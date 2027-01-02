@@ -2621,5 +2621,23 @@
    0,
    "cubierta: PNOA; color estimado por la ortofoto"
   ]
+ },
+ "acerasVistas": {
+  "loseta_gris": [
+   "Calle Daiquiri",
+   "Calle Entremares",
+   "Gran Vía de La Manga",
+   "Gran Vía de La Ribera",
+   "Primera Avenida",
+   "Segunda Avenida"
+  ],
+  "loseta_rojiza": [
+   "Calle Ferrara"
+  ],
+  "adoquin_ocre": [
+   "Cuarta Avenida",
+   "Tercera Avenida",
+   "Travesía Primera Avenida"
+  ]
  }
 }

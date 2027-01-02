@@ -6131,5 +6131,17 @@
    4400,
    24
   ]
- ]
+ ],
+ "acerasVistas": {
+  "loseta_gris": [
+   "Camino Proa",
+   "Camino Rompiente",
+   "Gran Vía Isla del Ciervo",
+   "Gran Vía del Nordeste",
+   "Polígono Cala del Pino",
+   "Polígono Calnegre",
+   "Polígono Dos Mares",
+   "Polígono Hacienda Dos Mares"
+  ]
+ }
 }

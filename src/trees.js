@@ -91,7 +91,7 @@ const TINT = 'float r1 = th(floor(ip.xz*2.0)*0.013), r2 = th(ip.xz*0.021 + 7.7);
 // ---- lejos: vértices comunes al color y a la sombra. En la sombra la "cámara" es la luz
 const FARVERT = (depth) => /* glsl */`
   attribute float aKind; uniform vec4 uVeg; uniform vec2 uSize[8]; varying vec4 vF; varying vec2 vQ; flat varying float vW; varying float vFade; flat varying vec3 vR, vT; varying vec3 vTint; ${COMMON}
-  vec3 farPos(){
+  vec3 vC; vec3 farPos(){
     vec3 ip = instanceMatrix[3].xyz; int sp = 5; ivec2 c = ivec2(floor(ip.xz*2.0));
     uint q = hh(c) < 30u ? hh(c + ivec2(17, 0)) : hh(ivec2(floor(ip.xz*0.01171875)));
     if (aKind < 0.5) sp = q < 120u ? 0 : (q < 178u ? 1 : 2); else if (aKind < 1.5) sp = q < 140u ? 3 : 4;
@@ -103,7 +103,7 @@ const FARVERT = (depth) => /* glsl */`
     vQ = vec2(uv.x, 1.0 - uv.y); vT = to; vR = cross(vec3(0.0, 1.0, 0.0), to); ${TINT} if (sp == 5) vTint *= 0.84;
     vFade = smoothstep(uVeg.z - uVeg.w, uVeg.z, distance(ip.xz, uVeg.xy));
     if (vFade <= ${depth ? '0.5' : '0.0'}) return vec3(0.0, -1e4, 0.0);
-    return ip + vR*(uv.x - 0.5)*uSize[sp].x*sx + vec3(0.0, uv.y*uSize[sp].y*sy, 0.0);
+    vC = ip; return ip + vR*(uv.x - 0.5)*uSize[sp].x*sx + vec3(0.0, uv.y*uSize[sp].y*sy, 0.0);
   }`;
 const FARFRAG = `uniform sampler2D uFarN; varying vec4 vF; varying vec2 vQ; flat varying float vW; varying float vFade; flat varying vec3 vR, vT; varying vec3 vTint; ${DITHER} ${ALPHA}
   vec2 cel(float f){ return vec2(f, vF.z) + clamp(vQ, 0.004, 0.996)*vec2(0.125, 1.0/8.0); }`;
@@ -113,7 +113,7 @@ function farMaterial() {
     sh.uniforms.uVeg = uVeg; sh.uniforms.uSize = M.size; sh.uniforms.uFarN = M.farN; sh.uniforms.uNight = G.uNight; sh.uniforms.uFar = F;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vLuz; uniform float uNight;' + FAROLAS_GLSL + FARVERT(false)).replace('#include <begin_vertex>', 'vec3 fp = farPos(); vec3 transformed = fp; vLuz = uNight > 0.01 ? farLuz(fp) : 0.0;')
       .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix*vec4(fp, 1.0); gl_Position = projectionMatrix*mvPosition;')
-      .replace('#include <worldpos_vertex>', '#if defined(USE_SHADOWMAP) || defined(USE_ENVMAP)\nvec4 worldPosition = vec4(fp + vT*0.6, 1.0);\n#endif');
+      .replace('#include <worldpos_vertex>', '#if defined(USE_SHADOWMAP) || defined(USE_ENVMAP)\nvec4 worldPosition = vec4(fp + vT*0.6, 1.0);\n#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0\n{ vec3 L = -normalize(vec3(directionalShadowMatrix[0][0].z, directionalShadowMatrix[0][1].z, directionalShadowMatrix[0][2].z)); float lh = max(length(L.xz), 0.2), s = dot(worldPosition.xz - vC.xz, L.xz/lh); worldPosition.xyz += L*clamp((0.7 - s)/lh, 0.0, 14.0); }   // su propia sombra es un cuadro plano: se lee por delante de él, o partiría la copa en dos\n#endif\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLuz; uniform float uNight;' + FARFRAG)
       .replace('#include <emissivemap_fragment>', LUZ)
       .replace('#include <map_fragment>', `vec2 dx = dFdx(vQ)*vec2(0.125, 1.0/8.0), dy = dFdy(vQ)*vec2(0.125, 1.0/8.0);
@@ -124,7 +124,7 @@ function farMaterial() {
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.5; material.specularF90 = 0.06;')
       .replace('#include <lights_fragment_maps>', LIGHTMAPS).replace('#include <lights_fragment_end>', LEAFLIGHT('f0.g > f0.r*1.05'));
   };
-  m.customProgramCacheKey = () => 'arbolLejos3';
+  m.customProgramCacheKey = () => 'arbolLejos4';
   M.farDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: M.farC, alphaTest: 0.4, side: THREE.DoubleSide });
   M.farDepth.onBeforeCompile = (sh) => {
     sh.uniforms.uVeg = uVeg; sh.uniforms.uSize = M.size;
@@ -267,7 +267,7 @@ function sowTile(v, i, j) {
   const rnd = mulberry((i * 73856093 ^ j * 19349663) >>> 0), out = [], T = w.T, sw = c.swGrid, areas = d.areasBy[k].filter(a => a.bbox[0] < x0 + TILE && a.bbox[2] > x0 && a.bbox[1] < z0 + TILE && a.bbox[3] > z0);
   const paths = d.roadsBy[k].filter(r => !DRIVABLE.has(r.kind) || r.unpaved), built = (x, z, m) => { for (const b of d.buildingsNear(x, z)) if (x > b.bbox[0] - m && x < b.bbox[2] + m && z > b.bbox[1] - m && z < b.bbox[3] + m && (inPoly(x, z, b.p) || inPoly(x + m, z, b.p) || inPoly(x - m, z, b.p) || inPoly(x, z + m, b.p) || inPoly(x, z - m, b.p))) return true; return false; };
   const mask = (x, z) => { const r = c.maskRes, a = Math.floor((x - c.x0) / SIZE * r), b = Math.floor((z - c.z0) / SIZE * r); return a < 0 || b < 0 || a >= r || b >= r ? 0 : (b * r + a) * 4; };
-  const walk = (x, z) => sw && onSidewalk(sw, x, z), firmes = zonasDe(d.X0 + ci * SIZE, d.Z0 + cj * SIZE, SIZE).zonas.filter(q => q.firme);   // soleras: ahí no crece nada
+  const walk = (x, z) => sw && onSidewalk(sw, x, z), firmes = zonasDe(d.X0 + ci * SIZE, d.Z0 + cj * SIZE, SIZE).zonas;   // soleras, plazas y parques cuidados: ahí no crecen matojos
   for (let a = 0; a < TILE / STEP; a++) for (let b = 0; b < TILE / STEP; b++) {
     const x = x0 + (a + rnd()) * STEP, z = z0 + (b + rnd()) * STEP, r = rnd(), o = mask(x, z), asph = c.maskData[o] > 60;
     if (T.sdAt(x, z) < 4 || firmes.some(q => x > q.bb[0] && x < q.bb[2] && z > q.bb[1] && z < q.bb[3] && inPoly(x, z, q.poly.flat()))) continue;

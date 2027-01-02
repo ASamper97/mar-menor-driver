@@ -9,7 +9,7 @@ Licencia: Open Database License 1.0 (ODbL) — https://opendatacommons.org/licen
 
 El extracto de partida es `murcia-latest.osm.pbf` de Geofabrik (https://download.geofabrik.de/europe/spain/murcia.html).
 
-Una parte de los edificios (los que llevan `proc = 1` en los datos) no está en OpenStreetMap: el script los genera a lo largo de las calles residenciales donde el mapa aún no tiene edificios. Son una aproximación para el juego, no datos reales.
+Una parte de los edificios (los que llevan `proc = 1` en los datos) no está en OpenStreetMap: el script los genera a lo largo de las calles residenciales donde el mapa aún no tiene edificios. Son una aproximación, no datos reales, y el juego ya no las dibuja: donde el Catastro no tiene edificios, no hay edificios.
 
 ## IGN: relieve LiDAR y ortofoto
 

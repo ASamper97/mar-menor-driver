@@ -155,7 +155,9 @@ def main():
     # comercios de OpenStreetMap: el edificio cuya pared queda más cerca del rótulo
     sg = json.load(open(D('signage.json'))); pol = shapely.make_valid(shapely.polygons(shapely.linearrings(P, indices=own))); T = STRtree(pol); tienda = np.zeros(N, bool)
     pt = shapely.points(np.array([s[:2] for s in sg['shops']])); a, b = T.query_nearest(pt, max_distance=6.0, all_matches=False); tienda[b] = True
-    kit, col, aco, bajo, cub, src = (np.zeros(N, int) for _ in range(6))
+    kit, col, aco, bajo, cub, src = (np.zeros(N, int) for _ in range(6)); TEJ = json.load(open(D('tejados.json'))) if os.path.exists(D('tejados.json')) else {}; n_te = [0, 0]   # tools/real.py
+    def atraves(i):   # 1 si la planta es más larga de través que en la dirección de su lado mayor (hileras escalonadas)
+        p = P[off[i]:off[i + 1]]; d_ = np.roll(p, -1, 0) - p; u = d_[np.hypot(*d_.T).argmax()]; return int(np.ptp(p @ u) < np.ptp(p @ np.array([-u[1], u[0]])))
     def sortea(i, w, s): # sorteo estable por edificio (o por promoción)
         r = np.random.RandomState((int(i) * 7919 + s * 104729) & 0x7fffffff).random(); t = sum(w.values()) * r
         for k, v in w.items():
@@ -186,6 +188,14 @@ def main():
         # solo hay tejado donde el rectángulo de la planta lo sostiene; si no, azotea
         if c and (lados[i, 2] < (0.9 if c == 1 else 0.93) or lados[i, 1] > (20 if c == 1 else 13) or (c > 1 and lcal[i] < 2.2)): c = 0
         if c == 3 and lados[i, 1] > 8: c = 2
+        # lo que se ve en la ortofoto manda sobre la regla: teja con dos vertientes, o azotea
+        v = TEJ.get(str(i))
+        if v and q not in (IGLE, NAVE, INVE, CANT):
+            ar_, te_, pd_, dir_, _ = v; lg, an = lados[i, 0], lados[i, 1]; fino_ = an if dir_ == 0 else lg
+            if te_ < .3: c = 0
+            elif te_ >= .5 and f <= 4 and c == 0 and ar_ and ((pd_ >= .1 and fino_ < 16) or (k in ('house', 'apartments') and f <= 3 and lg > 2.6 * an and an < 15)): c = 4 + (dir_ if pd_ >= .1 else atraves(i))
+            elif te_ >= .5 and c in (2, 3) and pd_ >= .12 and fino_ < 16: c = 4 + dir_
+            n_te[0 if c == 0 else 1] += 1
         if q in (B80, PARD): col_ = sortea(e, LAD.get(z, LAD['*']), 2)
         elif q == NAVE: col_ = sortea(e, dict(c_gris=30, c_blanca=34, c_crema=18, c_azul=8, c_verde=4, blanco=6), 2)
         elif q == LABR: col_ = sortea(e, dict(cal=52, blanco=18, hueso=10, arena=6) | (dict(amarillo=12, almagra=8, ocre=12, azulete=8) if z == 'lu' else {}), 2)
@@ -220,7 +230,7 @@ def main():
     out = dict(about='Estilo de fachada por edificio. src 1 = mirado en foto de licencia libre; 0 = estimado por pueblo, plantas, huella y tejado. Ver docs/REALIDAD.md', n=N, aristas=int(off[-1]), pal=[PAL[k] for k in NOM],
                kit=ch(kit), col=ch(col), aco=ch(aco), bajo=ch(bajo), cub=ch(cub), src=ch(src), par=ch(c3[:, 0] | c3[:, 1] << 2 | c3[:, 2] << 4))
     t = D('fachadas.json.%d' % os.getpid()); json.dump(out, open(t, 'w'), ensure_ascii=False, separators=(',', ':')); os.replace(t, D('fachadas.json'))
-    print('kits', sorted(collections.Counter(kit.tolist()).items()), '\ncubiertas', collections.Counter(cub.tolist()), 'teja', teja.mean(), '\nparedes', np.bincount(cod), 'tiendas', tienda.sum(), 'foto', src.sum(), 'KB', os.path.getsize(D('fachadas.json')) // 1024)
+    print('vistos en la ortofoto: azotea %d, teja %d' % tuple(n_te)); print('kits', sorted(collections.Counter(kit.tolist()).items()), '\ncubiertas', collections.Counter(cub.tolist()), 'teja', teja.mean(), '\nparedes', np.bincount(cod), 'tiendas', tienda.sum(), 'foto', src.sum(), 'KB', os.path.getsize(D('fachadas.json')) // 1024)
 
 
 if __name__ == '__main__': main()

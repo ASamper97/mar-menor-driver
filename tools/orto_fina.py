@@ -43,6 +43,12 @@ def sin_sombras(im, i, j):
     ob = np.stack([g(v[..., c] * luz, s) for c in range(3)], -1) / np.maximum(g(luz, s), 1e-3)[..., None]
     me = g(L * som, 5) / np.maximum(g(som, 5), 1e-3); tex = np.clip(L / np.maximum(me, 1e-3), 0.62, 1.35)[..., None]   # tono del suelo iluminado de alrededor con el grano de la zona en sombra
     hay = np.clip(g(luz, s) * 30, 0, 1)[..., None]; r = v * (1 - w * hay) + ob * tex * 0.94 * w * hay
+    # los coches aparcados los pone el juego donde están (data/real.json): aquí se borran del suelo con el tono de alrededor
+    R = json.load(open(D('real.json'))).get(f'{i}_{j}') if os.path.exists(D('real.json')) else None
+    if R and R['coches']:
+        m = Image.new('L', im.size); d = ImageDraw.Draw(m); e = np.array(R['coches'], float).reshape(-1, 3)
+        for x, y, t in e: c, s = math.cos(math.radians(t)), math.sin(math.radians(t)); d.polygon([((x + c * u - s * w) * k, (y + s * u + c * w) * k) for u, w in ((-3.1, -1.6), (3.1, -1.6), (3.1, 1.6), (-3.1, 1.6))], fill=255)
+        co = np.asarray(m) > 128; li = suelo & ~co; B_ = np.stack([g(r[..., c] * li, 7) for c in range(3)], -1) / np.maximum(g(li, 7), 1e-3)[..., None]; gr = np.random.RandomState(1).normal(1, .035, co.shape)[..., None]; w = np.clip(g(co, 1.), 0, 1)[..., None]; r = r * (1 - w) + B_ * gr * w
     return Image.fromarray((np.clip(r, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)), som.mean()
 
 
