@@ -23,7 +23,13 @@ export class Piloto {
         const k = tramo(x, z, q[i], q[i + 1], q[i + 2], q[i + 3]); if (k.d < md) { md = k.d; const s = Math.sign(c); m = { x: q[i] + ex * k.t, z: q[i + 1] + ez * k.t, r, ux: ex / L * s, uz: ez / L * s }; }
       }
     }
-    if (!m) return [x, z]; const o = m.r.oneway ? 0 : Math.max(0, Math.min(1.9, m.r.width / 4, m.r.width / 2 - 1.6)); return [m.x - m.uz * o, m.z + m.ux * o];
+    if (!m) return [x, z]; const junta = m.r.oneway && this.juntas(m.r, x, z, ux, uz), o = m.r.oneway && !junta ? 0 : Math.max(0, Math.min(1.9, m.r.width / 4, m.r.width / 2 - 1.6)); return [m.x - m.uz * o, m.z + m.ux * o];
+  }
+  // ¿se está juntando esta calzada con la de sentido contrario? entonces hay que ir por la derecha
+  juntas(yo, x, z, ux, uz) {
+    const d = this.g.d; for (const r of d.roadsBy[d.key(...d.chunkOf(x, z))] || []) { if (r === yo || CARRIL.test(r.kind)) continue;
+      for (let q = r.p, i = 0; i < q.length - 2; i += 2) { const ex = q[i + 2] - q[i], ez = q[i + 3] - q[i + 1], c = (ex * ux + ez * uz) / (Math.hypot(ex, ez) || 1); if ((r.oneway ? c < -0.8 : Math.abs(c) > 0.8) && tramo(x, z, q[i], q[i + 1], q[i + 2], q[i + 3]).d < 7.5) return true; } }
+    return false;
   }
   manda(I) {
     const g = this.g, r = g.missions.rec, P = g.player, f = P.forward, v = P.vLong, isla = r.plan.islands[r.done]; let via, fin, along = 99, lat = 99;

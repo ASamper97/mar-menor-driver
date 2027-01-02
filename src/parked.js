@@ -94,9 +94,18 @@ export class ParkedCars {
         }
       }
     }
-    // 2) aparcamientos en superficie: filas en la dirección del lado más largo
+    // 2) aparcamientos en superficie. Los medidos en la foto aérea vienen en la ficha: [x0, z0, x1, z1, rumbo, plazas]
+    const filas = (d.pueblos || []).flatMap(f => f.filas || []);
+    for (const [ax, az, bx, bz, r, n] of filas) {
+      const g = r * Math.PI / 180, lleno = 0.6 + rnd() * 0.3;
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (rnd() > lleno || !inChunk(x, z) || near(x, z, null, 1.2)) continue;
+        out.push([x, z, Math.atan2(Math.sin(g), -Math.cos(g)) + (rnd() < 0.3 ? Math.PI : 0) + (rnd() - 0.5) * 0.05, KINDS[Math.floor(rnd() * KINDS.length)]]);
+      }
+    }
+    // los demás: filas en la dirección del lado más largo
     for (const a of d.areasBy[k]) {
-      if (a.cls !== 'parking' || a.p.length < 6) continue;
+      if (a.cls !== 'parking' || a.p.length < 6 || filas.some(f => inPoly((f[0] + f[2]) / 2, (f[1] + f[3]) / 2, a.p))) continue;
       const p = a.p; let best = 0, ang = 0;
       for (let i = 0; i < p.length - 2; i += 2) { const l = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); if (l > best) { best = l; ang = Math.atan2(p[i + 3] - p[i + 1], p[i + 2] - p[i]); } }
       const ux = Math.cos(ang), uz = Math.sin(ang), vx = -uz, vz = ux;

@@ -1,0 +1,5217 @@
+{
+ "id": "lamanga",
+ "nombre": "La Manga",
+ "centro": [
+  11540,
+  4640
+ ],
+ "radio": 1500,
+ "acera": {
+  "manga_gv": 70,
+  "loseta_rojiza": 30
+ },
+ "trozos": [
+  "52_42",
+  "53_42",
+  "52_43",
+  "53_43",
+  "54_43",
+  "53_44",
+  "54_44",
+  "52_44"
+ ],
+ "ruta": {
+  "objetivo": "resto",
+  "hora": 10.5,
+  "tiempo": "clear",
+  "cubos": 10,
+  "principal": true,
+  "texto": "Entre dos mares: de la orilla del Mar Menor a la plaza Bohemia, el Galúa y Monte Blanco.",
+  "inicio": [
+   11271,
+   4847
+  ],
+  "via": [
+   [
+    11271,
+    4847,
+    0.1
+   ],
+   [
+    11421,
+    4793
+   ],
+   [
+    11480,
+    4766
+   ],
+   [
+    11490,
+    4716
+   ],
+   [
+    11490,
+    4679
+   ],
+   [
+    11545,
+    4676
+   ],
+   [
+    11600,
+    4672.3
+   ],
+   [
+    11655,
+    4627
+   ],
+   [
+    11723,
+    4570
+   ],
+   [
+    11750,
+    4541
+   ],
+   [
+    11694,
+    4497
+   ],
+   [
+    11640,
+    4498
+   ],
+   [
+    11700,
+    4501
+   ],
+   [
+    11750,
+    4541
+   ],
+   [
+    11661,
+    4624
+   ],
+   [
+    11590,
+    4656
+   ],
+   [
+    11543,
+    4650
+   ],
+   [
+    11500,
+    4645
+   ],
+   [
+    11463,
+    4570
+   ],
+   [
+    11463,
+    4470
+   ],
+   [
+    11436,
+    4364
+   ],
+   [
+    11345,
+    4295
+   ]
+  ]
+ },
+ "orto": [
+  "52_42",
+  "53_42",
+  "52_43",
+  "53_43",
+  "54_43",
+  "53_44",
+  "54_44",
+  "52_44"
+ ],
+ "suelo": "manga_crema",
+ "anchos": [
+  [
+   11580,
+   4657,
+   5
+  ],
+  [
+   11570,
+   4674.5,
+   5.2
+  ],
+  [
+   11530,
+   4659.5,
+   5
+  ],
+  [
+   11580,
+   4644,
+   1
+  ],
+  [
+   11517,
+   4670,
+   5
+  ],
+  [
+   11543.5,
+   4655,
+   5.5
+  ]
+ ],
+ "tipos": {
+  "manga_gv": {
+   "a": "#e6ddcd",
+   "b": "#d6b3a0",
+   "c": "#e0d3c0",
+   "pieza": [
+    0.3,
+    0.3
+   ],
+   "patron": "bandas",
+   "cada": 2.2,
+   "ancho": 0.45
+  },
+  "manga_crema": {
+   "a": "#e9dfce",
+   "b": "#e2d6c2",
+   "c": "#efe7d9",
+   "pieza": [
+    0.6,
+    0.4
+   ],
+   "patron": "recto"
+  },
+  "manga_rojo": {
+   "a": "#b07c72",
+   "b": "#a87168",
+   "c": "#bb887d",
+   "pieza": [
+    0.24,
+    0.24
+   ],
+   "patron": "hex"
+  },
+  "manga_plaza": {
+   "a": "#dfc9b4",
+   "b": "#efe6da",
+   "c": "#d8bfa9",
+   "pieza": [
+    0.4,
+    0.4
+   ],
+   "patron": "bandas",
+   "cada": 5.2,
+   "ancho": 0.45
+  },
+  "manga_terraza": {
+   "a": "#dcb391",
+   "b": "#d5a985",
+   "c": "#e2bd9d",
+   "pieza": [
+    0.3,
+    0.3
+   ],
+   "patron": "recto"
+  },
+  "manga_rombos": {
+   "a": "#b9b4aa",
+   "b": "#d4cec2",
+   "c": "#b0aba2",
+   "pieza": [
+    1,
+    1
+   ],
+   "patron": "bandas",
+   "cada": 5,
+   "ancho": 0.3
+  },
+  "manga_asfalto": {
+   "a": "#726f6c",
+   "b": "#dcdcd8",
+   "c": "#64625f",
+   "pieza": [
+    1,
+    1
+   ],
+   "patron": "plazas",
+   "cada": 4000,
+   "ancho": 0.12
+  },
+  "manga_plazas280": {
+   "a": "#726f6c",
+   "b": "#dcdcd8",
+   "c": "#64625f",
+   "pieza": [
+    1,
+    1
+   ],
+   "patron": "plazas",
+   "cada": 2.8,
+   "ancho": 0.12
+  },
+  "manga_plazas274": {
+   "a": "#726f6c",
+   "b": "#dcdcd8",
+   "c": "#64625f",
+   "pieza": [
+    1,
+    1
+   ],
+   "patron": "plazas",
+   "cada": 2.74,
+   "ancho": 0.12
+  },
+  "manga_plazas279": {
+   "a": "#726f6c",
+   "b": "#dcdcd8",
+   "c": "#64625f",
+   "pieza": [
+    1,
+    1
+   ],
+   "patron": "plazas",
+   "cada": 2.79,
+   "ancho": 0.12
+  },
+  "manga_plazas277": {
+   "a": "#726f6c",
+   "b": "#dcdcd8",
+   "c": "#64625f",
+   "pieza": [
+    1,
+    1
+   ],
+   "patron": "plazas",
+   "cada": 2.77,
+   "ancho": 0.12
+  },
+  "manga_plazas257": {
+   "a": "#726f6c",
+   "b": "#dcdcd8",
+   "c": "#64625f",
+   "pieza": [
+    1,
+    1
+   ],
+   "patron": "plazas",
+   "cada": 2.57,
+   "ancho": 0.12
+  },
+  "manga_plazas267": {
+   "a": "#726f6c",
+   "b": "#dcdcd8",
+   "c": "#64625f",
+   "pieza": [
+    1,
+    1
+   ],
+   "patron": "plazas",
+   "cada": 2.67,
+   "ancho": 0.12
+  },
+  "manga_plazas260": {
+   "a": "#726f6c",
+   "b": "#dcdcd8",
+   "c": "#64625f",
+   "pieza": [
+    1,
+    1
+   ],
+   "patron": "plazas",
+   "cada": 2.6,
+   "ancho": 0.12
+  },
+  "manga_plazas268": {
+   "a": "#726f6c",
+   "b": "#dcdcd8",
+   "c": "#64625f",
+   "pieza": [
+    1,
+    1
+   ],
+   "patron": "plazas",
+   "cada": 2.68,
+   "ancho": 0.12
+  },
+  "manga_pista": {
+   "a": "#a9685a",
+   "b": "#a06052",
+   "c": "#b07264",
+   "pieza": [
+    1,
+    1
+   ],
+   "patron": "terrizo"
+  },
+  "manga_vaso": {
+   "a": "#a9c6d2",
+   "b": "#9fbecb",
+   "c": "#b6d0da",
+   "pieza": [
+    0.3,
+    0.3
+   ],
+   "patron": "recto"
+  },
+  "manga_ladera": {
+   "a": "#8f8468",
+   "b": "#857a5e",
+   "c": "#9a8f72",
+   "pieza": [
+    1,
+    1
+   ],
+   "patron": "terrizo"
+  },
+  "manga_urba": {
+   "a": "#b98a6c",
+   "b": "#b08163",
+   "c": "#c29476",
+   "pieza": [
+    0.3,
+    0.3
+   ],
+   "patron": "recto"
+  }
+ },
+ "pavimentos": [
+  {
+   "nombre": "Aparcamiento de la plaza Bohemia",
+   "tipo": "manga_asfalto",
+   "angulo": 0,
+   "poly": [
+    [
+     11515,
+     4647.5
+    ],
+    [
+     11538,
+     4649.5
+    ],
+    [
+     11546,
+     4647.6
+    ],
+    [
+     11612,
+     4644
+    ],
+    [
+     11614.5,
+     4673
+    ],
+    [
+     11614.5,
+     4678.5
+    ],
+    [
+     11590,
+     4681.2
+    ],
+    [
+     11498,
+     4685.6
+    ],
+    [
+     11489,
+     4679
+    ],
+    [
+     11514,
+     4676
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación",
+   "losa": false,
+   "firme": true
+  },
+  {
+   "nombre": "Aparcamiento del hotel",
+   "tipo": "manga_asfalto",
+   "angulo": 0,
+   "poly": [
+    [
+     11528.5,
+     4484.5
+    ],
+    [
+     11561,
+     4505
+    ],
+    [
+     11561,
+     4521
+    ],
+    [
+     11557,
+     4531
+    ],
+    [
+     11542,
+     4531
+    ],
+    [
+     11535,
+     4538
+    ],
+    [
+     11519,
+     4508
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación",
+   "losa": false,
+   "firme": true
+  },
+  {
+   "nombre": "Aparcamiento del Galúa",
+   "tipo": "manga_asfalto",
+   "angulo": 0,
+   "poly": [
+    [
+     11768,
+     4519
+    ],
+    [
+     11800,
+     4536
+    ],
+    [
+     11832,
+     4543
+    ],
+    [
+     11840,
+     4549
+    ],
+    [
+     11800,
+     4551
+    ],
+    [
+     11771,
+     4533
+    ],
+    [
+     11757,
+     4534
+    ],
+    [
+     11758,
+     4531
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación",
+   "losa": false,
+   "firme": true
+  },
+  {
+   "nombre": "Fila 1 del aparcamiento",
+   "tipo": "manga_plazas280",
+   "angulo": -2.8,
+   "poly": [
+    [
+     11549.9,
+     4648.1
+    ],
+    [
+     11605.9,
+     4645.4
+    ],
+    [
+     11606.1,
+     4650.2
+    ],
+    [
+     11550.1,
+     4652.9
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación",
+   "origen": [
+    11550,
+    4650.5
+   ],
+   "losa": false,
+   "firme": true
+  },
+  {
+   "nombre": "Fila 2 del aparcamiento",
+   "tipo": "manga_plazas274",
+   "angulo": -2.9,
+   "poly": [
+    [
+     11548.4,
+     4653.9
+    ],
+    [
+     11605.9,
+     4651.0
+    ],
+    [
+     11606.1,
+     4655.8
+    ],
+    [
+     11548.6,
+     4658.7
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación",
+   "origen": [
+    11548.5,
+    4656.3
+   ],
+   "losa": false,
+   "firme": true
+  },
+  {
+   "nombre": "Fila 3 del aparcamiento",
+   "tipo": "manga_plazas279",
+   "angulo": -2.7,
+   "poly": [
+    [
+     11548.4,
+     4662.8
+    ],
+    [
+     11606.9,
+     4660.0
+    ],
+    [
+     11607.1,
+     4664.8
+    ],
+    [
+     11548.6,
+     4667.6
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación",
+   "origen": [
+    11548.5,
+    4665.2
+   ],
+   "losa": false,
+   "firme": true
+  },
+  {
+   "nombre": "Fila 4 del aparcamiento",
+   "tipo": "manga_plazas277",
+   "angulo": -2.8,
+   "poly": [
+    [
+     11548.9,
+     4668.2
+    ],
+    [
+     11606.9,
+     4665.4
+    ],
+    [
+     11607.1,
+     4670.2
+    ],
+    [
+     11549.1,
+     4673.0
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación",
+   "origen": [
+    11549,
+    4670.6
+   ],
+   "losa": false,
+   "firme": true
+  },
+  {
+   "nombre": "Fila 5 del aparcamiento",
+   "tipo": "manga_plazas257",
+   "angulo": -2.9,
+   "poly": [
+    [
+     11519.9,
+     4665.9
+    ],
+    [
+     11537.9,
+     4665.0
+    ],
+    [
+     11538.1,
+     4669.8
+    ],
+    [
+     11520.1,
+     4670.7
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación",
+   "origen": [
+    11520,
+    4668.3
+   ],
+   "losa": false,
+   "firme": true
+  },
+  {
+   "nombre": "Fila 6 del aparcamiento",
+   "tipo": "manga_plazas267",
+   "angulo": -2.9,
+   "poly": [
+    [
+     11521.9,
+     4670.8
+    ],
+    [
+     11537.9,
+     4670.0
+    ],
+    [
+     11538.1,
+     4674.8
+    ],
+    [
+     11522.1,
+     4675.6
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación",
+   "origen": [
+    11522,
+    4673.2
+   ],
+   "losa": false,
+   "firme": true
+  },
+  {
+   "nombre": "Fila 7 del aparcamiento",
+   "tipo": "manga_plazas260",
+   "angulo": -3.1,
+   "poly": [
+    [
+     11514.9,
+     4655.6
+    ],
+    [
+     11527.9,
+     4654.9
+    ],
+    [
+     11528.1,
+     4659.7
+    ],
+    [
+     11515.1,
+     4660.4
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación",
+   "origen": [
+    11515,
+    4658
+   ],
+   "losa": false,
+   "firme": true
+  },
+  {
+   "nombre": "Fila 8 del aparcamiento",
+   "tipo": "manga_plazas268",
+   "angulo": -2.8,
+   "poly": [
+    [
+     11498.9,
+     4680.0
+    ],
+    [
+     11581.9,
+     4675.9
+    ],
+    [
+     11582.1,
+     4680.7
+    ],
+    [
+     11499.1,
+     4684.8
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación",
+   "origen": [
+    11499,
+    4682.4
+   ],
+   "losa": false,
+   "firme": true
+  },
+  {
+   "nombre": "Paseo de la plaza Bohemia, borde rojo",
+   "tipo": "manga_rojo",
+   "angulo": 0,
+   "poly": [
+    [
+     11476.5,
+     4636
+    ],
+    [
+     11500,
+     4635
+    ],
+    [
+     11539.5,
+     4631
+    ],
+    [
+     11539.5,
+     4646.5
+    ],
+    [
+     11534,
+     4647
+    ],
+    [
+     11513,
+     4643.5
+    ],
+    [
+     11497,
+     4643
+    ],
+    [
+     11484,
+     4641.5
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación"
+  },
+  {
+   "nombre": "Paseo de la plaza Bohemia, borde rojo este",
+   "tipo": "manga_rojo",
+   "angulo": 0,
+   "poly": [
+    [
+     11545,
+     4634
+    ],
+    [
+     11575,
+     4631
+    ],
+    [
+     11611,
+     4625.5
+    ],
+    [
+     11618,
+     4626.5
+    ],
+    [
+     11613.5,
+     4632
+    ],
+    [
+     11612,
+     4637
+    ],
+    [
+     11612,
+     4643.5
+    ],
+    [
+     11584,
+     4642.5
+    ],
+    [
+     11547,
+     4647
+    ],
+    [
+     11545,
+     4645
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación"
+  },
+  {
+   "nombre": "Paseo de la plaza Bohemia, ondas claras",
+   "tipo": "manga_crema",
+   "angulo": -4,
+   "poly": [
+    [
+     11480,
+     4637.2
+    ],
+    [
+     11500,
+     4637.8
+    ],
+    [
+     11512,
+     4637
+    ],
+    [
+     11524,
+     4636.3
+    ],
+    [
+     11539.5,
+     4633.6
+    ],
+    [
+     11539.5,
+     4643.2
+    ],
+    [
+     11535,
+     4644.6
+    ],
+    [
+     11524,
+     4642.6
+    ],
+    [
+     11515,
+     4640.4
+    ],
+    [
+     11507,
+     4640
+    ],
+    [
+     11500,
+     4641.6
+    ],
+    [
+     11490,
+     4640.8
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación"
+  },
+  {
+   "nombre": "Paseo de la plaza Bohemia, ondas claras este",
+   "tipo": "manga_crema",
+   "angulo": -4,
+   "poly": [
+    [
+     11545,
+     4636
+    ],
+    [
+     11555,
+     4636.6
+    ],
+    [
+     11562,
+     4636.4
+    ],
+    [
+     11575,
+     4632.5
+    ],
+    [
+     11584,
+     4631.8
+    ],
+    [
+     11594,
+     4633.6
+    ],
+    [
+     11602,
+     4633
+    ],
+    [
+     11611,
+     4628.6
+    ],
+    [
+     11615.5,
+     4628.2
+    ],
+    [
+     11611,
+     4633
+    ],
+    [
+     11607,
+     4640
+    ],
+    [
+     11598,
+     4639.6
+    ],
+    [
+     11584,
+     4636.6
+    ],
+    [
+     11572,
+     4638
+    ],
+    [
+     11560,
+     4641.6
+    ],
+    [
+     11546,
+     4644
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación"
+  },
+  {
+   "nombre": "Plaza Bohemia",
+   "tipo": "manga_plaza",
+   "angulo": -4,
+   "poly": [
+    [
+     11577,
+     4603.5
+    ],
+    [
+     11631,
+     4598.6
+    ],
+    [
+     11633.4,
+     4623.5
+    ],
+    [
+     11611,
+     4625.5
+    ],
+    [
+     11578.6,
+     4630.6
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación"
+  },
+  {
+   "nombre": "Paso entre las terrazas",
+   "tipo": "manga_crema",
+   "angulo": -4,
+   "poly": [
+    [
+     11569,
+     4566
+    ],
+    [
+     11575,
+     4565.6
+    ],
+    [
+     11579.5,
+     4630.6
+    ],
+    [
+     11571,
+     4631.6
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación"
+  },
+  {
+   "nombre": "Soportal norte de la plaza",
+   "tipo": "manga_crema",
+   "angulo": -4,
+   "poly": [
+    [
+     11576,
+     4570
+    ],
+    [
+     11630,
+     4565.5
+    ],
+    [
+     11631,
+     4575.5
+    ],
+    [
+     11577,
+     4580.5
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación"
+  },
+  {
+   "nombre": "Acera de la calle de la plaza",
+   "tipo": "loseta_rojiza",
+   "angulo": -4,
+   "poly": [
+    [
+     11540.5,
+     4568
+    ],
+    [
+     11571,
+     4565.6
+    ],
+    [
+     11571,
+     4570.5
+    ],
+    [
+     11544.5,
+     4573
+    ],
+    [
+     11548.5,
+     4632
+    ],
+    [
+     11543.5,
+     4632.8
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación"
+  },
+  {
+   "nombre": "Explanada del edificio del aparcamiento",
+   "tipo": "manga_terraza",
+   "angulo": -4,
+   "poly": [
+    [
+     11478,
+     4651
+    ],
+    [
+     11513,
+     4646.5
+    ],
+    [
+     11514.3,
+     4675
+    ],
+    [
+     11489,
+     4677.5
+    ],
+    [
+     11484.6,
+     4668
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación"
+  },
+  {
+   "nombre": "Isleta de la Gran Vía",
+   "tipo": "manga_gv",
+   "angulo": 60,
+   "poly": [
+    [
+     11482,
+     4774
+    ],
+    [
+     11497,
+     4766.5
+    ],
+    [
+     11505.5,
+     4769
+    ],
+    [
+     11508.5,
+     4774.5
+    ],
+    [
+     11500,
+     4779
+    ],
+    [
+     11492,
+     4784.5
+    ],
+    [
+     11484,
+     4778
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación"
+  },
+  {
+   "nombre": "Acera del triángulo",
+   "tipo": "manga_crema",
+   "angulo": 60,
+   "poly": [
+    [
+     11443,
+     4801.5
+    ],
+    [
+     11493,
+     4780
+    ],
+    [
+     11500,
+     4786
+    ],
+    [
+     11519,
+     4823
+    ],
+    [
+     11514,
+     4821
+    ],
+    [
+     11495,
+     4812
+    ],
+    [
+     11466,
+     4807
+    ],
+    [
+     11447,
+     4803.5
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación"
+  },
+  {
+   "nombre": "Mirador de la Galúa",
+   "tipo": "loseta_rojiza",
+   "angulo": 0,
+   "poly": [
+    [
+     11744,
+     4518
+    ],
+    [
+     11750,
+     4513.5
+    ],
+    [
+     11763,
+     4519
+    ],
+    [
+     11766,
+     4522
+    ],
+    [
+     11757,
+     4530
+    ],
+    [
+     11750,
+     4531.5
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación"
+  },
+  {
+   "nombre": "Rincón de Monte Blanco",
+   "tipo": "manga_rojo",
+   "angulo": 25,
+   "poly": [
+    [
+     11448,
+     4758
+    ],
+    [
+     11468,
+     4766
+    ],
+    [
+     11464,
+     4771.5
+    ],
+    [
+     11450,
+     4778
+    ]
+   ],
+   "dato": "contorno y color: ortofoto PNOA (IGN); pieza: estimación"
+  },
+  {
+   "nombre": "Vía de servicio del banco",
+   "tipo": "manga_asfalto",
+   "angulo": 0,
+   "poly": [
+    [
+     11464.5,
+     4696
+    ],
+    [
+     11469.5,
+     4696
+    ],
+    [
+     11475.5,
+     4762
+    ],
+    [
+     11467.5,
+     4762
+    ]
+   ],
+   "dato": "contorno: ortofoto PNOA (IGN)",
+   "losa": false
+  },
+  {
+   "nombre": "Pista roja",
+   "tipo": "manga_pista",
+   "angulo": 0,
+   "poly": [
+    [
+     11615,
+     4532
+    ],
+    [
+     11633,
+     4523.5
+    ],
+    [
+     11647,
+     4544
+    ],
+    [
+     11646,
+     4552.5
+    ],
+    [
+     11617,
+     4555
+    ]
+   ],
+   "dato": "ortofoto PNOA (IGN)",
+   "losa": false,
+   "marca": true
+  },
+  {
+   "nombre": "Vaso azul",
+   "tipo": "manga_vaso",
+   "angulo": 0,
+   "poly": [
+    [
+     11622,
+     4535
+    ],
+    [
+     11634,
+     4532
+    ],
+    [
+     11637,
+     4549
+    ],
+    [
+     11631,
+     4546
+    ],
+    [
+     11624,
+     4549
+    ]
+   ],
+   "dato": "ortofoto PNOA (IGN)",
+   "losa": false,
+   "marca": true
+  },
+  {
+   "nombre": "Patio de Monte Blanco",
+   "tipo": "manga_urba",
+   "angulo": 5,
+   "poly": [
+    [
+     11288,
+     4379.5
+    ],
+    [
+     11321,
+     4380
+    ],
+    [
+     11343,
+     4383
+    ],
+    [
+     11366,
+     4388
+    ],
+    [
+     11377,
+     4399
+    ],
+    [
+     11371,
+     4413.5
+    ],
+    [
+     11361.5,
+     4433
+    ],
+    [
+     11352,
+     4440
+    ],
+    [
+     11349,
+     4428
+    ],
+    [
+     11353,
+     4411
+    ],
+    [
+     11354,
+     4391
+    ],
+    [
+     11340,
+     4386
+    ],
+    [
+     11318,
+     4386
+    ],
+    [
+     11288,
+     4385
+    ]
+   ],
+   "dato": "ortofoto PNOA (IGN)",
+   "losa": false
+  },
+  {
+   "nombre": "Ladera del mirador",
+   "tipo": "manga_ladera",
+   "angulo": 0,
+   "poly": [
+    [
+     11318,
+     4386
+    ],
+    [
+     11340,
+     4386
+    ],
+    [
+     11354,
+     4391
+    ],
+    [
+     11353,
+     4411
+    ],
+    [
+     11349,
+     4416
+    ],
+    [
+     11340,
+     4416
+    ],
+    [
+     11333,
+     4440
+    ],
+    [
+     11328,
+     4453
+    ],
+    [
+     11317,
+     4453
+    ],
+    [
+     11312,
+     4440
+    ],
+    [
+     11308,
+     4410
+    ],
+    [
+     11309,
+     4396
+    ]
+   ],
+   "dato": "ortofoto PNOA (IGN)",
+   "losa": false
+  }
+ ],
+ "arboles": [
+  [
+   11476.5,
+   4625,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11482.5,
+   4637,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11492.5,
+   4636.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11485,
+   4640.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11495.5,
+   4640,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11514,
+   4636,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11525,
+   4635,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11533,
+   4632,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11536.8,
+   4628,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11534.5,
+   4636,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11545.6,
+   4629,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11550.5,
+   4635,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11559,
+   4631,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11581,
+   4626,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11585.5,
+   4632,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11588,
+   4627,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11592,
+   4626.2,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11597,
+   4626,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11602,
+   4625,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11606.4,
+   4624.2,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11612,
+   4623.6,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11617,
+   4622.4,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11510.5,
+   4649.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11515.5,
+   4653.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11476.5,
+   4656.8,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11477.5,
+   4664,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11480,
+   4670.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11485.5,
+   4672,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11487.5,
+   4691.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11489.5,
+   4693,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11493,
+   4704.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11496,
+   4712,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11498,
+   4717.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11500.8,
+   4721.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11502.5,
+   4727.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11506,
+   4731.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11474,
+   4710.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11473.5,
+   4715,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11479.5,
+   4719.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11484.5,
+   4731,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11488.5,
+   4742,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11461,
+   4671.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11464.3,
+   4684,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11470,
+   4694,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11483.5,
+   4773.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11488.5,
+   4775.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11453.5,
+   4787,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11457.5,
+   4790.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11442,
+   4791.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11427,
+   4784.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11518,
+   4762,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11521.5,
+   4771,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11524.5,
+   4778,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11528.5,
+   4787,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11501.5,
+   4784,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11507,
+   4794.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11513.3,
+   4806,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11516.5,
+   4817.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11534.3,
+   4802,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11537.5,
+   4809.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11625,
+   4641,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11627,
+   4662.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11637,
+   4664.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11628.6,
+   4678,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11625.6,
+   4675,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11629,
+   4711,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11630.6,
+   4722,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11631.6,
+   4733,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11632.8,
+   4744,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11634.3,
+   4757,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11634,
+   4766.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11617.5,
+   4725,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11618.4,
+   4755,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11608.2,
+   4679.6,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11612,
+   4676,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11609.5,
+   4683.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11611.5,
+   4690.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11543,
+   4684,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11562.5,
+   4683,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11485,
+   4549,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11491,
+   4553,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11497,
+   4552.3,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11499,
+   4558.4,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11507,
+   4552.6,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11503.5,
+   4548,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11482.3,
+   4559.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11486.5,
+   4562.3,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11487,
+   4595,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11491.6,
+   4595.6,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11496.3,
+   4596.3,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11507,
+   4572,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11528,
+   4582,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11533.2,
+   4586,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11531.4,
+   4595,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11525.4,
+   4594,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11471.2,
+   4524,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11471,
+   4534,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11472.3,
+   4547,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11472.6,
+   4580,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11472.5,
+   4588,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11450.3,
+   4573.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11453,
+   4578,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11258.5,
+   4852,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11271,
+   4852,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11283.5,
+   4852,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11259.5,
+   4856,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11275,
+   4857,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11321.3,
+   4848.2,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11331.5,
+   4841,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11324,
+   4849,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11334,
+   4845.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11267,
+   4835,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11709,
+   4568,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11686,
+   4594,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11689,
+   4590,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11668,
+   4609,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11652,
+   4623,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11659.5,
+   4630.5,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11655,
+   4606,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11729,
+   4604,
+   1,
+   1,
+   "datilera"
+  ],
+  [
+   11495.5,
+   4546.5,
+   0,
+   1.5
+  ],
+  [
+   11491,
+   4564.5,
+   0
+  ],
+  [
+   11528.5,
+   4566,
+   0
+  ],
+  [
+   11430,
+   4553,
+   0,
+   1.6
+  ],
+  [
+   11445.5,
+   4546,
+   0,
+   1.8
+  ],
+  [
+   11436,
+   4547,
+   0,
+   1.6
+  ],
+  [
+   11460.5,
+   4688,
+   0
+  ],
+  [
+   11483.5,
+   4738,
+   0
+  ],
+  [
+   11484.5,
+   4749.5,
+   0
+  ],
+  [
+   11479,
+   4735.5,
+   0
+  ],
+  [
+   11429,
+   4800,
+   0
+  ],
+  [
+   11436.5,
+   4806.5,
+   0,
+   1.5
+  ],
+  [
+   11427.5,
+   4797,
+   0
+  ],
+  [
+   11469.5,
+   4787,
+   0,
+   1.5
+  ],
+  [
+   11626.6,
+   4650.5,
+   0
+  ],
+  [
+   11629,
+   4647,
+   0
+  ],
+  [
+   11587,
+   4740,
+   0,
+   1.7
+  ],
+  [
+   11596,
+   4738.5,
+   0
+  ],
+  [
+   11609,
+   4739.5,
+   0,
+   1.5
+  ],
+  [
+   11594.6,
+   4725.5,
+   0
+  ],
+  [
+   11567,
+   4734.5,
+   0
+  ],
+  [
+   11666,
+   4702,
+   0,
+   1.9
+  ],
+  [
+   11687,
+   4702.5,
+   0,
+   1.5
+  ],
+  [
+   11656,
+   4713,
+   0
+  ],
+  [
+   11723,
+   4586,
+   0
+  ],
+  [
+   11502.5,
+   4684.5,
+   0
+  ],
+  [
+   11506.5,
+   4650,
+   0
+  ],
+  [
+   11452,
+   4612,
+   0
+  ],
+  [
+   11452.4,
+   4621,
+   0
+  ],
+  [
+   11452.6,
+   4630,
+   0
+  ],
+  [
+   11440.7,
+   4349,
+   0
+  ],
+  [
+   11451,
+   4760.5,
+   0
+  ],
+  [
+   11456,
+   4765.5,
+   0
+  ],
+  [
+   11451,
+   4767.5,
+   0
+  ],
+  [
+   11459.5,
+   4763.5,
+   0
+  ],
+  [
+   11314,
+   4416,
+   0,
+   0.7
+  ],
+  [
+   11317,
+   4424,
+   0,
+   0.7
+  ],
+  [
+   11320,
+   4436,
+   0,
+   0.7
+  ],
+  [
+   11347.5,
+   4405,
+   0,
+   0.7
+  ],
+  [
+   11346,
+   4412,
+   0,
+   0.7
+  ]
+ ],
+ "quitaArboles": [
+  [
+   11500,
+   4640,
+   45
+  ],
+  [
+   11560,
+   4620,
+   55
+  ],
+  [
+   11610,
+   4650,
+   45
+  ],
+  [
+   11500,
+   4710,
+   50
+  ],
+  [
+   11470,
+   4780,
+   45
+  ],
+  [
+   11500,
+   4570,
+   45
+  ],
+  [
+   11620,
+   4720,
+   50
+  ],
+  [
+   11520,
+   4800,
+   35
+  ],
+  [
+   11300,
+   4845,
+   45
+  ],
+  [
+   11460,
+   4540,
+   40
+  ],
+  [
+   11690,
+   4560,
+   70
+  ],
+  [
+   11580,
+   4700,
+   40
+  ]
+ ],
+ "filas": [
+  [
+   11550,
+   4650.5,
+   11606,
+   4647.8,
+   176,
+   20
+  ],
+  [
+   11548.5,
+   4656.3,
+   11606,
+   4653.4,
+   -4,
+   21
+  ],
+  [
+   11548.5,
+   4665.2,
+   11607,
+   4662.4,
+   176,
+   21
+  ],
+  [
+   11549,
+   4670.6,
+   11607,
+   4667.8,
+   -4,
+   21
+  ],
+  [
+   11520,
+   4668.3,
+   11538,
+   4667.4,
+   176,
+   7
+  ],
+  [
+   11522,
+   4673.2,
+   11538,
+   4672.4,
+   -4,
+   6
+  ],
+  [
+   11515,
+   4658,
+   11528,
+   4657.3,
+   176,
+   5
+  ],
+  [
+   11499,
+   4682.4,
+   11582,
+   4678.3,
+   -4,
+   31
+  ],
+  [
+   11453.5,
+   4508,
+   11453.5,
+   4548,
+   90,
+   14
+  ],
+  [
+   11451.5,
+   4593,
+   11451.5,
+   4614,
+   90,
+   8
+  ],
+  [
+   11582,
+   4564.6,
+   11617,
+   4561.4,
+   -10,
+   13
+  ],
+  [
+   11258,
+   4838,
+   11280,
+   4838,
+   0,
+   8
+  ],
+  [
+   11311,
+   4833,
+   11326,
+   4831,
+   12,
+   6
+  ],
+  [
+   11345,
+   4826,
+   11360,
+   4821,
+   20,
+   5
+  ],
+  [
+   11457,
+   4778.6,
+   11473,
+   4771.5,
+   24,
+   6
+  ],
+  [
+   11510,
+   4781,
+   11517,
+   4801,
+   112,
+   8
+  ],
+  [
+   11487,
+   4716,
+   11493,
+   4732,
+   112,
+   6
+  ],
+  [
+   11622.5,
+   4668,
+   11625.8,
+   4702,
+   94,
+   13
+  ],
+  [
+   11627,
+   4712,
+   11629.6,
+   4740,
+   94,
+   10
+  ],
+  [
+   11618.4,
+   4695,
+   11621.4,
+   4745,
+   -86,
+   18
+  ]
+ ],
+ "lugares": {
+  "lamanga_azul": {
+   "edificio": 173273,
+   "quita": [
+    173271,
+    173272,
+    173275
+   ],
+   "ancla": [
+    11638.8,
+    4644.6
+   ]
+  },
+  "lamanga_banco": {
+   "edificio": 172958,
+   "ancla": [
+    11454.8,
+    4717.0
+   ]
+  },
+  "lamanga_galua": {
+   "edificio": 173266,
+   "quita": [
+    173262,
+    173263,
+    173264,
+    173265,
+    173267,
+    173268,
+    173269
+   ],
+   "ancla": [
+    11815.1,
+    4585.4
+   ]
+  },
+  "lamanga_letrero": {
+   "quita": [
+    173077
+   ],
+   "ancla": [
+    11588.0,
+    4641.6
+   ]
+  },
+  "lamanga_mirador": {
+   "quita": [
+    172770,
+    172765,
+    172766
+   ],
+   "ancla": [
+    11336.9,
+    4398.9
+   ]
+  },
+  "lamanga_monteblanco": {
+   "edificio": 172769,
+   "ancla": [
+    11353.5,
+    4396.6
+   ]
+  },
+  "lamanga_plaza": {
+   "edificio": 173282,
+   "quita": [
+    173132,
+    173289,
+    173278,
+    173279,
+    173280,
+    173281,
+    173276,
+    173277,
+    173283,
+    173284,
+    173285,
+    173286,
+    173287,
+    173288
+   ],
+   "ancla": [
+    11621.8,
+    4597.4
+   ]
+  },
+  "lamanga_terracota": {
+   "edificio": 172953,
+   "quita": [
+    172952,
+    172954,
+    172955,
+    172956,
+    172957
+   ],
+   "ancla": [
+    11437.7,
+    4722.4
+   ]
+  },
+  "lamanga_torre": {
+   "edificio": 173078,
+   "ancla": [
+    11551.3,
+    4725.8
+   ]
+  },
+  "lamanga_torreparda": {
+   "edificio": 173099,
+   "quita": [
+    173100
+   ],
+   "ancla": [
+    11522.2,
+    4541.8
+   ]
+  }
+ },
+ "derribos": [
+  173077,
+  173132
+ ],
+ "fotos": {
+  "172775": [
+   "TORR",
+   "#d3b08c",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172776": [
+   "TORR",
+   "#d3b08c",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172777": [
+   "TORR",
+   "#d3b08c",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172904": [
+   "B00",
+   "#dcc09c",
+   "z_crema",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172905": [
+   "B00",
+   "#dcc09c",
+   "z_crema",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172906": [
+   "B00",
+   "#dcc09c",
+   "z_crema",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172907": [
+   "B00",
+   "#dcc09c",
+   "z_crema",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172908": [
+   "B00",
+   "#dcc09c",
+   "z_crema",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172909": [
+   "B00",
+   "#dcc09c",
+   "z_crema",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172910": [
+   "B00",
+   "#dcc09c",
+   "z_crema",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172911": [
+   "DUPL",
+   "#dcc09c",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172912": [
+   "DUPL",
+   "#dcc09c",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172913": [
+   "DUPL",
+   "#dcc09c",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172914": [
+   "DUPL",
+   "#dcc09c",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172915": [
+   "DUPL",
+   "#dcc09c",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172916": [
+   "DUPL",
+   "#dcc09c",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172917": [
+   "DUPL",
+   "#dcc09c",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172992": [
+   "TORR",
+   "#b0aaa0",
+   "z_gris",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172993": [
+   "TORR",
+   "#b0aaa0",
+   "z_gris",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172994": [
+   "TORR",
+   "#b0aaa0",
+   "z_gris",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172995": [
+   "TORR",
+   "#b0aaa0",
+   "z_gris",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172996": [
+   "TORR",
+   "#b0aaa0",
+   "z_gris",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172997": [
+   "TORR",
+   "#b0aaa0",
+   "z_gris",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172998": [
+   "TORR",
+   "#b0aaa0",
+   "z_gris",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172991": [
+   "TORR",
+   "#b0aaa0",
+   "z_gris",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "173000": [
+   "TORR",
+   "#b0aaa0",
+   "z_gris",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "173001": [
+   "TORR",
+   "#b0aaa0",
+   "z_gris",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172920": [
+   "TORR",
+   "#bda284",
+   "z_crema",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172921": [
+   "TORR",
+   "#bda284",
+   "z_crema",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172922": [
+   "TORR",
+   "#bda284",
+   "z_crema",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172923": [
+   "TORR",
+   "#bda284",
+   "z_crema",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172924": [
+   "TORR",
+   "#bda284",
+   "z_crema",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172925": [
+   "TORR",
+   "#bda284",
+   "z_crema",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172926": [
+   "TORR",
+   "#bda284",
+   "z_crema",
+   1,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172940": [
+   "TORR",
+   "#d0a688",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172941": [
+   "TORR",
+   "#d0a688",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172942": [
+   "TORR",
+   "#d0a688",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172943": [
+   "TORR",
+   "#d0a688",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172944": [
+   "TORR",
+   "#d0a688",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172945": [
+   "TORR",
+   "#d0a688",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172946": [
+   "TORR",
+   "#d0a688",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172947": [
+   "TORR",
+   "#d0a688",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172938": [
+   "TORR",
+   "#d0a688",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172939": [
+   "TORR",
+   "#d0a688",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172949": [
+   "TORR",
+   "#d0a688",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172950": [
+   "TORR",
+   "#d0a688",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172951": [
+   "TORR",
+   "#d0a688",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172932": [
+   "DUPL",
+   "hueso",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "172933": [
+   "DUPL",
+   "hueso",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "172919": [
+   "BAJA",
+   "hueso",
+   "z_piedra",
+   2,
+   null,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "172931": [
+   "VISE",
+   "crema",
+   "z_piedra",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173101": [
+   "B00",
+   "crema",
+   "z_piedra",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173102": [
+   "B00",
+   "crema",
+   "z_piedra",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173076": [
+   "VISE",
+   "#cdb08e",
+   "z_marron",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173075": [
+   "VISE",
+   "#cdb08e",
+   "z_marron",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173116": [
+   "DOSP",
+   "blanco",
+   "z_piedra",
+   2,
+   1,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173117": [
+   "DOSP",
+   "blanco",
+   "z_piedra",
+   2,
+   1,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173118": [
+   "DOSP",
+   "blanco",
+   "z_piedra",
+   2,
+   1,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173119": [
+   "DOSP",
+   "blanco",
+   "z_piedra",
+   2,
+   1,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173120": [
+   "DOSP",
+   "blanco",
+   "z_piedra",
+   2,
+   1,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173113": [
+   "BAJA",
+   "blanco",
+   "z_piedra",
+   2,
+   1,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173115": [
+   "BAJA",
+   "blanco",
+   "z_piedra",
+   2,
+   1,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173139": [
+   "B00",
+   "crema",
+   "z_piedra",
+   1,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173131": [
+   "B00",
+   "hueso",
+   "z_piedra",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173127": [
+   "B00",
+   "hueso",
+   "z_piedra",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173128": [
+   "B00",
+   "hueso",
+   "z_piedra",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173129": [
+   "B00",
+   "hueso",
+   "z_piedra",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173270": [
+   "DUPL",
+   "#e0c6a0",
+   "z_crema",
+   0,
+   2,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173210": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173211": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173199": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173122": [
+   "DUPL",
+   "arena",
+   "z_piedra",
+   0,
+   null,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173123": [
+   "DUPL",
+   "arena",
+   "z_piedra",
+   0,
+   null,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173125": [
+   "DUPL",
+   "arena",
+   "z_piedra",
+   0,
+   null,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173126": [
+   "DUPL",
+   "arena",
+   "z_piedra",
+   0,
+   null,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173121": [
+   "DUPL",
+   "arena",
+   "z_piedra",
+   0,
+   null,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173124": [
+   "DUPL",
+   "arena",
+   "z_piedra",
+   0,
+   null,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173073": [
+   "B00",
+   "crema",
+   "z_granito",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173094": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173095": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "172959": [
+   "VISE",
+   "blanco",
+   "z_gris",
+   2,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "173274": [
+   "BAJA",
+   "blanco",
+   "z_gris",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173103": [
+   "B00",
+   "crema",
+   "z_piedra",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173104": [
+   "B00",
+   "crema",
+   "z_piedra",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173105": [
+   "B00",
+   "crema",
+   "z_piedra",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173106": [
+   "B00",
+   "crema",
+   "z_piedra",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173107": [
+   "B00",
+   "crema",
+   "z_piedra",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173108": [
+   "B00",
+   "crema",
+   "z_piedra",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173109": [
+   "B00",
+   "crema",
+   "z_piedra",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173110": [
+   "B00",
+   "crema",
+   "z_piedra",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173111": [
+   "B00",
+   "crema",
+   "z_piedra",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173112": [
+   "B00",
+   "crema",
+   "z_piedra",
+   2,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173133": [
+   "B00",
+   "crema",
+   "z_piedra",
+   1,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173134": [
+   "B00",
+   "crema",
+   "z_piedra",
+   1,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173135": [
+   "B00",
+   "crema",
+   "z_piedra",
+   1,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173136": [
+   "B00",
+   "crema",
+   "z_piedra",
+   1,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173137": [
+   "B00",
+   "crema",
+   "z_piedra",
+   1,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173138": [
+   "B00",
+   "crema",
+   "z_piedra",
+   1,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173140": [
+   "B00",
+   "crema",
+   "z_piedra",
+   1,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173193": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173194": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173195": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173196": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173197": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173198": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173200": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173201": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173202": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173203": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173204": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173205": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173206": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173207": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173208": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "173209": [
+   "DUPL",
+   "blanco",
+   "z_blanco",
+   0,
+   0,
+   "cubierta: PNOA; color estimado por las panorámicas"
+  ],
+  "172778": [
+   "TORR",
+   "#cfa98a",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172763": [
+   "TORR",
+   "#cfa98a",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172764": [
+   "TORR",
+   "#cfa98a",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172762": [
+   "TORR",
+   "#cfa98a",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172771": [
+   "TORR",
+   "#cfa98a",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172772": [
+   "TORR",
+   "#cfa98a",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172773": [
+   "TORR",
+   "#cfa98a",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172774": [
+   "TORR",
+   "#cfa98a",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172767": [
+   "TORR",
+   "#cfa98a",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ],
+  "172768": [
+   "TORR",
+   "#cfa98a",
+   "z_crema",
+   0,
+   0,
+   "Commons: panorámicas desde el Monte Blanco"
+  ]
+ },
+ "adornos": {
+  "parasol_luz": [
+   [
+    11509.5,
+    4639.9,
+    0
+   ],
+   [
+    11568.5,
+    4636.5,
+    0
+   ],
+   [
+    11597,
+    4638,
+    0
+   ],
+   [
+    11607.5,
+    4632.5,
+    0
+   ]
+  ],
+  "farola_naranja": [
+   [
+    11496,
+    4641.1,
+    0
+   ],
+   [
+    11521,
+    4639.5,
+    0
+   ],
+   [
+    11545,
+    4634.6,
+    0
+   ],
+   [
+    11560,
+    4638.8,
+    0
+   ],
+   [
+    11581,
+    4634.2,
+    0
+   ],
+   [
+    11592,
+    4632.2,
+    0
+   ],
+   [
+    11576,
+    4628.6,
+    0
+   ],
+   [
+    11624,
+    4624,
+    0
+   ]
+  ],
+  "yuca": [
+   [
+    11577.5,
+    4642.8,
+    0
+   ],
+   [
+    11579.8,
+    4642.7,
+    77
+   ],
+   [
+    11582.1,
+    4642.5,
+    154
+   ],
+   [
+    11584.4,
+    4642.3,
+    231
+   ],
+   [
+    11586.7,
+    4642.2,
+    308
+   ],
+   [
+    11589.0,
+    4642.0,
+    25
+   ],
+   [
+    11591.3,
+    4641.8,
+    102
+   ],
+   [
+    11593.6,
+    4641.7,
+    179
+   ],
+   [
+    11595.9,
+    4641.5,
+    256
+   ],
+   [
+    11598.2,
+    4641.4,
+    333
+   ],
+   [
+    11600.5,
+    4641.2,
+    50
+   ]
+  ],
+  "terraza": [
+   [
+    11573,
+    4616.5,
+    0
+   ],
+   [
+    11575.6,
+    4618.6,
+    40
+   ],
+   [
+    11573.2,
+    4620.8,
+    80
+   ],
+   [
+    11575.9,
+    4623,
+    120
+   ],
+   [
+    11573.8,
+    4627,
+    160
+   ],
+   [
+    11576.2,
+    4612.5,
+    200
+   ],
+   [
+    11552,
+    4628.4,
+    240
+   ],
+   [
+    11556.5,
+    4628,
+    280
+   ],
+   [
+    11561,
+    4627.6,
+    320
+   ],
+   [
+    11565.5,
+    4627.2,
+    0
+   ]
+  ],
+  "toldo_azul": [
+   [
+    11551,
+    4623,
+    174
+   ],
+   [
+    11555.3,
+    4622.6,
+    174
+   ]
+  ],
+  "toldo_rojo": [
+   [
+    11559.8,
+    4622.2,
+    174
+   ],
+   [
+    11564.3,
+    4621.8,
+    174
+   ]
+  ],
+  "seto": [
+   [
+    11451.2,
+    4611,
+    90
+   ],
+   [
+    11451.2,
+    4613,
+    90
+   ],
+   [
+    11451.2,
+    4615,
+    90
+   ],
+   [
+    11451.2,
+    4617,
+    90
+   ],
+   [
+    11451.2,
+    4619,
+    90
+   ],
+   [
+    11451.2,
+    4621,
+    90
+   ],
+   [
+    11451.2,
+    4623,
+    90
+   ],
+   [
+    11451.2,
+    4625,
+    90
+   ],
+   [
+    11451.2,
+    4627,
+    90
+   ],
+   [
+    11451.2,
+    4629,
+    90
+   ],
+   [
+    11451.2,
+    4631,
+    90
+   ],
+   [
+    11451.2,
+    4633,
+    90
+   ],
+   [
+    11499,
+    4685.4,
+    87
+   ],
+   [
+    11501,
+    4685.3,
+    87
+   ],
+   [
+    11503,
+    4685.2,
+    87
+   ],
+   [
+    11505,
+    4685.1,
+    87
+   ],
+   [
+    11507,
+    4685.0,
+    87
+   ],
+   [
+    11509,
+    4684.8,
+    87
+   ],
+   [
+    11511,
+    4684.7,
+    87
+   ],
+   [
+    11513,
+    4684.6,
+    87
+   ],
+   [
+    11515,
+    4684.5,
+    87
+   ],
+   [
+    11517,
+    4684.4,
+    87
+   ],
+   [
+    11519,
+    4684.3,
+    87
+   ],
+   [
+    11521,
+    4684.2,
+    87
+   ],
+   [
+    11523,
+    4684.1,
+    87
+   ],
+   [
+    11525,
+    4684.0,
+    87
+   ],
+   [
+    11527,
+    4683.9,
+    87
+   ],
+   [
+    11529,
+    4683.8,
+    87
+   ],
+   [
+    11531,
+    4683.6,
+    87
+   ],
+   [
+    11533,
+    4683.5,
+    87
+   ],
+   [
+    11535,
+    4683.4,
+    87
+   ],
+   [
+    11537,
+    4683.3,
+    87
+   ],
+   [
+    11539,
+    4683.2,
+    87
+   ],
+   [
+    11541,
+    4683.1,
+    87
+   ],
+   [
+    11543,
+    4683.0,
+    87
+   ],
+   [
+    11545,
+    4682.9,
+    87
+   ],
+   [
+    11547,
+    4682.8,
+    87
+   ],
+   [
+    11549,
+    4682.6,
+    87
+   ],
+   [
+    11551,
+    4682.5,
+    87
+   ],
+   [
+    11553,
+    4682.4,
+    87
+   ],
+   [
+    11555,
+    4682.3,
+    87
+   ],
+   [
+    11561,
+    4682.0,
+    87
+   ],
+   [
+    11563,
+    4681.9,
+    87
+   ],
+   [
+    11565,
+    4681.8,
+    87
+   ],
+   [
+    11567,
+    4681.7,
+    87
+   ],
+   [
+    11569,
+    4681.5,
+    87
+   ],
+   [
+    11571,
+    4681.4,
+    87
+   ],
+   [
+    11573,
+    4681.3,
+    87
+   ],
+   [
+    11575,
+    4681.2,
+    87
+   ],
+   [
+    11577,
+    4681.1,
+    87
+   ],
+   [
+    11579,
+    4681.0,
+    87
+   ],
+   [
+    11581,
+    4680.9,
+    87
+   ],
+   [
+    11583,
+    4680.8,
+    87
+   ],
+   [
+    11585,
+    4680.7,
+    87
+   ],
+   [
+    11587,
+    4680.6,
+    87
+   ],
+   [
+    11589,
+    4680.4,
+    87
+   ],
+   [
+    11591,
+    4680.3,
+    87
+   ],
+   [
+    11593,
+    4680.2,
+    87
+   ],
+   [
+    11595,
+    4680.1,
+    87
+   ],
+   [
+    11597,
+    4680.0,
+    87
+   ],
+   [
+    11599,
+    4679.9,
+    87
+   ],
+   [
+    11601,
+    4679.8,
+    87
+   ],
+   [
+    11494.4,
+    4685,
+    110
+   ],
+   [
+    11495.1,
+    4687,
+    110
+   ],
+   [
+    11495.8,
+    4689,
+    110
+   ],
+   [
+    11496.6,
+    4691,
+    110
+   ],
+   [
+    11497.3,
+    4693,
+    110
+   ],
+   [
+    11498.0,
+    4695,
+    110
+   ],
+   [
+    11498.7,
+    4697,
+    110
+   ],
+   [
+    11499.4,
+    4699,
+    110
+   ],
+   [
+    11500.2,
+    4701,
+    110
+   ],
+   [
+    11500.9,
+    4703,
+    110
+   ],
+   [
+    11501.6,
+    4705,
+    110
+   ],
+   [
+    11502.3,
+    4707,
+    110
+   ],
+   [
+    11503.0,
+    4709,
+    110
+   ],
+   [
+    11503.8,
+    4711,
+    110
+   ],
+   [
+    11504.5,
+    4713,
+    110
+   ],
+   [
+    11505.2,
+    4715,
+    110
+   ],
+   [
+    11505.9,
+    4717,
+    110
+   ],
+   [
+    11506.6,
+    4719,
+    110
+   ],
+   [
+    11507.4,
+    4721,
+    110
+   ],
+   [
+    11508.1,
+    4723,
+    110
+   ],
+   [
+    11508.8,
+    4725,
+    110
+   ],
+   [
+    11509.5,
+    4727,
+    110
+   ],
+   [
+    11510.2,
+    4729,
+    110
+   ],
+   [
+    11511.0,
+    4731,
+    110
+   ],
+   [
+    11511.7,
+    4733,
+    110
+   ]
+  ],
+  "mata": [
+   [
+    11539.9,
+    4577,
+    101
+   ],
+   [
+    11540.3,
+    4581,
+    153
+   ],
+   [
+    11540.7,
+    4585,
+    205
+   ],
+   [
+    11541.0,
+    4589,
+    257
+   ],
+   [
+    11541.4,
+    4593,
+    309
+   ],
+   [
+    11541.8,
+    4597,
+    1
+   ],
+   [
+    11542.2,
+    4601,
+    53
+   ],
+   [
+    11542.5,
+    4605,
+    105
+   ],
+   [
+    11542.9,
+    4609,
+    157
+   ],
+   [
+    11543.3,
+    4613,
+    209
+   ],
+   [
+    11543.7,
+    4617,
+    261
+   ],
+   [
+    11544.1,
+    4621,
+    313
+   ],
+   [
+    11544.4,
+    4625,
+    5
+   ],
+   [
+    11320.0,
+    4420.2,
+    332
+   ],
+   [
+    11325.5,
+    4423.8,
+    80
+   ],
+   [
+    11320.9,
+    4401.3,
+    248
+   ],
+   [
+    11322.7,
+    4388.9,
+    134
+   ],
+   [
+    11346.9,
+    4392.9,
+    99
+   ],
+   [
+    11315.7,
+    4400.2,
+    70
+   ],
+   [
+    11350.6,
+    4413.6,
+    291
+   ],
+   [
+    11327.2,
+    4396.2,
+    242
+   ],
+   [
+    11322.3,
+    4433.9,
+    270
+   ],
+   [
+    11346.7,
+    4389.7,
+    300
+   ],
+   [
+    11335.8,
+    4389.7,
+    226
+   ],
+   [
+    11323.0,
+    4391.7,
+    84
+   ],
+   [
+    11318.3,
+    4411.9,
+    207
+   ],
+   [
+    11347.7,
+    4410.0,
+    130
+   ],
+   [
+    11320.0,
+    4405.4,
+    195
+   ],
+   [
+    11333.0,
+    4387.7,
+    293
+   ],
+   [
+    11310.9,
+    4390.7,
+    200
+   ],
+   [
+    11320.5,
+    4414.8,
+    47
+   ],
+   [
+    11325.3,
+    4406.1,
+    105
+   ],
+   [
+    11322.6,
+    4410.0,
+    193
+   ],
+   [
+    11345.0,
+    4413.7,
+    334
+   ],
+   [
+    11324.1,
+    4426.7,
+    54
+   ],
+   [
+    11319.5,
+    4394.4,
+    107
+   ],
+   [
+    11317.7,
+    4404.0,
+    338
+   ],
+   [
+    11343.9,
+    4408.1,
+    294
+   ],
+   [
+    11324.5,
+    4412.4,
+    185
+   ],
+   [
+    11327.6,
+    4412.0,
+    182
+   ],
+   [
+    11348.7,
+    4396.5,
+    132
+   ],
+   [
+    11348.9,
+    4400.5,
+    155
+   ],
+   [
+    11319.6,
+    4391.2,
+    357
+   ],
+   [
+    11344.0,
+    4389.7,
+    339
+   ],
+   [
+    11320.6,
+    4439.6,
+    331
+   ],
+   [
+    11324.8,
+    4399.0,
+    193
+   ],
+   [
+    11317.2,
+    4435.3,
+    330
+   ],
+   [
+    11312.1,
+    4403.6,
+    287
+   ],
+   [
+    11312.3,
+    4394.7,
+    222
+   ],
+   [
+    11315.2,
+    4391.2,
+    78
+   ],
+   [
+    11313.6,
+    4417.6,
+    329
+   ],
+   [
+    11318.0,
+    4407.1,
+    176
+   ],
+   [
+    11315.2,
+    4420.9,
+    264
+   ],
+   [
+    11340.1,
+    4410.2,
+    38
+   ],
+   [
+    11313.4,
+    4397.9,
+    146
+   ],
+   [
+    11313.0,
+    4412.9,
+    164
+   ],
+   [
+    11315.1,
+    4438.5,
+    308
+   ],
+   [
+    11312.6,
+    4406.8,
+    142
+   ],
+   [
+    11320.2,
+    4398.0,
+    99
+   ],
+   [
+    11320.5,
+    4424.6,
+    98
+   ],
+   [
+    11314.0,
+    4432.6,
+    355
+   ],
+   [
+    11318.4,
+    4422.7,
+    203
+   ],
+   [
+    11322.4,
+    4430.0,
+    334
+   ],
+   [
+    11319.1,
+    4388.4,
+    109
+   ],
+   [
+    11316.0,
+    4447.5,
+    333
+   ],
+   [
+    11319.9,
+    4430.8,
+    110
+   ],
+   [
+    11345.9,
+    4401.8,
+    267
+   ],
+   [
+    11350.1,
+    4410.8,
+    119
+   ],
+   [
+    11321.5,
+    4427.6,
+    191
+   ],
+   [
+    11317.5,
+    4441.3,
+    301
+   ],
+   [
+    11314.7,
+    4403.5,
+    134
+   ],
+   [
+    11316.8,
+    4417.3,
+    229
+   ],
+   [
+    11325.6,
+    4419.3,
+    126
+   ],
+   [
+    11310.1,
+    4399.7,
+    332
+   ],
+   [
+    11312.5,
+    4388.4,
+    60
+   ],
+   [
+    11349.2,
+    4405.3,
+    56
+   ],
+   [
+    11312.3,
+    4426.9,
+    262
+   ],
+   [
+    11349.5,
+    4389.1,
+    292
+   ],
+   [
+    11349.8,
+    4392.4,
+    9
+   ],
+   [
+    11314.8,
+    4410.8,
+    336
+   ],
+   [
+    11327.4,
+    4401.0,
+    296
+   ],
+   [
+    11316.4,
+    4426.3,
+    211
+   ],
+   [
+    11319.7,
+    4446.0,
+    16
+   ],
+   [
+    11328.7,
+    4393.8,
+    319
+   ],
+   [
+    11324.5,
+    4416.6,
+    279
+   ],
+   [
+    11340.9,
+    4412.8,
+    299
+   ],
+   [
+    11351.8,
+    4407.4,
+    159
+   ],
+   [
+    11327.3,
+    4391.7,
+    159
+   ]
+  ],
+  "banco_bloque": [
+   [
+    11454.2,
+    4562,
+    270
+   ],
+   [
+    11454.2,
+    4625,
+    270
+   ],
+   [
+    11450.6,
+    4534,
+    270
+   ],
+   [
+    11454.6,
+    4593,
+    270
+   ],
+   [
+    11536,
+    4640.6,
+    176
+   ],
+   [
+    11556,
+    4634.3,
+    176
+   ],
+   [
+    11586,
+    4632.6,
+    176
+   ]
+  ],
+  "marquesina_coches": [
+   [
+    11476.5,
+    4568.5,
+    354
+   ],
+   [
+    11477.0,
+    4573.5,
+    354
+   ],
+   [
+    11477.5,
+    4578.5,
+    354
+   ],
+   [
+    11478.0,
+    4583.5,
+    354
+   ],
+   [
+    11478.5,
+    4588.5,
+    354
+   ],
+   [
+    11479.0,
+    4593.5,
+    354
+   ],
+   [
+    11486.9,
+    4568.5,
+    354
+   ],
+   [
+    11487.4,
+    4573.5,
+    354
+   ],
+   [
+    11487.9,
+    4578.5,
+    354
+   ],
+   [
+    11488.4,
+    4583.5,
+    354
+   ],
+   [
+    11488.9,
+    4588.5,
+    354
+   ],
+   [
+    11489.4,
+    4593.5,
+    354
+   ],
+   [
+    11492.0,
+    4568.5,
+    534
+   ],
+   [
+    11492.5,
+    4573.5,
+    534
+   ],
+   [
+    11493.0,
+    4578.5,
+    534
+   ],
+   [
+    11493.5,
+    4583.5,
+    534
+   ],
+   [
+    11494.0,
+    4588.5,
+    534
+   ],
+   [
+    11494.5,
+    4593.5,
+    534
+   ],
+   [
+    11502.2,
+    4562.5,
+    354
+   ],
+   [
+    11502.8,
+    4567.5,
+    354
+   ],
+   [
+    11503.2,
+    4572.5,
+    354
+   ],
+   [
+    11503.8,
+    4577.5,
+    354
+   ],
+   [
+    11504.2,
+    4582.5,
+    354
+   ],
+   [
+    11504.8,
+    4587.5,
+    354
+   ],
+   [
+    11505.2,
+    4592.5,
+    354
+   ],
+   [
+    11475.8,
+    4511.5,
+    354
+   ],
+   [
+    11476.2,
+    4516.5,
+    354
+   ],
+   [
+    11476.8,
+    4521.5,
+    354
+   ],
+   [
+    11477.2,
+    4526.5,
+    354
+   ],
+   [
+    11477.8,
+    4531.5,
+    354
+   ],
+   [
+    11478.2,
+    4536.5,
+    354
+   ],
+   [
+    11478.8,
+    4541.5,
+    354
+   ],
+   [
+    11479.2,
+    4546.5,
+    354
+   ],
+   [
+    11479.8,
+    4551.5,
+    354
+   ],
+   [
+    11487.2,
+    4531.5,
+    354
+   ],
+   [
+    11487.8,
+    4536.5,
+    354
+   ],
+   [
+    11488.2,
+    4541.5,
+    354
+   ],
+   [
+    11488.8,
+    4546.5,
+    354
+   ],
+   [
+    11487.2,
+    4513.5,
+    354
+   ],
+   [
+    11487.8,
+    4518.5,
+    354
+   ]
+  ],
+  "semaforo_arco": [
+   [
+    11476.5,
+    4657,
+    180
+   ]
+  ],
+  "aparcabicis": [
+   [
+    11479.5,
+    4640.5,
+    90
+   ]
+  ]
+ },
+ "modeloFarolas": [
+  [
+   11462,
+   4420,
+   70,
+   "farola_gv"
+  ],
+  [
+   11462,
+   4540,
+   75,
+   "farola_gv"
+  ],
+  [
+   11470,
+   4640,
+   60,
+   "farola_gv"
+  ],
+  [
+   11500,
+   4740,
+   60,
+   "farola_gv"
+  ]
+ ],
+ "quitaFarolas": [
+  [
+   11336,
+   4400,
+   24
+  ]
+ ]
+}

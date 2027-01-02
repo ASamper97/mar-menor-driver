@@ -2,10 +2,10 @@
 // fina y edificios mirados en foto) vive en su ficha; el motor es el mismo para todos. Formato y método: docs/PUEBLOS.md
 import * as THREE from 'three';
 
-export const PUEBLOS = ['sanpedro', 'sanjavier', 'alcazares', 'torrepacheco', 'launion', 'cartagena', 'planta_sanjavier', 'planta_gorguel'];   // las dos últimas son las plantas de residuos donde se descarga
+export const PUEBLOS = ['sanpedro', 'sanjavier', 'alcazares', 'torrepacheco', 'launion', 'cartagena', 'lamanga', 'planta_sanjavier', 'planta_gorguel'];   // las dos últimas son las plantas de residuos donde se descarga
 
 // Pavimentos comunes de la comarca. a, b y c: color visto al sol en foto; pieza en metros [largo, ancho].
-// patron: damero (a/b) · rompejunta · recto (mezcla de a, b y c) · bandas (fondo a, cinta b cada «cada» metros) · tacos (baldosa hidráulica) · terrizo (sin juntas) · cesped · hex (pieza[0]: ancho entre caras)
+// patron: damero (a/b) · rompejunta · recto (mezcla de a, b y c) · bandas (fondo a, cinta b cada «cada» metros) · tacos (baldosa hidráulica) · terrizo (sin juntas) · cesped · hex (pieza[0]: ancho entre caras) · plazas (asfalto a con rayas b de «ancho» cada «cada» metros)
 const TIPOS = {
   adoquin_ocre: { a: '#c79a78', b: '#bd8c70', c: '#a98068', pieza: [0.2, 0.16], patron: 'rompejunta' },
   adoquin_rojizo: { a: '#c48d75', b: '#b77f69', c: '#b98672', pieza: [0.2, 0.1], patron: 'rompejunta' },
@@ -18,7 +18,7 @@ const TIPOS = {
   cesped: { a: '#8c9a4a', b: '#7a8f40', c: '#a2a35a', pieza: [1, 1], patron: 'cesped' },
   terrizo: { a: '#c9a77c', b: '#c09c71', c: '#d0b189', pieza: [1, 1], patron: 'terrizo' },
 };
-const PATRON = { damero: 0, rompejunta: 1, recto: 2, bandas: 3, tacos: 4, terrizo: 5, cesped: 6, hex: 7 }, ANCHO = 4;
+const PATRON = { damero: 0, rompejunta: 1, recto: 2, bandas: 3, tacos: 4, terrizo: 5, cesped: 6, hex: 7, plazas: 8 }, ANCHO = 4;
 
 export const uPav = { value: null };
 const vacia = (() => { const t = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat); t.needsUpdate = true; return t; })();
@@ -121,6 +121,9 @@ vec3 pavColor(int f, vec2 q, float suc){
     g = mix(g, vec3(dot(g, vec3(0.45)))*vec3(1.28, 1.1, 0.62), smoothstep(0.5, 0.75, fbm3(q*0.13 + 17.0))*0.6);
     float br = vnoise(vec2(q.x*61.0 + 3.0*vnoise(q*5.0), q.y*17.0))*0.5 + vnoise(vec2(q.x*19.0, q.y*57.0 + 3.0*vnoise(q*6.0 + 9.0)))*0.5; g *= mix(1.0, 0.62 + 1.0*br, ce); return g*(1.0 + (vnoise(q*6.5) - 0.5)*0.5*md)*(0.82 + 0.36*fbm3(q*0.9 + 3.0))*1.12; }
   if (pt == 5) { gPavN = vec2(0.0); gPavR = 0.95; float n = fbm3(q*0.35); return mix(A.rgb, n > 0.5 ? B.rgb : C.rgb, abs(n - 0.5)*2.0)*(0.9 + 0.2*vnoise(q*9.0)*(1.0 - lejos) + 0.1*fbm3(q*0.07)); }
+  if (pt == 8) { // asfalto de aparcamiento, con las rayas de las plazas gastadas
+    gPavN = vec2(0.0); gPavR = 0.9; float an = pavT(f, 4).z, g = abs(mod(q.x + E.w*0.5, E.w) - E.w*0.5), li = (1.0 - smoothstep(an*0.5, an*0.5 + 0.01 + fw, g))*min(1.0, an/(an + fw))*(0.55 + 0.45*smoothstep(0.3, 0.6, fbm3(q*2.3)));
+    float n = fbm3(q*0.3), gr = 1.0 - smoothstep(0.004, 0.03, fw); vec3 c = mix(A.rgb, C.rgb, n)*(0.9 + 0.2*n)*(1.0 + (vnoise(q*71.0) - 0.5)*0.45*gr); c *= 1.0 - 0.35*smoothstep(0.66, 0.8, fbm3(q*0.8 + 11.0))*suc; return mix(c, B.rgb, li); }
   col = mix(col*(0.91 + 0.18*h2), mz, lejos); gPavN = -sign(fr)*vec2(step(bor.x, bor.y), step(bor.y, bor.x))*(1.0 - smoothstep(0.002, 0.008, d))*(1.0 - lejos)*0.25;
   if (pt == 4) { vec2 t = fract(b)*3.0, u = abs(fract(t) - 0.5); float s = max(u.x, u.y), v = 1.0 - smoothstep(0.02, 0.09, fw); col *= 1.0 - 0.34*smoothstep(0.4, 0.45, s)*v; gPavN += -sign(fract(t) - 0.5)*step(vec2(s), u)*smoothstep(0.34, 0.42, s)*0.22*v; }
   // desgaste: suciedad en las zonas bajas, alguna pieza repuesta más clara y chicles

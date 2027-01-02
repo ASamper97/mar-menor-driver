@@ -40,19 +40,21 @@ El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**,
 | `margenes` | `{edificio: metros}`: pavimento alrededor de una obra (32 si no se dice) |
 | `lugares` | obras de Blender; lo escribe `tools/pueblo.py lugares` |
 | `fotos` | `{edificio: [estilo, color, zócalo, bajo, cubierta, fuente]}`; color por nombre (`PAL` en `tools/realidad.py`) o `#rrggbb`; bajo 0 vivienda, 1 portal y cochera, 2 comercio; cubierta 0 azotea, 1 a cuatro aguas, 2 y 3 a dos aguas |
-| `ruta` | `{objetivo, hora, tiempo, cubos, texto, inicio, via}` |
+| `ruta` | `{objetivo, hora, tiempo, cubos, texto, inicio, via, principal}`; `principal: true` deja recoger también en calles de primer orden |
+| `anchos` | `[x, z, metros]`: ancho medido en la ortofoto para la calle que pasa por ese punto |
+| `filas` | `[x0, z0, x1, z1, rumbo, plazas]`: fila de coches aparcados en batería, de un extremo al otro |
 | `orto` | trozos de foto fina; lo escribe `tools/orto_fina.py` |
 
-Patrones: `damero`, `rompejunta`, `recto`, `bandas` (fondo `a` con cinta `b` de `ancho` metros cada `cada`), `tacos` (baldosa hidráulica) `hex` (hexágonos; `pieza[0]` es el ancho entre caras), `terrizo` y `cesped` (lo toma solo cualquier tipo que empiece por `cesped` o `jardin`). Tipos comunes: ver `TIPOS` en `src/pueblos.js`.
+Patrones: `damero`, `rompejunta`, `recto`, `bandas` (fondo `a` con cinta `b` de `ancho` metros cada `cada`), `tacos` (baldosa hidráulica) `plazas` (rayas de aparcamiento; `pieza[0]` es el ancho de la plaza), `hex` (hexágonos; `pieza[0]` es el ancho entre caras), `terrizo` y `cesped` (lo toma solo cualquier tipo que empiece por `cesped` o `jardin`). Tipos comunes: ver `TIPOS` en `src/pueblos.js`.
 
 ## Muebles de plaza
 
 `python3 tools/blender/adornos.py` modela todas las piezas en un solo archivo, `assets/models/lugar_adornos.glb`, y `src/adornos.js` las junta por manzanas de 110 m: una llamada de dibujo por manzana, con las hojas solo de cerca. Las piezas grandes cuentan como obstáculo para el camión. `tools/pueblo.py revisa` avisa si alguna cae en la calzada.
 
-- Farolas: `farola_villa`, `farola_brazos`, `farola_flores`, `farola_cuatro`, `farola_disco`, `farola_globo`, `farola_parque`, `farol_pared`.
+- Farolas: `farola_villa`, `farola_brazos`, `farola_flores`, `farola_cuatro`, `farola_disco`, `farola_naranja`, `farola_gv`, `farola_globo`, `farola_parque`, `farol_pared`.
 - Asientos y terrazas: `banco_forja`, `banco_piedra`, `banco_bloque`, `terraza`, `sombrilla_roja`, `sombrilla_blanca`, `toldo_rojo`, `toldo_azul`.
-- Plantas: `maceta_boj`, `maceta_flores`, `tiesto_flores`, `macetero_madera`, `macetero_cubo`, `macetero_cajon`, `jardinera_ladrillo`, `seto`, `seto_alto`, `flores_rojas`, `flores_mixtas`, `lantana`, `mata`, `agave`, `palmito`.
-- Lo demás: `quiosco`, `buzon`, `bolardo_f`, `baranda`, `ancla`, `minero`, `banderas`.
+- Plantas: `maceta_boj`, `maceta_flores`, `tiesto_flores`, `macetero_madera`, `macetero_cubo`, `macetero_cajon`, `jardinera_ladrillo`, `seto`, `seto_alto`, `flores_rojas`, `flores_mixtas`, `lantana`, `mata`, `agave`, `palmito`, `yuca`.
+- Lo demás: `quiosco`, `buzon`, `bolardo_f`, `baranda`, `ancla`, `minero`, `banderas`, `parasol_luz`, `marquesina_coches`, `semaforo_arco`, `aparcabicis`.
 
 Para una pieza nueva, una función con `@pieza` en `adornos.py`; si es un obstáculo, su radio en la tabla `CHOCA` de `src/adornos.js`.
 
@@ -63,7 +65,7 @@ Para una pieza nueva, una función con `@pieza` en `adornos.py`; si es un obstá
 | Calles, usos, nombres | OpenStreetMap (ODbL) | trazado, sentido, ancho, parques, comercios |
 | Planta de edificios | Catastro | contorno y número de plantas |
 | Altura de edificios | PNOA-LiDAR, edificación a 2,5 m (`wcs-mds.idee.es`, CC BY 4.0 scne.es) | altura medida; vuelo de la primera cobertura, hacia 2009 |
-| Relieve | MDT05 del IGN | comparado con el LIDAR de terreno a 2 m en los seis cascos: diferencia típica de 0,14 m o menos, no hace falta cambiarlo |
+| Relieve | MDT05 del IGN | comparado con el LIDAR de terreno a 2 m en seis cascos: diferencia típica de 0,14 m o menos, no hace falta cambiarlo |
 | Suelos, árboles, cubiertas | ortofoto PNOA | color y sitio |
 | Bancos, papeleras, especie de árboles | OpenStreetMap, con `tools/osm.py` | sitio real; lo que cae en calzada o dentro de una casa se descarta |
 | Planta de residuos | resolución ambiental de la CARM y OpenStreetMap | sitio real de la descarga |
@@ -72,7 +74,7 @@ Por la fecha del vuelo, el LIDAR solo se usa para subir alturas: si da menos que
 
 ## La descarga
 
-Cartagena descarga en la planta de El Gorguel. San Pedro, San Javier, Los Alcázares, Torre-Pacheco y La Unión, en el Centro de Gestión de Residuos de San Javier. `tools/viajes.js` calcula el camino y lo guarda en `data/viajes.json`; hay que repetirlo si cambia la última parada de una ruta o el trazado de las calles. Un pueblo sin camino guardado descarga en la zona industrial más cercana.
+Cartagena y La Manga, que es término suyo, descargan en la planta de El Gorguel. San Pedro, San Javier, Los Alcázares, Torre-Pacheco y La Unión, en el Centro de Gestión de Residuos de San Javier. `tools/viajes.js` calcula el camino y lo guarda en `data/viajes.json`; hay que repetirlo si cambia la última parada de una ruta o el trazado de las calles. Un pueblo sin camino guardado descarga en la zona industrial más cercana.
 
 El sitio es real. El camino es el más corto apto para camión, no el itinerario del servicio, que no es público. Tampoco lo son las calles que recoge cada camión: las rutas del juego son inventadas sobre calles reales. Como el viaje es de 9 a 31 km, el juego deja saltar hasta los últimos 700 m.
 

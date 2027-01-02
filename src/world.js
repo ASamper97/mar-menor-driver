@@ -550,6 +550,8 @@ export class World {
       a.stroke();
       if (!r.unpaved) { m.beginPath(); pathLine(m, r.p); m.lineWidth = r.width; m.strokeStyle = '#ff0000'; m.stroke(); }
     }
+    // viales dentro de un aparcamiento asfaltado: el canal del pavimento sigue por debajo, o en el borde asoma una franja de tierra
+    for (const q of firmes) { m.save(); m.beginPath(); q.poly.forEach((v, n) => n ? m.lineTo(v[0], v[1]) : m.moveTo(v[0], v[1])); m.clip(); m.strokeStyle = '#ff0080'; for (const r of roads) if (DRIVABLE.has(r.kind) && !r.unpaved) { m.beginPath(); pathLine(m, r.p); m.lineWidth = r.width; m.stroke(); } m.restore(); }
     // charcos de luz de las farolas (canal verde de la máscara)
     m.globalCompositeOperation = 'lighter';
     for (const [x, z, , tipo] of d.lampsBy[k]) {
@@ -623,9 +625,10 @@ export class World {
       const R = f.cub && !simple ? rectangulo(p, 0.85) : null;
       // azotea con peto (no en los tejados ni en casetas bajas ni en naves)
       const par = !simple && !R && H >= 4.5 && f.kit !== 9 ? (H > 12 ? 1.1 : 0.9) : 0;
-      let calle = null;
+      let calle = null; const vecinos = [];
       paredes(F, b, (ax, az, bx, bz, L, nx, nz, t, prin) => {
         if (prin) calle = [(bx - ax) / L, (bz - az) / L, nx, nz];
+        if (t > 1 && L > 2) vecinos.push([nx, nz]);
         if (t === 3) return;   // tapada por el vecino
         const y0 = base - 0.6, y1 = top + par, ss = [f.kit, t + (prin ? 4 : 0), f.bajo, f.aco], ll = [sid, Math.min(65535, Math.round(L * 100))], bb = [seed, kindIdx, H, 0];
         quad([bx, y0, bz], [ax, y0, az], [ax, y1, az], [bx, y1, bz], [nx, 0, nz], wc, [L, -0.6, 0, H + par], bb, ss, ll);
@@ -636,7 +639,7 @@ export class World {
         }
       });
       const rs = [f.kit, 0, 0, f.aco], rl = [sid, 0];
-      if (R) this.tejado(R, top, f, calle, quad, [seed, kindIdx, H], rc, rflag, wc, rs, rl);
+      if (R) this.tejado(R, top, f, calle, quad, [seed, kindIdx, H], rc, rflag, wc, rs, rl, vecinos);
       else {
         const contour = []; for (let q = 0; q < n; q++) contour.push(new THREE.Vector2(p[q * 2], p[q * 2 + 1]));
         let tris; try { tris = THREE.ShapeUtils.triangulateShape(contour, []); } catch { tris = []; }
@@ -662,7 +665,8 @@ export class World {
   }
 
   // tejado sobre el rectángulo de la planta: 1 cuatro aguas, 2 dos aguas con la cumbrera paralela a la calle, 3 un agua hacia la calle
-  tejado(R, top, f, calle, quad, bb, rc, rflag, wc, rs, rl) {
+  tejado(R, top, f, calle, quad, bb, rc, rflag, wc, rs, rl, vecinos = []) {
+    const med = (x, z) => vecinos.some(q => q[0] * x + q[1] * z > 0.7) ? 2 : 0;   // solo el hastial que da a un vecino es medianera desconchada
     let { ux, uz, u0, u1, v0, v1 } = R, vx = -uz, vz = ux;
     const uCalle = !calle || Math.abs(calle[0] * ux + calle[1] * uz) > 0.7;   // la calle corre a lo largo de u
     if (f.cub > 1 && !uCalle) { [ux, uz, vx, vz, u0, u1, v0, v1] = [vx, vz, -ux, -uz, v0, v1, -u1, -u0]; }
@@ -687,8 +691,8 @@ export class World {
     put(at(u0, e0, y + dy), at(u1, e0, y + dy), at(u1, vr, y + h), at(u0, vr, y + h), rc, tb);
     alero(at(u0, e0, y), at(u1, e0, y), vx * s, vz * s);
     if (f.cub === 2) put(at(u0, vb - s * vue, y + dy), at(u1, vb - s * vue, y + dy), at(u1, vr, y + h), at(u0, vr, y + h), rc, tb);
-    else recto(at(u0, vb, top), at(u1, vb, top), at(u1, vb, y + h), at(u0, vb, y + h), [-vx * s, 0, -vz * s], wc, pb, [0, bb[2], u1 - u0, bb[2] + h], [rs[0], 2, 0, rs[3]]);
-    for (const [u, k] of [[u0, -1], [u1, 1]]) recto(at(u, vf, top), at(u, vb, top), at(u, vr, y + h), at(u, vr, y + h), [ux * k, 0, uz * k], wc, pb, [0, bb[2], W, bb[2] + h], [rs[0], 2, 0, rs[3]]);   // hastiales
+    else recto(at(u0, vb, top), at(u1, vb, top), at(u1, vb, y + h), at(u0, vb, y + h), [-vx * s, 0, -vz * s], wc, pb, [0, bb[2], u1 - u0, bb[2] + h], [rs[0], med(-vx * s, -vz * s), 0, rs[3]]);
+    for (const [u, k] of [[u0, -1], [u1, 1]]) recto(at(u, vf, top), at(u, vb, top), at(u, vr, y + h), at(u, vr, y + h), [ux * k, 0, uz * k], wc, pb, [0, bb[2], W, bb[2] + h], [rs[0], med(ux * k, uz * k), 0, rs[3]]);   // hastiales
   }
 
   // azoteas con vida: casetón de escalera, depósitos, aires acondicionados, antenas y termos solares

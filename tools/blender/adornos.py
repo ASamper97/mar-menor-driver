@@ -337,6 +337,44 @@ def criba(o):   # trómel con cinta: la maquinaria naranja junto a la pila de co
     m = M0(); [o.caja(m, x - .1, x + .1, 0, 1.2, z - .1, z + .1, g, LISO) for x in (-3.1, 0, 2.7) for z in (-1, 1)]; o.caja(m, -3.5, 3.1, .95, 1.15, -1.15, 1.15, A, LISO); o.caja(m, -4.6, -3.3, 1.5, 3.2, -1, 1, A, LISO)
     a, b = V(3.1, .7, 0), V(7.3, 3.3, 0); [o.barra(a + V(0, 0, z), b + V(0, 0, z), .16, A) for z in (-.45, .45)]; o.cara([a + V(0, .12, .4), b + V(0, .12, .4), b + V(0, .12, -.4), a + V(0, .12, -.4)], '#1f2020', LISO); [o.barra(V(5.6, 0, z), V(6.0, 2.5, z), .1, g) for z in (-.5, .5)]
 
+# ---------------------------------------------------------------- La Manga, plaza Bohemia
+@pieza
+def parasol_luz(o):   # pérgola de un solo mástil: membrana blanca tensa en forma de trompeta sobre tubo de acero
+    g = '#a9adb0'; o.torno((0, 0, 0), [(.3, 0), (.3, .03), (.11, .05), (.11, 3.0), (.2, 3.05), (.24, 3.35), (.26, 3.5)], g, LISO, 12)
+    o.torno((0, 3.45, 0), [(.24, 0), (.3, .22), (.52, .5), (1.05, .78), (1.9, .98), (2.75, 1.08), (2.82, 1.14), (2.75, 1.2), (1.5, 1.32), (0, 1.36)], '#f1efe9', LISO, 20); [o.caja(M0(0, 2.75, 0, k * math.pi / 2), -.1, .1, 0, .22, .12, .24, '#3c4043', LISO) for k in range(4)]
+@pieza
+def farola_naranja(o):   # fuste negro con plato bajo de color naranja
+    o.torno((0, 0, 0), [(.2, 0), (.2, .03), (.085, .05), (.075, 1.2), (.05, 6.4), (.05, 6.6)], NEGRO, LISO, 10); o.torno((0, 6.5, 0), [(.3, 0), (.42, .05), (.4, .12), (.18, .2), (0, .22)], '#c9863f', LISO, 14)
+    i = len(o.F); o.torno((0, 6.46, 0), [(0, 0), (.24, .01), (.31, .05)], LUZ, LISO, 12); o.F[i:] = [(*f[:5], 1.0, *f[6:]) for f in o.F[i:]]
+@pieza
+def farola_gv(o):   # Gran Vía: báculo alto crema con dos luminarias azules
+    o.torno((0, 0, 0), [(.26, 0), (.26, .04), (.13, .06), (.12, 1.2), (.065, 9.9), (.05, 10.0)], '#d8cfbb', LISO, 10)
+    for k in (-1, 1): o.barra(V(0, 9.85, 0), V(k * .75, 10.05, 0), .06, '#3f74a8'); m = Marco(V(k * 1.05, 10.06, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)); o.caja(m, -.36, .36, -.02, .12, -.15, .15, '#3f74a8', LISO, ''); i = len(o.F); o.caja(m, -.28, .28, -.035, -.02, -.11, .11, LUZ, LISO, 'b'); o.F[i:] = [(*f[:5], 1.0, *f[6:]) for f in o.F[i:]]
+@pieza
+def semaforo_arco(o):   # Gran Vía: báculo azul curvado sobre la calzada, pie a franjas amarilla, roja y blanca; el brazo sale hacia la izquierda (-x)
+    az = '#2f74ad'; o.torno((0, 0, 0), [(.22, 0), (.22, .03), (.12, .05)], '#8b9194', LISO, 10)
+    for y0, y1, c in ((.05, .5, '#e0b93c'), (.5, 1.25, '#c62a26'), (1.25, 1.55, '#e9e7e0'), (1.55, 2.1, '#e0b93c'), (2.1, 4.2, az)): o.barra(V(0, y0, 0), V(0, y1, 0), .2, c, lados=10)
+    P = [V(0, 4.2, 0)] + [V(-1.9 + 1.9 * math.cos(a), 4.2 + 1.75 * math.sin(a), 0) for a in [k * math.pi / 14 for k in range(1, 8)]] + [V(-5.2, 5.8, 0)]
+    for a, b in zip(P, P[1:]): o.barra(a, b, .14, az, lados=8)
+    def caja(c, alto, caso):
+        m = Marco(c, (1, 0, 0), (0, 1, 0), (0, 0, 1)); o.caja(m, -.17, .17, -alto / 2, alto / 2, -.12, .12, caso, LISO, '')
+        for k, col in enumerate(('#d8281e', '#5a3f16', '#173a22')): o.barra(c + V(0, alto * (.32 - .32 * k), .12), c + V(0, alto * (.32 - .32 * k), .135), .2, col, lados=12); o.barra(c + V(0, alto * (.32 - .32 * k) + .1, .12), c + V(0, alto * (.32 - .32 * k) + .09, .27), .2, '#3a3c3e', lados=8)
+    caja(V(-5.25, 5.35, 0), .95, az); caja(V(-.3, 2.75, 0), .85, '#e6e4dc')
+@pieza
+def aparcabicis(o):   # cinco arcos de tubo
+    for k in range(5):
+        x = (k - 2) * .75; P = [V(x, 0, -.35), V(x, .55, -.35)] + [V(x, .55 + .3 * math.sin(a), -.35 * math.cos(a)) for a in [j * math.pi / 6 for j in range(1, 6)]] + [V(x, .55, .35), V(x, 0, .35)]
+        for a, b in zip(P, P[1:]): o.barra(a, b, .05, '#b3b6b8', lados=6)
+@pieza
+def yuca(o):   # drácena de varios pies con penachos rígidos
+    for k, (x, z, h, r) in enumerate(((0, 0, 1.55, .09), (.42, .2, 1.05, .075), (-.36, .3, .75, .07))):
+        c = V(x * 1.35, h, z * 1.35); o.barra(V(x * .5, 0, z * .5), c, r * 2.2, '#8a7a63', lados=6, g2=r * 1.7)
+        for j in range(20): a = j * 2.399 + k; penca(o, c + V(0, -.04 + .012 * j, 0), (math.cos(a), -.15 + j * .085, math.sin(a)), .62, .075, o.rnd.choice(['#6d8a5a', '#7d9a66', '#587348']), .25, 2, .3)
+@pieza
+def marquesina_coches(o):   # cubierta de aparcamiento de 5 x 5 m: chapa clara sobre ménsulas
+    m = M0(); o.caja(m, -2.55, 2.55, 2.45, 2.53, -2.5, 2.5, '#dedbd2', LISO, ''); [o.caja(m, x, x + .1, 2.3, 2.45, -2.5, 2.5, '#9b9d9c', LISO, 'b') for x in (-2.5, -.05, 2.4)]
+    for z in (-2.3, 2.3): o.caja(m, 2.15, 2.3, 0, 2.4, z - .07, z + .07, '#9b9d9c', LISO, 'ab'); o.barra(V(2.2, 1.7, z), V(.9, 2.35, z), .07, '#9b9d9c'); o.caja(m, -2.5, 2.5, 2.2, 2.34, z - .05, z + .05, '#9b9d9c', LISO, '')
+
 # ---------------------------------------------------------------- salida: cada pieza lejos de las demás para la oclusión, y luego todas al origen
 def main():
     os.environ['HILOS'] = '1'; O = Obra('adornos', (0, 0, 0)); G, PASO, k = [], 18.0, 0

@@ -102,7 +102,7 @@ export function planTour(g, via, n, target, seed) {
   let previa = null; for (const o of aristas) {
     // recién doblada la esquina el camión aún va torcido: ahí no se pone la isla
     let s0 = 14; if (previa) { const a = g.graph.pointAt(previa.e, previa.dir > 0 ? previa.e.len - 0.1 : 0.1, {}), b = g.graph.pointAt(o.e, o.dir > 0 ? 0.1 : o.e.len - 0.1, {}); if ((a.tx * b.tx + a.tz * b.tz) * previa.dir * o.dir < 0.8) s0 = 21; } previa = o;
-    if (vistas.has(o.e.id)) continue; vistas.add(o.e.id); if (!passable(o.e)) continue;
+    if (vistas.has(o.e.id)) continue; vistas.add(o.e.id); if (!passable(o.e) && !(via.principal && o.e.road.kind === 'primary')) continue;
     for (let s = s0; s < o.e.len - 9 && islands.length < n; s += 4) {
       p = g.graph.pointAt(o.e, o.dir > 0 ? s : o.e.len - s, p);
       let k = seg; for (; k < cum.length - 1; k++) { const a = segDist(p.x, p.z, pts[k * 2], pts[k * 2 + 1], pts[k * 2 + 2], pts[k * 2 + 3]); if (a.d < 0.5) { p.a = cum[k] + a.t * (cum[k + 1] - cum[k]); break; } }
@@ -441,6 +441,6 @@ export function despejaRutas(g) {
 export function garbageRoutes(data) {
   return data.pueblos.filter(p => p.ruta).map(({ id, nombre, ruta: r }, i) => {
     const p = r.inicio ? { x: r.inicio[0], z: r.inicio[1] } : data.places.find(q => q.name === nombre);
-    return p && { id: `basura-${i}`, pueblo: id, title: nombre, zone: `Hoy toca ${FRACTIONS[r.objetivo].name}`, target: r.objetivo, hour: r.hora, weather: r.tiempo, car: 'salicornia', brief: r.texto, n: r.cubos, garbage: true, seed: i + 3, start: { x: p.x, z: p.z }, via: r.via, stages: [] };
+    return p && { id: `basura-${i}`, pueblo: id, title: nombre, zone: `Hoy toca ${FRACTIONS[r.objetivo].name}`, target: r.objetivo, hour: r.hora, weather: r.tiempo, car: 'salicornia', brief: r.texto, n: r.cubos, garbage: true, seed: i + 3, start: { x: p.x, z: p.z }, via: r.via && Object.assign(r.via, { principal: !!r.principal }), stages: [] };
   }).filter(Boolean);
 }

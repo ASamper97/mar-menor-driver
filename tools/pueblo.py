@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw
 
 R = W['roads']; rn = np.array(R['n']); ro = np.r_[0, np.cumsum(rn)]; c = np.cumsum(np.array(R['p'], float).reshape(-1, 2), 0); rb = np.zeros((len(rn), 2)); rb[1:] = c[ro[1:-1] - 1]; RP = (c - np.repeat(rb, rn, 0)) / 10
 N, RK, BK = W['names'], W['roadKinds'], W['buildingKinds']; poly = lambda i: P[off[i]:off[i + 1]]
-CONDUCE = {'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'trunk', 'road'}
+CONDUCE = {'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'trunk', 'road', 'primary_link', 'secondary_link', 'tertiary_link', 'trunk_link'}
 
 
 def plano(out, cx, cz, m, px=1400):
@@ -129,7 +129,8 @@ def revisa(*ids):
             if v: err.append(f'árbol en la calzada: {a} ({N[R["name"][v[0]]]})')
         for v in F.get('ruta', {}).get('via', []) or []:
             if min(l.distance(Point(v[:2])) for i, l in L.items() if RK[R['kind'][i]] in CONDUCE) > 12: err.append(f'punto de ruta lejos de una calle: {v}')
-        calza = lambda q, m=0: [i for i, l in L.items() if RK[R['kind'][i]] in CONDUCE and l.distance(q) < (R['w'][i] / 20 if 'w' in R else 2.5) + m]
+        AN = {min((i for i in L if RK[R['kind'][i]] in CONDUCE), key=lambda i: L[i].distance(Point(x, z))): w for x, z, w in F.get('anchos', [])}
+        calza = lambda q, m=0: [i for i, l in L.items() if RK[R['kind'][i]] in CONDUCE and l.distance(q) < (AN[i] / 2 if i in AN else R['w'][i] / 20 if 'w' in R else 2.5) + m]
         err += [f'farola en la calzada: {a}' for a in F.get('farolas', []) if calza(Point(a[:2]), 0.2)]
         err += [f'adorno en la calzada: {k} {a}' for k, l in F.get('adornos', {}).items() for a in l if (len(a) < 4 or a[3] < 2) and calza(Point(a[:2]), 0.25)]
         for k, l in F.get('choques', {}).items():

@@ -41,7 +41,7 @@ R = {
     'tp': dict(blanco=20, cal=8, hueso=12, crema=16, arena=18, ocre=8, mostaza=7, salmon=5, rosa=3, melocoton=4, vainilla=3),
     'lu': dict(blanco=12, cal=8, hueso=8, crema=12, arena=10, amarillo=9, ocre=12, mostaza=4, almagra=5, teja=4, salmon=6, rosa=3, azulete=4, verde=4),
     'ct': dict(blanco=10, hueso=14, crema=20, arena=20, vainilla=8, ocre=8, melocoton=6, salmon=5, gris=6, piedra=5, amarillo=3),
-    'mg': dict(blanco=50, cal=20, hueso=14, crema=10, arena=4, celeste=2),
+    'mg': dict(blanco=22, cal=8, hueso=14, crema=18, arena=16, melocoton=9, salmon=6, tostado=4, gris=3),   # leído en las panorámicas del Monte Blanco (Commons)
 }
 LAD = {'ct': dict(l_pardo=22, l_naranja=26, l_arena=24, l_rojo=14, l_claro=10, l_oscuro=4), 'tp': dict(l_rojo=30, l_arena=34, l_claro=20, l_naranja=16)}
 LAD['sp'] = dict(l_claro=38, l_arena=26, l_rojo=24, l_naranja=12)

@@ -21,7 +21,7 @@ export class RoadGraph {
   constructor(data) {
     this.d = data;
     const use = new Map();
-    const ok = (r) => DRIVABLE.has(r.kind) && !r.noaccess && !(r.kind === 'service' && r.p.length < 6);
+    const ok = (r) => DRIVABLE.has(r.kind) && !r.noaccess && !(r.kind === 'service' && r.p.length < 6 && !r.medida);
     for (const r of data.roads) if (ok(r)) r.nodes.forEach((n, i) => use.set(n, (use.get(n) || 0) + (i === 0 || i === r.nodes.length - 1 ? 2 : 1)));
     this.nodes = new Map(); // id -> {x, z, out: []}
     this.edges = [];
@@ -288,7 +288,10 @@ export class Traffic {
   place(c) {
     const p = this.g.pointAt(c.e, c.dir > 0 ? c.s : c.e.len - c.s, this.tmp);
     let tx = p.tx * c.dir, tz = p.tz * c.dir;
-    const off = this.laneOffset(c) + (c.yld || 0);
+    // donde dos calzadas se juntan en una, cada fila se ciñe a su derecha antes de llegar; si no, se encuentran de frente
+    let lo = this.laneOffset(c); const arrima = (e, d) => { if (e && e !== c.e && !e.oneway && d < 34) { const k = 1 - d / 34; lo += (Math.max(lo, Math.min(c.e.road.width / 2 - 1, e.road.width / 4)) - lo) * Math.min(1, k * 1.8); } };
+    if (c.e.oneway && c.kind !== 'bike') { arrima(c.next?.e, c.e.len - c.s); arrima(c.viene, c.s); }
+    const off = lo + (c.yld || 0);
     // a la derecha del sentido de marcha: (-tz, tx)
     const x = p.x - tz * off, z = p.z + tx * off;
     const h = Math.atan2(tx, tz);
@@ -349,7 +352,7 @@ export class Traffic {
       // dos coches cruzados o de frente que se esperan mutuamente: tras 7 s parado deja de esperarlos (a los de su fila, sí)
       if (big) { c.jam = c.speed < 0.3 ? (c.jam || 0) + dt : 0; if (c.jam > 7) { c.free = 4; c.jam = 0; } }
       c.free = Math.max(0, (c.free || 0) - dt);
-      for (const o of this.cars) if (o !== c && !(c.free > 0 && Math.cos(o.heading - c.heading) < 0.7)) check(o.pos.x, o.pos.z);
+      for (const o of this.cars) if (o !== c) { const mismo = Math.cos(o.heading - c.heading); if (!(c.free > 0 && mismo < 0.7)) check(o.pos.x, o.pos.z, mismo < -0.7 ? 1.75 : 2.4); }   // al que viene por su carril no se le espera
       if (!c.chase) { const lim = c.yld > 1 ? 2.25 : 2.4; check(P.x, P.z, lim); if (player.spec.L > 6) { const pf = player.forward, k = player.spec.L / 2 - 2; check(P.x - pf.x * k, P.z - pf.y * k, lim); check(P.x + pf.x * k, P.z + pf.y * k, lim); } }
       pedsFn?.(c, check);
       if (gap < 40) tgt = Math.min(tgt, Math.max(0, (gap - (c.kind === 'bike' || c.kind === 'moto' ? 4 : 7)) * 0.7));
@@ -371,7 +374,7 @@ export class Traffic {
       while (c.s > c.e.len) {
         c.s -= c.e.len;
         const nx = c.next || this.chooseNext(c);
-        c.e = nx.e; c.dir = nx.dir; c.next = null;
+        c.viene = c.e; c.e = nx.e; c.dir = nx.dir; c.next = null;
         if (c.chase || c.flee) c.next = this.steerTowards(c, player);
         const lanes = Math.max(1, c.e.road.lanes ? (c.e.oneway ? c.e.road.lanes : Math.floor(c.e.road.lanes / 2)) : (c.e.road.width > 9 ? 2 : 1));
         c.lanes = lanes; c.lane = c.kind === 'bike' || c.kind === 'bus' ? lanes - 1 : Math.min(c.lane, lanes - 1);

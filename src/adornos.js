@@ -5,11 +5,11 @@ import * as THREE from 'three';
 import { cargarObra } from './lugares.js';
 
 // radio de choque de cada pieza, en metros (sin radio: no estorba). Las alargadas se reparten en varios círculos: [radio, mitad del largo]
-const CHOCA = { farola_villa: [0.18], farola_brazos: [0.22], farola_flores: [0.22], farola_cuatro: [0.2], farola_disco: [0.2], farola_globo: [0.16], farola_parque: [0.1], banco_forja: [0.35, 0.6], banco_piedra: [0.3, 0.9], banco_bloque: [0.38, 0.7],
+const CHOCA = { farola_villa: [0.18], farola_brazos: [0.22], farola_flores: [0.22], farola_cuatro: [0.2], farola_disco: [0.2], farola_naranja: [0.16], farola_gv: [0.2], semaforo_arco: [0.22], aparcabicis: [0.35, 1.6], parasol_luz: [0.24], yuca: [0.3], farola_globo: [0.16], farola_parque: [0.1], banco_forja: [0.35, 0.6], banco_piedra: [0.3, 0.9], banco_bloque: [0.38, 0.7],
   terraza: [0.8], sombrilla_roja: [0.2], sombrilla_blanca: [0.3], quiosco: [1.45], buzon: [0.25], bolardo_f: [0.1], baranda: [0.1, 0.95], ancla: [0.4], minero: [2.2], maceta_boj: [0.5], maceta_flores: [0.5], tiesto_flores: [0.28],
   macetero_madera: [0.4, 0.5], macetero_cubo: [0.85], macetero_cajon: [0.5], jardinera_ladrillo: [0.9, 0.7], seto: [0.35, 0.75], seto_alto: [0.45, 0.65], lantana: [0.8], mata: [0.5],
   balas_mezcla: [1.1, 2.3], balas_verdes: [1.1, 2.3], balas_carton: [1.1, 2.3], monton_mezcla: [3.2], monton_compost: [3.6], monton_poda: [3], caja_verde: [1.25, 1.9], caja_roja: [1.25, 1.9], valla_planta: [0.25, 2.8], muro_bloque: [0.45, 1.1], foco_torre: [0.3], garita: [1.3, 1.4], pala: [1.2, 1.8], criba: [1.2, 2.6] };
-const LUCES = new Set(['foco_torre', 'farola_villa', 'farola_brazos', 'farola_flores', 'farola_cuatro', 'farola_disco', 'farola_globo', 'farola_parque']);
+const LUCES = new Set(['foco_torre', 'farola_villa', 'farola_brazos', 'farola_flores', 'farola_cuatro', 'farola_disco', 'farola_naranja', 'farola_gv', 'farola_globo', 'farola_parque']);
 const MANZANA = 110, CERCA = 60;
 let pieza = null, pide = null, celdas = new Map(), mundo = null, escena = null;
 

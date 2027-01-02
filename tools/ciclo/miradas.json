@@ -43,5 +43,12 @@
   {"nombre": "Héroes de Cavite", "v": [-11518.5, 11836, 1.8, -11521, 6, 11809, 58], "foto": "ct_cavite.jpg", "parecido": 9, "falta": "flores, anclas y globos puestos; algo pequeños a esta distancia"},
   {"nombre": "Palacio Pascual de Riquelme", "v": [-11504, 11731, 1.8, -11468, 8, 11731, 62], "foto": "ct_riquelme.jpg", "parecido": 8, "falta": "sin farola delante; las casas vecinas son genéricas"},
   {"nombre": "Muralla del Mar, escalinata", "v": [-11236, 11826, 1.7, -11243, 6, 11790, 55], "foto": "ct_muralla.jpg", "parecido": 7, "falta": "balaustres puestos; la escalinata queda lejos por la explanada y falta el pino"}
+ ],
+ "lamanga": [
+  {"nombre": "Banco Popular, esquina", "v": [11475, 4698, 1.7, 11451, 3.4, 4711, 44], "foto": "lm_banco1.jpg", "parecido": 9, "falta": "falta el suelo de adoquín blanco y rosa de la esquina y la verja negra"},
+  {"nombre": "Banco Popular, lado largo", "v": [11479, 4722, 1.7, 11453, 3, 4713.5, 44], "foto": "lm_banco2.jpg", "parecido": 9, "falta": "el hormigón real está más manchado; falta el solar de tierra de delante"},
+  {"nombre": "Hotel Galúa desde la playa", "v": [11730, 4660, 1.7, 11815, 9, 4590, 50], "foto": "lm_galua.jpg", "parecido": 7, "falta": "bien el volumen y las terrazas; la roca real es más baja y oscura, y falta el pino de la terraza"},
+  {"nombre": "Gran Vía hacia Monte Blanco", "v": [11469.5, 4668, 1.7, 11466, 6, 4600, 62], "foto": "lm_granvia.jpg", "parecido": 6, "falta": "semáforo, farolas y paso de cebra bien; las casas de Monte Blanco se ven lisas, sin terrazas escalonadas, y una palmera tapa el arco"},
+  {"nombre": "La Manga desde Monte Blanco", "v": [11336.5, 4397, 6.2, 11395, 2, 4560, 78], "foto": "lm_monteblanco.jpg", "parecido": 6, "falta": "mirador, teja y persianas granate bien; faltan matas más altas junto al pretil y el terreno entierra una planta de las casas"}
  ]
 }

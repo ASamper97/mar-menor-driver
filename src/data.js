@@ -231,6 +231,10 @@ function buildWorld(W, T, pueblos, alturas = {}, osm = null) {
   }));
   let ni = 0;
   for (const r of roads) { r.nodes = R.nodes.slice(ni, ni + r.p.length / 2); ni += r.p.length / 2; r.width = R.w ? R.w[r.i] / 10 : roadWidth(r); }
+  for (const f of pueblos) for (const [x, z, w] of f.anchos || []) {   // ancho medido en la foto aérea donde OpenStreetMap solo da el tipo de vía
+    let m = 6, k = null; for (const r of roads) if (x > r.bbox[0] - 6 && x < r.bbox[2] + 6 && z > r.bbox[1] - 6 && z < r.bbox[3] + 6 && !/footway|cycleway|steps|path/.test(r.kind)) for (let i = 0; i < r.p.length - 2; i += 2) { const ax = r.p[i], az = r.p[i + 1], dx = r.p[i + 2] - ax, dz = r.p[i + 3] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d < m) { m = d; k = r; } }
+    if (k) { k.width = w; k.medida = true; }
+  }
   const roadsBy = buckets();
   for (const r of roads) addByBox(roadsBy, r, r.bbox, 12);
 

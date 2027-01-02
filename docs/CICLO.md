@@ -6,7 +6,7 @@ Jugar, medir, comparar con las fotos, arreglar lo peor y volver a medir. Lo que 
 node tools/ciclo.js --semillas 1,2
 ```
 
-Tarda unos siete minutos con los seis pueblos. Mientras se trabaja en uno, mejor solo ese y solo la prueba que interesa:
+Tarda unos ocho minutos con los siete pueblos. Mientras se trabaja en uno, mejor solo ese y solo la prueba que interesa:
 
 ```bash
 FOTOS=~/fotos SAL=/tmp/ciclo node tools/ciclo.js launion --solo vistas
@@ -47,3 +47,4 @@ En `miradas.json`, dentro del pueblo: `{"nombre", "v": [x, z, alto, tx, talto, t
 - Los fotogramas por segundo de un móvil de verdad: aquí no hay tarjeta gráfica. Se miden los triángulos y las llamadas, que es lo que los frena; la cifra final hay que verla en el teléfono.
 - El parecido lo puntúa una persona (o quien haga la vuelta) mirando las dos imágenes. No es una medida automática.
 - Una sola vuelta de tráfico varía por azar: con menos de dos semillas, una diferencia de tres puntos no significa nada. Los márgenes están en `LIM`, en `tools/ciclo.js`.
+- `peatones` usa siempre el mismo tráfico, así que cualquier cambio en los coches lo altera entero. Con seis tráficos al azar en San Javier, la misma versión da entre 0 y 28 fotogramas de unos 34.000: una sola medida no demuestra que haya empeorado.
