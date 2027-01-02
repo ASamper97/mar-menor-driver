@@ -3,12 +3,14 @@ import * as THREE from 'three';
 import { CHUNK, DRIVABLE } from './data.js';
 import { actualizarLugares } from './lugares.js';
 import { actualizarAdornos } from './adornos.js';
+import { arcenes, Tendidos } from './carretera.js';
 import { zonasDe, losasDe, soltarZonas, tieneCalles } from './pueblos.js';
 import { groundMaterial, buildingMaterial, waterMaterial, NOISE } from './materials.js';
 import { uDet, DETAIL_GLSL } from './detail.js';
 import { makeTreeGeos, treeMaterial, FORMAS } from './trees.js';
 import { makeLampGeos, lampMaterials, makeWindmill, makeLighthouse, makeSailboat, makeMotorboat, makeParasolGeo, parasolMaterials, pieceMaterial, piece, box, rev, bar, join, K, propModels } from './props.js';
 import { G, mulberry } from './sky.js';
+import { actualizaNoche } from './noche.js';
 import { StreetProps } from './streetprops.js';
 import { ParkedCars, cullParked } from './parked.js';
 import { buildSeafront } from './seafront.js';
@@ -226,7 +228,7 @@ export class World {
   // ---------------------------------------------------------------- trozos
   update(camPos, dt, budgetMs = 7) {
     this.center.copy(camPos);
-    const d = this.d;
+    const d = this.d; if (this.camara) actualizaNoche(this.scene, d, this.T, this.camara, dt, this.renderer.domElement.height);
     // coches aparcados: solo los trozos cercanos (son muchos)
     const pd = this.q.parkDist || 320;
     this._pc = (this._pc || 0) + 1;
@@ -311,6 +313,7 @@ export class World {
       actualizarAzoteas(l, k => this.orthoSet.has(k) ? this.pideOrtho(k, `data/orto/${k.slice(0, -1)}.jpg`).img : null);
     }
     if ((this._lu = (this._lu || 0) + 1) % 10 === 1) this.faltanLugares = actualizarLugares(camPos.x, camPos.z) + actualizarAdornos(camPos.x, camPos.z, Math.min(320, (this.q.lampDist || 420) * 0.75) * (this.ahorro > 1 ? 0.7 : 1));
+    (this.tendidos ||= new Tendidos(this.d, this.T, this.scene)).actualiza(camPos.x, camPos.z);
     // el agua y el terreno lejano siguen a la cámara
     this.water.position.set(Math.round(camPos.x / 100) * 100, 0, Math.round(camPos.z / 100) * 100);
     // animaciones de elementos singulares
@@ -412,6 +415,7 @@ export class World {
       const hAt = (x, z) => this.T.heightAt(x, z) + (c.swGrid && onSidewalk(c.swGrid, x, z) ? CURB : 0);
       T.push(() => this.vegetation(k, add));
       T.push(() => this.lamps(k, add));
+      T.push(() => { const a = arcenes({ roads: d.roadsBy[k], near: d.roadsBy[k], T: this.T, grid: c.swGrid, x0, z0, size: CHUNK }); c.rieles = a.choca; if (a.malla) add(a.malla); });
       T.push(() => { c.knock = this.street.build(this.d.signsBy[k], this.d.propsBy[k], { heightAt: hAt }, add); });
       T.push(() => { const pk = this.parked.build(d, k, x0, z0, CHUNK, hAt, add); c.parkedObs = pk.obs; c.parkedMeshes = pk.meshes; c._roofVis = undefined; });
       T.push(() => { this.roofProps(d.buildingsBy[k], k, add); c._roofVis = undefined; c._shadowNear = undefined; this.version = (this.version || 0) + 1; });
@@ -488,7 +492,8 @@ export class World {
     m.fillStyle = '#000080';
     for (const b of d.buildings.lugares ||= d.buildings.filter(b => b.lugar)) { const q = b.bbox, g = b.margen ?? 32;
       if (q[0] - g < x0 + CHUNK && q[2] + g > x0 && q[1] - g < z0 + CHUNK && q[3] + g > z0) { m.beginPath(); m.roundRect ? m.roundRect(q[0] - g, q[1] - g, q[2] - q[0] + 2 * g, q[3] - q[1] + 2 * g, 12) : m.rect(q[0] - g, q[1] - g, q[2] - q[0] + 2 * g, q[3] - q[1] + 2 * g); m.fill(); } }
-    for (const q of zonasDe(x0, z0, CHUNK).zonas) if (q.marca) { m.beginPath(); q.poly.forEach((v, n) => n ? m.lineTo(v[0], v[1]) : m.moveTo(v[0], v[1])); m.closePath(); m.fill(); }
+    const marcadas = zonasDe(x0, z0, CHUNK).zonas.filter(q => q.marca), firmes = marcadas.filter(q => q.firme), pinta = (q) => { m.fillStyle = '#000080'; m.beginPath(); q.poly.forEach((v, n) => n ? m.lineTo(v[0], v[1]) : m.moveTo(v[0], v[1])); m.closePath(); m.fill(); };
+    marcadas.forEach(pinta);
     // zonas
     const areas = [...d.areasBy[k]].sort((p, q) => AREA_ORDER.indexOf(p.cls) - AREA_ORDER.indexOf(q.cls));
     for (const ar of areas) {
@@ -500,15 +505,23 @@ export class World {
         if (lod <= 1) this.areaPattern(a, ar, rnd);
       }
       if (ar.cls === 'plaza' || (centro && /park|forest|scrub|pitch|cemetery|rock|golf|pool|water/.test(ar.cls))) { m.beginPath(); pathPoly(m, ar.p); m.fillStyle = m.strokeStyle = ar.cls === 'plaza' ? '#000080' : '#000'; m.fill(); if (ar.cls === 'plaza') { m.lineWidth = 5; m.stroke(); } }
-      if (ar.cls === 'beach' || ar.cls === 'sand' || (ar.cls === 'bare' && !centro)) { m.beginPath(); pathPoly(m, ar.p); m.fillStyle = '#0000ff'; m.fill(); }
+      if (ar.cls === 'beach' || ar.cls === 'sand' || (ar.cls === 'bare' && !centro && !firmes.length)) { m.beginPath(); pathPoly(m, ar.p); m.fillStyle = '#0000ff'; m.fill(); }
     }
+    firmes.forEach(pinta);   // soleras de las plantas de residuos: mandan sobre el suelo desnudo del mapa
     // calles
     const roads = d.roadsBy[k];
     const dens = d.buildingsBy[k].length;
     const urbanChunk = dens > 25;
     a.lineJoin = m.lineJoin = 'round'; a.lineCap = m.lineCap = 'round';
-    // aceras
-    for (const r of roads) {
+    // aceras: sus polígonos, con un poco de holgura; donde no hay acera (campo abierto) no se pinta baldosa
+    const losas = d.sidewalks && (d.sidewalks[`${i},${j}`] || []);
+    if (losas) {
+      for (const c of [a, m]) {
+        c.beginPath();
+        for (const p of losas) for (const an of p) { let x = 0, z = 0; for (let q = 0; q < an.length; q += 2) { x += an[q] / 10; z += an[q + 1] / 10; q ? c.lineTo(x, z) : c.moveTo(x, z); } c.closePath(); }
+        c.fillStyle = c.strokeStyle = c === a ? '#aca08a' : '#000080'; c.lineWidth = 1.2; c.fill('evenodd'); c.stroke();
+      }
+    } else for (const r of roads) {
       if (!URBAN.has(r.kind) || r.unpaved) continue;
       if (!urbanChunk && r.kind !== 'residential' && r.kind !== 'living_street') continue;
       a.beginPath(); pathLine(a, r.p); a.lineWidth = r.width + 5.6; a.strokeStyle = '#aca08a'; a.stroke();
@@ -539,10 +552,10 @@ export class World {
     }
     // charcos de luz de las farolas (canal verde de la máscara)
     m.globalCompositeOperation = 'lighter';
-    for (const [x, z] of d.lampsBy[k]) {
-      const g = m.createRadialGradient(x, z, 0, x, z, 11);
+    for (const [x, z, , tipo] of d.lampsBy[k]) {
+      const R = tipo === 'foco_torre' ? 27 : 11, g = m.createRadialGradient(x, z, 0, x, z, R);
       g.addColorStop(0, 'rgba(0,200,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      m.fillStyle = g; m.fillRect(x - 11, z - 11, 22, 22);
+      m.fillStyle = g; m.fillRect(x - R, z - R, 2 * R, 2 * R);
     }
     m.globalCompositeOperation = 'source-over';
     const maskData = m.getImageData(0, 0, M.width, M.height).data;
@@ -861,6 +874,7 @@ export class World {
     const b = new THREE.InstancedMesh(this.lampGeos.head, this.lampHead, list.length);
     a.userData.sharedGeo = b.userData.sharedGeo = true; a.castShadow = true; a.userData.smallCaster = true; a.userData.poste = true;
     const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    const luz = this.lampGeos.head; if (!luz.boundingBox) luz.computeBoundingBox(); const cab = luz.boundingBox.getCenter(new THREE.Vector3());
     let n = 0;
     for (const [x, z, rumbo] of list) {
       // orientar el brazo hacia la calle más cercana
@@ -876,6 +890,7 @@ export class World {
       const ang = best ? Math.atan2(-(best[1] - z), best[0] - x) + Math.PI : 0;
       q.setFromAxisAngle(up, ang);
       mat.compose(v.set(x, this.T.heightAt(x, z), z), q, s);
+      list[n].foco = v.copy(cab).applyMatrix4(mat).toArray();
       a.setMatrixAt(n, mat); b.setMatrixAt(n, mat); n++;
     }
     a.count = b.count = n;
@@ -1108,7 +1123,7 @@ function slabMaterial() {
             // calzada con junta y bordillo de hormigón
             vec3 as = det2(vWPos.xz/2.5, 0.0, smoothstep(0.35, 0.65, vnoise(vWPos.xz*0.21)));
             float b = smoothstep(0.0, 0.02 + fw, half_ - 0.45 - abs(s.y));
-            col = mix(conc*0.9, vec3(0.084,0.082,0.079)*mix(1.0, as.z, 0.75)*(0.86 + 0.28*vnoise(vWPos.xz*0.13 + 9.0)), b); gRel = mix(gRel, vec3(as.x, 0.0, as.y)*0.8, b);
+            col = mix(conc*0.9, vec3(0.2,0.193,0.183)*mix(1.0, as.z, 0.75)*(0.86 + 0.28*vnoise(vWPos.xz*0.13 + 9.0)), b); gRel = mix(gRel, vec3(as.x, 0.0, as.y)*0.8, b);
           } else col *= 1.0 - 0.3*nr*(1.0 - smoothstep(0.01, 0.02 + fw, abs(fract(s.x/1.5) - 0.5)*1.5));
         } else if (madera && top) {
           // tablones atravesados, con su veta, su tono y la junta oscura

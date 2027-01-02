@@ -8,8 +8,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { G, mulberry } from './sky.js';
+import { F, FAROLAS_GLSL } from './noche.js';
 import { onSidewalk, CURB } from './sidewalks.js';
 import { DRIVABLE } from './data.js';
+import { zonasDe } from './pueblos.js';
 import { propModels } from './props.js';
 
 // ---------------------------------------------------------------- modelos de Blender
@@ -108,11 +110,12 @@ const FARFRAG = `uniform sampler2D uFarN; varying vec4 vF; varying vec2 vQ; flat
 function farMaterial() {
   const m = new THREE.MeshStandardMaterial({ map: M.farC, roughness: 0.85, side: THREE.DoubleSide, alphaTest: CUTA, alphaToCoverage: true });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uVeg = uVeg; sh.uniforms.uSize = M.size; sh.uniforms.uFarN = M.farN;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + FARVERT(false)).replace('#include <begin_vertex>', 'vec3 fp = farPos(); vec3 transformed = fp;')
+    sh.uniforms.uVeg = uVeg; sh.uniforms.uSize = M.size; sh.uniforms.uFarN = M.farN; sh.uniforms.uNight = G.uNight; sh.uniforms.uFar = F;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vLuz; uniform float uNight;' + FAROLAS_GLSL + FARVERT(false)).replace('#include <begin_vertex>', 'vec3 fp = farPos(); vec3 transformed = fp; vLuz = uNight > 0.01 ? farLuz(fp) : 0.0;')
       .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix*vec4(fp, 1.0); gl_Position = projectionMatrix*mvPosition;')
       .replace('#include <worldpos_vertex>', '#if defined(USE_SHADOWMAP) || defined(USE_ENVMAP)\nvec4 worldPosition = vec4(fp + vT*0.6, 1.0);\n#endif');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + FARFRAG)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLuz; uniform float uNight;' + FARFRAG)
+      .replace('#include <emissivemap_fragment>', LUZ)
       .replace('#include <map_fragment>', `vec2 dx = dFdx(vQ)*vec2(0.125, 1.0/8.0), dy = dFdy(vQ)*vec2(0.125, 1.0/8.0);
         vec4 f0 = textureGrad(map, cel(vF.x), dx, dy), f1 = textureGrad(map, cel(vF.y), dx, dy); float w1 = vW*f1.a/max(1e-3, (1.0 - vW)*f0.a + vW*f1.a);
         diffuseColor = vec4(mix(f0.rgb, f1.rgb, w1)*vTint*0.96, mipA(mix(f0.a, f1.a, vW), dx, dy, 2048.0)); if (vFade < 1.0 && ign(gl_FragCoord.xy) >= vFade) discard;`)
@@ -121,7 +124,7 @@ function farMaterial() {
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.5; material.specularF90 = 0.06;')
       .replace('#include <lights_fragment_maps>', LIGHTMAPS).replace('#include <lights_fragment_end>', LEAFLIGHT('f0.g > f0.r*1.05'));
   };
-  m.customProgramCacheKey = () => 'arbolLejos2';
+  m.customProgramCacheKey = () => 'arbolLejos3';
   M.farDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: M.farC, alphaTest: 0.4, side: THREE.DoubleSide });
   M.farDepth.onBeforeCompile = (sh) => {
     sh.uniforms.uVeg = uVeg; sh.uniforms.uSize = M.size;
@@ -132,6 +135,8 @@ function farMaterial() {
   return m;
 }
 
+// de noche: la luz de las farolas cercanas (noche.js) y un resto del resplandor del pueblo
+const LUZ = '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*vec3(1.0, 0.72, 0.42)*(vLuz*0.9 + uNight*0.085);';
 // ---- cerca: árboles y matas con el mismo material. aMat = (oclusión, tono, balanceo, papel): papel 0-4 corteza, 5 hoja, 6 fronda, 7 seca, 8 dátiles, 9 acícula
 const NEARVERT = (mata) => /* glsl */`
   attribute vec4 aMat; ${mata ? 'attribute float aVar, aTipo;' : ''} uniform float uTime; uniform vec4 uVeg; flat varying float vK; varying float vAO, vFade; varying vec3 vTint; ${COMMON}
@@ -147,12 +152,13 @@ const NEARVERT = (mata) => /* glsl */`
 const uVer = { value: new THREE.Vector4(0, 0, -1, 0) };
 const NEARFRAG = `uniform vec4 uVer; uniform mediump sampler2DArray uBark, uBarkN; flat varying float vK; varying float vAO, vFade; varying vec3 vTint; ${DITHER} ${ALPHA}`;
 function nearMaterial(mata) {
-  const u = mata ? uMata : uVeg, key = mata ? 'mata2' : 'arbolCerca2';
+  const u = mata ? uMata : uVeg, key = mata ? 'mata3' : 'arbolCerca3';
   const m = new THREE.MeshStandardMaterial({ map: M.col, normalMap: M.nor, roughness: 0.8, side: THREE.DoubleSide, alphaTest: CUTA, alphaToCoverage: true });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime: G.uTime, uVeg: u, uBark: M.bark, uBarkN: M.barkN, uVer });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + NEARVERT(mata)).replace('#include <begin_vertex>', 'vec3 transformed = nearPos(position);');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + NEARFRAG)
+    Object.assign(sh.uniforms, { uTime: G.uTime, uVeg: u, uBark: M.bark, uBarkN: M.barkN, uVer, uNight: G.uNight, uFar: F });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vLuz; uniform float uNight;' + FAROLAS_GLSL + NEARVERT(mata)).replace('#include <begin_vertex>', 'vec3 transformed = nearPos(position); vLuz = uNight > 0.01 ? farLuz((instanceMatrix*vec4(transformed, 1.0)).xyz) : 0.0;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLuz; uniform float uNight;' + NEARFRAG)
+      .replace('#include <emissivemap_fragment>', LUZ)
       .replace('#include <map_fragment>', `bool wood = vK < 4.5; vec2 ux = dFdx(vMapUv), uy = dFdy(vMapUv); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), plano = normalize(cross(sx, sy)); vec4 tx = texture2D(map, vMapUv);
         if (wood) tx = vec4(textureGrad(uBark, vec3(vMapUv, vK), ux, uy).rgb, 1.0);
         else {
@@ -261,10 +267,10 @@ function sowTile(v, i, j) {
   const rnd = mulberry((i * 73856093 ^ j * 19349663) >>> 0), out = [], T = w.T, sw = c.swGrid, areas = d.areasBy[k].filter(a => a.bbox[0] < x0 + TILE && a.bbox[2] > x0 && a.bbox[1] < z0 + TILE && a.bbox[3] > z0);
   const paths = d.roadsBy[k].filter(r => !DRIVABLE.has(r.kind) || r.unpaved), built = (x, z, m) => { for (const b of d.buildingsNear(x, z)) if (x > b.bbox[0] - m && x < b.bbox[2] + m && z > b.bbox[1] - m && z < b.bbox[3] + m && (inPoly(x, z, b.p) || inPoly(x + m, z, b.p) || inPoly(x - m, z, b.p) || inPoly(x, z + m, b.p) || inPoly(x, z - m, b.p))) return true; return false; };
   const mask = (x, z) => { const r = c.maskRes, a = Math.floor((x - c.x0) / SIZE * r), b = Math.floor((z - c.z0) / SIZE * r); return a < 0 || b < 0 || a >= r || b >= r ? 0 : (b * r + a) * 4; };
-  const walk = (x, z) => sw && onSidewalk(sw, x, z);
+  const walk = (x, z) => sw && onSidewalk(sw, x, z), firmes = zonasDe(d.X0 + ci * SIZE, d.Z0 + cj * SIZE, SIZE).zonas.filter(q => q.firme);   // soleras: ahí no crece nada
   for (let a = 0; a < TILE / STEP; a++) for (let b = 0; b < TILE / STEP; b++) {
     const x = x0 + (a + rnd()) * STEP, z = z0 + (b + rnd()) * STEP, r = rnd(), o = mask(x, z), asph = c.maskData[o] > 60;
-    if (T.sdAt(x, z) < 4) continue;
+    if (T.sdAt(x, z) < 4 || firmes.some(q => x > q.bb[0] && x < q.bb[2] && z > q.bb[1] && z < q.bb[3] && inPoly(x, z, q.poly.flat()))) continue;
     if (asph || walk(x, z)) {
       // hierbas en la junta del bordillo: solo donde la acera acaba junto a la calzada
       if (asph || r > 0.09 || !(!walk(x + 0.5, z) || !walk(x - 0.5, z) || !walk(x, z + 0.5) || !walk(x, z - 0.5))) continue;

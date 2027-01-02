@@ -7,8 +7,9 @@ import { cargarObra } from './lugares.js';
 // radio de choque de cada pieza, en metros (sin radio: no estorba). Las alargadas se reparten en varios círculos: [radio, mitad del largo]
 const CHOCA = { farola_villa: [0.18], farola_brazos: [0.22], farola_flores: [0.22], farola_cuatro: [0.2], farola_disco: [0.2], farola_globo: [0.16], farola_parque: [0.1], banco_forja: [0.35, 0.6], banco_piedra: [0.3, 0.9], banco_bloque: [0.38, 0.7],
   terraza: [0.8], sombrilla_roja: [0.2], sombrilla_blanca: [0.3], quiosco: [1.45], buzon: [0.25], bolardo_f: [0.1], baranda: [0.1, 0.95], ancla: [0.4], minero: [2.2], maceta_boj: [0.5], maceta_flores: [0.5], tiesto_flores: [0.28],
-  macetero_madera: [0.4, 0.5], macetero_cubo: [0.85], macetero_cajon: [0.5], jardinera_ladrillo: [0.9, 0.7], seto: [0.35, 0.75], seto_alto: [0.45, 0.65], lantana: [0.8], mata: [0.5] };
-const LUCES = new Set(['farola_villa', 'farola_brazos', 'farola_flores', 'farola_cuatro', 'farola_disco', 'farola_globo', 'farola_parque']);
+  macetero_madera: [0.4, 0.5], macetero_cubo: [0.85], macetero_cajon: [0.5], jardinera_ladrillo: [0.9, 0.7], seto: [0.35, 0.75], seto_alto: [0.45, 0.65], lantana: [0.8], mata: [0.5],
+  balas_mezcla: [1.1, 2.3], balas_verdes: [1.1, 2.3], balas_carton: [1.1, 2.3], monton_mezcla: [3.2], monton_compost: [3.6], monton_poda: [3], caja_verde: [1.25, 1.9], caja_roja: [1.25, 1.9], valla_planta: [0.25, 2.8], muro_bloque: [0.45, 1.1], foco_torre: [0.3], garita: [1.3, 1.4], pala: [1.2, 1.8], criba: [1.2, 2.6] };
+const LUCES = new Set(['foco_torre', 'farola_villa', 'farola_brazos', 'farola_flores', 'farola_cuatro', 'farola_disco', 'farola_globo', 'farola_parque']);
 const MANZANA = 110, CERCA = 60;
 let pieza = null, pide = null, celdas = new Map(), mundo = null, escena = null;
 
@@ -28,7 +29,9 @@ async function carga() {
     const mapa = new Map(), I = new Uint16Array(total), V = []; for (let i = 0; i < total; i++) { const v = ix[ini + i]; let k = mapa.get(v); if (k === undefined) { mapa.set(v, k = V.length); V.push(v); } I[i] = k; }
     const p = new Float32Array(V.length * 3), nn = new Float32Array(V.length * 3), uv = new Int16Array(V.length * 2), m = new Uint8Array(V.length * 4), c = new Uint8Array(V.length * 4);
     V.forEach((v, k) => { p.set([A.position.getX(v), A.position.getY(v), A.position.getZ(v)], k * 3); nn.set([A.normal.getX(v), A.normal.getY(v), A.normal.getZ(v)], k * 3); uv.set([A.uv.getX(v), A.uv.getY(v)], k * 2); m.set([A.aM.getX(v), A.aM.getY(v), A.aM.getZ(v), A.aM.getW(v)], k * 4); c.set([A.aTinte.getX(v) * 255, A.aTinte.getY(v) * 255, A.aTinte.getZ(v) * 255, 255], k * 4); });
-    P[n] = { p, n: nn, uv, m, c, I, base };
+    const focos = []; if (LUCES.has(n)) for (let i = 0; i < V.length; i++) if (m[i * 4 + 2] > 60) {   // centro de cada farol encendido
+      const a = p[i * 3], b = p[i * 3 + 1], d = p[i * 3 + 2]; let f = focos.find(f => Math.hypot(f[0] / f[3] - a, f[1] / f[3] - b, f[2] / f[3] - d) < 0.42); if (!f) focos.push(f = [0, 0, 0, 0]); f[0] += a; f[1] += b; f[2] += d; f[3]++; }
+    P[n] = { p, n: nn, uv, m, c, I, base, focos: focos.map(f => [f[0] / f[3], f[1] / f[3], f[2] / f[3]]) };
   }
   geo.dispose(); mat.onBeforeCompile = mat.onBeforeCompile.bind(mat); return { P, mat };
 }
@@ -42,8 +45,10 @@ function suelta(c) { if (c.malla) { escena.remove(c.malla); c.malla.geometry.dis
 function funde(c) {
   const L = c.L.filter(a => pieza.P[a[3]]), T = mundo.T, x0 = (c.x0 + c.x1) / 2, z0 = (c.z0 + c.z1) / 2, y0 = T.heightAt(x0, z0); let nv = 0, ni = 0, nb = 0; for (const a of L) { const q = pieza.P[a[3]]; nv += q.p.length / 3; ni += q.I.length; nb += q.base; }
   const p = new Float32Array(nv * 3), n = new Int8Array(nv * 4), uv = new Int16Array(nv * 2), m = new Uint8Array(nv * 4), co = new Uint8Array(nv * 4), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, ib = 0, fi = nb;
-  for (const [x, z, r, t, alto] of L) {
+  for (const ad of L) {
+    const [x, z, r, t, alto] = ad;
     const q = pieza.P[t], a = Math.PI - r * Math.PI / 180, s = Math.sin(a), k = Math.cos(a), y = T.heightAt(x, z) + alto - y0, h = q.p.length / 3;
+    if (q.focos.length) { ad.focos = q.focos.map(([a, b, c]) => [x + a * k + c * s, y + y0 + b, z - a * s + c * k]); ad.foco = ad.focos.reduce((u, f) => u.map((e, i) => e + f[i] / q.focos.length), [0, 0, 0]); }
     for (let i = 0; i < h; i++) {
       const X = q.p[i * 3], Z = q.p[i * 3 + 2], N = q.n[i * 3], M = q.n[i * 3 + 2], o = v + i;
       p[o * 3] = x - x0 + X * k + Z * s; p[o * 3 + 1] = y + q.p[i * 3 + 1]; p[o * 3 + 2] = z - z0 - X * s + Z * k; n[o * 4] = (N * k + M * s) * 127; n[o * 4 + 1] = q.n[i * 3 + 1] * 127; n[o * 4 + 2] = (-N * s + M * k) * 127;

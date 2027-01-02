@@ -1,12 +1,14 @@
 // Cielo, sol, luna, estrellas, nubes, niebla, lluvia y ciclo de día y noche.
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { F, FAROLAS_GLSL } from './noche.js';
 
 export const G = {            // uniformes compartidos por todos los materiales del juego
   uTime: { value: 0 },
   uNight: { value: 0 },       // 0 de día, 1 de noche cerrada: enciende farolas y ventanas
   uWet: { value: 0 },         // 0 seco, 1 empapado
   uRain: { value: 0 },
+  uResplandor: { value: -1 }, // luz del pueblo que recoge el cielo de noche (ver noche.js); -1, sin medir
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uSunColor: { value: new THREE.Color(1, 1, 1) },
   uZenith: { value: new THREE.Color(0.2, 0.4, 0.8) },
@@ -77,7 +79,8 @@ export class SkySystem {
       sp.push(Math.cos(t) * r * 15000, y * 15000, Math.sin(t) * r * 15000);
     }
     sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-    this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.5, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+    { const c = []; for (let i = 0; i < 900; i++) { const b = 0.16 + 0.84 * Math.pow(rnd(), 5), h = rnd(); c.push(b * (0.85 + 0.15 * h), b * 0.93, b * (1 - 0.15 * h)); } sg.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); }   // pocas brillantes y muchas débiles
+    this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ vertexColors: true, size: 1.5 * Math.min(2, renderer.getPixelRatio()), sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
     this.stars.frustumCulled = false; scene.add(this.stars);
     // luna
     this.moon = new THREE.Mesh(new THREE.SphereGeometry(180, 24, 16), new THREE.MeshBasicMaterial({ color: 0xf4f1e6, fog: false }));
@@ -117,14 +120,15 @@ export class SkySystem {
     }
     rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rg.setAttribute('aEnd', new THREE.BufferAttribute(rs, 1));
     this.rain = new THREE.LineSegments(rg, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { uTime: G.uTime, uRain: G.uRain, uCenter: { value: new THREE.Vector3() }, uVel: { value: new THREE.Vector3() } },
-      vertexShader: `attribute float aEnd; uniform float uTime,uRain; uniform vec3 uCenter,uVel; varying float vA;
+      transparent: true, depthWrite: false, uniforms: { uTime: G.uTime, uRain: G.uRain, uNight: G.uNight, uFar: F, uCenter: { value: new THREE.Vector3() }, uVel: { value: new THREE.Vector3() } },
+      vertexShader: `attribute float aEnd; uniform float uTime,uRain,uNight; uniform vec3 uCenter,uVel; varying float vA, vE, vL; ${FAROLAS_GLSL}
         void main(){ vec3 p = position; p.y = mod(p.y - uTime*22.0, 40.0);
           vec3 w = vec3(mod(p.x - uCenter.x + 40.0, 80.0) - 40.0, p.y - 8.0, mod(p.z - uCenter.z + 40.0, 80.0) - 40.0) + vec3(uCenter.x, uCenter.y, uCenter.z);
           w += aEnd * (vec3(0.0,-0.55,0.0) - uVel*0.025);
-          vA = step(fract(position.x*13.1), uRain);
+          vA = step(fract(position.x*13.1), uRain); vE = aEnd; vL = uNight > 0.01 ? farLuz(w) : 0.0; // de noche la gota solo se ve cuando la alumbra una farola
           gl_Position = projectionMatrix*viewMatrix*vec4(w,1.); }`,
-      fragmentShader: `varying float vA; void main(){ if(vA<0.5) discard; gl_FragColor = vec4(0.72,0.76,0.82,0.22); }`,
+      fragmentShader: `varying float vA, vE, vL; uniform float uNight; void main(){ if(vA<0.5) discard; float e = vE*(1.0 - vE)*4.0;   // cabeza y cola difuminadas
+        gl_FragColor = vec4(mix(vec3(0.72,0.76,0.82), vec3(1.0,0.8,0.55), min(1.0, vL*2.0)*uNight), e*(mix(0.26, 0.05, uNight) + min(0.34, vL*0.5))); }`,
     }));
     this.rain.frustumCulled = false; scene.add(this.rain);
 
@@ -233,6 +237,7 @@ export class SkySystem {
     this.hemi.groundColor.copy(ground);
     this.hemi.intensity = lerp(1.35, 0.95, night) * lerp(1, 1.25, dark);
 
+    const res = Math.max(0, G.uResplandor.value) * night, noH = this.fu.uNoH.value.setRGB(0.03, 0.03, 0.038).add(new THREE.Color(0.055, 0.037, 0.018).multiplyScalar(res * (1 + dark * 0.5))), noZ = this.fu.uNoZ.value.setRGB(0.0035, 0.0055, 0.012).add(new THREE.Color(0.007, 0.0052, 0.003).multiplyScalar(res * (1 + dark * 2.2)));
     const hz = new THREE.Color().setRGB(lerp(0.78, 0.05, night), lerp(0.84, 0.07, night), lerp(0.92, 0.13, night));
     hz.lerp(new THREE.Color(0.98, 0.62, 0.42), warm * (1 - night) * 0.55 * (1 - dark));
     hz.lerp(new THREE.Color(0.62, 0.66, 0.7).multiplyScalar(1 - night * 0.85), dark);
@@ -243,7 +248,7 @@ export class SkySystem {
     this.renderer.toneMappingExposure = lerp(0.87, 1.35, night) * lerp(1, 1.12, dark * (1 - night));
 
     this.haze.material.uniforms.uCol.value.copy(hz); this.haze.material.uniforms.uAmt.value = 0.5 + dark + G.uRain.value; this.haze.position.copy(camPos);
-    this.stars.material.opacity = night * night * 0.55 * (1 - dark);
+    this.stars.material.opacity = night * night * 0.75 * (1 - dark) * (1 - res * 0.45);
     this.stars.position.copy(camPos);
     this.clouds.position.set(camPos.x, 0, camPos.z);
     this.sky.position.copy(camPos);
@@ -266,11 +271,12 @@ export class SkySystem {
         f.uSC.value.copy(sunCol).multiplyScalar(day * (1 - w) * clamp01(this.elevDeg + 1));
         // calima y reflejos con los tonos medidos en las propias fotos
         const tono = (k) => { const v = (n, g) => new THREE.Color().fromArray(F[n][k]).multiplyScalar(F[n].luz * g); return v(a, 1).lerp(v(b, 1), t).lerp(v(c, kc), w); };
-        const H = tono('horizonte').multiplyScalar(1 - night).add(new THREE.Color(0.03, 0.03, 0.038).multiplyScalar(night)), Z = tono('cenit').multiplyScalar(1 - night).add(new THREE.Color(0.0035, 0.0055, 0.012).multiplyScalar(night));
+        const H = tono('horizonte').multiplyScalar(1 - night).add(noH.clone().multiplyScalar(night)), Z = tono('cenit').multiplyScalar(1 - night).add(noZ.clone().multiplyScalar(night));
         hz.copy(H); this.scene.fog.color.copy(H); G.uHorizon.value.copy(H); G.uZenith.value.copy(Z); this.haze.material.uniforms.uCol.value.copy(H);
         this.haze.material.uniforms.uAmt.value = 0.05 + dark * 0.25 + G.uRain.value * 0.5;
         this.sun.intensity = elev > -0.03 ? day * lerp(4.2, 0.12, w * (this.weather === 'rain' ? 1 : 0.8)) : 0.35 * (1 - w * 0.8);
         this.hemi.color.lerp(new THREE.Color(1, 0.93, 0.84), 0.75 * (1 - night));   // luz rebotada en fachadas y suelo: compensa el azul del cielo en las sombras
+        this.hemi.color.add(new THREE.Color(0.075, 0.056, 0.036).multiplyScalar(res)); this.hemi.groundColor.add(new THREE.Color(0.05, 0.036, 0.022).multiplyScalar(res));
         this.hemi.intensity = lerp(0.62, 0.75, night) * lerp(1, 1.1, w);
         f.uSuelo.value.setRGB(0.36, 0.33, 0.28).multiplyScalar((this.sun.intensity * Math.max(0.05, elev) * 0.32 + (Z.r + Z.g + Z.b) / 3 * 0.8) * (1 - night) + night * 0.05);
         this.renderer.toneMappingExposure = lerp(lerp(1.75, 0.92, clamp01(this.elevDeg / 18)), 1.5, night) * lerp(1, 1.35, w * (1 - night)) * (this.renderer.shadowMap.enabled ? 1 : lerp(0.76, 1, Math.max(night, w)));   // sin sombras ni oclusión (calidad baja) todo recibe sol y se quemaría
@@ -279,7 +285,7 @@ export class SkySystem {
     this.domo.visible = foto; this.domo.position.copy(camPos); if (foto) { this.sky.visible = false; this.clouds.visible = false; } else this.clouds.visible = true;
 
     // entorno para reflejos: se regenera cuando cambia la luz de forma apreciable
-    const sig = Math.round(this.hour * 12) + Math.round(this.cloudCover * 10) * 1000;
+    const sig = Math.round(this.hour * 12) + Math.round(this.cloudCover * 10) * 1000 + Math.round(res * 3) * 1e6;
     if (sig !== this.lastEnv) {
       this.lastEnv = sig;
       const eu = this.envMat.uniforms;

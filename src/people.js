@@ -610,7 +610,7 @@ export class People {
     };
     for (const o of cerca.obs) if (!o[3] || o[3].alive) mira(o[0], o[1], o[2], 0);
     for (const q of cerca.gente) if (q !== p) {
-      const cs = q.mode === 'walk' ? Math.sin(q.h) * hx + Math.cos(q.h) * hz : 0; if (cs > 0.3) continue; // los que van en el mismo sentido no estorban
+      const cs = q.mode === 'walk' ? Math.sin(q.h) * hx + Math.cos(q.h) * hz : 0; if (cs > 0.3 && !(q.quieto > 0.4)) continue; // los que van en el mismo sentido no estorban, salvo que estén parados
       mira(q.x, q.z, 0.24, q.mode === 'walk' ? 1 : 0); // al cruzarse, cada uno por su derecha
     }
     if (!la) p.lado = 0;
@@ -661,6 +661,9 @@ export class People {
         const via = visto ? this.rodea(p, p.x + Math.cos(p.h) * (p.la || 0), p.z - Math.sin(p.h) * (p.la || 0), Math.sin(p.h), Math.cos(p.h), cerca) : null;
         const la = via ? via.la : 0; p.la = (p.la || 0) + Math.max(-1.1 * dt, Math.min(1.1 * dt, la - (p.la || 0)));
         let paso = via?.para ? 0.15 : 1; if (visto && this.tapado(p, player, autos, out)) paso = 0;
+        // no cabe: a los pocos segundos se da la vuelta, cada cual a su tiempo
+        if (visto && Math.hypot(p.ox, p.oz) > 1.8 && !(p.vuelve > 0)) paso = 0;   // encajado entre obstáculos: su recorrido no sigue sin él
+        p.vuelve = Math.max(0, (p.vuelve || 0) - dt); p.quieto = paso < 1 ? (p.quieto || 0) + dt : 0; if (p.quieto > 3 + (p.ph % 1) * 2) { p.quieto = 0; p.vuelve = 4; p.dir = -p.dir; p.lado = 0; }
         p.s += p.sp * p.dir * dt * paso;
         if (p.s > p.e.len || p.s < 0) { p.s = Math.max(0, Math.min(p.e.len, p.s)); this.nextEdge(p); }
         if (p.mode === 'walk') {
@@ -701,10 +704,11 @@ export class People {
             ritmo = !entra ? 2.2 : Math.abs(l) < W + 1.6 ? 0 : 1.15;
           }
           p.h0 = p.h; p.h = Math.atan2(hx, hz); if (ritmo && this.tapado(p, player, autos, out)) ritmo = 0; p.h = p.h0;
+          p.vuelve = Math.max(0, (p.vuelve || 0) - dt); if (p.ct >= 0.12 && Math.hypot(p.ox, p.oz) > 1.8 && !p.vuelve) ritmo = 0;
         }
         p.esp = ritmo ? 0 : (p.esp || 0) + dt;
         // harto de esperar a un vehículo parado: vuelve a su acera y sigue andando
-        if (p.esp > (p.ct < 0.12 ? 7 : 2.5)) { p.esp = 0; if (p.ct < 0.12) { p.mode = 'walk'; const q = this.g.nearest(p.x, p.z, 1, e => e === p.e); if (q) p.s = q.s; p.side = -p.side; p.ox = p.oz = 0; } else { [p.cx0, p.cx1] = [p.cx1, p.cx0]; [p.cz0, p.cz1] = [p.cz1, p.cz0]; p.ct = 1 - p.ct; p.side = -p.side; } }
+        if (p.esp > (p.ct < 0.12 ? 7 : 2.5)) { p.esp = 0; if (p.ct < 0.12) { p.mode = 'walk'; const q = this.g.nearest(p.x, p.z, 1, e => e === p.e); if (q) p.s = q.s; p.side = -p.side; p.ox = p.oz = 0; } else { p.vuelve = 4; [p.cx0, p.cx1] = [p.cx1, p.cx0]; [p.cz0, p.cz1] = [p.cz1, p.cz0]; p.ct = 1 - p.ct; p.side = -p.side; } }
         if (p.mode === 'cross') {
           p.ct += p.sp * ritmo * dt / p.cl; const t = Math.min(1, p.ct);
           if (ritmo) p.h = lerpAngle(p.h, Math.atan2(p.cx1 - p.cx0, p.cz1 - p.cz0), Math.min(1, dt * 8)); moving = p.sp * ritmo;

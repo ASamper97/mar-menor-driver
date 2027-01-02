@@ -104,7 +104,7 @@ function bboxOf(p) {
 
 export async function loadWorld(base, progress) {
   let wb = 0, wt = 12.5e6;
-  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays, pueblos] = await Promise.all([
+  const [wbytes, meta, elevImg, coastImg, sidewalks, signage, shoreImg, quays, pueblos, alturas, osm, viajes, lineas] = await Promise.all([
     fetchBytes(base + 'data/world.json', (g, t) => { wb = g; if (t) wt = t; progress?.(Math.min(1, wb / wt)); }),
     fetch(base + 'data/terrain.json').then(r => r.json()),
     loadPixels(base + 'data/elevation.png'),
@@ -114,10 +114,14 @@ export async function loadWorld(base, progress) {
     loadPixels(base + 'data/shore.png').catch(() => null),
     fetch(base + 'data/quays.json').then(r => r.ok ? r.json() : null).catch(() => null),
     cargarPueblos(base),
+    fetch(base + 'data/alturas.json').then(r => r.ok ? r.json() : {}).catch(() => ({})),
+    fetch(base + 'data/osm.json').then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(base + 'data/viajes.json').then(r => r.ok ? r.json() : {}).catch(() => ({})),
+    fetch(base + 'data/lineas.json').then(r => r.ok ? r.json() : null).catch(() => null),
   ]);
   const W = JSON.parse(new TextDecoder().decode(wbytes));
   const T = decodeTerrain(meta, elevImg, coastImg, shoreImg);
-  const world = buildWorld(W, T, pueblos);
+  const world = buildWorld(W, T, pueblos, alturas, osm); world.viajes = viajes; world.lineas = lineas;   // camino de cada pueblo a su planta de residuos (tools/viajes.js)
   world.base = base; world.sidewalks = sidewalks?.chunks || null; world.signage = signage; world.quays = quays?.quays || [];
   return world;
 }
@@ -209,7 +213,7 @@ export class Terrain {
   }
 }
 
-function buildWorld(W, T, pueblos) {
+function buildWorld(W, T, pueblos, alturas = {}, osm = null) {
   const terrain = new Terrain(T);
   const [[X0, Z0], [X1, Z1]] = W.bounds;
   const nx = Math.ceil((X1 - X0) / CHUNK), nz = Math.ceil((Z1 - Z0) / CHUNK);
@@ -238,6 +242,7 @@ function buildWorld(W, T, pueblos) {
     name: W.names[B.name[i]], proc: B.proc[i], pass: B.pass ? B.pass[i] : 0, rc: B.rc ? B.rc[i] : 0, bbox: bboxOf(p),
   }));
   for (const f of pueblos) for (const i of f.derribos || []) if (buildings[i]) buildings[i].pass = 1;   // ya no existen: no se choca con ellos (los oculta el «quita» de una obra)
+  for (const i in alturas) if (buildings[i]) buildings[i].h = alturas[i];   // medidas con LIDAR (tools/lidar.py)
   for (const f of pueblos) for (const i in f.alturas || {}) if (buildings[i]) buildings[i].h = f.alturas[i];   // alturas del catastro corregidas con foto
   const buildingsBy = buckets();
   for (const b of buildings) {
@@ -278,7 +283,9 @@ function buildWorld(W, T, pueblos) {
   for (const a of areas) addByBox(areasBy, a, a.bbox, 2);
 
   // árboles y farolas
-  const trees = []; { let x = 0, z = 0; const p = W.trees.p; for (let i = 0; i < W.trees.k.length; i++) { x += p[i * 2]; z += p[i * 2 + 1]; trees.push([x / 10, z / 10, W.trees.k[i]]); } for (const f of pueblos) { const q = f.quitaArboles || []; if (q.length) for (let i = trees.length - 1; i >= 0; i--) if (q.some(c => Math.hypot(trees[i][0] - c[0], trees[i][1] - c[1]) < c[2])) trees.splice(i, 1); for (const a of f.arboles || []) trees.push(FORMAS[a[4]] ? [a[0], a[1], 0, a[3] || 1, a[4]] : a[4] ? [...sitioDe(a[4], a[2], a[0], a[1]), a[2], a[3] || 1] : a); } }
+  const trees = []; { let x = 0, z = 0; const p = W.trees.p; for (let i = 0; i < W.trees.k.length; i++) { x += p[i * 2]; z += p[i * 2 + 1]; trees.push([x / 10, z / 10, W.trees.k[i]]); }
+    if (osm?.arboles.length) { const e = new Map(); for (let i = 0, a = osm.arboles; i < a.length; i += 4) e.set(a[i] + ',' + a[i + 1], [a[i + 2], a[i + 3] / 100]); for (const t of trees) { const q = e.get(Math.round(t[0] * 10) + ',' + Math.round(t[1] * 10)); if (q) { t[2] = q[0]; if (q[1] !== 1) t[3] = q[1]; } } }   // palmeras, palmitos y pinos según su especie (tools/osm.py)
+    for (const f of pueblos) { const q = f.quitaArboles || []; if (q.length) for (let i = trees.length - 1; i >= 0; i--) if (q.some(c => Math.hypot(trees[i][0] - c[0], trees[i][1] - c[1]) < c[2])) trees.splice(i, 1); for (const a of f.arboles || []) trees.push(FORMAS[a[4]] ? [a[0], a[1], 0, a[3] || 1, a[4]] : a[4] ? [...sitioDe(a[4], a[2], a[0], a[1]), a[2], a[3] || 1] : a); } }
   const treesBy = buckets();
   for (const t of trees) { const [i, j] = chunkOf(t[0], t[1]); if (i >= 0 && j >= 0 && i < nx && j < nz) treesBy[key(i, j)].push(t); }
   const lampsBy = buckets(); { let x = 0, z = 0; const p = W.lamps; for (let i = 0; i < p.length; i += 2) { x += p[i]; z += p[i + 1]; const X = x / 10, Z = z / 10; const [ci, cj] = chunkOf(X, Z); if (ci >= 0 && cj >= 0 && ci < nx && cj < nz) lampsBy[key(ci, cj)].push([X, Z]); } }
@@ -291,7 +298,7 @@ function buildWorld(W, T, pueblos) {
 
   // señales y mobiliario urbano de Mapillary: [x, z, tipo, ángulo en grados]
   const quad = (arr) => { const by = buckets(); if (!arr) return by; for (let i = 0; i < arr.length; i += 4) { const X = arr[i] / 10, Z = arr[i + 1] / 10; const [ci, cj] = chunkOf(X, Z); if (ci >= 0 && cj >= 0 && ci < nx && cj < nz) by[key(ci, cj)].push([X, Z, arr[i + 2], arr[i + 3] * Math.PI / 180]); } return by; };
-  const signsBy = quad(W.mly?.signs), propsBy = quad(W.mly?.props);
+  const signsBy = quad(W.mly?.signs), propsBy = quad([...(W.mly?.props || []), ...(osm?.piezas || [])]);   // postes, papeleras y bancos: fotos de Mapillary y OpenStreetMap
 
   const rails = W.rails.map(r => ({ kind: r.k, p: decodeFeatures(r.p, [r.n])[0] }));
 

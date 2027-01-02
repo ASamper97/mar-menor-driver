@@ -123,7 +123,12 @@ export class ParkedCars {
         }
       }
     }
-    return out;
+    // nadie aparca encima de un paso de peatones
+    const X = (d.crossings || []).filter(c => c[0] > x0 - 8 && c[0] < x0 + size + 8 && c[1] > z0 - 8 && c[1] < z0 + size + 8);
+    // ni encima de otro coche: en las esquinas se juntan los cordones de dos calles
+    const ok = [], pisa = (a, b) => { const fx = Math.sin(a[2]), fz = Math.cos(a[2]); for (const u of [-1, -0.5, 0, 0.5, 1]) for (const w of [-0.9, 0.9]) { const l = LEN[a[3]] / 2 * u, x = a[0] + fx * l + fz * w - b[0], z = a[1] + fz * l - fx * w - b[1], gx = Math.sin(b[2]), gz = Math.cos(b[2]); if (Math.abs(x * gx + z * gz) < LEN[b[3]] / 2 && Math.abs(x * gz - z * gx) < 0.95) return true; } return false; };
+    for (const c of out) if (!X.some(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < LEN[c[3]] / 2 + 3.2) && !ok.some(b => Math.abs(b[0] - c[0]) < 7 && Math.abs(b[1] - c[1]) < 7 && (pisa(c, b) || pisa(b, c)))) ok.push(c);
+    return ok;
   }
 
   build(d, k, x0, z0, size, hAt, add) {

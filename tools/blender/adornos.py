@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lugares as L
 from lugares import Obra, Marco, LISO, VIDRIO, TABLA, SILLAR, MARMOL, ENLUCIDO, LADRILLO, TEJA, MAMPUESTO, rect, hexa, n_
 
+from lugares_plantas import monton as L_MONTON, TRAPOS as L_TRAPOS
 PIEZAS = {}
 def pieza(f): PIEZAS[f.__name__] = f; return f
 M0 = lambda x=0, y=0, z=0, g=0: Marco((x, y, z), (math.cos(g), 0, -math.sin(g)), (0, 1, 0), (math.sin(g), 0, math.cos(g)))
@@ -242,6 +243,99 @@ def banderas(o):   # balcón con cuatro banderas: Casa del Piñón; origen en la
         x = -1.5 + i; a, b = V(x, 0, 0), V(x, 1.5, 1.2); o.barra(a, b, .035, '#d9d6cc'); d = n_(b - a)
         for j, t in enumerate(C):
             G = [[b - d * (.05 + (j + u) * .3) + V(.05 * math.sin(s * 7 + i), -s * 1.1, -.1 * s + .05 * math.sin(s * 9 + j)) for s in np.linspace(0, 1, 6)] for u in (0, 1)]; o.rejilla(G, t, LISO); o.rejilla(G[::-1], t, LISO)
+
+# ---------------------------------------------------------------- plantas de residuos (formas leídas en la ortofoto)
+def bala(o, M, a, b, c, tonos, col, ve):
+    """Bala prensada: caja algo hinchada, con la cara partida en retales de color y dos flejes."""
+    R = o.rnd; K = lambda q, u, v: q[0] * (1 - u) * (1 - v) + q[1] * u * (1 - v) + q[2] * u * v + q[3] * (1 - u) * v
+    x0, x1, y0, y1, z0, z1 = -a / 2, a / 2, 0, b, -c / 2, c / 2; C = M(0, b / 2, 0)
+    for cara, q in enumerate((((x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)), ((x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0)), ((x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)), ((x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1)), ((x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0)))):
+        if not ve[cara]: continue
+        q = [M(*p) for p in q]; n = n_(np.cross(q[1] - q[0], q[3] - q[0])); G = [[K(q, i / 3, j / 2) + n * (R.uniform(.0, .08) if 0 < i < 3 or j == 1 else -.02) for j in range(3)] for i in range(4)]
+        for i in range(3):
+            for j in range(2): k = R.uniform(.72, 1.15); e = hexa(R.choice(tonos) if R.random() < .5 else col); o.cara([G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1]], tuple(min(255, int(x * k)) for x in e), LISO)
+def pila(o, nx, ny, nz, tonos, col):
+    R = o.rnd; a, b, c = 1.25, .8, 1.05
+    for y in range(ny):
+        for x in range(nx - (y == ny - 1) * R.randint(0, 2)):
+            for z in range(nz): bala(o, M0((x - (nx - 1) / 2) * (a + .05) + R.uniform(-.05, .05), y * b, (z - (nz - 1) / 2) * (c + .05) + R.uniform(-.05, .05), R.uniform(-.05, .05)), a, b, c, tonos, col, (z == nz - 1, z == 0, x == 0, x >= nx - 3, y >= ny - 2))   # solo las caras que se ven
+@pieza
+def balas_mezcla(o): pila(o, 5, 3, 2, L_TRAPOS, '#a9a9a4')
+@pieza
+def balas_verdes(o): pila(o, 5, 3, 2, ['#3f7f73', '#4f9486', '#2f5f58', '#c9d4cc', '#27423e'], '#467f72')
+@pieza
+def balas_carton(o): pila(o, 5, 3, 2, ['#b08a5c', '#c19a6b', '#8f6d47', '#d8cdb8', '#a67f52'], '#ad8759')
+@pieza
+def monton_mezcla(o): L_MONTON(o, (0, 0, 0), 5.2, 2.5, 420)
+@pieza
+def monton_compost(o): L_MONTON(o, (0, 0, 0), 5.6, 2.9, 130, '#3a2d22', ['#4a3a2b', '#2b2119', '#5a4733', '#6b5a41'], .3)
+@pieza
+def monton_poda(o): L_MONTON(o, (0, 0, 0), 4.8, 2.2, 420, '#4d4a2c', ['#6a6f35', '#57602c', '#7d7444', '#8a7b52', '#454d26'], .55)
+def roll(o, col):
+    """Caja abierta de gancho, de 6 m, con costillas."""
+    m = M0(); g = tuple(int(x * .8) for x in hexa(col)); a, b, h = 3.0, 1.2, 2.1
+    for M, w in ((M0(0, 0, b), a), (M0(0, 0, -b, math.pi), a), (M0(a, 0, 0, math.pi / 2), b), (M0(-a, 0, 0, -math.pi / 2), b)):
+        o.cara([M(-w, .25, 0), M(w, .25, 0), M(w, h, 0), M(-w, h, 0)], col, ENLUCIDO); o.cara([M(w, .3, -.08), M(-w, .3, -.08), M(-w, h, -.08), M(w, h, -.08)], g, ENLUCIDO)
+        n = int(w * 2 / .75); [o.caja(M, -w + w * 2 * i / n - .05, -w + w * 2 * i / n + .05, .25, h, 0, .07, col, LISO, 't') for i in range(n + 1)]; o.caja(M, -w - .07, w + .07, h - .06, h + .06, -.1, .09, col, LISO)
+    o.caja(m, -a, a, .2, .3, -b, b, g, LISO); [o.caja(m, x - .5, x + .5, 0, .2, z - .1, z + .1, '#2c2d2c', LISO) for x in (-2.2, 2.2) for z in (-.6, .6)]
+@pieza
+def caja_verde(o): roll(o, '#3f6a4a')
+@pieza
+def caja_roja(o): roll(o, '#8a4a34'); L_MONTON(o, (0, 1.2, 0), 2.6, 1.0, 110, aplasta=.4)
+@pieza
+def valla_planta(o):   # tramo de 6 m de malla de simple torsión
+    g = '#8f9796'
+    for x in (-3, 0, 3): o.barra(V(x, -.3, 0), V(x, 2.05, 0), .055, g, lados=5)
+    for y in (.1, 1.05, 2.0): o.barra(V(-3, y, 0), V(3, y, 0), .016, g, lados=3)
+    o.fino = True
+    for i in range(-7, 21):
+        for s in (1, -1):
+            x0 = -3 + i * .3 if s > 0 else 3 - i * .3; a, b = V(x0, .1, 0), V(x0 + s * 1.9, 2.0, 0)
+            if x0 * s + 3 < 0: k = (-3 * s - x0) * s; a = a + V(s * k, k, 0)
+            if (b[0] * s) > 3: k = b[0] * s - 3; b = b - V(s * k, k, 0)
+            if b[1] > a[1] + .05: o.barra(a, b, .012, '#a5adab', lados=3)
+    o.fino = False
+@pieza
+def muro_bloque(o):   # bloque de hormigón de los silos: 3 m
+    m = M0()
+    for y in (0, .8): o.caja(m, -1.5, 1.5, y, y + .79, -.4, .4, ['#a8a49a', '#b3afa5'][y > 0], ENLUCIDO, 'a'); [o.caja(m, x - .18, x + .18, y + .79, y + .86, -.18, .18, '#a29e94', ENLUCIDO, 'a') for x in (-.9, 0, .9)]
+@pieza
+def foco_torre(o):   # proyectores de patio, a 11 m
+    g = '#9aa09f'; o.torno((0, 0, 0), [(.3, 0), (.3, .05), (.13, .08), (.11, 5), (.07, 11), (0, 11.02)], g, LISO, 8); o.caja(M0(), -1.1, 1.1, 10.75, 10.85, -.05, .05, g)
+    for x in (-.85, .85):
+        o.caja(M0(x, 10.55, .1), -.3, .3, -.18, .22, -.07, .07, '#3b4041', LISO); i = len(o.F); o.caja(M0(x, 10.53, .2), -.27, .27, -.16, .18, 0, .03, LUZ, LISO, 't'); o.F[i:] = [(*f[:5], 1.0, *f[6:]) for f in o.F[i:]]
+@pieza
+def garita(o):   # caseta prefabricada de la báscula
+    m = M0(); o.caja(m, -2.6, 2.6, .18, 2.75, -1.2, 1.2, '#e3e2da', LISO); o.caja(m, -2.75, 2.75, 2.75, 2.93, -1.35, 1.35, '#4d6f86', LISO); o.caja(m, -2.6, 2.6, 0, .18, -1.1, 1.1, '#6d6c67', ENLUCIDO)
+    for M, L_ in ((M0(0, 0, 1.2), ((-2.2, -.9), (-.6, .7))), (M0(0, 0, -1.2, math.pi), ((-1.9, -.5), (.4, 1.9)))):
+        for a, b in L_: o.caja(M, a - .06, b + .06, 1.05, 2.25, 0, .04, '#8f979a', LISO, 't'); o.cara([M(a, 1.1, .05), M(b, 1.1, .05), M(b, 2.2, .05), M(a, 2.2, .05)], '#1b2226', VIDRIO, luz=.5)
+    M = M0(0, 0, 1.2); o.caja(M, 1.1, 2.05, .2, 2.3, 0, .04, '#7f8b90', LISO, 't'); o.caja(M, 1.3, 1.85, 1.2, 2.1, .04, .05, '#1b2226', VIDRIO, 't'); o.caja(M, .95, 2.2, 0, .18, 0, .8, '#8b8a84', ENLUCIDO, 't')
+@pieza
+def bascula(o):   # plataforma de pesaje de 16 m, a ras, con bordillos amarillos, semáforo y visor
+    m = M0(); o.caja(m, -8, 8, -.2, .05, -1.6, 1.6, '#8b8c89', ENLUCIDO, 'a')
+    for i in range(8): o.caja(m, -8 + i * 2 - .02, -8 + i * 2 + .02, .05, .056, -1.6, 1.6, '#4b4c4a', LISO, 'a')
+    for z in (-1.75, 1.75): o.caja(m, -8, 8, 0, .24, z - .09, z + .09, '#d8a91f', LISO, 'a')
+    for x, s in ((-8.6, 1), (8.6, -1)):
+        o.barra(V(x, 0, 2.2), V(x, 2.6, 2.2), .1, '#7d8486', lados=6); o.caja(M0(x, 2.6, 2.2), -.16, .16, 0, .7, -.16, .16, '#1e2122', LISO)
+        M = M0(x, 2.6, 2.2, -s * math.pi / 2); o.caja(M, -.09, .09, .08, .26, .16, .17, '#2fd06a', LISO, 't'); o.F[-5:] = [(*f[:5], .9, *f[6:]) for f in o.F[-5:]]; o.caja(M, -.09, .09, .42, .6, .16, .17, '#4a1512', LISO, 't')
+@pieza
+def pala(o):   # pala cargadora parada
+    A, N = '#d9a21b', '#1c1d1d'
+    for x in (-1.55, 1.55):
+        for z in (-1.05, 1.05):
+            for w in (-.24, .24): o.cara([V(x, .75, z) + V(.75 * math.cos(t), .75 * math.sin(t), w) for t in (np.linspace(0, 2 * math.pi, 14, endpoint=False) * (1 if w > 0 else -1))], N, LISO)
+            o.rejilla([[V(x + .75 * math.cos(t), .75 + .75 * math.sin(t), z + w) for w in (-.24, .24)] for t in np.linspace(0, 2 * math.pi, 14, endpoint=False)][::-1], N, LISO, cerrada=True); s = 1 if z > 0 else -1
+            o.cara([V(x, .75, z + s * .25) + V(.36 * math.cos(t) , .36 * math.sin(t), 0) for t in (np.linspace(0, 2 * math.pi, 10, endpoint=False) * s)], A, LISO)
+    m = M0(); o.caja(m, -2.9, -.3, .75, 1.9, -.85, .85, A, LISO); o.caja(m, -2.95, -2.6, .7, 1.75, -.95, .95, '#3a3c3b', LISO); o.caja(m, .1, 2.0, .7, 1.25, -.6, .6, A, LISO)
+    o.caja(m, -1.1, .35, 1.9, 2.0, -.8, .8, N, LISO); o.caja(m, -1.0, .3, 2.0, 3.0, -.72, .72, '#1b2328', VIDRIO); o.caja(m, -1.12, .4, 3.0, 3.15, -.82, .82, A, LISO); [o.caja(m, x - .05, x + .05, 1.9, 3.0, z - .05, z + .05, A, LISO) for x in (-1.0, .3) for z in (-.74, .74)]
+    for z in (-.5, .5): o.barra(V(.3, 1.6, z), V(2.9, .7, z), .2, A); o.barra(V(.4, 1.1, z), V(1.9, .95, z), .1, '#b9bcbc', lados=6)
+    G = [[V(2.9 + a, b, z) for a, b in ((0, 1.15), (-.1, .6), (.1, .15), (.95, .08))] for z in (-1.3, 1.3)]; o.rejilla(G, '#4a4b49', LISO); o.rejilla(G[::-1], '#5b5c59', LISO)
+    for z in (-1.3, 1.3): q = [V(2.9 + a, b, z) for a, b in ((0, 1.15), (-.1, .6), (.1, .15), (.95, .08))]; o.cara(q, '#4a4b49', LISO); o.cara(q[::-1], '#4a4b49', LISO)
+@pieza
+def criba(o):   # trómel con cinta: la maquinaria naranja junto a la pila de compost
+    A, g = '#c9622a', '#5d6466'; o.barra(V(-3.4, 2.1, 0), V(3.0, 1.75, 0), 2.0, '#77736a', lados=14); [o.barra(V(x, 2.05 - x * .05, 0), V(x + .16, 2.04 - x * .05, 0), 2.14, A, lados=14) for x in (-2.8, -.4, 2.2)]
+    m = M0(); [o.caja(m, x - .1, x + .1, 0, 1.2, z - .1, z + .1, g, LISO) for x in (-3.1, 0, 2.7) for z in (-1, 1)]; o.caja(m, -3.5, 3.1, .95, 1.15, -1.15, 1.15, A, LISO); o.caja(m, -4.6, -3.3, 1.5, 3.2, -1, 1, A, LISO)
+    a, b = V(3.1, .7, 0), V(7.3, 3.3, 0); [o.barra(a + V(0, 0, z), b + V(0, 0, z), .16, A) for z in (-.45, .45)]; o.cara([a + V(0, .12, .4), b + V(0, .12, .4), b + V(0, .12, -.4), a + V(0, .12, -.4)], '#1f2020', LISO); [o.barra(V(5.6, 0, z), V(6.0, 2.5, z), .1, g) for z in (-.5, .5)]
 
 # ---------------------------------------------------------------- salida: cada pieza lejos de las demás para la oclusión, y luego todas al origen
 def main():

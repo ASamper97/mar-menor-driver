@@ -131,7 +131,7 @@ function apuro(g, e) {
 }
 const esquina = (g, n) => n.aire ??= aire(g, n.x, n.z, 7);
 
-export function truckRoute(g, x, z, h, bx, bz) {
+export function truckRoute(g, x, z, h, bx, bz, tope = 40000) {
   const G = g.graph, road = e => e.road.kind !== 'track' && !/motorway/.test(e.road.kind), A = G.nearest(x, z, 3, road), B = G.nearest(bx, bz, 3, road);
   if (!A || !B) return null;
   const alVertedero = !!g.missions?.rec?.site;   // de camino a descargar se prefieren las calles que `despejaRutas` ya dejó sin postes en las esquinas
@@ -144,7 +144,7 @@ export function truckRoute(g, x, z, h, bx, bz) {
   const push = (k, v) => { let i = open.length; open.push([k, v]); while (i) { const p = (i - 1) >> 1; if (open[p][0] <= open[i][0]) break; [open[p], open[i]] = [open[i], open[p]]; i = p; } };
   const pop = () => { const t = open[0], l = open.pop(); if (open.length) { open[0] = l; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= open.length) break; if (c + 1 < open.length && open[c + 1][0] < open[c][0]) c++; if (open[i][0] <= open[c][0]) break; [open[c], open[i]] = [open[i], open[c]]; i = c; } } return t; };
   cost.set(key(A.e, dir0), 0); push(0, { e: A.e, dir: dir0 }); let end = null, it = 0;
-  while (open.length && it++ < 40000) {
+  while (open.length && it++ < tope) {
     const [c, o] = pop(), k = key(o.e, o.dir); if (done.has(k)) continue; done.add(k);
     if (o.e === B.e && it > 1) { end = o; break; }
     const n = o.dir > 0 ? o.e.b : o.e.a, q = G.pointAt(o.e, o.dir > 0 ? o.e.len - 0.1 : 0.1, {}), hx = q.tx * o.dir, hz = q.tz * o.dir;
@@ -325,7 +325,25 @@ export class Recogida {
     this.op = null; this.hydro = 0; this.truck().stow(); this.truck().working = false; g.camHint = 0; this.setLoad(this.load + FRACTIONS[this.target].kg);
     this.done++; g.audio.chime(); g.missions.recNext();
   }
-  startDump(site) { this.site = site; }
+  startDump(site) { this.site = site; this.hasta = 0; }
+  // camino a la planta: se sigue el que va guardado; si uno se ha salido, el trozo hasta volver a él
+  viaje() {
+    const g = this.g, P = g.player.pos, V = this.site.viaje; if (!V) return truckRoute(g, P.x, P.z, g.player.heading, this.site.x, this.site.z);
+    let b = this.hasta, bd = Infinity; for (let i = Math.max(0, this.hasta - 40); i < V.length - 2; i += 2) { const q = segDist(P.x, P.z, V[i], V[i + 1], V[i + 2], V[i + 3]).d; if (q < bd - 0.5) { bd = q; b = i; } }
+    if (bd < 15) { this.hasta = b; return [P.x, P.z, ...V.slice(b + 2)]; }
+    let k = b + 2, l = 0; while (k < V.length - 2 && l < 120) { l += Math.hypot(V[k + 2] - V[k], V[k + 3] - V[k + 1]); k += 2; }
+    const w = truckRoute(g, P.x, P.z, g.player.heading, V[k], V[k + 1]); return w ? [...w, ...V.slice(k + 2)] : [P.x, P.z, ...V.slice(k)];
+  }
+  // metros que faltan hasta la planta, por el camino guardado
+  restan() { const V = this.site?.viaje; if (!V || this.dump) return 0; let l = 0; for (let i = this.hasta; i < V.length - 2; i += 2) l += Math.hypot(V[i + 2] - V[i], V[i + 3] - V[i + 1]); return l; }
+  // el viaje real es largo: se puede saltar hasta los últimos setecientos metros
+  atajo() {
+    const V = this.site?.viaje, g = this.g; if (!V || this.restan() < 1500) return;
+    let i = V.length - 2, l = 0; while (i > 2 && l < 700) { l += Math.hypot(V[i] - V[i - 2], V[i + 1] - V[i - 1]); i -= 2; }
+    const h = Math.atan2(V[i + 2] - V[i], V[i + 3] - V[i + 1]), e = g.graph.nearest(V[i], V[i + 1], 1), o = e && !e.e.oneway ? Math.max(0, e.e.road.width / 4) : 0;
+    g.player.place(V[i] - Math.cos(h) * o, V[i + 1] + Math.sin(h) * o, h); g.resetCamera(); g.traffic.clear(); g.people.list.length = 0; g.obsAt = null;
+    this.hasta = i; this.dumpLen = l; g.missions.recRoute(); g.hud.banner(this.site.name, 'Estás llegando a la entrada.', 4);
+  }
   tryDump() {
     const p = this.g.player, S = this.site; if (!S) return;
     if (Math.hypot(S.x - p.pos.x, S.z - p.pos.z) > DUMP_R) return this.g.hud.toast('Acércate más a la zona de descarga', 1.8);
@@ -354,6 +372,7 @@ export class Recogida {
     if (!this.op && !this.dump) g.camHint = h?.r && h.r.ang < 0.45 ? 0.3 : 0; // al arrimarse, la cámara se abre para ver los contenedores
     const S = this.site, near = S && Math.hypot(S.x - p.pos.x, S.z - p.pos.z) < DUMP_R;
     const txt = this.op ? 'Recogiendo…' : this.dump ? 'Descargando…' : h ? h.t : near ? TOCA ? 'Frena y toca el botón amarillo' : 'Frena y pulsa E para descargar' : 'Camión lleno: ve a descargar';
+    if (S && (this.metrosT = (this.metrosT || 0) - dt) <= 0) { this.metrosT = 1; const m = this.restan(), b = $('gars'); b.hidden = m < 1500; if (m >= 1500) b.textContent = `Saltar hasta la entrada (faltan ${(m / 1000).toFixed(1).replace('.', ',')} km)`; }
     if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('ok', !!(h?.ok || (near && p.speed < 0.6) || this.op || this.dump));
     // regla de alineación: la aguja se centra cuando el brazo queda frente al contenedor
     const gr = $('garr'), show = !!h?.r && !this.op; gr.hidden = !show; if (show) $('garn').style.left = `${50 + Math.max(-48, Math.min(48, h.r.along * 8))}%`;
@@ -370,7 +389,7 @@ export class Recogida {
     const g = this.g; if (this.op) { this.group.attach(this.op.b.mesh); this.op = null; }
     g.scene.remove(this.group, this.box); this.box.geometry.dispose(); this.bits.dispose(g.scene);
     const a = this.truck(); if (a) { a.stow(); a.gate(0); a.working = a.beacon = false; }
-    g.player.m = g.player.spec.mass; g.camHint = 0; $('gar').hidden = true; if ($('te')) $('te').hidden = true; document.body.classList.remove('basura'); g.obsAt = null; this.hydro = 0;
+    g.player.m = g.player.spec.mass; g.camHint = 0; $('gar').hidden = $('gars').hidden = true; if ($('te')) $('te').hidden = true; document.body.classList.remove('basura'); g.obsAt = null; this.hydro = 0;
   }
 }
 
@@ -407,7 +426,13 @@ export function despejaRutas(g) {
     const { via } = m; let [x, z, h = 0] = via[0], i = 1;
     for (; i < via.length; i++) { const w = truckRoute(g, x, z, h, via[i][0], via[i][1]), l = w?.length; if (!w?.aristas) break; limpia(w); x = w[l - 2]; z = w[l - 1]; h = Math.atan2(x - w[l - 4], z - w[l - 3]); }
     m.plan = i === via.length ? planTour(g, via, m.n, m.target, m.seed) : null;   // las paradas ya no cambian: el viaje al vertedero sale de la última
-    const I = m.plan?.islands.at(-1), S = I && dumpSite(g, I.x, I.z, I.h), w = S && truckRoute(g, I.x, I.z, I.h, S.x, S.z); if (w?.aristas) { limpia(w); m.plan.site = S; }
+    const J = d.viajes?.[m.pueblo], I = m.plan?.islands.at(-1);
+    if (J && I) {   // a la planta de verdad: el camino viene calculado de casa, aquí solo se despeja
+      const V = []; let x = 0, z = 0; for (let i = 0; i < J.p.length; i += 2) { x += J.p[i]; z += J.p[i + 1]; V.push(x / 10, z / 10); }
+      V.aristas = []; const ya = new Set(); for (let i = 0; i < V.length - 2; i += 2) { const q = g.graph.nearest((V[i] + V[i + 2]) / 2, (V[i + 1] + V[i + 3]) / 2, 1); if (q && q.d < 2 && !ya.has(q.e)) { ya.add(q.e); V.aristas.push({ e: q.e }); } }
+      limpia(V); m.plan.site = { x: V.at(-2), z: V.at(-1), name: J.nombre, viaje: V }; continue;
+    }
+    const S = I && dumpSite(g, I.x, I.z, I.h), w = S && truckRoute(g, I.x, I.z, I.h, S.x, S.z); if (w?.aristas) { limpia(w); m.plan.site = S; }
   }
   colocarAdornos(g.world, g.scene);   // el mobiliario, ya sin lo que estorbaba
 }
@@ -416,6 +441,6 @@ export function despejaRutas(g) {
 export function garbageRoutes(data) {
   return data.pueblos.filter(p => p.ruta).map(({ id, nombre, ruta: r }, i) => {
     const p = r.inicio ? { x: r.inicio[0], z: r.inicio[1] } : data.places.find(q => q.name === nombre);
-    return p && { id: `basura-${i}`, title: nombre, zone: `Hoy toca ${FRACTIONS[r.objetivo].name}`, target: r.objetivo, hour: r.hora, weather: r.tiempo, car: 'salicornia', brief: r.texto, n: r.cubos, garbage: true, seed: i + 3, start: { x: p.x, z: p.z }, via: r.via, stages: [] };
+    return p && { id: `basura-${i}`, pueblo: id, title: nombre, zone: `Hoy toca ${FRACTIONS[r.objetivo].name}`, target: r.objetivo, hour: r.hora, weather: r.tiempo, car: 'salicornia', brief: r.texto, n: r.cubos, garbage: true, seed: i + 3, start: { x: p.x, z: p.z }, via: r.via, stages: [] };
   }).filter(Boolean);
 }

@@ -14,6 +14,11 @@ Una parte de los edificios (los que llevan `proc = 1` en los datos) no está en 
 ## IGN: relieve LiDAR y ortofoto
 
 - `data/elevation.png`: Modelo Digital del Terreno MDT05 (obtenido de vuelos LiDAR PNOA), servicio WCS INSPIRE del IGN (https://servicios.idee.es/wcs-inspire/mdt), remuestreado a 10 m. © Instituto Geográfico Nacional de España, CC BY 4.0.
+- `data/alturas.json`: altura de 4.223 edificios de todo el mapa (cascos, periferias, pedanías y La Manga), del Modelo Digital de Superficies normalizado de edificación (PNOA-LiDAR, 2,5 m), servicio WCS del IGN (https://wcs-mds.idee.es/mds), con `tools/lidar.py`. CC BY 4.0 scne.es.
+- `data/osm.json`: bancos, papeleras y especie de algunos árboles, de OpenStreetMap (extracto del 1 de enero de 2027, © colaboradores de OpenStreetMap, ODbL), con `tools/osm.py`.
+- `data/viajes.json`: camino por las carreteras de OpenStreetMap (ODbL) hasta la planta de residuos de cada pueblo, con `tools/viajes.js`. Situación de las plantas: resolución ambiental AAS20180001 de la CARM (Centro de Gestión de Residuos de San Javier) y OpenStreetMap (El Gorguel).
+- `data/lineas.json`: torres y líneas eléctricas de OpenStreetMap (extracto del 1 de enero de 2027, © colaboradores de OpenStreetMap, ODbL), con `tools/lineas.py`.
+- `data/pueblos/planta_*.json` y `assets/models/lugar_planta_*`: plantas de residuos modeladas para el juego a partir de la ortofoto PNOA, el LIDAR y OpenStreetMap; fachadas, puertas y maquinaria son estimación.
 - `data/ortho/*.jpg` y el color de los tejados: Ortofoto PNOA máxima actualidad, servicio WMTS del IGN (https://www.ign.es/wmts/pnoa-ma), nivel 16. PNOA cedido por © Instituto Geográfico Nacional de España, CC BY 4.0.
 - `data/orto/*.jpg`: Ortofoto PNOA máxima actualidad, servicio WMS del IGN (https://www.ign.es/wms-inspire/pnoa-ma), a 0,5 m por píxel en los cascos urbanos y con las sombras retiradas (`tools/orto_fina.py`). PNOA cedido por © Instituto Geográfico Nacional de España, CC BY 4.0.
 

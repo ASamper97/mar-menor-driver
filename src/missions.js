@@ -103,12 +103,12 @@ export class MissionRunner {
     else {
       const S = r.plan.site || dumpSite(g, g.player.pos.x, g.player.pos.z, g.player.heading); if (!S) return this.finishRec();
       r.startDump(S); this.tx = S.x; this.tz = S.z; this.marker.scale.set(1, 1, 1);
-      g.hud.objective('Descarga en la zona industrial'); g.hud.toast('¡Ruta completa! Ahora, a vaciar el camión.');
+      g.hud.objective(`Descarga: ${S.viaje ? S.name : 'zona industrial'}`); g.hud.toast('¡Ruta completa! Ahora, a vaciar el camión.');
     }
     this.marker.position.set(this.tx, g.world.groundAt(this.tx, this.tz), this.tz); this.marker.visible = true; r.drawBox(); this.recRoute();
     if (!I && g.route) { let l = 0; const q = g.route; for (let i = 2; i < q.length; i += 2) l += Math.hypot(q[i] - q[i - 2], q[i + 1] - q[i - 1]); r.dumpLen = l; }
   }
-  recRoute() { const g = this.g, r = this.rec; this.lastRoute = this.t; g.setRoute(r.site ? truckRoute(g, g.player.pos.x, g.player.pos.z, g.player.heading, r.site.x, r.site.z) : r.route(), this.tx, this.tz); }
+  recRoute() { const g = this.g, r = this.rec; this.lastRoute = this.t; g.setRoute(r.site ? r.viaje() : r.route(), this.tx, this.tz); }
   finishRec() {
     const s = this.rec.score(this.t), id = this.m.id, old = this.best[id], pc = (v) => `${Math.round(v * 100)} %`;
     if (!(old >= s.total)) { this.best[id] = s.total; saveBest(this.best); }

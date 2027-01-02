@@ -5,6 +5,7 @@
 Juego de conducción en 3D, de código abierto, por el **Mar Menor, La Manga, Cartagena y el Campo de Cartagena**. Funciona en el navegador, sin instalar nada, y está hecho con datos abiertos de OpenStreetMap.
 
 - Unos 1.000 km² de mapa real: de San Pedro del Pinatar a Cartagena y de Torre-Pacheco a Cabo de Palos.
+- Descarga en las **plantas de residuos reales**: El Gorguel y el Centro de Gestión de Residuos de San Javier.
 - Relieve **LiDAR** del IGN (MDT05, a 10 m) y **ortofoto PNOA** del IGN como suelo real y color de cada tejado.
 - **Aceras en 3D con bordillo** en todas las calles urbanas (unos 14 km² de baldosa): el coche nota el escalón al subirse.
 - **Coches aparcados** en cordón en las calles de sentido único y llenando los aparcamientos en superficie; más tráfico circulando.
@@ -126,7 +127,7 @@ Hay ideas para todos los niveles en [CONTRIBUTING.md](CONTRIBUTING.md): misiones
 
 - Código: [MIT](LICENSE).
 - Datos del mapa en `data/`: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Si redistribuyes o modificas los datos, deben seguir bajo ODbL.
-- Relieve MDT05 y ortofoto PNOA: © Instituto Geográfico Nacional de España, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Relieve MDT05, alturas de edificios PNOA-LiDAR y ortofoto PNOA: © Instituto Geográfico Nacional de España, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Edificios: © Dirección General del Catastro, con reconocimiento de la fuente.
 - Posición y tipo de señales, farolas y mobiliario urbano: derivados de las detecciones de [Mapillary](https://www.mapillary.com) sobre fotos con licencia [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - Relieve de reserva: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) de Mapzen en AWS Open Data. Fuentes y atribuciones en [ATTRIBUTION.md](ATTRIBUTION.md).

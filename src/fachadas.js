@@ -460,7 +460,7 @@ export function buildingMaterial() {
         fEmit = mix(fEmit, vec3(1.0,0.8,0.55)*0.13*uNight*step(0.05, hu), lod);
         // de noche las farolas bañan las plantas bajas con luz cálida, en manchas cada ~25 m
         float pool = 0.35 + 0.65*pow(0.5 + 0.5*cos(u*0.2513 + seed*6.28), 2.0);
-        fEmit += diffuseColor.rgb * vec3(1.0,0.74,0.48) * 0.42 * uNight * (1.0 - smoothstep(1.5, 9.0, v)) * pool * (1.0 - fGlass*0.6);
+        fEmit += diffuseColor.rgb * vec3(1.0,0.74,0.48) * 0.42 * uNight * (1.0 - smoothstep(1.5, 9.0, v)) * pool * (1.0 - fGlass*0.6) * (inv ? 0.0 : nave ? 0.5 : 1.0);   // en la huerta no hay farolas
       }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec3 wn = fNo.w > 0.5 ? fNo.xyz : normalize(normalize(vWN) + fT*fRel.x + fB*fRel.y); normal = normalize((viewMatrix*vec4(wn,0.)).xyz); }`)

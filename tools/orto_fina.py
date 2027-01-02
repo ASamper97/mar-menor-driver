@@ -49,7 +49,9 @@ def sin_sombras(im, i, j):
 def pueblo(id):
     f = D('pueblos', id + '.json'); F = json.load(open(f)); cx, cz = F['centro']; R = F.get('radioOrto', 1000); q = np.floor((C - [X0, Z0]) / T).astype(int); cel = {}
     for (i, j) in q: cel[i, j] = cel.get((i, j), 0) + 1
-    l = sorted((int(i), int(j)) for (i, j), c in cel.items() if c > 25 and math.hypot(X0 + (i + .5) * T - cx, Z0 + (j + .5) * T - cz) < R); os.makedirs(D('orto'), exist_ok=True)
+    l = sorted((int(i), int(j)) for (i, j), c in cel.items() if c > 25 and math.hypot(X0 + (i + .5) * T - cx, Z0 + (j + .5) * T - cz) < R)
+    if F.get('trozos'): l = [tuple(map(int, k.split('_'))) for k in F['trozos']]   # sitios sin casco (las plantas de residuos): los trozos van escritos en la ficha
+    os.makedirs(D('orto'), exist_ok=True)
     def uno(ij):
         s = D('orto', f'{ij[0]}_{ij[1]}.jpg'); im, p = sin_sombras(baja(*ij), *ij); im.save(s, quality=80, optimize=True); return os.path.getsize(s), p
     with ThreadPoolExecutor(3) as e: r = list(e.map(uno, l))

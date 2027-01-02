@@ -32,7 +32,8 @@ export class Piloto {
       const c = fin = r.stopPoint(isla), fx = Math.sin(isla.h), fz = Math.cos(isla.h); via = r.route() || [P.pos.x, P.pos.z, c.x, c.z];
       along = (c.x - P.pos.x) * fx + (c.z - P.pos.z) * fz; lat = Math.abs((c.x - P.pos.x) * fz - (c.z - P.pos.z) * fx);
       if (along < 26 && along > -3 && lat < 6 && Math.cos(P.heading - isla.h) > 0.5) { const k = along < 9 ? along * 0.5 : 9; via = [P.pos.x, P.pos.z, c.x - fx * k, c.z - fz * k, c.x + fx * 20, c.z + fz * 20]; }
-    } else { fin = r.site; via = g.route || [P.pos.x, P.pos.z, fin.x, fin.z]; }
+    } else { if (!this.entero && r.restan() > 1500) r.atajo();   // con `entero = true` conduce también los kilómetros hasta la planta
+      fin = r.site; via = g.route || [P.pos.x, P.pos.z, fin.x, fin.z]; }
     const cerca = isla && along < 26 && along > -3 && lat < 6;
     // punto al que mirar: se proyecta el camión sobre el camino y se adelanta según la velocidad
     const mira = 5 + Math.max(0, v) * 0.6; let tx = via.at(-2), tz = via.at(-1), bi = 2, bt = 0, bd = 1e9, ac = 0;

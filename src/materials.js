@@ -1,6 +1,7 @@
 // Materiales: suelo pintado por trozos, fachadas procedurales, agua del Mar Menor y del Mediterráneo.
 import * as THREE from 'three';
 import { G } from './sky.js';
+import { F, FAROLAS_GLSL } from './noche.js';
 import { uDet, uDetC, DETAIL_GLSL, DETAIL_COLOR_GLSL } from './detail.js';
 import { uPav, PAV_GLSL } from './pueblos.js';
 
@@ -18,12 +19,12 @@ export function groundMaterial(map, maskMap, zona) {
   const m = new THREE.MeshStandardMaterial({ map, roughness: 0.95, metalness: 0 });
   m.userData.mask = { value: maskMap };
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uDet = uDet; sh.uniforms.uDetC = uDetC; sh.uniforms.uMask = m.userData.mask; sh.uniforms.uPav = uPav; sh.uniforms.uZona = { value: zona.tex }; sh.uniforms.uSuelo = { value: zona.suelo }; sh.uniforms.uWet = G.uWet; sh.uniforms.uNight = G.uNight; sh.uniforms.uTime = G.uTime;
+    sh.uniforms.uFar = F; sh.uniforms.uDet = uDet; sh.uniforms.uDetC = uDetC; sh.uniforms.uMask = m.userData.mask; sh.uniforms.uPav = uPav; sh.uniforms.uZona = { value: zona.tex }; sh.uniforms.uSuelo = { value: zona.suelo }; sh.uniforms.uWet = G.uWet; sh.uniforms.uNight = G.uNight; sh.uniforms.uTime = G.uTime;
     sh.uniforms.uCoast = G.uCoast; sh.uniforms.uCoastO = G.uCoastO; sh.uniforms.uCoastS = G.uCoastS;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWPos; uniform sampler2D uMask, uCoast; uniform vec2 uCoastO, uCoastS; uniform float uWet,uNight,uTime; uniform sampler2D uZona; uniform float uSuelo; ${NOISE} ${DETAIL_GLSL} ${DETAIL_COLOR_GLSL} ${PAV_GLSL}
+      varying vec3 vWPos; uniform sampler2D uMask, uCoast; uniform vec2 uCoastO, uCoastS; uniform float uWet,uNight,uTime; uniform sampler2D uZona; uniform float uSuelo; ${FAROLAS_GLSL} ${NOISE} ${DETAIL_GLSL} ${DETAIL_COLOR_GLSL} ${PAV_GLSL}
       float gAsph; float gWetMix; float gPud; vec2 gRel; float gRo;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       vec3 mk = texture2D(uMask, vMapUv).rgb;
@@ -150,9 +151,10 @@ export function groundMaterial(map, maskMap, zona) {
       roughnessFactor = mix(roughnessFactor, 0.6, smoothstep(0.4, -0.1, vWPos.y)); // orilla mojada
       roughnessFactor = mix(roughnessFactor, mix(0.5, 0.08, gAsph*smoothstep(0.5,0.72,fbm3(vWPos.xz*0.12+3.))), gWetMix);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      totalEmissiveRadiance += vec3(1.0,0.66,0.34)*mk.g*mk.g*uNight*1.5;`);
+      totalEmissiveRadiance += vec3(1.0,0.66,0.34)*mk.g*mk.g*uNight*1.5;
+      if (uWet*uNight > 0.02) { vec2 rl = gRel*(1.0 - gPud)*0.35 + (vec2(vnoise(vWPos.xz*2.3 + uTime), vnoise(vWPos.xz*2.3 - uTime + 7.0)) - 0.5)*0.05; totalEmissiveRadiance += farBrillo(vWPos, normalize(vec3(rl.x, 1.0, rl.y)), mix(70.0, 420.0, gPud))*gWetMix*mix(0.9, 2.6, gPud); }`);
   };
-  m.customProgramCacheKey = () => 'ground21';
+  m.customProgramCacheKey = () => 'ground22';
   return m;
 }
 

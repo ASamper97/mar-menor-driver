@@ -132,7 +132,7 @@ class Game {
     await Promise.all([cargarLugares(base, this.renderer.capabilities.getMaxAnisotropy(), this.q.tex), preloadCars(base), loadTruckModels(), preloadTrees(base, 8), preloadProps(), loadSignFonts(base), loadDetail(base, this.q.tex, this.renderer.capabilities.getMaxAnisotropy()), this.sky.loadPhotos(base, this.q.tex >= 1024 ? 4096 : 2048)]);
     lab.textContent = 'Levantando calles y edificios…'; bar.style.width = '84%';
     await frame();
-    this.world = new World(this.d, this.scene, this.renderer, this.q);
+    this.world = new World(this.d, this.scene, this.renderer, this.q); this.world.camara = this.camera;
     this.graph = new RoadGraph(this.d);
     lab.textContent = 'Encendiendo semáforos y poniendo gente en la calle…'; bar.style.width = '90%';
     await frame();
@@ -320,6 +320,7 @@ class Game {
     });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); if (e.code === 'KeyH') this.audio.horn(false); });
     addEventListener('blur', () => this.keys.clear());
+    $('gars').addEventListener('click', (e) => { e.currentTarget.blur(); this.missions.rec?.atajo(); });
     // táctil
     const tb = (id, on, off) => { const el = $(id); if (!el) return; el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); on(); }); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); };
     this.touch = { s: 0, g: 0, b: 0, h: 0 };
@@ -496,7 +497,7 @@ class Game {
       for (const a of d.adornosBy[k]) if (Math.abs(a[0] - p.pos.x) < 60 && Math.abs(a[1] - p.pos.z) < 60) list.push(...(a.choca ||= choquesDe(a)));
       for (const l of d.lampsBy[k]) if (!l[3] && Math.abs(l[0] - p.pos.x) < 60 && Math.abs(l[1] - p.pos.z) < 60) list.push([l[0], l[1], 0.14]);
       const ch = this.world.chunks.get(k);
-      if (ch) for (const arr of [ch.knock, ch.parkedObs]) if (arr) for (const o of arr) if (Math.abs(o[0] - p.pos.x) < 60 && Math.abs(o[1] - p.pos.z) < 60 && (!o[3] || o[3].alive)) list.push(o);
+      if (ch) for (const arr of [ch.knock, ch.parkedObs, ch.rieles]) if (arr) for (const o of arr) if (Math.abs(o[0] - p.pos.x) < 60 && Math.abs(o[1] - p.pos.z) < 60 && (!o[3] || o[3].alive)) list.push(o);
     }
     if (this.missions.rec) for (const o of this.missions.rec.obstacles) if (Math.abs(o[0] - p.pos.x) < 60 && Math.abs(o[1] - p.pos.z) < 60) list.push(o);
     this.obstacles = list; this.obsAt = [p.pos.x, p.pos.z];

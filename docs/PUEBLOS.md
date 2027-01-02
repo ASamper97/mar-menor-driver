@@ -6,15 +6,16 @@ El motor es el mismo para todos. Lo propio de cada pueblo vive en **una ficha**,
 
 1. **Mirar.** Fotos de calle y de los edificios que identifican al pueblo: web municipal, Wikimedia Commons, Panoramax, prensa. Son solo referencia: no se copian al repositorio ni se usan como textura. Se apunta página, fecha y, si consta, autoría y licencia. Nada de Google Street View.
 2. **Situar.** `python3 tools/pueblo.py plano salida.jpg x z medio` dibuja la foto aérea oficial con los edificios numerados, las calles y las coordenadas del juego. `edificio <n>` da la planta y la altura; `coord` pasa de grados a metros.
-3. **Foto fina.** `python3 tools/orto_fina.py <id>` baja la ortofoto del casco a 0,5 m por píxel y le quita las sombras. Da el suelo de patios, parques y solares, y las cubiertas.
-4. **Plazas y calles.** Contorno, pavimento, color y dirección de cada plaza (`pavimentos`) y pavimento de las calles principales (`aceras`). El contorno se calca de la foto aérea, de bordillo a fachada, y `python3 tools/pueblo.py plazas <id>` construye la plaza enrasada con la acera: recorta calzadas y edificios. Se repite cada vez que cambian `pavimentos`.
-5. **Árboles.** Los que se cuentan en la foto aérea, uno a uno (`arboles`: x, z, tipo; 0 copa redonda, 1 palmera). `python3 tools/pueblo.py copas <id>` mide después el diámetro de cada copa en esa foto y apunta el porte.
-6. **Edificios singulares.** De cuatro a seis obras en Blender (`tools/blender/lugares_<id>.py`), sobre su planta catastral. `python3 tools/pueblo.py lugares <id>` las apunta en la ficha.
-7. **Edificios corrientes de la ruta.** Los que se ven en foto llevan su estilo y color reales (`fotos`). Luego, `python3 tools/realidad.py`.
-8. **Ruta.** `ruta.via` pasa por delante de todo lo anterior: puntos `[x, z]` sobre calles por las que cabe el camión.
-9. **Comparar.** `node tools/captura.js libre <id> "x,z,alto,tx,talto,tz,fov"` desde el mismo punto de la foto, y `ruta` para verlo como en el móvil. Se corrige hasta que alguien del pueblo lo reconozca sin leer el nombre.
-10. **Amueblar.** Con las fotos de cada plaza delante, los bancos, farolas antiguas, macetas, setos, terrazas y estatuas van en `adornos`. El sitio se lee en la foto aérea cuando se distingue; si no, se reparte como en la foto de calle y se dice que es estimado.
-11. **Comprobar.** `python3 tools/pueblo.py revisa <id>`, el ciclo de mejora (`docs/CICLO.md`) y la tabla de dato y estimación en `docs/pueblos/<id>.md`.
+3. **Alturas.** `python3 tools/lidar.py` mide los edificios de todo el mapa con el LIDAR del IGN y apunta en `data/alturas.json` los que el catastro da claramente más bajos: una planta entera en viviendas, dos metros en naves y edificios públicos. `--mira <id>` enseña los de un pueblo sin escribir.
+4. **Foto fina.** `python3 tools/orto_fina.py <id>` baja la ortofoto del casco a 0,5 m por píxel y le quita las sombras. Da el suelo de patios, parques y solares, y las cubiertas.
+5. **Plazas y calles.** Contorno, pavimento, color y dirección de cada plaza (`pavimentos`) y pavimento de las calles principales (`aceras`). El contorno se calca de la foto aérea, de bordillo a fachada, y `python3 tools/pueblo.py plazas <id>` construye la plaza enrasada con la acera: recorta calzadas y edificios. Se repite cada vez que cambian `pavimentos`.
+6. **Árboles.** Los que se cuentan en la foto aérea, uno a uno (`arboles`: x, z, tipo; 0 copa redonda, 1 palmera). `python3 tools/pueblo.py copas <id>` mide después el diámetro de cada copa en esa foto y apunta el porte.
+7. **Edificios singulares.** De cuatro a seis obras en Blender (`tools/blender/lugares_<id>.py`), sobre su planta catastral. `python3 tools/pueblo.py lugares <id>` las apunta en la ficha.
+8. **Edificios corrientes de la ruta.** Los que se ven en foto llevan su estilo y color reales (`fotos`). Luego, `python3 tools/realidad.py`.
+9. **Ruta.** `ruta.via` pasa por delante de todo lo anterior: puntos `[x, z]` sobre calles por las que cabe el camión.
+10. **Comparar.** `node tools/captura.js libre <id> "x,z,alto,tx,talto,tz,fov"` desde el mismo punto de la foto, y `ruta` para verlo como en el móvil. Se corrige hasta que alguien del pueblo lo reconozca sin leer el nombre.
+11. **Amueblar.** Con las fotos de cada plaza delante, los bancos, farolas antiguas, macetas, setos, terrazas y estatuas van en `adornos`. El sitio se lee en la foto aérea cuando se distingue; si no, se reparte como en la foto de calle y se dice que es estimado.
+12. **Comprobar.** `python3 tools/pueblo.py revisa <id>`, el ciclo de mejora (`docs/CICLO.md`) y la tabla de dato y estimación en `docs/pueblos/<id>.md`.
 
 ## La ficha
 
@@ -54,6 +55,48 @@ Patrones: `damero`, `rompejunta`, `recto`, `bandas` (fondo `a` con cinta `b` de 
 - Lo demás: `quiosco`, `buzon`, `bolardo_f`, `baranda`, `ancla`, `minero`, `banderas`.
 
 Para una pieza nueva, una función con `@pieza` en `adornos.py`; si es un obstáculo, su radio en la tabla `CHOCA` de `src/adornos.js`.
+
+## De dónde sale cada dato
+
+| Dato | Fuente | Qué da |
+|---|---|---|
+| Calles, usos, nombres | OpenStreetMap (ODbL) | trazado, sentido, ancho, parques, comercios |
+| Planta de edificios | Catastro | contorno y número de plantas |
+| Altura de edificios | PNOA-LiDAR, edificación a 2,5 m (`wcs-mds.idee.es`, CC BY 4.0 scne.es) | altura medida; vuelo de la primera cobertura, hacia 2009 |
+| Relieve | MDT05 del IGN | comparado con el LIDAR de terreno a 2 m en los seis cascos: diferencia típica de 0,14 m o menos, no hace falta cambiarlo |
+| Suelos, árboles, cubiertas | ortofoto PNOA | color y sitio |
+| Bancos, papeleras, especie de árboles | OpenStreetMap, con `tools/osm.py` | sitio real; lo que cae en calzada o dentro de una casa se descarta |
+| Planta de residuos | resolución ambiental de la CARM y OpenStreetMap | sitio real de la descarga |
+
+Por la fecha del vuelo, el LIDAR solo se usa para subir alturas: si da menos que el catastro, lo normal es que la casa sea posterior. La nube de puntos de la tercera cobertura (2022-2025) es más densa y reciente, pero el Centro de Descargas del CNIG pide una verificación humana: hay que bajarla a mano.
+
+## La descarga
+
+Cartagena descarga en la planta de El Gorguel. San Pedro, San Javier, Los Alcázares, Torre-Pacheco y La Unión, en el Centro de Gestión de Residuos de San Javier. `tools/viajes.js` calcula el camino y lo guarda en `data/viajes.json`; hay que repetirlo si cambia la última parada de una ruta o el trazado de las calles. Un pueblo sin camino guardado descarga en la zona industrial más cercana.
+
+El sitio es real. El camino es el más corto apto para camión, no el itinerario del servicio, que no es público. Tampoco lo son las calles que recoge cada camión: las rutas del juego son inventadas sobre calles reales. Como el viaje es de 9 a 31 km, el juego deja saltar hasta los últimos 700 m.
+
+### Las dos plantas
+
+Cada planta tiene su ficha, como un pueblo (`data/pueblos/planta_*.json`), con tres claves propias:
+
+- `trozos`: lista de trozos `"i,j"` con ortofoto fina, cuando no se quieren todos los del radio.
+- `firme: true` en un pavimento: solera continua. Se pinta encima del suelo del mapa y ahí no crecen matas.
+- `tipos`: pavimentos propios (`hormigon`, `zahorra`).
+
+Las naves se hacen en `tools/blender/lugares_plantas.py`. Las balas, montones, cribas, palas, focos y vallas son piezas de `tools/blender/adornos.py`, con su obstáculo en `src/adornos.js`.
+
+Situación, planta y altura de las naves salen de la ortofoto y del LIDAR. Colores de fachada, puertas, interiores y maquinaria son estimación: no hay foto de calle con licencia libre.
+
+## La carretera entre pueblos
+
+- Tendidos eléctricos: `tools/lineas.py` saca torres y cables de OpenStreetMap a `data/lineas.json`. El sitio es el real; la forma y la altura de la torre, las corrientes para su tensión.
+- Quitamiedos e hitos de arista: `src/carretera.js` los deduce. Hay quitamiedos donde la cuneta cae más de 1,25 m y en la mediana de las autovías, e hitos cada 50 m. Son un criterio, no un inventario.
+- Aceras: `tools/aceras_campo.py` quita las que no tienen un núcleo de casas cerca. Hay que repetirlo si se vuelve a generar `data/sidewalks.json`.
+
+## La noche
+
+`src/noche.js` da a los sombreadores las ocho farolas más cercanas, para que alumbren suelo, aceras, árboles y lluvia, y pinta un halo en las demás hasta 230 m. El resplandor del cielo depende de cuántas farolas hay alrededor.
 
 ## Regla de honradez
 

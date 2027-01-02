@@ -2,6 +2,7 @@
 // para que la física sepa dónde está el escalón. Los polígonos salen de tools/sidewalks.py.
 import * as THREE from 'three';
 import { G } from './sky.js';
+import { F, FAROLAS_GLSL } from './noche.js';
 import { NOISE } from './materials.js';
 import { uDet, uDetC, DETAIL_GLSL, DETAIL_COLOR_GLSL } from './detail.js';
 import { uPav, PAV_GLSL, pavAcera } from './pueblos.js';
@@ -15,11 +16,11 @@ export function sidewalkMaterial(mask, x0, z0, size) {
   // una sola malla y material: loseta con relieve arriba y hormigón en el bordillo (y en su franja superior)
   const m = new THREE.MeshStandardMaterial({ color: 0xa09a8f, vertexColors: true, roughness: 0.88, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uDet = uDet; sh.uniforms.uDetC = uDetC; sh.uniforms.uWet = G.uWet; sh.uniforms.uPav = uPav; sh.uniforms.uNight = G.uNight; sh.uniforms.uMask = mask; sh.uniforms.uTrozo = { value: new THREE.Vector3(x0, z0, size) };
+    sh.uniforms.uFar = F; sh.uniforms.uDet = uDet; sh.uniforms.uDetC = uDetC; sh.uniforms.uWet = G.uWet; sh.uniforms.uPav = uPav; sh.uniforms.uNight = G.uNight; sh.uniforms.uMask = mask; sh.uniforms.uTrozo = { value: new THREE.Vector3(x0, z0, size) };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aB; varying vec3 vWP; varying vec3 vWN2; varying vec2 vK; varying vec2 vN3;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix*vec4(position,1.)).xyz; vWN2 = normal; vK = uv; vN3 = aB;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vWP; varying vec3 vWN2; varying vec2 vK; varying vec2 vN3; uniform float uWet, uNight; uniform sampler2D uMask; uniform vec3 uTrozo; ${NOISE} ${DETAIL_GLSL} ${DETAIL_COLOR_GLSL} ${PAV_GLSL} vec3 gN; float gRo;`)
+      varying vec3 vWP; varying vec3 vWN2; varying vec2 vK; varying vec2 vN3; uniform float uWet, uNight; uniform sampler2D uMask; uniform vec3 uTrozo; ${FAROLAS_GLSL} ${NOISE} ${DETAIL_GLSL} ${DETAIL_COLOR_GLSL} ${PAV_GLSL} vec3 gN; float gRo;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       diffuseColor.rgb = diffuse;
       float tipo = vColor.b; vec2 q = vK;   // vK: a lo largo y a lo ancho de la acera; tipo: 1 bordillo, 0 pavimento
@@ -38,11 +39,12 @@ export function sidewalkMaterial(mask, x0, z0, size) {
       if (tipo < 0.95) diffuseColor.rgb *= (0.9 + 0.17*fbm3(vWP.xz*0.45))*(1.0 - 0.05*smoothstep(0.45, 0.95, fbm3(vWP.xz*1.3)));   // suciedad: suave y sin borde, que no parezca la sombra de algo
       diffuseColor.rgb *= 1.0 - uWet*0.32;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      if (uNight > 0.01) { vec2 u = (vWP.xz - uTrozo.xy)/uTrozo.z; float g = texture2D(uMask, vec2(u.x, 1.0 - u.y)).g; totalEmissiveRadiance += diffuseColor.rgb*vec3(1.0,0.66,0.34)*(g*g*uNight*4.2); }`)
+      if (uNight > 0.01) { vec2 u = (vWP.xz - uTrozo.xy)/uTrozo.z; float g = texture2D(uMask, vec2(u.x, 1.0 - u.y)).g; totalEmissiveRadiance += diffuseColor.rgb*vec3(1.0,0.66,0.34)*(g*g*uNight*4.2); }
+      if (uWet*uNight > 0.02 && vWN2.y > 0.5) { float ch = smoothstep(0.5, 0.7, fbm3(vWP.xz*0.35 + 5.0)); totalEmissiveRadiance += farBrillo(vWP, normalize(vec3(gN.x*(0.5 - 0.4*ch) + (vnoise(vWP.xz*3.0) - 0.5)*0.05, 1.0, gN.z*(0.5 - 0.4*ch) + (vnoise(vWP.zx*3.0 + 9.0) - 0.5)*0.05)), mix(60.0, 300.0, ch))*uWet*mix(0.8, 2.2, ch); }   // la losa mojada refleja las farolas, y más donde encharca`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(gRo, 0.35, uWet);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n// la cara del bordillo se ve por detrás: sin deshacer el giro de la normal, la que mira al sol salía negra\nnormal = normalize(normalize(vNormal) + (viewMatrix*vec4(gN*(1.0 - uWet*0.5),0.)).xyz);');
   };
-  m.customProgramCacheKey = () => 'acera14';
+  m.customProgramCacheKey = () => 'acera15';
   return m;
 }
 

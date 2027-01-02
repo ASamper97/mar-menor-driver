@@ -2,7 +2,7 @@
 // fina y edificios mirados en foto) vive en su ficha; el motor es el mismo para todos. Formato y método: docs/PUEBLOS.md
 import * as THREE from 'three';
 
-export const PUEBLOS = ['sanpedro', 'sanjavier', 'alcazares', 'torrepacheco', 'launion', 'cartagena'];
+export const PUEBLOS = ['sanpedro', 'sanjavier', 'alcazares', 'torrepacheco', 'launion', 'cartagena', 'planta_sanjavier', 'planta_gorguel'];   // las dos últimas son las plantas de residuos donde se descarga
 
 // Pavimentos comunes de la comarca. a, b y c: color visto al sol en foto; pieza en metros [largo, ancho].
 // patron: damero (a/b) · rompejunta · recto (mezcla de a, b y c) · bandas (fondo a, cinta b cada «cada» metros) · tacos (baldosa hidráulica) · terrizo (sin juntas) · cesped · hex (pieza[0]: ancho entre caras)
@@ -41,7 +41,7 @@ export async function cargarPueblos(base) {
     p._acera = Object.entries(r).map(([t, w]) => [ac += w / s, fila(p, t)]);
     p._suelo = fila(p, p.suelo || Object.keys(r)[0], p.angulo || 0, p.centro);
     p._calles = new Map(); for (const a of p.aceras || []) { const f = fila(p, a.tipo, a.angulo || 0, p.centro); for (const c of a.calles || []) p._calles.set(c, f); }
-    p._zonas = (p.pavimentos || []).filter(z => z.poly?.length > 2).map((z, n) => { const xs = z.poly.map(q => q[0]), zs = z.poly.map(q => q[1]); return { n, poly: z.poly, marca: z.marca !== false, f: fila(p, z.tipo, z.angulo || 0, z.origen || z.poly[0]), bb: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] }; });
+    p._zonas = (p.pavimentos || []).filter(z => z.poly?.length > 2).map((z, n) => { const xs = z.poly.map(q => q[0]), zs = z.poly.map(q => q[1]); return { n, poly: z.poly, marca: z.marca !== false, firme: !!z.firme, f: fila(p, z.tipo, z.angulo || 0, z.origen || z.poly[0]), bb: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] }; });
   }
   const n = filas.length, D = new Float32Array(n * 5 * 4); filas.forEach((v, i) => D.set(v, i * 20));
   uPav.value = new THREE.DataTexture(D, 5, n, THREE.RGBAFormat, THREE.FloatType); uPav.value.needsUpdate = true;

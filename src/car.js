@@ -128,8 +128,8 @@ export class Vehicle {
     this.m = spec.mass; this.L = spec.wb; this.a = spec.wb * 0.47; this.b = spec.wb * 0.53;
     this.Iz = this.m * (spec.L * spec.L + spec.W * spec.W) / 12 * 1.15;
     this.mesh = buildCarMesh(spec, {}); this.mesh.userData.vehicle = this;
-    this.light = new THREE.SpotLight(0xfff2dc, 0, 70, 0.55, 0.5, 1.6);
-    this.light.position.set(0, 0.8, spec.L / 2); this.light.target.position.set(0, -1.5, spec.L / 2 + 18);
+    this.light = new THREE.SpotLight(0xfff2dc, 0, 120, 0.42, 1, 1);   // luz de cruce. Un faro real manda casi todo el flujo lejos; aquí se imita con el foco más alto y una caída suave
+    this.light.position.set(0, 2.1, spec.L / 2); this.light.target.position.set(0, -0.6, spec.L / 2 + 24);
     this.mesh.add(this.light, this.light.target);
     this.lastSafe = null;
   }
@@ -350,7 +350,7 @@ export class Vehicle {
     const night = G.uNight.value;
     m.userData.head.emissiveIntensity = 0.3 + night * 6;
     m.userData.tail.emissiveIntensity = (this.brake > 0.1 ? 4 : 0.4) + night * 1.5;
-    this.light.intensity = this.inWater ? 0 : night * 90;
+    this.light.intensity = this.inWater ? 0 : night * 420;
     m.userData.shadow.material.opacity = 0.35 + night * 0.4;
     m.userData.tick?.();
   }

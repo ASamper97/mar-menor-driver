@@ -166,6 +166,7 @@ kbd{font:600 12px Archivo,sans-serif;background:#ffffff18;border:1px solid #ffff
 .lbl{font-size:13px;color:#dfe7ea;margin-top:4px}
 #gar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(430px,46vw);background:#0b2230e0;border-radius:14px;padding:12px 16px;display:grid;gap:8px}
 #garh{font-size:18px;font-weight:800;line-height:1.2;text-align:center}#garh.ok{color:var(--salt)}
+#gars{pointer-events:auto;border:0;border-radius:8px;padding:9px 12px;min-height:40px;background:var(--salt);color:#1a1a12;font:inherit;font-size:14px;font-weight:800;cursor:pointer}#gars[hidden]{display:none}
 #garr{position:relative;height:16px;border-radius:8px;background:linear-gradient(90deg,#ffffff1f 0 45%,#38c4b4 45% 55%,#ffffff1f 55%)}
 #garn{position:absolute;top:-3px;width:6px;height:22px;margin-left:-3px;border-radius:3px;background:var(--salt)}
 .garrow{display:flex;align-items:center;gap:10px;font-size:14px;color:#dfe7ea}.garrow i{width:16px;height:16px;border-radius:4px;border:1px solid #ffffff55}
@@ -229,6 +230,7 @@ kbd{font:600 12px Archivo,sans-serif;background:#ffffff18;border:1px solid #ffff
     <div id="garh"></div>
     <div id="garr" hidden><span id="garn"></span></div>
     <div class="garrow"><i id="gari"></i><span id="garm"></span><span id="garc"></span><span class="garload"><span id="garb"></span></span><span id="gart"></span></div>
+    <button id="gars" type="button" hidden></button>
   </div>
   <div id="toast"></div>
   <div id="banner"><h2 id="btitle"></h2><p id="btext"></p></div>
